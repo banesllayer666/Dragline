@@ -146,6 +146,7 @@ func start_race() -> String:
 		return _race_refused("Test nights run at the strip")
 	if not _career_entry("test", v):
 		return race_message
+	Session.test_passes = 0
 	_go_race(null)
 	return ""
 
@@ -161,7 +162,10 @@ func start_heads_up(profile_id: String) -> String:
 		return _race_refused("Call out a driver one or two places above you")
 	if (v.legal and _rained_out()) or not _career_entry("heads_up", v, p.id):
 		return race_message
-	var ev := RaceEvent.heads_up(_you(), RaceEvent.ai_entrant(p), _seed())
+	# A call-out at a career strip is a best-of-3 series (the night's three runs).
+	var callout := Session.career != null and v.legal and v.region != "finals"
+	var ev := RaceEvent.best_of_3(_you(), RaceEvent.ai_entrant(p), _seed()) if callout \
+		else RaceEvent.heads_up(_you(), RaceEvent.ai_entrant(p), _seed())
 	_go_race(_at_venue(ev, v))
 	return ""
 

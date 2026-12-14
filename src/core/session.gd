@@ -24,6 +24,8 @@ var workshop_hours := 0.0
 var conditions := Conditions.standard()
 ## The career being played, or null in the sandbox garage.
 var career: Career = null
+## Passes run on tonight's career test night (3 allowed).
+var test_passes := 0
 ## Venue picked on the RACE tab ("" = the first one available); kept while scenes change.
 var venue_id := ""
 ## What the last settled race night paid ("" when shown); the garage shows it.

@@ -82,6 +82,13 @@ func is_event_mode() -> bool:
 
 
 func start_new_run(seed: int) -> void:
+	if not _online and not is_event_mode() and _career_test_night():
+		if Session.test_passes >= 3:
+			_wear_if_abandoned()
+			_results_shown = true
+			timeslip_panel.show_results("Test night", ["The strip is closed - 3 passes a night"] as Array[String], null, "G - garage")
+			return
+		Session.test_passes += 1
 	_human_done = false
 	_results_shown = false
 	timeslip_panel.visible = false
@@ -545,3 +552,7 @@ func _wear_if_abandoned() -> void:
 func _settle_if_career(ev: RaceEvent) -> void:
 	if Session.career != null and (ev.is_done() or not ev.human_alive()):
 		Session.settle_career_night()
+
+
+func _career_test_night() -> bool:
+	return Session.career != null and str(Session.career.night.get("kind", "")) == "test"

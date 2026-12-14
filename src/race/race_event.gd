@@ -21,6 +21,8 @@ var _champion := -1
 var _finish_order: Array[int] = []  ## wide: final order; bracket: elimination order, reversed later
 var _races_run := 0
 var _first_pairs: Array = []
+## best_of_3: race wins per entrant (index 0 and 1).
+var wins: Array[int] = [0, 0]
 
 ## Standard bracket placement by bracket size: seed 1 meets the last seed, and the top two seeds
 ## can only meet in the final.
@@ -63,6 +65,14 @@ static func bracket(list: Array, p_seed := 1) -> RaceEvent:
 	return ev
 
 
+## A call-out series: the same two race until one has won twice (at most 3 runs).
+static func best_of_3(a: Dictionary, b: Dictionary, p_seed := 1) -> RaceEvent:
+	var ev := RaceEvent.new()
+	ev.format = "best_of_3"
+	ev._setup([a, b], p_seed)
+	return ev
+
+
 static func wide(list: Array, p_seed := 1) -> RaceEvent:
 	if list.size() < 2 or list.size() > MAX_ENTRANTS:
 		return null
@@ -98,6 +108,8 @@ func champion() -> int:
 func next_race() -> Dictionary:
 	if is_done():
 		return {}
+	if format == "best_of_3":
+		return {"entrants": [0, 1], "round": _races_run, "label": "Run %d of 3 (%d-%d)" % [_races_run + 1, wins[0], wins[1]]}
 	if format == "wide":
 		var all: Array[int] = []
 		for i in entrants.size():
@@ -112,6 +124,14 @@ func next_race() -> Dictionary:
 ## Finishing order of the race returned by next_race(), as entrant indices (winner first).
 func report(order: Array) -> void:
 	if is_done() or order.is_empty():
+		return
+	if format == "best_of_3":
+		_races_run += 1
+		var w := int(order[0])
+		wins[w] += 1
+		if wins[w] >= 2:
+			_champion = w
+			_finish_order.append(1 - w)
 		return
 	if format == "wide":
 		_races_run += 1
