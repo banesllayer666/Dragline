@@ -21,10 +21,12 @@ var car: CarSim
 var tree: ChristmasTree = null
 var timeslip: Timeslip = null
 var disqualified_reason := ""
+var data_log := DataLog.new()
 
 var tree_type: ChristmasTree.TreeType
 var _rng := RandomNumberGenerator.new()
 var _launch_front_m := 0.0
+var _launch_time_s := 0.0
 
 
 func _init(car_spec: CarSpec, p_tree_type: ChristmasTree.TreeType, seed: int) -> void:
@@ -54,12 +56,14 @@ func step(input: RunInput, dt: float) -> void:
 			car.step(input, dt)
 			if not input.transbrake:
 				_launch_front_m = front_m
+				_launch_time_s = time_s
 				phase = Phase.RUNNING
 		Phase.RUNNING:
 			var running := RunInput.make(input.throttle, false, input.shift_up,
 				input.shift_down, input.nos)
 			car.step(running, dt)
 			front_m = _launch_front_m + car.distance_m
+			data_log.record(time_s - _launch_time_s - dt, car)
 	if timeslip != null:
 		timeslip.record(prev_time, prev_front, time_s, front_m)
 		if timeslip.is_complete():
