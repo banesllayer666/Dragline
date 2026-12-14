@@ -19,6 +19,8 @@ var event: RaceEvent = null
 ## Garage work done so far (diagnosis tests, replacements); charged once the career exists.
 var workshop_money := 0
 var workshop_hours := 0.0
+## Tonight's weather and track (standard until the player rolls a night).
+var conditions := Conditions.standard()
 
 
 func _init() -> void:
@@ -69,7 +71,7 @@ func build_to_dict() -> Dictionary:
 		faults.append({"id": f.id, "diagnosed": f.diagnosed, "at_m": f.at_m})
 	return {"version": SAVE_VERSION, "model": build.model.id, "parts": parts, "tune": build.tune.to_dict(),
 		"wear": build.wear.duplicate(), "faults": faults,
-		"workshop": {"money": workshop_money, "hours": workshop_hours}}
+		"workshop": {"money": workshop_money, "hours": workshop_hours}, "conditions": conditions.to_dict()}
 
 
 ## Replaces the build with `d`; on any problem keeps a stock build and returns false.
@@ -79,6 +81,8 @@ func build_from_dict(d) -> bool:
 		reset_to_stock()
 		return false
 	build = loaded
+	var c := Conditions.from_dict(d.get("conditions"))
+	conditions = c if c != null else Conditions.standard()
 	var w = d.get("workshop")
 	workshop_money = 0
 	workshop_hours = 0.0

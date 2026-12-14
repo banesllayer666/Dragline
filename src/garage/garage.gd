@@ -64,6 +64,9 @@ var _friends_sig := ""
 var _service_label: Label
 var _service_result: Label
 var _service_slot: OptionButton
+## Last message from the RACE tab (e.g. rained out).
+var race_message := ""
+var _race_info: Label
 
 
 func _ready() -> void:
@@ -117,17 +120,27 @@ func start_heads_up(profile_id: String) -> void:
 	var p := AiProfile.get_profile(profile_id)
 	if p == null:
 		return
-	_go_race(RaceEvent.heads_up(_you(), RaceEvent.ai_entrant(p), _seed()))
+	if _rained_out():
+		return
+	var ev := RaceEvent.heads_up(_you(), RaceEvent.ai_entrant(p), _seed())
+	ev.conditions = Session.conditions
+	_go_race(ev)
 
 
 ## You + 7 AI drivers in an elimination bracket.
 func start_bracket() -> void:
-	_go_race(RaceEvent.bracket(_field(), _seed()))
+	if _rained_out():
+		return
+	var ev := RaceEvent.bracket(_field(), _seed())
+	ev.conditions = Session.conditions
+	_go_race(ev)
 
 
 ## You + 7 AI drivers, all eight lanes at once.
 func start_wide() -> void:
-	_go_race(RaceEvent.wide(_field(), _seed()))
+	var ev := RaceEvent.wide(_field(), _seed())
+	ev.conditions = Session.conditions.street()
+	_go_race(ev)
 
 
 func _go_race(ev: RaceEvent) -> void:
@@ -370,6 +383,12 @@ func _build_race_panel() -> void:
 	wd.text = "Street 8-wide - you + 7 drivers"
 	wd.pressed.connect(start_wide)
 	box.add_child(wd)
+	var night := Button.new()
+	night.text = "Next night (new weather)"
+	night.pressed.connect(func(): next_night())
+	box.add_child(night)
+	_race_info = Label.new()
+	box.add_child(_race_info)
 
 
 func _build_log_panel() -> void:
@@ -422,6 +441,8 @@ func _refresh() -> void:
 			_refresh_friends()
 		"service":
 			_refresh_service()
+		"race":
+			_race_info.text = "\n".join(race_lines())
 	_refreshing = false
 
 
@@ -462,8 +483,7 @@ func _refresh_dyno() -> void:
 		{"x": d.rpm, "y": d.torque_nm, "color": C_TORQUE, "label": "Nm"},
 	]
 	_dyno_graph.set_series(series)
-	_dyno_peaks.text = "%d hp @ %d   %d Nm @ %d" % [roundi(d.peak_hp), int(d.peak_hp_rpm),
-		roundi(d.peak_torque_nm), int(d.peak_torque_rpm)]
+	_dyno_peaks.text = dyno_text()
 
 
 func _refresh_log() -> void:
@@ -770,3 +790,41 @@ func _set_service_result(lines: Array[String]) -> void:
 
 func _refresh_service() -> void:
 	_service_label.text = "\n".join(service_lines())
+
+
+# --- weather ------------------------------------------------------------------
+
+## Rolls tonight's weather (a new night) and saves it.
+func next_night(seed := -1) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed if seed >= 0 else Time.get_ticks_usec()
+	Session.conditions = Conditions.roll(rng)
+	race_message = ""
+	Session.save_build()
+	_refresh()
+
+
+func race_lines() -> Array[String]:
+	var lines: Array[String] = ["Tonight: " + Session.conditions.summary()]
+	if Session.conditions.wet:
+		lines.append("Raining: the strip is closed, street racing only")
+	if race_message != "":
+		lines.append(race_message)
+	return lines
+
+
+## Peak power and torque (standard air) and what the engine makes in tonight's air.
+func dyno_text() -> String:
+	var d := _last_dyno if not _last_dyno.is_empty() else dyno_result()
+	var tonight: float = Dyno.run(Session.conditions.apply(Session.build.to_spec()),
+		_nos_check != null and _nos_check.button_pressed).peak_hp
+	return "%d hp @ %d   %d Nm @ %d   tonight %d hp" % [roundi(d.peak_hp), int(d.peak_hp_rpm),
+		roundi(d.peak_torque_nm), int(d.peak_torque_rpm), roundi(tonight)]
+
+
+func _rained_out() -> bool:
+	if not Session.conditions.wet:
+		return false
+	race_message = "Rained out - legal events need a dry night"
+	_refresh()
+	return true

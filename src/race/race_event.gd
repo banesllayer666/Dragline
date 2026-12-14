@@ -10,6 +10,8 @@ const DT := 1.0 / 120.0
 var format: String = ""
 var entrants: Array[Dictionary] = []
 var seed: int = 1
+## Weather and track for every race of the event (null = standard night).
+var conditions: Conditions = null
 
 var _round: Array[Dictionary] = []  ## matches: {"a", "b", "winner"}; b == -1 is a bye
 var _round_number := 0
@@ -131,7 +133,7 @@ func simulate_ai_only_race(race_def: Dictionary) -> Array[int]:
 	var profiles: Array[AiProfile] = []
 	for k in idx.size():
 		var e: Dictionary = entrants[idx[k]]
-		specs.append(entrant_spec(idx[k]))
+		specs.append(race_spec(idx[k]))
 		profiles.append(e.profile if e.profile != null else AiProfile.get_profile("regular"))
 	var race := AiDriver.simulate(specs, profiles, race_seed(), ChristmasTree.TreeType.PRO)
 	var order: Array[int] = []
@@ -143,6 +145,11 @@ func simulate_ai_only_race(race_def: Dictionary) -> Array[int]:
 ## Seed of the next race (changes after every race run).
 func race_seed() -> int:
 	return seed * 1000 + _races_run
+
+
+## Entrant `i`'s car as it runs at this event (tonight's conditions applied).
+func race_spec(i: int) -> CarSpec:
+	return entrant_spec(i) if conditions == null else conditions.apply(entrant_spec(i))
 
 
 ## The car of entrant `i`: an online player's snapshot, or the build's spec.

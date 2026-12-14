@@ -102,7 +102,7 @@ func start_new_run(seed: int) -> void:
 	else:
 		race = null
 		human_lane = 0
-		spec = Session.build.to_spec()  # wear and faults change between passes
+		spec = Session.conditions.apply(Session.build.to_spec())  # tonight; wear and faults change between passes
 		run = DragRun.new(spec, tree_type, seed)
 		_set_lane_views(1)
 	hud.run = run
@@ -199,9 +199,10 @@ func _build_event_race(seed: int) -> void:
 		var e: Dictionary = ev.entrants[race_def.entrants[k]]
 		if e.is_human:
 			human_lane = k
-			specs.append(Session.build.to_spec())
+			var cond: Conditions = ev.conditions if ev.conditions != null else Conditions.standard()
+			specs.append(cond.apply(Session.build.to_spec()))
 		else:
-			specs.append(e.build.to_spec())
+			specs.append(ev.race_spec(race_def.entrants[k]))
 			_ai_drivers[k] = AiDriver.new(e.profile, seed * 8 + k)
 	race = MultiRace.new(specs, tree_type, seed)
 	run = race.lanes[maxi(human_lane, 0)]
