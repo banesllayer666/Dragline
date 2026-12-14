@@ -102,7 +102,7 @@ func test_dyno_and_log_tabs():
 	Session.last_log = _bot_log()
 	garage.select_tab("log")
 	assert_gte(garage.log_graph().series_count(), 2)
-	assert_eq(garage.log_message(), "")
+	assert_false(garage.log_message().begins_with("No run yet"))
 
 
 func test_start_race_saves_and_switches():

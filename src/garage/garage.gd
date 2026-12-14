@@ -66,6 +66,7 @@ func _ready() -> void:
 		b.text = t.to_upper()
 		b.pressed.connect(select_tab.bind(t))
 		nav.add_child(b)
+	nav.get_child(0).call_deferred("grab_focus")  # gamepad / keyboard navigation starts here
 	var race := Button.new()
 	race.text = "RACE >"
 	race.pressed.connect(start_race)
@@ -150,7 +151,7 @@ func summary_lines() -> Array[String]:
 		"NOS     %s" % ("none" if not b.parts.has("nos") else "%d hp total" % roundi(nos_total)),
 		"Gearbox %s  FD %.2f" % [b.parts.gearbox.display_name, s.final_drive],
 		"Limiter %d  launch %d  shift %d" % [int(s.rev_limiter_rpm), int(s.launch_rpm), int(s.shift_light_rpm)],
-	]
+	] + ([] if Session.load_warning == "" else ["! %s" % Session.load_warning])
 
 
 func dyno_result() -> Dictionary:
@@ -374,7 +375,13 @@ func _refresh_log() -> void:
 		_log_graph.set_series([] as Array[Dictionary])
 		_log_label.text = "No run yet - go race!"
 		return
-	_log_label.text = ""
+	var spin := 0
+	var lift := 0
+	for i in log.size():
+		spin += 1 if log.wheelspin[i] else 0
+		lift += 1 if log.wheelie[i] else 0
+	_log_label.text = "AFR %.1f   spin %.2f s   wheelie %.2f s   (orange spin, blue NOS, green wheelie)" % [
+		log.afr[0], spin / DataLog.SAMPLE_HZ, lift / DataLog.SAMPLE_HZ]
 	var series: Array[Dictionary] = [
 		{"x": log.t_s, "y": log.rpm, "color": C_RPM, "label": "rpm"},
 		{"x": log.t_s, "y": log.speed_mph, "color": C_SPEED, "label": "mph"},
@@ -394,4 +401,6 @@ func _refresh_log() -> void:
 			bands.append({"x0": log.t_s[i], "x1": log.t_s[i + 1], "color": Color(1, 0.6, 0.1, 0.25)})
 		if log.nos[i]:
 			bands.append({"x0": log.t_s[i], "x1": log.t_s[i + 1], "color": Color(0.3, 0.6, 1, 0.2)})
+		if log.wheelie[i]:
+			bands.append({"x0": log.t_s[i], "x1": log.t_s[i + 1], "color": Color(0.3, 1, 0.4, 0.2)})
 	_log_graph.set_series(series, markers, bands)

@@ -16,6 +16,8 @@ const SHIFT_WINDOW_RPM := 250.0
 const TRACTION_SUBSTEPS := 4
 ## Throttle the driver can keep while the front wheels are up (no wheelie bars): they pedal it.
 const WHEELIE_THROTTLE_FACTOR := 0.6
+## Once the front is up it stays up at least this long (no tick-to-tick flicker).
+const WHEELIE_MIN_S := 0.25
 
 var spec: CarSpec
 var time_s := 0.0
@@ -36,6 +38,7 @@ var shift_log: Array[Dictionary] = []
 
 var _shift_timer := 0.0
 var _pending_gear := 1
+var _wheelie_hold_s := 0.0
 
 
 func _init(car_spec: CarSpec) -> void:
@@ -50,9 +53,9 @@ func shift_light_on() -> bool:
 
 func step(input: RunInput, dt: float) -> void:
 	time_s += dt
-	var thr := clampf(input.throttle, 0.0, 1.0)
-	if wheelie:
-		thr *= WHEELIE_THROTTLE_FACTOR
+	var driver_thr := clampf(input.throttle, 0.0, 1.0)
+	# Front wheels up: the driver pedals it. NOS still follows the driver's foot.
+	var thr := driver_thr * (WHEELIE_THROTTLE_FACTOR if wheelie else 1.0)
 
 	if input.transbrake:
 		var target := spec.idle_rpm + thr * (spec.launch_rpm - spec.idle_rpm)
@@ -64,13 +67,14 @@ func step(input: RunInput, dt: float) -> void:
 		wheelspin = false
 		nos_active = false
 		wheelie = false
+		_wheelie_hold_s = 0.0
 		return
 
 	_update_shifting(input, dt)
 
 	var ratio := _ratio(gear)
 	var wheel_equiv_rpm := _rpm_for(gear)
-	nos_active = input.nos and nos_remaining_s > 0.0 and thr >= 0.9 and spec.nos_hp_for_gear(gear) > 0.0 \
+	nos_active = input.nos and nos_remaining_s > 0.0 and driver_thr >= 0.9 and spec.nos_hp_for_gear(gear) > 0.0 \
 		and engine_rpm >= spec.nos_min_rpm and engine_rpm < spec.rev_limiter_rpm and not is_shifting
 	var nos_torque := 0.0
 	if nos_active:
@@ -111,7 +115,13 @@ func _integrate_traction(drive_f: float, h: float) -> void:
 	var raw_rear := weight * spec.rear_weight_fraction \
 		+ spec.mass_kg * accel_mps2 * spec.cg_height_m / spec.wheelbase_m * spec.weight_transfer_mult
 	var rear_load := clampf(raw_rear, 0.0, weight)
-	wheelie = raw_rear > weight and not spec.wheelie_bars
+	if raw_rear > weight and not spec.wheelie_bars:
+		wheelie = true
+		_wheelie_hold_s = WHEELIE_MIN_S
+	elif _wheelie_hold_s > 0.0:
+		_wheelie_hold_s -= h
+	else:
+		wheelie = false
 	var max_tr := spec.tyre_grip * rear_load
 	var slip := wheel_speed_mps - speed_mps
 	var traction: float

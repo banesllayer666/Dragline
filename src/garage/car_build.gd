@@ -30,7 +30,10 @@ func install(part: Part) -> String:
 		return "Unknown slot %s" % part.slot
 	if not part.fits(model.engine_family):
 		return "Doesn't fit the %s engine" % model.engine_family
+	var old: Part = parts.get(part.slot)
 	parts[part.slot] = part
+	if old == null or old.id != part.id:
+		_reset_tune_for(part.slot)
 	apply_clamp()
 	return ""
 
@@ -39,8 +42,23 @@ func remove(slot: String) -> String:
 	if not OPTIONAL_SLOTS.has(slot):
 		return "%s can't be left empty" % slot
 	parts.erase(slot)
+	_reset_tune_for(slot)
 	apply_clamp()
 	return ""
+
+
+## Settings that only make sense for a specific part go back to "part default" when it changes.
+func _reset_tune_for(slot: String) -> void:
+	match slot:
+		"gearbox":
+			tune.gear_ratios = PackedFloat32Array()
+		"differential":
+			tune.final_drive = 0.0
+		"tyres":
+			tune.tyre_pressure_psi = 0.0
+		"nos":
+			tune.nos_jets_hp = PackedFloat32Array()
+			tune.nos_stage_from_gear = PackedInt32Array()
 
 
 func apply_clamp() -> void:
@@ -48,6 +66,7 @@ func apply_clamp() -> void:
 
 
 const HP_PER_NM_RPM := 1.0 / 7120.9
+const DEFAULT_JET_HP := 75.0
 
 
 ## The stored tune forced inside the limits of the installed parts.
@@ -66,7 +85,7 @@ func clamped_tune() -> Tune:
 	var jets := PackedFloat32Array()
 	var from := PackedInt32Array()
 	for i in stages:
-		jets.append(clampf(t.nos_jets_hp[i] if i < t.nos_jets_hp.size() else 0.0, 0.0, max_jet))
+		jets.append(clampf(t.nos_jets_hp[i] if i < t.nos_jets_hp.size() else DEFAULT_JET_HP, 0.0, max_jet))
 		var g: int = t.nos_stage_from_gear[i] if i < t.nos_stage_from_gear.size() else i + 1
 		from.append(clampi(g, 1, gears))
 	t.nos_jets_hp = jets
@@ -74,7 +93,8 @@ func clamped_tune() -> Tune:
 
 	var ratios := t.gear_ratios if t.gear_ratios.size() == gears else default_ratios.duplicate()
 	for i in gears:
-		ratios[i] = clampf(ratios[i], 0.5, 4.5)
+		# Leave room below for the remaining gears so the floor holds after the descending pass.
+		ratios[i] = clampf(ratios[i], 0.5 + 0.05 * (gears - 1 - i), 4.5)
 		if i > 0:
 			ratios[i] = minf(ratios[i], ratios[i - 1] - 0.05)
 	t.gear_ratios = ratios
@@ -89,8 +109,10 @@ func clamped_tune() -> Tune:
 	t.rev_limiter_rpm = clampf(t.rev_limiter_rpm, 4000.0, limiter_max)
 	t.shift_light_rpm = clampf(t.shift_light_rpm, 3000.0, t.rev_limiter_rpm)
 	t.launch_rpm = clampf(t.launch_rpm, base.idle_rpm + 500.0, t.rev_limiter_rpm)
-	if t.tyre_pressure_psi != 0.0:
-		t.tyre_pressure_psi = clampf(t.tyre_pressure_psi, 8.0, 40.0)
+	if t.tyre_pressure_psi < 8.0:
+		t.tyre_pressure_psi = 0.0  # below the minimum means "tyre optimum"
+	else:
+		t.tyre_pressure_psi = minf(t.tyre_pressure_psi, 40.0)
 	t.ballast_kg = clampf(t.ballast_kg, 0.0, 150.0)
 	t.front_shock = clampi(t.front_shock, 0, 10)
 	t.rear_shock = clampi(t.rear_shock, 0, 10)
@@ -168,6 +190,8 @@ func _apply_tune(s: CarSpec, fx: Dictionary, t: Tune) -> void:
 	s.boost_psi = t.boost_psi
 	if not parts.has("power_adder"):
 		s.spool_rpm = 0.0
+	# Limiter first: the fuel cap below has to see the whole rev range.
+	s.rev_limiter_rpm = t.rev_limiter_rpm
 	var factor := afr_factor(t.afr) * ignition_factor(t.ignition_adv_deg)
 	_scale_curve(s, factor)
 	var fuel_hp := float(fx.get("fuel_support_hp", INF))

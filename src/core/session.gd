@@ -12,6 +12,8 @@ var loaded_from_disk := false
 var build: CarBuild
 var last_log: DataLog = null
 var last_slip_lines: Array[String] = []
+## Set when a save existed but could not be used; the garage shows it.
+var load_warning := ""
 
 
 func _init() -> void:
@@ -66,17 +68,26 @@ func load_build(path := "") -> bool:
 		reset_to_stock()
 		return false
 	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(p)) != OK:
-		reset_to_stock()
-		return false
-	return build_from_dict(json.data)
+	if json.parse(FileAccess.get_file_as_string(p)) == OK and build_from_dict(json.data):
+		load_warning = ""
+		return true
+	# Keep the unusable file so the next autosave can't destroy it.
+	if FileAccess.file_exists(p + ".bad"):
+		DirAccess.remove_absolute(p + ".bad")
+	DirAccess.rename_absolute(p, p + ".bad")
+	load_warning = "Saved build couldn't be loaded - using stock (kept as %s.bad)" % p.get_file()
+	reset_to_stock()
+	return false
 
 
 func _parse(d) -> CarBuild:
-	if not (d is Dictionary) or (d.get("version") != float(SAVE_VERSION) and d.get("version") != SAVE_VERSION):
+	if not (d is Dictionary):
+		return null
+	var version = d.get("version")
+	if not (version is float or version is int) or int(version) != SAVE_VERSION:
 		return null
 	var m := model()
-	if d.get("model") != m.id or not (d.get("parts") is Dictionary) or not (d.get("tune") is Dictionary):
+	if not (d.get("model") is String) or d.get("model") != m.id or not (d.get("parts") is Dictionary) or not (d.get("tune") is Dictionary):
 		return null
 	var b := CarBuild.new()
 	b.model = m
