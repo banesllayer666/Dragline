@@ -4,7 +4,8 @@ extends Control
 ## (install_part_id, set_tune, select_tab, start_race) so they are testable headless.
 
 const RACE_SCENE := "res://src/race/race.tscn"
-const TABS: PackedStringArray = ["car", "parts", "tune", "dyno", "log", "race"]
+const TABS: PackedStringArray = ["car", "parts", "tune", "dyno", "log", "race", "friends"]
+const FORMATS := [["heads_up", "Heads-up"], ["bracket", "Bracket"], ["wide", "8-wide"]]
 const C_POWER := Color("ff9a3c")
 const C_TORQUE := Color("4ad0ff")
 const C_RPM := Color("ff6a6a")
@@ -46,6 +47,16 @@ var _log_label: Label
 var _last_dyno := {}
 var _refreshing := false
 var _opponent: OptionButton
+## Friends tab widgets; join_buttons: room id -> Button.
+var join_buttons := {}
+var _addr_edit: LineEdit
+var _name_edit: LineEdit
+var _key_edit: LineEdit
+var _friends_label: Label
+var _rooms_box: HBoxContainer
+var _format_select: OptionButton
+var _size_spin: SpinBox
+var _friends_sig := ""
 
 
 func _ready() -> void:
@@ -74,6 +85,7 @@ func _ready() -> void:
 	_build_dyno_panel()
 	_build_log_panel()
 	_build_race_panel()
+	_build_friends_panel()
 	select_tab("car")
 
 
@@ -396,6 +408,8 @@ func _refresh() -> void:
 			_refresh_dyno()
 		"log":
 			_refresh_log()
+		"friends":
+			_refresh_friends()
 	_refreshing = false
 
 
@@ -475,3 +489,178 @@ func _refresh_log() -> void:
 		if log.wheelie[i]:
 			bands.append({"x0": log.t_s[i], "x1": log.t_s[i + 1], "color": Color(0.3, 1, 0.4, 0.2)})
 	_log_graph.set_series(series, markers, bands)
+
+
+# --- friends (online) ---------------------------------------------------------
+
+func friends_connect(address: String, name: String, key: String) -> void:
+	Net.connect_to_server(address, name, key)
+	_refresh()
+
+
+## Hosts a server in this game and joins it.
+func friends_host(port: int, name: String, key: String) -> void:
+	Net.host(port, name, key)
+	_refresh()
+
+
+func friends_disconnect() -> void:
+	Net.disconnect_from_server()
+	_refresh()
+
+
+func create_room(format: String, room_size: int) -> void:
+	Net.send_car()
+	Net.send({"t": "create_room", "format": format, "size": room_size})
+
+
+func join_room(id: int) -> void:
+	Net.send_car()
+	Net.send({"t": "join_room", "room": id})
+
+
+func leave_room() -> void:
+	Net.send({"t": "leave_room"})
+
+
+func start_room() -> void:
+	Net.send_car()  # race with the car as it is now
+	Net.send({"t": "start_room"})
+
+
+func friends_fields() -> Dictionary:
+	return {"address": _addr_edit.text, "name": _name_edit.text, "key": _key_edit.text}
+
+
+func friends_lines() -> Array[String]:
+	var lines: Array[String] = []
+	match Net.state:
+		Net.State.OFFLINE:
+			lines.append("Offline")
+		Net.State.CONNECTING:
+			lines.append("Connecting...")
+		Net.State.ONLINE:
+			lines.append("Online as %s%s" % [Net.player_name(Net.my_id), "  (hosting)" if Net.is_hosting() else ""])
+	if Net.last_error != "":
+		lines.append("! " + Net.last_error)
+	if Net.state != Net.State.ONLINE:
+		return lines
+	var names: Array[String] = []
+	for p in Net.players:
+		names.append(str(p.name))
+	lines.append("Players: " + ", ".join(names))
+	var mine := Net.my_room()
+	if Net.rooms.is_empty():
+		lines.append("No rooms yet - create one")
+	for r in Net.rooms:
+		var yours: bool = not mine.is_empty() and int(r.id) == int(mine.id)
+		lines.append(("> Your room " if yours else "  Room ") + _room_text(r))
+	return lines
+
+
+func _room_text(r: Dictionary) -> String:
+	var fmt := str(r.format)
+	for f in FORMATS:
+		if f[0] == r.format:
+			fmt = f[1]
+	var members: Array[String] = []
+	for m in r.members:
+		members.append(Net.player_name(int(m)))
+	return "#%d  %s %d/%d (%s)%s" % [int(r.id), fmt, r.members.size(), int(r.size), ", ".join(members),
+		"  racing" if r.started else ""]
+
+
+func _process(_delta: float) -> void:
+	if not Net.pending_race.is_empty():
+		Session.event = null
+		Session.save_build()
+		scene_changer.call(RACE_SCENE)
+		set_process(false)
+		return
+	if tab == "friends":
+		var sig := "%d|%s|%s|%s" % [Net.state, Net.last_error, str(Net.players), str(Net.rooms)]
+		if sig != _friends_sig:
+			_refresh()
+
+
+func _build_friends_panel() -> void:
+	var p := _panel("friends")
+	var box := VBoxContainer.new()
+	box.position = Vector2(6, 4)
+	box.size = Vector2(394, 254)
+	p.add_child(box)
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	_addr_edit = _edit(row, "server:port", Net.settings.get("address", ""), 130)
+	_name_edit = _edit(row, "your name", Net.settings.get("name", ""), 90)
+	_key_edit = _edit(row, "group key", Net.settings.get("key", ""), 90)
+	_key_edit.secret = true
+	var row2 := HBoxContainer.new()
+	box.add_child(row2)
+	_button(row2, "Connect", func(): friends_connect(_addr_edit.text, _name_edit.text, _key_edit.text))
+	_button(row2, "Host here", func(): friends_host(_port_of(_addr_edit.text), _name_edit.text, _key_edit.text))
+	_button(row2, "Disconnect", friends_disconnect)
+	_friends_label = Label.new()
+	box.add_child(_friends_label)
+	var row3 := HBoxContainer.new()
+	box.add_child(row3)
+	_format_select = OptionButton.new()
+	for f in FORMATS:
+		_format_select.add_item(f[1])
+	_format_select.select(1)
+	row3.add_child(_format_select)
+	_size_spin = SpinBox.new()
+	_size_spin.min_value = 2
+	_size_spin.max_value = RaceEvent.MAX_ENTRANTS
+	_size_spin.value = RaceEvent.MAX_ENTRANTS
+	_size_spin.prefix = "racers"
+	row3.add_child(_size_spin)
+	_button(row3, "Create room", func(): create_room(FORMATS[maxi(_format_select.selected, 0)][0], int(_size_spin.value)))
+	_button(row3, "Leave", leave_room)
+	_button(row3, "Start", start_room)
+	var hint := Label.new()
+	hint.text = "Empty places are filled with AI drivers."
+	box.add_child(hint)
+	_rooms_box = HBoxContainer.new()
+	box.add_child(_rooms_box)
+
+
+func _edit(parent: Control, placeholder: String, text: String, width: float) -> LineEdit:
+	var e := LineEdit.new()
+	e.placeholder_text = placeholder
+	e.text = text
+	e.custom_minimum_size = Vector2(width, 0)
+	parent.add_child(e)
+	return e
+
+
+func _button(parent: Control, text: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.pressed.connect(action)
+	parent.add_child(b)
+	return b
+
+
+static func _port_of(address: String) -> int:
+	var parts := address.strip_edges().rsplit(":", true, 1)
+	if parts.size() == 2 and parts[1].is_valid_int():
+		return int(parts[1])
+	return NetProtocol.DEFAULT_PORT
+
+
+func _refresh_friends() -> void:
+	_friends_sig = "%d|%s|%s|%s" % [Net.state, Net.last_error, str(Net.players), str(Net.rooms)]
+	_friends_label.text = "\n".join(friends_lines())
+	for c in _rooms_box.get_children():
+		c.queue_free()
+	join_buttons.clear()
+	if Net.state != Net.State.ONLINE:
+		return
+	var mine := Net.my_room()
+	for r in Net.rooms:
+		if not mine.is_empty() and int(r.id) == int(mine.id):
+			continue
+		var b := _button(_rooms_box, "Join room #%d" % int(r.id), join_room.bind(int(r.id)))
+		b.disabled = r.started or r.members.size() >= int(r.size)
+		join_buttons[int(r.id)] = b
