@@ -22,6 +22,9 @@ var workshop_money := 0
 var workshop_hours := 0.0
 ## Tonight's weather and track (standard until the player rolls a night).
 var conditions := Conditions.standard()
+## How your car and your driver look.
+var livery := Livery.new()
+var driver_look := DriverLook.new()
 ## The career being played, or null in the sandbox garage.
 var career: Career = null
 ## Contracted driver sent to race your car ("" = you drive).
@@ -113,6 +116,7 @@ func settle_career_night() -> Dictionary:
 
 ## A new career: fresh stock car, its own save file.
 func start_career(difficulty: String, seed := -1) -> void:
+	livery = Livery.new()
 	venue_id = ""
 	driver_id = ""
 	career = Career.create(difficulty, seed if seed >= 0 else Time.get_ticks_usec())
@@ -195,6 +199,8 @@ func build_to_dict() -> Dictionary:
 	var d := {"version": SAVE_VERSION, "model": build.model.id, "parts": parts, "tune": build.tune.to_dict(),
 		"wear": build.wear.duplicate(), "faults": faults,
 		"workshop": {"money": workshop_money, "hours": workshop_hours}, "conditions": conditions.to_dict()}
+	d["livery"] = livery.to_dict()
+	d["driver"] = driver_look.to_dict()
 	if career != null:
 		d["career"] = career.to_dict()
 	return d
@@ -207,6 +213,8 @@ func build_from_dict(d) -> bool:
 		reset_to_stock()
 		return false
 	build = loaded
+	livery = Livery.from_dict(d.get("livery"))
+	driver_look = DriverLook.from_dict(d.get("driver"))
 	var c := Conditions.from_dict(d.get("conditions"))
 	conditions = c if c != null else Conditions.standard()
 	var w = d.get("workshop")

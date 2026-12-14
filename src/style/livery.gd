@@ -1,0 +1,96 @@
+class_name Livery
+extends RefCounted
+## How a car looks: paint zones, stripe, number, sponsor decals, wheels, aero and body kit, ride
+## height, window tint, exhaust. Visual only — performance is the parts' job.
+
+## Master paint palette (hex, no "#").
+const PALETTE: PackedStringArray = ["c8282d", "e0702a", "e0b020", "f0e060", "2da84a", "1f6e3a", "30b8c0", "2d6ac8",
+	"1c2f6e", "9a3cc8", "d04c9a", "f0f0f0", "b8b8c0", "6a6a74", "2a2a30", "141018", "8a6a4a", "c8a060",
+	"5a3020", "ff9a3c", "7aff8a", "4ad0ff", "ffe08a", "a01818"]
+const SPONSORS: PackedStringArray = ["Vortex Oil", "Kanzai Tyres", "Brennwald Bearings", "Redline Garage",
+	"Stinger Fuel", "Night Owl Energy"]
+const OPTIONS := {
+	"stripe": ["none", "racing", "side", "flames"],
+	"wheel_style": ["five_spoke", "dish", "mesh", "drag_star"],
+	"wing": ["none", "lip", "gt", "drag"],
+	"scoop": ["none", "small", "cowl"],
+	"kit": ["stock", "widebody", "drag_lite"],
+	"tint": ["clear", "light", "dark"],
+	"exhaust": ["stock", "side", "zoomies"],
+}
+const COLOUR_FIELDS: PackedStringArray = ["body", "stripe_color", "roof", "number_color", "rim_color"]
+const MAX_SPONSORS := 3
+
+var body := "c8282d"
+var stripe_color := "f0f0f0"
+var roof := "c8282d"
+var stripe := "none"
+## 0..99, or -1 for no number.
+var number := 11
+var number_color := "f0f0f0"
+var sponsors: Array[String] = []
+var wheel_style := "five_spoke"
+var rim_color := "8a6a4a"
+var wing := "lip"
+var scoop := "none"
+var kit := "stock"
+## −2 (slammed) .. +2 (raised), in pixels.
+var ride := 0
+var tint := "clear"
+var exhaust := "stock"
+
+
+func colour(field: String) -> Color:
+	return Color(str(get(field)))
+
+
+func to_dict() -> Dictionary:
+	var d := {"number": number, "ride": ride, "sponsors": sponsors.duplicate()}
+	for f in COLOUR_FIELDS:
+		d[f] = get(f)
+	for f in OPTIONS:
+		d[f] = get(f)
+	return d
+
+
+## A livery from saved or network data; anything unknown keeps its default.
+static func from_dict(d) -> Livery:
+	var l := Livery.new()
+	if not (d is Dictionary):
+		return l
+	for f in COLOUR_FIELDS:
+		if d.get(f) is String and PALETTE.has(d[f]):
+			l.set(f, d[f])
+	for f in OPTIONS:
+		if d.get(f) is String and OPTIONS[f].has(d[f]):
+			l.set(f, d[f])
+	var n = d.get("number")
+	if n is float or n is int:
+		l.number = int(n) if int(n) >= 0 and int(n) <= 99 else -1
+	var r = d.get("ride")
+	if r is float or r is int:
+		l.ride = clampi(int(r), -2, 2)
+	if d.get("sponsors") is Array:
+		for s in d.sponsors:
+			if s is String and SPONSORS.has(s) and not l.sponsors.has(s) and l.sponsors.size() < MAX_SPONSORS:
+				l.sponsors.append(s)
+	return l
+
+
+## A signature look for a driver (deterministic from the seed).
+static func random_for(seed: int) -> Livery:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var l := Livery.new()
+	for f in COLOUR_FIELDS:
+		l.set(f, PALETTE[rng.randi_range(0, PALETTE.size() - 1)])
+	for f in OPTIONS:
+		var opts: Array = OPTIONS[f]
+		l.set(f, opts[rng.randi_range(0, opts.size() - 1)])
+	l.number = rng.randi_range(1, 99)
+	l.ride = rng.randi_range(-2, 1)
+	for i in rng.randi_range(0, MAX_SPONSORS):
+		var s: String = SPONSORS[rng.randi_range(0, SPONSORS.size() - 1)]
+		if not l.sponsors.has(s):
+			l.sponsors.append(s)
+	return l
