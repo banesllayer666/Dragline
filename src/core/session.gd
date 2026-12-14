@@ -39,6 +39,13 @@ func ensure_loaded() -> void:
 
 ## Wear and maybe a new fault after one of the player's runs (only runs that left the line), then save.
 ## Returns the new fault id or "".
+## Adds garage work to the running totals (charged once the career exists) and saves.
+func charge(money: int, hours: float) -> void:
+	workshop_money += money
+	workshop_hours += hours
+	save_build()
+
+
 func after_run(run: DragRun, seed := -1) -> String:
 	if run == null or run.timeslip == null or not run.timeslip.has_left():
 		return ""

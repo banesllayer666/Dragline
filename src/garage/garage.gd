@@ -4,7 +4,11 @@ extends Control
 ## (install_part_id, set_tune, select_tab, start_race) so they are testable headless.
 
 const RACE_SCENE := "res://src/race/race.tscn"
-const TABS: PackedStringArray = ["car", "parts", "tune", "dyno", "log", "race", "friends"]
+const TABS: PackedStringArray = ["car", "parts", "tune", "dyno", "service", "log", "race", "friends"]
+## Diagnosis tests: kind -> [cost $, hours, label].
+const SERVICE_TESTS := {"inspect": [0, 0.5, "Inspect"], "compression": [40, 1.0, "Compression test"],
+	"multimeter": [20, 0.5, "Multimeter"], "scan": [60, 0.5, "Scan tool"], "dyno": [80, 1.0, "Dyno pull"]}
+const STOCK_PART_COST := 150
 const FORMATS := [["heads_up", "Heads-up"], ["bracket", "Bracket"], ["wide", "8-wide"]]
 const C_POWER := Color("ff9a3c")
 const C_TORQUE := Color("4ad0ff")
@@ -57,6 +61,9 @@ var _rooms_box: HBoxContainer
 var _format_select: OptionButton
 var _size_spin: SpinBox
 var _friends_sig := ""
+var _service_label: Label
+var _service_result: Label
+var _service_slot: OptionButton
 
 
 func _ready() -> void:
@@ -86,6 +93,7 @@ func _ready() -> void:
 	_build_log_panel()
 	_build_race_panel()
 	_build_friends_panel()
+	_build_service_panel()
 	select_tab("car")
 
 
@@ -412,6 +420,8 @@ func _refresh() -> void:
 			_refresh_log()
 		"friends":
 			_refresh_friends()
+		"service":
+			_refresh_service()
 	_refreshing = false
 
 
@@ -666,3 +676,97 @@ func _refresh_friends() -> void:
 		var b := _button(_rooms_box, "Join room #%d" % int(r.id), join_room.bind(int(r.id)))
 		b.disabled = r.started or r.members.size() >= int(r.size)
 		join_buttons[int(r.id)] = b
+
+
+# --- service (wear, diagnosis, replacement) -----------------------------------
+
+## Runs a diagnosis test; faults it can find become known. Returns what the test showed.
+func run_test(kind: String) -> Array[String]:
+	var lines: Array[String] = []
+	if not SERVICE_TESTS.has(kind):
+		lines.append("No such test")
+		return lines
+	var t: Array = SERVICE_TESTS[kind]
+	if kind == "dyno":
+		var measured: float = Dyno.run(Session.build.to_spec()).peak_hp
+		var expected: float = Dyno.run(Session.build.to_spec(false)).peak_hp
+		var pct := roundi((measured / expected - 1.0) * 100.0) if expected > 0.0 else 0
+		if pct <= -1:
+			lines.append("Dyno pull: %d hp, expected %d hp (%d%%)" % [roundi(measured), roundi(expected), pct])
+		else:
+			lines.append("Dyno pull: %d hp (as expected)" % roundi(measured))
+	else:
+		for f in Session.build.faults:
+			var fault := FaultCatalog.get_fault(f.id)
+			if fault != null and fault.test == kind and Session.build.parts.has(fault.slot):
+				f.diagnosed = true
+				lines.append("Found: %s - %s" % [fault.display_name, fault.clue])
+		if lines.is_empty():
+			lines.append("%s: nothing found" % t[2])
+	Session.charge(int(t[0]), float(t[1]))
+	_set_service_result(lines)
+	return lines
+
+
+## Fits a new part of the same kind in `slot`: wear 0, that slot's faults gone. Costs the part.
+func replace_part(slot: String) -> String:
+	var part: Part = Session.build.parts.get(slot)
+	if part == null:
+		return "Nothing fitted there"
+	var cost := part.price if part.price > 0 else STOCK_PART_COST
+	var hours := maxf(0.5, part.install_hours)
+	Session.build.replace_part(slot)
+	Session.charge(cost, hours)
+	var msg := "Replaced %s: $%d, %.1f h" % [part.display_name, cost, hours]
+	_set_service_result([msg] as Array[String])
+	return msg
+
+
+func service_lines() -> Array[String]:
+	var lines: Array[String] = ["Wear:"]
+	for slot in Part.SLOTS:
+		if Session.build.parts.has(slot):
+			lines.append("  %-16s %-22s %d%%" % [slot, Session.build.parts[slot].display_name,
+				roundi(float(Session.build.wear.get(slot, 0.0)))])
+	var known: Array[String] = []
+	for f in Session.build.faults:
+		if f.diagnosed:
+			known.append("  " + FaultCatalog.get_fault(f.id).display_name)
+	lines.append("Known faults:" + ("" if not known.is_empty() else " none found"))
+	lines.append_array(known)
+	lines.append("Workshop so far: $%d, %.1f h" % [Session.workshop_money, Session.workshop_hours])
+	return lines
+
+
+func _build_service_panel() -> void:
+	var p := _panel("service")
+	_service_label = Label.new()
+	_service_label.position = Vector2(6, 4)
+	p.add_child(_service_label)
+	var col := VBoxContainer.new()
+	col.position = Vector2(270, 4)
+	col.size = Vector2(130, 200)
+	p.add_child(col)
+	for kind in SERVICE_TESTS:
+		var t: Array = SERVICE_TESTS[kind]
+		_button(col, "%s $%d" % [t[2], t[0]], func(): run_test(kind))
+	_service_slot = OptionButton.new()
+	for slot in Part.SLOTS:
+		_service_slot.add_item(slot)
+	col.add_child(_service_slot)
+	_button(col, "Replace part", func(): replace_part(_service_slot.get_item_text(maxi(_service_slot.selected, 0))))
+	_service_result = Label.new()
+	_service_result.position = Vector2(6, 214)
+	_service_result.size = Vector2(394, 44)
+	_service_result.autowrap_mode = TextServer.AUTOWRAP_WORD
+	p.add_child(_service_result)
+
+
+func _set_service_result(lines: Array[String]) -> void:
+	if _service_result != null:
+		_service_result.text = "\n".join(lines)
+	_refresh()
+
+
+func _refresh_service() -> void:
+	_service_label.text = "\n".join(service_lines())
