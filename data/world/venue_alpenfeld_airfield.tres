@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="Venue" format=3]
+
+[ext_resource type="Script" path="res://src/world/venue.gd" id="1_ylnka"]
+
+[resource]
+script = ExtResource("1_ylnka")
+id = "alpenfeld_airfield"
+display_name = "Alpenfeld Airfield"
+region = "alpenfeld"
+order = 9

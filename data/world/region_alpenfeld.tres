@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Region" format=3]
+
+[ext_resource type="Script" path="res://src/world/region.gd" id="1_0agfm"]
+
+[resource]
+script = ExtResource("1_0agfm")
+id = "alpenfeld"
+number = 4
+display_name = "Alpenfeld"
+feel = "Cold airfield and mountain passes"
+air_min_c = 2.0
+air_max_c = 20.0
+humidity_min = 40.0
+altitude_m = 1400.0
+rain_chance = 0.2

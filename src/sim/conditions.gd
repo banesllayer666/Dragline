@@ -119,3 +119,15 @@ static func _density(t_c: float, rh_pct: float, alt_m: float) -> float:
 	var p := 101325.0 * pow(1.0 - 2.25577e-5 * alt_m, 5.25588)
 	var e := rh_pct / 100.0 * 610.78 * pow(10.0, 7.5 * t_c / (t_c + 237.3))
 	return (p - e) / (287.058 * t_k) + e / (461.495 * t_k)
+
+
+## A night in `region` at `venue`: the region's ranges, altitude and rain; street spots aren't prepped.
+static func roll_for(rng: RandomNumberGenerator, region: Region, venue: Venue) -> Conditions:
+	var c := Conditions.new()
+	c.air_c = snappedf(rng.randf_range(region.air_min_c, region.air_max_c), 0.5)
+	c.humidity_pct = roundf(rng.randf_range(region.humidity_min, region.humidity_max))
+	c.altitude_m = region.altitude_m
+	c.track_c = c.air_c + snappedf(rng.randf_range(0.0, 15.0), 0.5)
+	c.wet = rng.randf() < region.rain_chance
+	c.prepped = venue == null or venue.legal
+	return c

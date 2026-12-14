@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Region" format=3]
+
+[ext_resource type="Script" path="res://src/world/region.gd" id="1_ckpfy"]
+
+[resource]
+script = ExtResource("1_ckpfy")
+id = "finals"
+number = 5
+display_name = "Grand Finals"
+feel = "Invitation only"
+air_min_c = 15.0
+air_max_c = 25.0
+humidity_min = 40.0
+humidity_max = 60.0
+altitude_m = 100.0
+rain_chance = 0.0

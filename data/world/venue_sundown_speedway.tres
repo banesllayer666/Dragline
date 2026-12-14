@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="Venue" format=3]
+
+[ext_resource type="Script" path="res://src/world/venue.gd" id="1_d0dnh"]
+
+[resource]
+script = ExtResource("1_d0dnh")
+id = "sundown_speedway"
+display_name = "Sundown Speedway"
+region = "sundown"
+order = 3

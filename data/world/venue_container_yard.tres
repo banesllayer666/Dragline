@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Venue" format=3]
+
+[ext_resource type="Script" path="res://src/world/venue.gd" id="1_fe10p"]
+
+[resource]
+script = ExtResource("1_fe10p")
+id = "container_yard"
+display_name = "Container Yard"
+region = "minato"
+legal = false
+finish_m = 201.168
+order = 8

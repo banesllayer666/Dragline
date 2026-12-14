@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Region" format=3]
+
+[ext_resource type="Script" path="res://src/world/region.gd" id="1_jqp2j"]
+
+[resource]
+script = ExtResource("1_jqp2j")
+id = "sundown"
+number = 2
+display_name = "Sundown Basin"
+feel = "Hot desert, dry lake beds"
+air_min_c = 24.0
+air_max_c = 42.0
+humidity_min = 10.0
+humidity_max = 35.0
+altitude_m = 900.0
+rain_chance = 0.03

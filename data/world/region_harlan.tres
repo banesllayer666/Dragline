@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="Region" format=3]
+
+[ext_resource type="Script" path="res://src/world/region.gd" id="1_2u2dy"]
+
+[resource]
+script = ExtResource("1_2u2dy")
+id = "harlan"
+display_name = "Harlan County"
+feel = "Small-town strip and back roads"
+air_min_c = 8.0
+humidity_min = 35.0
+humidity_max = 75.0
+altitude_m = 150.0

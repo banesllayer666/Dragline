@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="Region" format=3]
+
+[ext_resource type="Script" path="res://src/world/region.gd" id="1_m4jck"]
+
+[resource]
+script = ExtResource("1_m4jck")
+id = "minato"
+number = 3
+display_name = "Minato Bay"
+feel = "Humid port city, highway runs at night"
+air_min_c = 12.0
+humidity_min = 60.0
+humidity_max = 95.0
+rain_chance = 0.25

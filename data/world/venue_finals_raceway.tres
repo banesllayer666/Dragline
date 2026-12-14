@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="Venue" format=3]
+
+[ext_resource type="Script" path="res://src/world/venue.gd" id="1_0p5dm"]
+
+[resource]
+script = ExtResource("1_0p5dm")
+id = "finals_raceway"
+display_name = "Finals Raceway"
+region = "finals"
+order = 12

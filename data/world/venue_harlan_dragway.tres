@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="Venue" format=3]
+
+[ext_resource type="Script" path="res://src/world/venue.gd" id="1_mcp2i"]
+
+[resource]
+script = ExtResource("1_mcp2i")
+id = "harlan_dragway"
+display_name = "Harlan Dragway"
+region = "harlan"

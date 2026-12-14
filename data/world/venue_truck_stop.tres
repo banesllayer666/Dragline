@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Venue" format=3]
+
+[ext_resource type="Script" path="res://src/world/venue.gd" id="1_4ljh1"]
+
+[resource]
+script = ExtResource("1_4ljh1")
+id = "truck_stop"
+display_name = "Truck-stop lot"
+region = "harlan"
+legal = false
+finish_m = 201.168
+order = 2
