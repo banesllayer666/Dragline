@@ -4,7 +4,7 @@ extends Control
 ## (install_part_id, set_tune, select_tab, start_race) so they are testable headless.
 
 const RACE_SCENE := "res://src/race/race.tscn"
-const TABS: PackedStringArray = ["car", "parts", "tune", "dyno", "log"]
+const TABS: PackedStringArray = ["car", "parts", "tune", "dyno", "log", "race"]
 const C_POWER := Color("ff9a3c")
 const C_TORQUE := Color("4ad0ff")
 const C_RPM := Color("ff6a6a")
@@ -45,6 +45,7 @@ var _log_graph: GraphView
 var _log_label: Label
 var _last_dyno := {}
 var _refreshing := false
+var _opponent: OptionButton
 
 
 func _ready() -> void:
@@ -67,15 +68,12 @@ func _ready() -> void:
 		b.pressed.connect(select_tab.bind(t))
 		nav.add_child(b)
 	nav.get_child(0).call_deferred("grab_focus")  # gamepad / keyboard navigation starts here
-	var race := Button.new()
-	race.text = "RACE >"
-	race.pressed.connect(start_race)
-	nav.add_child(race)
 	_build_car_panel()
 	_build_parts_panel()
 	_build_tune_panel()
 	_build_dyno_panel()
 	_build_log_panel()
+	_build_race_panel()
 	select_tab("car")
 
 
@@ -90,9 +88,48 @@ func select_tab(name: String) -> void:
 	_refresh()
 
 
+## Solo test pass (no opponents).
 func start_race() -> void:
+	_go_race(null)
+
+
+func start_heads_up(profile_id: String) -> void:
+	var p := AiProfile.get_profile(profile_id)
+	if p == null:
+		return
+	_go_race(RaceEvent.heads_up(_you(), RaceEvent.ai_entrant(p), _seed()))
+
+
+## You + 7 AI drivers in an elimination bracket.
+func start_bracket() -> void:
+	_go_race(RaceEvent.bracket(_field(), _seed()))
+
+
+## You + 7 AI drivers, all eight lanes at once.
+func start_wide() -> void:
+	_go_race(RaceEvent.wide(_field(), _seed()))
+
+
+func _go_race(ev: RaceEvent) -> void:
+	Session.event = ev
 	Session.save_build()
 	scene_changer.call(RACE_SCENE)
+
+
+func _you() -> Dictionary:
+	return RaceEvent.human_entrant("You", Session.build)
+
+
+func _field() -> Array:
+	var field := [_you()]
+	for p in AiProfile.all():
+		if field.size() < RaceEvent.MAX_ENTRANTS:
+			field.append(RaceEvent.ai_entrant(p))
+	return field
+
+
+func _seed() -> int:
+	return int(Time.get_ticks_usec() % 1000000)
 
 
 func install_part_id(id: String) -> String:
@@ -279,6 +316,37 @@ func _build_dyno_panel() -> void:
 	_nos_check.position = Vector2(300, 220)
 	_nos_check.toggled.connect(func(_on): _refresh())
 	p.add_child(_nos_check)
+
+
+func _build_race_panel() -> void:
+	var p := _panel("race")
+	var box := VBoxContainer.new()
+	box.position = Vector2(8, 8)
+	box.size = Vector2(300, 240)
+	p.add_child(box)
+	var solo := Button.new()
+	solo.text = "Solo test pass"
+	solo.pressed.connect(start_race)
+	box.add_child(solo)
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	_opponent = OptionButton.new()
+	for prof in AiProfile.all():
+		_opponent.add_item("%s  %s" % [prof.display_name, "*".repeat(prof.skill)])
+		_opponent.set_item_metadata(_opponent.item_count - 1, prof.id)
+	row.add_child(_opponent)
+	var hu := Button.new()
+	hu.text = "Heads-up"
+	hu.pressed.connect(func(): start_heads_up(_opponent.get_item_metadata(maxi(_opponent.selected, 0))))
+	row.add_child(hu)
+	var br := Button.new()
+	br.text = "Bracket - you + 7 drivers"
+	br.pressed.connect(start_bracket)
+	box.add_child(br)
+	var wd := Button.new()
+	wd.text = "Street 8-wide - you + 7 drivers"
+	wd.pressed.connect(start_wide)
+	box.add_child(wd)
 
 
 func _build_log_panel() -> void:

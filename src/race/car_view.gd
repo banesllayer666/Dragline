@@ -4,9 +4,6 @@ extends Node2D
 ## Origin = front bumper at ground level.
 
 const C_OUTLINE := Color("141018")
-const C_BODY := Color("c8282d")
-const C_BODY_HI := Color("e8584a")
-const C_BODY_SHADOW := Color("8c1a22")
 const C_WINDOW := Color("9cd3f0")
 const C_GLINT := Color("e8f6ff")
 const C_TYRE := Color("1e1e22")
@@ -17,6 +14,10 @@ const WHEEL_R := 9.0
 const FRONT_WHEEL_X := -22.0
 const REAR_WHEEL_X := -86.0
 
+## Paint; highlight and shadow tones are derived from it.
+var body_color := Color("c8282d")
+## Driver name drawn above the car (empty = none).
+var label := ""
 var wheel_angle := 0.0
 var spinning := false
 var nos_on := false
@@ -35,10 +36,12 @@ func _draw() -> void:
 	# Outline pass (1 px bigger), then fills.
 	draw_rect(Rect2(-109, -25, 110, 17), C_OUTLINE)
 	draw_rect(Rect2(-79, -36, 50, 12), C_OUTLINE)
-	draw_rect(Rect2(-108, -24, 108, 15), C_BODY)
-	draw_rect(Rect2(-108, -24, 108, 3), C_BODY_HI)
-	draw_rect(Rect2(-108, -12, 108, 3), C_BODY_SHADOW)
-	draw_rect(Rect2(-78, -35, 48, 11), C_BODY)
+	var hi := body_color.lightened(0.25)
+	var shadow := body_color.darkened(0.3)
+	draw_rect(Rect2(-108, -24, 108, 15), body_color)
+	draw_rect(Rect2(-108, -24, 108, 3), hi)
+	draw_rect(Rect2(-108, -12, 108, 3), shadow)
+	draw_rect(Rect2(-78, -35, 48, 11), body_color)
 	draw_rect(Rect2(-74, -33, 18, 8), C_WINDOW)
 	draw_rect(Rect2(-54, -33, 20, 8), C_WINDOW)
 	draw_line(Vector2(-70, -26), Vector2(-64, -32), C_GLINT)
@@ -57,3 +60,7 @@ func _draw() -> void:
 	if nos_on:
 		draw_rect(Rect2(-118, -14, 8, 3), C_NOS)
 		draw_rect(Rect2(-114, -15, 4, 5), Color.WHITE)
+	if label != "":
+		# Keep the tag ~8 px on screen whatever the car scale.
+		var fs := int(round(8.0 / maxf(scale.y, 0.01)))
+		draw_string(ThemeDB.fallback_font, Vector2(-108, -40), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)

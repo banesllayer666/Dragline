@@ -94,3 +94,19 @@ func _append_shifts(log: Array[Dictionary]) -> void:
 		_lines.append("+%d more shifts" % hidden)
 	for entry in shown:
 		_lines.append("%d>%d @%5d %s" % [entry.from_gear, entry.to_gear, int(entry.rpm), entry.quality])
+
+
+## Results of a multi-car race (or final standings): title, finishing order, the human's slip, footer.
+func show_results(title: String, order_lines: Array[String], slip: Timeslip, footer: String) -> void:
+	_lines.clear()
+	_red = false
+	_lines.append(title.to_upper())
+	_lines.append("")
+	_lines.append_array(order_lines)
+	if slip != null and slip.is_complete():
+		_lines.append("")
+		_lines.append("You: R/T %s  ET %s @ %s" % [rt_text(slip), _fmt(slip.quarter_et_s()), _fmt_mph(slip.quarter_mph())])
+	_lines.append("")
+	_lines.append(footer)
+	visible = true
+	queue_redraw()

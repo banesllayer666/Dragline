@@ -1,5 +1,7 @@
 extends Node2D
-## Playable solo pass: reads the input map, steps the DragRun at 120 Hz, drives the views.
+## The race screen. Solo mode (no Session.event): one DragRun, as in stage 1.
+## Event mode: the next race of Session.event (heads-up, bracket round or 8-wide) as a MultiRace —
+## the human lane reads the input map (keyboard / gamepad / mouse), other lanes are AI drivers.
 
 const DT := 1.0 / 120.0
 const GARAGE_SCENE := "res://src/garage/garage.tscn"
@@ -8,25 +10,37 @@ const GROUND_Y := 214.0
 const CAMERA_LEAD_PX := 80.0
 const CHUTE_DECEL_MPS2 := 8.0
 const SKY_COLOR := Color("1b1f3a")
+const LANE_COLORS := [Color("c8282d"), Color("2d6ac8"), Color("e0b020"), Color("2da84a"),
+	Color("9a3cc8"), Color("e0702a"), Color("30b8c0"), Color("d0d0d0")]
 
+## The human's run (solo or their lane in an event race). HUD and timeslip follow it.
 var run: DragRun
+var race: MultiRace = null
+var race_def := {}
+var human_lane := 0
 var tree_type := ChristmasTree.TreeType.PRO
 var spec: CarSpec
 var track_view: TrackView
 var car_view: CarView
+var lane_views: Array[CarView] = []
 var camera: Camera2D
 var hud: Hud
 var timeslip_panel: TimeslipPanel
 ## Replaced in tests; switches scenes in the game.
 var scene_changer: Callable = func(path: String): get_tree().change_scene_to_file(path)
+## Test seam: when valid, called with the human's DragRun instead of reading the input map.
+var human_input_override: Callable
 ## Clickable race buttons: "restart", "tree", "garage".
 var buttons := {}
 
+var _ai_drivers := {}  ## lane -> AiDriver
 var _pending_shift_up := false
 var _pending_shift_down := false
-
-var _view_front_m := 0.0
-var _coast_speed := 0.0
+var _view_front: Array[float] = []
+var _coast: Array[float] = []
+var _human_done := false
+var _results_shown := false
+var _ui: CanvasLayer
 
 
 func _ready() -> void:
@@ -36,27 +50,42 @@ func _ready() -> void:
 	track_view.px_per_m = PX_PER_M
 	track_view.ground_y = GROUND_Y
 	add_child(track_view)
-	car_view = CarView.new()
-	add_child(car_view)
 	camera = Camera2D.new()
 	add_child(camera)
 	camera.make_current()
-	var ui := CanvasLayer.new()
-	add_child(ui)
+	_ui = CanvasLayer.new()
+	add_child(_ui)
 	hud = Hud.new()
-	ui.add_child(hud)
+	_ui.add_child(hud)
 	timeslip_panel = TimeslipPanel.new()
-	ui.add_child(timeslip_panel)
-	_build_buttons(ui)
+	_ui.add_child(timeslip_panel)
+	_build_buttons(_ui)
 	start_new_run(Time.get_ticks_usec())
 
 
+func is_event_mode() -> bool:
+	return Session.event != null
+
+
 func start_new_run(seed: int) -> void:
-	run = DragRun.new(spec, tree_type, seed)
-	_view_front_m = run.front_m
-	_coast_speed = 0.0
-	hud.run = run
+	_human_done = false
+	_results_shown = false
 	timeslip_panel.visible = false
+	if is_event_mode():
+		if race_def.is_empty():
+			race_def = Session.event.pending_human_race()
+		if race_def.is_empty():
+			_show_event_over()
+			return
+		_build_event_race(seed)
+	else:
+		race = null
+		human_lane = 0
+		run = DragRun.new(spec, tree_type, seed)
+		_set_lane_views(1)
+	hud.run = run
+	hud.race = race
+	hud.human_lane = human_lane
 	_update_views()
 
 
@@ -81,14 +110,23 @@ func _input(event: InputEvent) -> void:
 			_pending_shift_down = true
 
 
+## R: in an event, after a race it moves on to the next one; otherwise it restarts the pass.
 func restart() -> void:
+	if is_event_mode() and _results_shown:
+		continue_event()
+		return
+	start_new_run(Time.get_ticks_usec())
+
+
+func continue_event() -> void:
+	race_def = {}
 	start_new_run(Time.get_ticks_usec())
 
 
 func toggle_tree() -> void:
 	tree_type = ChristmasTree.TreeType.FULL if tree_type == ChristmasTree.TreeType.PRO \
 		else ChristmasTree.TreeType.PRO
-	restart()
+	start_new_run(Time.get_ticks_usec())
 
 
 func go_to_garage() -> void:
@@ -99,14 +137,78 @@ func _build_buttons(ui: CanvasLayer) -> void:
 	var box := HBoxContainer.new()
 	box.position = Vector2(326, 4)
 	ui.add_child(box)
-	for spec in [["restart", "R restart", restart], ["tree", "T tree", toggle_tree], ["garage", "G garage", go_to_garage]]:
+	for b_spec in [["restart", "R restart", restart], ["tree", "T tree", toggle_tree], ["garage", "G garage", go_to_garage]]:
 		var b := Button.new()
-		b.text = spec[1]
+		b.text = b_spec[1]
 		b.focus_mode = Control.FOCUS_NONE  # Space is the transbrake; never let it click a button
 		b.add_theme_font_size_override("font_size", 8)
-		b.pressed.connect(spec[2])
+		b.pressed.connect(b_spec[2])
 		box.add_child(b)
-		buttons[spec[0]] = b
+		buttons[b_spec[0]] = b
+
+
+func _build_event_race(seed: int) -> void:
+	var ev: RaceEvent = Session.event
+	var specs: Array[CarSpec] = []
+	_ai_drivers.clear()
+	human_lane = -1
+	for k in race_def.entrants.size():
+		var e: Dictionary = ev.entrants[race_def.entrants[k]]
+		if e.is_human:
+			human_lane = k
+			specs.append(Session.build.to_spec())
+		else:
+			specs.append(e.build.to_spec())
+			_ai_drivers[k] = AiDriver.new(e.profile, seed * 8 + k)
+	race = MultiRace.new(specs, tree_type, seed)
+	run = race.lanes[maxi(human_lane, 0)]
+	_set_lane_views(specs.size())
+
+
+func _set_lane_views(n: int) -> void:
+	for v in lane_views:
+		v.queue_free()
+	lane_views.clear()
+	_view_front.clear()
+	_coast.clear()
+	track_view.set_lanes(n, lane_spacing(n))
+	var names := _lane_names(n)
+	for i in n:
+		var v := CarView.new()
+		v.body_color = LANE_COLORS[display_order(i) % LANE_COLORS.size()]
+		v.scale = Vector2.ONE * (1.0 if n <= 2 else 0.5)
+		v.label = names[i]
+		add_child(v)
+		lane_views.append(v)
+		_view_front.append(DragRun.START_FRONT_M)
+		_coast.append(0.0)
+	car_view = lane_views[clampi(human_lane, 0, n - 1)]
+
+
+func _lane_names(n: int) -> Array[String]:
+	var out: Array[String] = []
+	for i in n:
+		if race == null:
+			out.append("")
+		else:
+			out.append(Session.event.entrants[race_def.entrants[i]].name)
+	return out
+
+
+static func lane_spacing(n: int) -> float:
+	return 0.0 if n <= 1 else maxf(24.0, 120.0 / n) if n > 2 else 40.0
+
+
+## 0 for the human (front lane, red), then the other lanes in order.
+func display_order(i: int) -> int:
+	if human_lane <= 0:
+		return i
+	return 0 if i == human_lane else (i + 1 if i < human_lane else i)
+
+
+## Screen y of a lane's ground line: the human is always the front (bottom) lane.
+func lane_y(i: int) -> float:
+	return GROUND_Y - display_order(i) * lane_spacing(lane_views.size())
 
 
 func _physics_process(_delta: float) -> void:
@@ -119,29 +221,119 @@ func _physics_process(_delta: float) -> void:
 	if Input.is_action_just_pressed("restart"):
 		restart()
 		return
-	var was_finished := run.phase == DragRun.Phase.FINISHED
-	run.step(read_input(), DT)
-	if run.phase == DragRun.Phase.FINISHED:
-		if not was_finished:
-			_coast_speed = run.car.speed_mps
-			timeslip_panel.show_slip(run)
-			Session.last_log = run.data_log
-			Session.last_slip_lines = timeslip_panel.lines().duplicate()
-		_coast_speed = maxf(0.0, _coast_speed - CHUTE_DECEL_MPS2 * DT)
-		_view_front_m += _coast_speed * DT
+	if run == null:
+		return
+	if race == null:
+		_step_solo()
 	else:
-		_view_front_m = run.front_m
+		_step_event()
 	_update_views()
 
 
+func _human_input() -> RunInput:
+	if human_input_override.is_valid():
+		return human_input_override.call(run)
+	return read_input()
+
+
+func _step_solo() -> void:
+	run.step(_human_input(), DT)
+	if run.phase == DragRun.Phase.FINISHED and not _human_done:
+		_on_human_finished()
+		timeslip_panel.show_slip(run)
+		Session.last_slip_lines = timeslip_panel.lines().duplicate()
+
+
+func _step_event() -> void:
+	if race.is_finished():
+		if not _results_shown:
+			_show_race_results()
+		return
+	var inputs: Array[RunInput] = []
+	for i in race.lanes.size():
+		if i == human_lane:
+			inputs.append(_human_input())
+		else:
+			inputs.append(_ai_drivers[i].input_for(race.lanes[i]))
+	race.step(inputs, DT)
+	if run.phase == DragRun.Phase.FINISHED and not _human_done:
+		_on_human_finished()
+
+
+func _on_human_finished() -> void:
+	_human_done = true
+	Session.last_log = run.data_log
+
+
+func _show_race_results() -> void:
+	_results_shown = true
+	var ev: RaceEvent = Session.event
+	var order: Array[int] = []
+	var lines: Array[String] = []
+	for r in race.results():
+		var entrant: int = race_def.entrants[r.lane]
+		order.append(entrant)
+		var what: String = "%.3f" % r.total_s if not (r.dnf or r.red_light) else r.reason
+		lines.append("%d. %s  %s" % [r.place, ev.entrants[entrant].name, what])
+	var label: String = race_def.label
+	ev.report(order)
+	var footer: String
+	if ev.is_done():
+		footer = "Champion: %s   G - garage" % ev.entrants[ev.champion()].name
+	elif _human_still_in(ev):
+		footer = "R / click - next race"
+	else:
+		footer = "Out! R - see the rest   G - garage"
+	timeslip_panel.show_results(label, lines, run.timeslip, footer)
+	Session.last_slip_lines = timeslip_panel.lines().duplicate()
+
+
+func _human_still_in(ev: RaceEvent) -> bool:
+	if ev.format == "wide":
+		return false
+	var next := ev.next_race()
+	while not next.is_empty():
+		for i in next.entrants:
+			if ev.entrants[i].is_human:
+				return true
+		return false
+	return false
+
+
+func _show_event_over() -> void:
+	_results_shown = true
+	var ev: RaceEvent = Session.event
+	var footer := "G - garage"
+	if ev.is_done():
+		footer = "Champion: %s   G - garage" % ev.entrants[ev.champion()].name
+	timeslip_panel.show_results("Final standings", ev.standings(), null, footer)
+
+
 func _update_views() -> void:
-	var x := _view_front_m * PX_PER_M
-	car_view.position = Vector2(x, GROUND_Y)
-	var wheel_speed := run.car.wheel_speed_mps
-	if run.phase == DragRun.Phase.FINISHED:
-		wheel_speed = _coast_speed
-	hud.display_speed_mps = _coast_speed if run.phase == DragRun.Phase.FINISHED else run.car.speed_mps
-	car_view.update_state(wheel_speed, run.car.wheelspin and run.phase == DragRun.Phase.RUNNING,
-		run.car.nos_active, DT, PX_PER_M)
-	camera.position = Vector2(x + CAMERA_LEAD_PX, 135.0)
+	if run == null:
+		return
+	var lanes: Array[DragRun] = []
+	if race == null:
+		lanes.append(run)
+	else:
+		lanes = race.lanes
+	for i in lanes.size():
+		var lane: DragRun = lanes[i]
+		if lane.phase == DragRun.Phase.FINISHED and lane.timeslip != null and lane.timeslip.is_complete():
+			if _coast[i] == 0.0 and _view_front[i] < Timeslip.QUARTER_M + 1.0:
+				_coast[i] = lane.car.speed_mps
+				_view_front[i] = lane.front_m
+			_coast[i] = maxf(0.0, _coast[i] - CHUTE_DECEL_MPS2 * DT)
+			_view_front[i] += _coast[i] * DT
+		else:
+			_view_front[i] = lane.front_m
+		var v := lane_views[i]
+		v.position = Vector2(_view_front[i] * PX_PER_M, lane_y(i))
+		var finished := lane.phase == DragRun.Phase.FINISHED
+		v.update_state(_coast[i] if finished else lane.car.wheel_speed_mps,
+			lane.car.wheelspin and lane.phase == DragRun.Phase.RUNNING, lane.car.nos_active, DT, PX_PER_M)
+	var h := clampi(human_lane, 0, lanes.size() - 1)
+	hud.display_speed_mps = _coast[h] if lanes[h].phase == DragRun.Phase.FINISHED else lanes[h].car.speed_mps
+	var mid_y := GROUND_Y - (lane_views.size() - 1) * lane_spacing(lane_views.size()) * 0.5
+	camera.position = Vector2(_view_front[h] * PX_PER_M + CAMERA_LEAD_PX, minf(135.0, mid_y - 40.0))
 	hud.queue_redraw()
