@@ -8,7 +8,7 @@ func test_math_works():
 func test_input_map_has_race_actions():
 	for action in ["throttle", "transbrake", "shift_up", "shift_down", "nos", "restart", "toggle_tree"]:
 		assert_true(InputMap.has_action(action), "missing action %s" % action)
-	assert_eq(InputMap.action_get_events("throttle").size(), 3)
+	assert_eq(InputMap.action_get_events("throttle").size(), 4)  # W, Up, trigger, left mouse
 
 
 func test_physics_runs_at_120_hz():

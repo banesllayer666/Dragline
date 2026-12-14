@@ -19,6 +19,11 @@ var hud: Hud
 var timeslip_panel: TimeslipPanel
 ## Replaced in tests; switches scenes in the game.
 var scene_changer: Callable = func(path: String): get_tree().change_scene_to_file(path)
+## Clickable race buttons: "restart", "tree", "garage".
+var buttons := {}
+
+var _pending_shift_up := false
+var _pending_shift_down := false
 
 var _view_front_m := 0.0
 var _coast_speed := 0.0
@@ -42,6 +47,7 @@ func _ready() -> void:
 	ui.add_child(hud)
 	timeslip_panel = TimeslipPanel.new()
 	ui.add_child(timeslip_panel)
+	_build_buttons(ui)
 	start_new_run(Time.get_ticks_usec())
 
 
@@ -55,25 +61,63 @@ func start_new_run(seed: int) -> void:
 
 
 func read_input() -> RunInput:
-	return RunInput.make(
+	var i := RunInput.make(
 		Input.get_action_strength("throttle"),
 		Input.is_action_pressed("transbrake"),
-		Input.is_action_just_pressed("shift_up"),
-		Input.is_action_just_pressed("shift_down"),
+		Input.is_action_just_pressed("shift_up") or _pending_shift_up,
+		Input.is_action_just_pressed("shift_down") or _pending_shift_down,
 		Input.is_action_pressed("nos"))
+	_pending_shift_up = false
+	_pending_shift_down = false
+	return i
+
+
+## Mouse wheel notches press and release in one frame, so they are latched here for read_input.
+func _input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_pending_shift_up = true
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_pending_shift_down = true
+
+
+func restart() -> void:
+	start_new_run(Time.get_ticks_usec())
+
+
+func toggle_tree() -> void:
+	tree_type = ChristmasTree.TreeType.FULL if tree_type == ChristmasTree.TreeType.PRO \
+		else ChristmasTree.TreeType.PRO
+	restart()
+
+
+func go_to_garage() -> void:
+	scene_changer.call(GARAGE_SCENE)
+
+
+func _build_buttons(ui: CanvasLayer) -> void:
+	var box := HBoxContainer.new()
+	box.position = Vector2(326, 4)
+	ui.add_child(box)
+	for spec in [["restart", "R restart", restart], ["tree", "T tree", toggle_tree], ["garage", "G garage", go_to_garage]]:
+		var b := Button.new()
+		b.text = spec[1]
+		b.focus_mode = Control.FOCUS_NONE  # Space is the transbrake; never let it click a button
+		b.add_theme_font_size_override("font_size", 8)
+		b.pressed.connect(spec[2])
+		box.add_child(b)
+		buttons[spec[0]] = b
 
 
 func _physics_process(_delta: float) -> void:
 	if Input.is_action_just_pressed("toggle_tree"):
-		tree_type = ChristmasTree.TreeType.FULL if tree_type == ChristmasTree.TreeType.PRO \
-			else ChristmasTree.TreeType.PRO
-		start_new_run(Time.get_ticks_usec())
+		toggle_tree()
 		return
 	if Input.is_action_just_pressed("garage"):
-		scene_changer.call(GARAGE_SCENE)
+		go_to_garage()
 		return
 	if Input.is_action_just_pressed("restart"):
-		start_new_run(Time.get_ticks_usec())
+		restart()
 		return
 	var was_finished := run.phase == DragRun.Phase.FINISHED
 	run.step(read_input(), DT)
