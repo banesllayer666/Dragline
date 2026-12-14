@@ -254,6 +254,8 @@ func _set_lane_views(n: int) -> void:
 		_view_front.append(DragRun.START_FRONT_M)
 		_coast.append(0.0)
 	car_view = lane_views[clampi(human_lane, 0, n - 1)]
+	if human_lane >= 0 and (net_race == null or net_race.my_lane >= 0):
+		car_view.livery = Session.livery
 
 
 func _lane_names(n: int) -> Array[String]:
