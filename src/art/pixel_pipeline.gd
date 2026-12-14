@@ -152,3 +152,55 @@ static func quantize(img: Image, palette: PackedColorArray = MASTER_PALETTE) -> 
 static func clean(img: Image) -> Image:
 	var g := _grid(img)
 	return quantize(remove_background(downscale(img, g.x, g.y, g.z)))
+
+
+## Paint-zone keys → white masks; everything else → the detail layer (palette colours).
+## `img` is already one pixel per pixel with its background removed.
+static func slice_layers(img: Image) -> Dictionary:
+	var w := img.get_width()
+	var h := img.get_height()
+	var detail := Image.create(w, h, false, Image.FORMAT_RGBA8)
+	detail.fill(Color(0, 0, 0, 0))
+	var masks := {}
+	for k in KEYS:
+		masks[k] = Image.create(w, h, false, Image.FORMAT_RGBA8)
+		masks[k].fill(Color(0, 0, 0, 0))
+	for y in h:
+		for x in w:
+			var c := img.get_pixel(x, y)
+			if c.a < 0.5:
+				continue
+			var zone := ""
+			for k in KEYS:
+				var key: Color = KEYS[k]
+				if absf(c.r - key.r) < KEY_TOLERANCE * 3 and absf(c.g - key.g) < KEY_TOLERANCE * 3 and absf(c.b - key.b) < KEY_TOLERANCE * 3:
+					zone = k
+			if zone != "":
+				masks[zone].set_pixel(x, y, Color.WHITE)
+			else:
+				detail.set_pixel(x, y, c)
+	var out := {"detail": quantize(detail)}
+	for k in KEYS:
+		out[k] = masks[k]
+	return out
+
+
+## A generated car picture → {"detail", "body", "stripe", "roof"} pixel layers.
+static func import_car(img: Image) -> Dictionary:
+	var g := _grid(img)
+	return slice_layers(remove_background(downscale(img, g.x, g.y, g.z)))
+
+
+## Reads a picture and writes its layers as PNGs into `out_dir`.
+static func import_to_dir(in_path: String, out_dir: String) -> Error:
+	var img := Image.load_from_file(in_path) if FileAccess.file_exists(in_path) else null
+	if img == null:
+		return ERR_FILE_NOT_FOUND
+	img.convert(Image.FORMAT_RGBA8)
+	DirAccess.make_dir_recursive_absolute(out_dir)
+	var layers := import_car(img)
+	for name in layers:
+		var err: Error = layers[name].save_png(out_dir.path_join(name + ".png"))
+		if err != OK:
+			return err
+	return OK
