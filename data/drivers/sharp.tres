@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_wutxr"]
+
+[resource]
+script = ExtResource("1_wutxr")
+id = "sharp"
+display_name = "Kit Navarro"
+reaction_mean_s = -0.12
+reaction_spread_s = 0.04
+shift_error_rpm = 150.0
+parts = PackedStringArray("street_cam", "ported_heads", "long_runner", "perf_ignition", "drag_radial")
+skill = 3

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_556bl"]
+
+[resource]
+script = ExtResource("1_556bl")
+id = "hothead"
+display_name = "Jax Rourke"
+reaction_mean_s = -0.25
+nos_from_gear = 2
+parts = PackedStringArray("street_cam", "ported_heads", "perf_ignition", "t61_turbo", "high_flow_fuel", "drag_radial", "drag_shocks")
+boost_psi = 12.0
+skill = 3

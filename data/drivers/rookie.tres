@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_2cx0i"]
+
+[resource]
+script = ExtResource("1_2cx0i")
+id = "rookie"
+display_name = "Rusty Dekker"
+reaction_mean_s = 0.15
+reaction_spread_s = 0.08
+shift_error_rpm = 400.0
+parts = PackedStringArray()

@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_18i5v"]
+
+[resource]
+script = ExtResource("1_18i5v")
+id = "regular"
+display_name = "Lou Marsh"
+shift_error_rpm = 250.0
+parts = PackedStringArray("street_cam", "ported_heads", "long_runner", "perf_ignition")
+skill = 2
