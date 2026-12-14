@@ -64,6 +64,9 @@ func remove_member(peer: int) -> void:
 		host = members[0]
 	match phase:
 		Phase.STAGING:
+			var gone := _lane_of(peer)
+			if gone >= 0 and not _entries.has(gone):
+				_entries[gone] = _dnf(gone, "Disconnected")
 			_check_tree()
 		Phase.RUNNING:
 			var lane := _lane_of(peer)
@@ -122,9 +125,15 @@ func handle(peer: int, msg: Dictionary) -> void:
 					if m != peer:
 						lobby.send(m, {"t": "state", "race_id": race_id, "lane": lane, "s": msg.s})
 		"result":
-			if phase == Phase.RUNNING and not _entries.has(lane):
+			if _entries.has(lane):
+				return
+			if phase == Phase.RUNNING:
 				_entries[lane] = _entry_from(lane, msg)
 				_check_done()
+			elif phase == Phase.STAGING and msg.get("dnf") == true:
+				# Out before the tree (forfeit, rolled through): don't wait for this lane.
+				_entries[lane] = _entry_from(lane, msg)
+				_check_tree()
 
 
 func tick(dt: float) -> void:
@@ -181,7 +190,7 @@ func _check_tree() -> void:
 		return
 	var all_ready := true
 	for lane in _human_lanes():
-		if members.has(_lanes[lane].peer) and not _ready.has(lane):
+		if members.has(_lanes[lane].peer) and not _ready.has(lane) and not _entries.has(lane):
 			all_ready = false
 	var timed_out := (_first_ready >= 0.0 and _clock >= _first_ready + ARM_TIMEOUT_S) \
 		or _clock >= STAGE_TIMEOUT_S
@@ -192,8 +201,9 @@ func _check_tree() -> void:
 func _start_tree() -> void:
 	var out := []
 	for lane in _human_lanes():
-		if not _ready.has(lane):
+		if not _ready.has(lane) or _entries.has(lane):
 			out.append(lane)
+		if not _ready.has(lane) and not _entries.has(lane):
 			_entries[lane] = _dnf(lane, "Didn't stage" if members.has(_lanes[lane].peer) else "Disconnected")
 	var delay := lobby.rng.randf_range(DragRun.TREE_DELAY_MIN_S, DragRun.TREE_DELAY_MAX_S)
 	for m in members:

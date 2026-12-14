@@ -392,6 +392,8 @@ func _after_change(reason: String) -> void:
 	_reason.text = reason
 	if reason == "":
 		Session.save_build()
+		if Net.state == Net.State.ONLINE:
+			Net.send_car()  # friends race the car as it is now
 	_refresh()
 
 

@@ -7,6 +7,7 @@ extends Node2D
 
 const DT := 1.0 / 120.0
 const GARAGE_SCENE := "res://src/garage/garage.tscn"
+const RACE_SCENE := "res://src/race/race.tscn"
 const PX_PER_M := 24.0
 const GROUND_Y := 214.0
 const CAMERA_LEAD_PX := 80.0
@@ -48,6 +49,7 @@ var _results_shown := false
 var _ui: CanvasLayer
 var _online := false
 var _next_sent := false
+var _lost_shown := false
 
 
 func _ready() -> void:
@@ -264,8 +266,16 @@ func _physics_process(_delta: float) -> void:
 	if Input.is_action_just_pressed("restart"):
 		restart()
 		return
+	if not _online and not Net.pending_race.is_empty():
+		# A friends room started a race: it takes over from a solo pass or offline event.
+		Session.event = null
+		set_physics_process(false)
+		scene_changer.call(RACE_SCENE)
+		return
 	if _online:
 		_read_net_messages()
+		if Net.state == Net.State.OFFLINE and not _lost_shown:
+			_show_connection_lost()
 	if run == null:
 		return
 	if net_race != null:
@@ -497,4 +507,12 @@ func _show_online_results(m: Dictionary) -> void:
 	var slip: Timeslip = net_race.my_run().timeslip if net_race.is_racing() else null
 	timeslip_panel.show_results(str(m.get("label", "")), lines, slip, footer)
 	Session.last_slip_lines = timeslip_panel.lines().duplicate()
+	_update_buttons()
+
+
+func _show_connection_lost() -> void:
+	_lost_shown = true
+	_results_shown = true
+	var why := Net.last_error if Net.last_error != "" else "Disconnected from the server"
+	timeslip_panel.show_results("Connection lost", [why] as Array[String], null, "G - garage")
 	_update_buttons()

@@ -137,7 +137,8 @@ func receive(msg: Dictionary) -> void:
 			if RACE_MESSAGES.has(t):
 				if t == "race":
 					pending_race = msg
-				if _queue.size() < MAX_QUEUE:
+					_queue = [msg]  # everything older belongs to a race that is over
+				elif _queue.size() < MAX_QUEUE:
 					_queue.append(msg)
 
 

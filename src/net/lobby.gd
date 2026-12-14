@@ -95,10 +95,10 @@ func _refuse(peer: int, why: String) -> void:
 
 
 func _hello(peer: int, msg: Dictionary) -> void:
-	if msg.get("key") != group_key:
+	if not (msg.get("key") is String) or msg.key != group_key:
 		_refuse(peer, "Wrong group key")
 		return
-	if msg.get("version") != NetProtocol.VERSION:
+	if not (msg.get("version") is String) or msg.version != NetProtocol.VERSION:
 		_refuse(peer, "Version mismatch: server %s, you %s" % [NetProtocol.VERSION, str(msg.get("version"))])
 		return
 	var name := str(msg.get("name", "")).strip_edges() if msg.get("name") is String else ""
