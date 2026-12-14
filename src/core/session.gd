@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Session": the player's car build and last run, shared by the garage and race scenes.
 ## The build is saved as versioned JSON; anything invalid on load falls back to the stock build.
 
-const SAVE_VERSION := 1
+const SAVE_VERSION := 2
 const DEFAULT_SAVE := "user://build.json"
 const MODEL_PATH := "res://data/cars/models/vortek_stinger_gt.tres"
 
@@ -16,6 +16,9 @@ var last_slip_lines: Array[String] = []
 var load_warning := ""
 ## The race event in progress (heads-up, bracket, 8-wide), or null for a solo run.
 var event: RaceEvent = null
+## Garage work done so far (diagnosis tests, replacements); charged once the career exists.
+var workshop_money := 0
+var workshop_hours := 0.0
 
 
 func _init() -> void:
@@ -42,7 +45,12 @@ func build_to_dict() -> Dictionary:
 	var parts := {}
 	for slot in build.parts:
 		parts[slot] = build.parts[slot].id
-	return {"version": SAVE_VERSION, "model": build.model.id, "parts": parts, "tune": build.tune.to_dict()}
+	var faults := []
+	for f in build.faults:
+		faults.append({"id": f.id, "diagnosed": f.diagnosed, "at_m": f.at_m})
+	return {"version": SAVE_VERSION, "model": build.model.id, "parts": parts, "tune": build.tune.to_dict(),
+		"wear": build.wear.duplicate(), "faults": faults,
+		"workshop": {"money": workshop_money, "hours": workshop_hours}}
 
 
 ## Replaces the build with `d`; on any problem keeps a stock build and returns false.
@@ -52,6 +60,14 @@ func build_from_dict(d) -> bool:
 		reset_to_stock()
 		return false
 	build = loaded
+	var w = d.get("workshop")
+	workshop_money = 0
+	workshop_hours = 0.0
+	if w is Dictionary:
+		if (w.get("money") is float or w.get("money") is int) and is_finite(float(w.money)):
+			workshop_money = maxi(0, int(w.money))
+		if (w.get("hours") is float or w.get("hours") is int) and is_finite(float(w.hours)):
+			workshop_hours = maxf(0.0, float(w.hours))
 	return true
 
 
@@ -86,7 +102,8 @@ func _parse(d) -> CarBuild:
 	if not (d is Dictionary):
 		return null
 	var version = d.get("version")
-	if not (version is float or version is int) or int(version) != SAVE_VERSION:
+	# Version 1 had no wear, faults or workshop totals; it loads with none.
+	if not (version is float or version is int) or int(version) < 1 or int(version) > SAVE_VERSION:
 		return null
 	var m := model()
 	if not (d.get("model") is String) or d.get("model") != m.id or not (d.get("parts") is Dictionary) or not (d.get("tune") is Dictionary):
@@ -119,5 +136,26 @@ func _parse(d) -> CarBuild:
 			if not (v is float or v is int):
 				return null
 			b.tune.set(field, float(v))
+	_parse_wear_and_faults(b, d)
 	b.apply_clamp()
 	return b
+
+
+## Wear clamped to 0..100 for fitted slots; faults kept only if known (where clamped to the strip).
+func _parse_wear_and_faults(b: CarBuild, d: Dictionary) -> void:
+	var w = d.get("wear")
+	if w is Dictionary:
+		for slot in w:
+			var v = w[slot]
+			if b.parts.has(slot) and (v is float or v is int) and is_finite(float(v)):
+				b.wear[slot] = clampf(float(v), 0.0, 100.0)
+	var fl = d.get("faults")
+	if not (fl is Array):
+		return
+	for f in fl:
+		if not (f is Dictionary) or not (f.get("id") is String) or FaultCatalog.get_fault(f.id) == null:
+			continue
+		var at = f.get("at_m")
+		var at_m := clampf(float(at), 0.0, Timeslip.QUARTER_M) if (at is float or at is int) and is_finite(float(at)) else Timeslip.QUARTER_M * 0.5
+		b.add_fault(f.id, at_m)
+		b.faults[-1].diagnosed = f.get("diagnosed") is bool and f.diagnosed

@@ -156,3 +156,13 @@ func test_lost_connection_shown_in_online_race():
 	await wait_physics_frames(2)
 	assert_true(scene.timeslip_panel.visible)
 	assert_true("\n".join(scene.timeslip_panel.lines()).contains("Disconnected from the server"))
+
+
+func test_result_with_text_dnf_before_tree_ignored():
+	var lb := Loopback.new(2)
+	_heads_up(lb, ["Ana", "Bo"])
+	lb.tick()
+	var room := lb.room()
+	lb.send(1, {"t": "result", "race_id": room.race_id, "dnf": "yes", "red_light": false})
+	assert_eq(room.phase, NetRoom.Phase.STAGING)
+	assert_false(room._entries.has(0))

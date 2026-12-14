@@ -130,7 +130,7 @@ func handle(peer: int, msg: Dictionary) -> void:
 			if phase == Phase.RUNNING:
 				_entries[lane] = _entry_from(lane, msg)
 				_check_done()
-			elif phase == Phase.STAGING and msg.get("dnf") == true:
+			elif phase == Phase.STAGING and msg.get("dnf") is bool and msg.dnf:
 				# Out before the tree (forfeit, rolled through): don't wait for this lane.
 				_entries[lane] = _entry_from(lane, msg)
 				_check_tree()

@@ -39,6 +39,12 @@ extends Resource
 @export var wheelie_bars: bool = false
 ## Air density in kg/m³ (aero drag); Conditions.apply() changes it for the night.
 @export var air_density: float = 1.2
+## Fault symptoms during a run (set by CarBuild from its faults). 0 / -1 = none.
+@export var misfire_rpm: float = 0.0
+@export var cutout_at_m: float = -1.0
+@export var break_at_m: float = -1.0
+@export var break_reason: String = ""
+@export var nos_disabled: bool = false
 
 const BOOST_EFFICIENCY := 0.7
 const ATMOSPHERE_PSI := 14.7

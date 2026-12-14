@@ -8,6 +8,10 @@ const OPTIONAL_SLOTS: PackedStringArray = ["power_adder", "nos", "wheelie_bars"]
 var model: CarModel
 var parts: Dictionary = {}  ## slot -> Part
 var tune: Tune
+## Wear per fitted slot, 0..100 (missing = 0).
+var wear: Dictionary = {}
+## Faults on the car: {"id", "diagnosed": bool, "at_m": where a cut-out / breakage happens}.
+var faults: Array[Dictionary] = []
 
 
 static func stock(m: CarModel) -> CarBuild:
@@ -34,6 +38,7 @@ func install(part: Part) -> String:
 	parts[part.slot] = part
 	if old == null or old.id != part.id:
 		_reset_tune_for(part.slot)
+		_renew(part.slot)
 	apply_clamp()
 	return ""
 
@@ -43,6 +48,7 @@ func remove(slot: String) -> String:
 		return "%s can't be left empty" % slot
 	parts.erase(slot)
 	_reset_tune_for(slot)
+	_renew(slot)
 	apply_clamp()
 	return ""
 
@@ -151,7 +157,7 @@ func effects() -> Dictionary:
 	return fx
 
 
-func to_spec() -> CarSpec:
+func to_spec(with_faults := true) -> CarSpec:
 	var s: CarSpec = model.base_spec.duplicate(true)
 	var fx := effects()
 	var curve := PackedVector2Array()
@@ -182,6 +188,8 @@ func to_spec() -> CarSpec:
 		s.nos_capacity_s = fx.nos_capacity_s
 	s.wheelie_bars = bool(fx.get("wheelie_bars", false))
 	_apply_tune(s, fx, clamped_tune())
+	if with_faults:
+		_apply_faults(s)
 	return s
 
 
@@ -250,3 +258,62 @@ static func peak_hp(s: CarSpec) -> float:
 		peak = maxf(peak, s.engine_torque_at(rpm) * rpm * HP_PER_NM_RPM)
 		rpm += 50.0
 	return peak
+
+
+# --- wear and faults ----------------------------------------------------------
+
+func add_fault(id: String, at_m: float) -> void:
+	if FaultCatalog.get_fault(id) == null or has_fault(id):
+		return
+	faults.append({"id": id, "diagnosed": false, "at_m": at_m})
+
+
+func has_fault(id: String) -> bool:
+	for f in faults:
+		if f.id == id:
+			return true
+	return false
+
+
+## A new part of the same kind in `slot`: no wear, that slot's faults gone.
+func replace_part(slot: String) -> void:
+	_renew(slot)
+
+
+func _renew(slot: String) -> void:
+	wear.erase(slot)
+	var keep: Array[Dictionary] = []
+	for f in faults:
+		var fault := FaultCatalog.get_fault(f.id)
+		if fault != null and fault.slot != slot:
+			keep.append(f)
+	faults = keep
+
+
+func _apply_faults(s: CarSpec) -> void:
+	for f in faults:
+		var fault := FaultCatalog.get_fault(f.id)
+		if fault == null or not parts.has(fault.slot):
+			continue
+		var fx := fault.effects
+		if fx.has("power_mult"):
+			_scale_curve(s, float(fx.power_mult))
+		if fx.has("grip_mult"):
+			s.tyre_grip *= float(fx.grip_mult)
+		if fx.has("efficiency_add"):
+			s.drivetrain_efficiency += float(fx.efficiency_add)
+		if fx.has("clutch_lock_mult"):
+			s.clutch_lock_rpm_s *= float(fx.clutch_lock_mult)
+		if fx.has("boost_mult"):
+			s.boost_psi *= float(fx.boost_mult)
+		if fx.has("misfire_frac"):
+			var rpm := s.rev_limiter_rpm * float(fx.misfire_frac)
+			s.misfire_rpm = rpm if s.misfire_rpm <= 0.0 else minf(s.misfire_rpm, rpm)
+		if fx.get("cutout", false):
+			s.cutout_at_m = f.at_m if s.cutout_at_m < 0.0 else minf(s.cutout_at_m, f.at_m)
+		if fx.has("break_part"):
+			if s.break_at_m < 0.0 or f.at_m < s.break_at_m:
+				s.break_at_m = f.at_m
+				s.break_reason = str(fx.break_part)
+		if fx.get("nos_fail", false):
+			s.nos_disabled = true
