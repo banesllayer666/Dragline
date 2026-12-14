@@ -173,13 +173,14 @@ func _seed() -> int:
 
 
 func install_part_id(id: String) -> String:
-	var reason := Session.build.install(PartCatalog.get_part(id))
+	var reason := _career_fit(PartCatalog.get_part(id)) if Session.career != null \
+		else Session.build.install(PartCatalog.get_part(id))
 	_after_change(reason)
 	return reason
 
 
 func remove_slot(slot: String) -> String:
-	var reason := Session.build.remove(slot)
+	var reason := _career_remove(slot) if Session.career != null else Session.build.remove(slot)
 	_after_change(reason)
 	return reason
 
@@ -850,3 +851,72 @@ func header_text() -> String:
 		return "Career over"
 	return "Day %d %s   %s   %.1f h left   %s" % [c.day, c.weekday(), Career.fmt_money(c.money), c.hours_left,
 		c.difficulty.capitalize()]
+
+
+# --- career: owned parts ------------------------------------------------------
+
+## Fits an owned part: needs it in the inventory, its tool and the hours; the old part goes back
+## to the inventory with its wear and a fault of that slot.
+func _career_fit(part: Part) -> String:
+	var c := Session.career
+	if part == null:
+		return "Unknown part"
+	var idx := -1
+	for i in c.inventory.size():
+		if c.inventory[i].part == part.id:
+			idx = i
+			break
+	if idx < 0:
+		return "You don't own one - buy it in the SHOP"
+	if part.required_tool != "" and not c.has_tool(part.required_tool):
+		return "Needs a %s" % part.required_tool.replace("_", " ")
+	if not part.fits(Session.build.model.engine_family):
+		return "Doesn't fit the %s engine" % Session.build.model.engine_family
+	var hours := maxf(0.5, part.install_hours)
+	var why := Session.can_work(hours, 0, true)
+	if why != "":
+		return why
+	var item: Dictionary = c.inventory[idx]
+	c.inventory.remove_at(idx)
+	_take_off(part.slot)
+	var reason := Session.build.install(part)
+	if reason != "":
+		c.inventory.append(item)
+		return reason
+	Session.build.replace_part(part.slot)
+	if item.wear > 0.0:
+		Session.build.wear[part.slot] = item.wear
+	if item.fault != "":
+		Session.build.add_fault(item.fault, snappedf(c.rng.randf_range(FaultModel.AT_MIN_M, FaultModel.AT_MAX_M), 1.0))
+	Session.charge(0, hours, "Fit " + part.display_name, true)
+	return ""
+
+
+func _career_remove(slot: String) -> String:
+	var part: Part = Session.build.parts.get(slot)
+	if part == null:
+		return "Nothing fitted there"
+	if not CarBuild.OPTIONAL_SLOTS.has(slot):
+		return "%s can't be left empty" % slot
+	var hours := maxf(0.5, part.install_hours) * 0.5
+	var why := Session.can_work(hours)
+	if why != "":
+		return why
+	_take_off(slot)
+	var reason := Session.build.remove(slot)
+	Session.charge(0, hours, "Remove " + part.display_name)
+	return reason
+
+
+## Puts the part fitted in `slot` (if any) into the inventory, keeping its wear and first fault.
+func _take_off(slot: String) -> void:
+	var old: Part = Session.build.parts.get(slot)
+	if old == null:
+		return
+	var fault := ""
+	for f in Session.build.faults:
+		var flt := FaultCatalog.get_fault(f.id)
+		if flt != null and flt.slot == slot:
+			fault = f.id
+			break
+	Session.career.inventory.append({"part": old.id, "wear": float(Session.build.wear.get(slot, 0.0)), "fault": fault})

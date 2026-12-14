@@ -21,6 +21,8 @@ var difficulty := "normal"
 var money := START_MONEY
 var day := 1
 var hours_left := HOURS_PER_DAY
+## Work started today that runs into the next day(s): taken from tomorrow's hours.
+var carry_hours := 0.0
 var loan := 0
 var over := false
 ## {"day", "text", "amount"} (amount < 0 = spent)
@@ -85,6 +87,18 @@ func use_hours(h: float) -> bool:
 	return true
 
 
+## Work longer than what's left today (a 12 h engine job): uses today's hours and carries the rest
+## into the next mornings. Needs some hours left today to start.
+func use_hours_spanning(h: float) -> bool:
+	if over or h < 0.0 or hours_left <= 0.0:
+		return false
+	if h <= hours_left + 1e-6:
+		return use_hours(h)
+	carry_hours += h - hours_left
+	hours_left = 0.0
+	return true
+
+
 func has_tool(t: String) -> bool:
 	return tools.has(t)
 
@@ -120,7 +134,9 @@ func end_day() -> void:
 	if day % 7 == 0:
 		_pay_bills()
 	day += 1
-	hours_left = HOURS_PER_DAY
+	var busy := minf(carry_hours, HOURS_PER_DAY)
+	carry_hours -= busy
+	hours_left = HOURS_PER_DAY - busy
 	_start_day()
 
 
@@ -170,7 +186,7 @@ func _log(text: String, amount: int) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "loan": loan,
+	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
 		"over": over, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
 		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
@@ -189,6 +205,8 @@ static func from_dict(d) -> Career:
 	c.day = maxi(1, int(d.day))
 	c.hours_left = clampf(float(d.hours_left), 0.0, HOURS_PER_DAY)
 	c.loan = maxi(0, int(d.loan))
+	if _num(d.get("carry_hours")):
+		c.carry_hours = maxf(0.0, float(d.carry_hours))
 	c.over = d.over
 	if d.get("ledger") is Array:
 		for e in d.ledger:

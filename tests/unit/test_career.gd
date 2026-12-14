@@ -151,3 +151,18 @@ func test_bad_dict():
 	assert_eq(c.inventory[0].wear, 100.0)
 	assert_eq(c.inventory[0].fault, "")
 	assert_eq(c.tools, ["lift"] as Array[String])
+
+
+func test_carry_hours_over_several_days():
+	var c := _c()
+	assert_true(c.use_hours_spanning(26.0))
+	assert_eq(c.hours_left, 0.0)
+	c.end_day()
+	assert_eq(c.hours_left, 0.0)
+	c.end_day()
+	assert_eq(c.hours_left, 4.0)
+	var d := _c()
+	d.use_hours(10.0)
+	assert_false(d.use_hours_spanning(1.0), "nothing left today to start with")
+	var back := Career.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
+	assert_eq(back.carry_hours, c.carry_hours)

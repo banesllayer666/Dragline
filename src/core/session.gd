@@ -46,12 +46,15 @@ func ensure_loaded() -> void:
 ## Returns the new fault id or "".
 ## Pays for garage work: in a career from its money and today's hours (check can_work first);
 ## in the sandbox it only adds to the running totals. Saves.
-func charge(money: int, hours: float, what := "Workshop") -> void:
+func charge(money: int, hours: float, what := "Workshop", spanning := false) -> void:
 	if career != null:
 		if money > 0:
 			career.spend(money, what)
 		if hours > 0.0:
-			career.use_hours(hours)
+			if spanning:
+				career.use_hours_spanning(hours)
+			else:
+				career.use_hours(hours)
 	else:
 		workshop_money += money
 		workshop_hours += hours
@@ -59,12 +62,13 @@ func charge(money: int, hours: float, what := "Workshop") -> void:
 
 
 ## "" when the work can be done now, else why not (career only; the sandbox has no limits).
-func can_work(hours: float, money := 0) -> String:
+## `spanning`: long work may run into tomorrow, it only needs some hours left today.
+func can_work(hours: float, money := 0, spanning := false) -> String:
 	if career == null:
 		return ""
 	if career.over:
 		return "Career over"
-	if hours > career.hours_left + 1e-6:
+	if (spanning and hours > 0.0 and career.hours_left <= 0.0) or (not spanning and hours > career.hours_left + 1e-6):
 		return "Not enough hours left today"
 	if money > career.money:
 		return "Not enough money"
