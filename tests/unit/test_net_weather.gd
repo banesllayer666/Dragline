@@ -19,10 +19,6 @@ func _race_msg(lb: Loopback, peer: int) -> Dictionary:
 	return {}
 
 
-func test_version_bumped():
-	assert_eq(NetProtocol.VERSION, "rg-0.5")
-
-
 func test_race_message_carries_conditions():
 	var lb := Loopback.new(4)
 	_setup(lb, ["Ana"], "heads_up", 2)

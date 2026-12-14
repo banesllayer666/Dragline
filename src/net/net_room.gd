@@ -86,7 +86,9 @@ func start() -> void:
 	for peer in members:
 		var p: Dictionary = lobby.players[peer]
 		var spec: CarSpec = p.car if p.car != null else load(STOCK_SPEC)
-		list.append(RaceEvent.net_entrant(p.name, peer, spec))
+		var ne := RaceEvent.net_entrant(p.name, peer, spec)
+		ne["look"] = p.get("look", Livery.new().to_dict())
+		list.append(ne)
 	var drivers := AiProfile.all()
 	drivers.reverse()
 	for prof in drivers:
@@ -184,8 +186,9 @@ func _next_race() -> void:
 		has_ai = has_ai or peer == 0
 		var spec := event.entrant_spec(i)
 		_lanes.append({"entrant": i, "peer": peer, "name": e.name, "spec": spec, "profile": prof})
+		var look: Dictionary = prof.look().to_dict() if prof != null else e.get("look", Livery.new().to_dict())
 		lane_msgs.append({"name": e.name, "peer": peer, "profile": prof.id if prof != null else "",
-			"car": NetProtocol.spec_to_dict(spec)})
+			"car": NetProtocol.spec_to_dict(spec), "look": look})
 	_first_ready = AI_READY_S if has_ai else -1.0
 	phase = Phase.STAGING
 	for m in members:

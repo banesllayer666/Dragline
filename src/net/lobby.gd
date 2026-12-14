@@ -112,7 +112,7 @@ func _hello(peer: int, msg: Dictionary) -> void:
 	if players.size() >= MAX_PLAYERS:
 		_refuse(peer, "Server full")
 		return
-	players[peer] = {"name": name, "room": 0, "car": null}
+	players[peer] = {"name": name, "room": 0, "car": null, "look": Livery.new().to_dict()}
 	send(peer, {"t": "welcome", "id": peer})
 	broadcast_lobby()
 
@@ -123,6 +123,7 @@ func _set_car(peer: int, msg: Dictionary) -> void:
 		send(peer, {"t": "error", "msg": "Car data not valid"})
 		return
 	players[peer].car = spec
+	players[peer].look = Livery.from_dict(msg.get("look")).to_dict()
 
 
 func _create_room(peer: int, msg: Dictionary) -> void:

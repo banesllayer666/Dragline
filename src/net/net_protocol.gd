@@ -4,7 +4,7 @@ extends RefCounted
 ## snapshot (a CarSpec as plain JSON) and a sanity check for reported results.
 
 ## Content + physics version: only matching builds can race each other.
-const VERSION := "rg-0.5"
+const VERSION := "rg-0.6"
 const DEFAULT_PORT := 7777
 
 const FLOAT_FIELDS: PackedStringArray = ["mass_kg", "idle_rpm", "rev_limiter_rpm", "shift_light_rpm",

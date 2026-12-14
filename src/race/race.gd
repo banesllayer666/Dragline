@@ -248,6 +248,8 @@ func _set_lane_views(n: int) -> void:
 		v.body_color = LANE_COLORS[display_order(i) % LANE_COLORS.size()]
 		v.scale = Vector2.ONE * (1.0 if n <= 2 else 0.5)
 		v.label = names[i]
+		if net_race != null and i < net_race.looks.size():
+			v.livery = Livery.from_dict(net_race.looks[i])
 		if race != null and net_race == null and is_event_mode():
 			var e: Dictionary = Session.event.entrants[race_def.entrants[i]]
 			if not e.is_human and e.profile != null:

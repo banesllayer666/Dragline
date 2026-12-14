@@ -117,7 +117,7 @@ func send(msg: Dictionary) -> void:
 
 
 func send_car() -> void:
-	send({"t": "set_car", "car": NetProtocol.spec_to_dict(Session.build.to_spec())})
+	send({"t": "set_car", "car": NetProtocol.spec_to_dict(Session.build.to_spec()), "look": Session.livery.to_dict()})
 
 
 func receive(msg: Dictionary) -> void:

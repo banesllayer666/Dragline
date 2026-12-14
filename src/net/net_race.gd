@@ -13,6 +13,8 @@ var label := ""
 var seed := 0
 var lanes: Array[DragRun] = []
 var names: Array[String] = []
+## Each lane's look (Livery dicts, cleaned).
+var looks: Array[Dictionary] = []
 ## Lane of this player, or -1 when watching.
 var my_lane := -1
 var tree: ChristmasTree = null
@@ -62,6 +64,7 @@ func _init(def: Dictionary, my_peer: int) -> void:
 		run.auto_arm = false
 		lanes.append(run)
 		names.append(str(l.get("name", "?")))
+		looks.append(Livery.from_dict(l.get("look")).to_dict())
 
 
 func is_racing() -> bool:
