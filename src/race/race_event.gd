@@ -1,0 +1,192 @@
+class_name RaceEvent
+extends RefCounted
+## A sequence of races: heads-up (one race), bracket (2–8 entrants, elimination ladder with byes)
+## or 8-wide (one race of everyone). Entrants: {"name", "is_human", "profile" (AiProfile|null),
+## "build" (CarBuild)}. Races without a human are simulated instantly with AI drivers.
+
+const MAX_ENTRANTS := 8
+const DT := 1.0 / 120.0
+
+var format: String = ""
+var entrants: Array[Dictionary] = []
+var seed: int = 1
+
+var _round: Array[Dictionary] = []  ## matches: {"a", "b", "winner"}; b == -1 is a bye
+var _round_number := 0
+var _champion := -1
+var _finish_order: Array[int] = []  ## wide: final order; bracket: elimination order, reversed later
+var _races_run := 0
+
+
+static func human_entrant(name: String, build: CarBuild) -> Dictionary:
+	return {"name": name, "is_human": true, "profile": null, "build": build}
+
+
+static func ai_entrant(p: AiProfile) -> Dictionary:
+	return {"name": p.display_name, "is_human": false, "profile": p, "build": p.build()}
+
+
+static func heads_up(human: Dictionary, ai: Dictionary, p_seed := 1) -> RaceEvent:
+	var ev := bracket([human, ai], p_seed)
+	ev.format = "heads_up"
+	return ev
+
+
+static func bracket(list: Array, p_seed := 1) -> RaceEvent:
+	if list.size() < 2 or list.size() > MAX_ENTRANTS:
+		return null
+	var ev := RaceEvent.new()
+	ev.format = "bracket"
+	ev._setup(list, p_seed)
+	var size := 2
+	while size < list.size():
+		size *= 2
+	# Seed 0 meets the last slot, 1 the second-last…; slots past the field are byes for top seeds.
+	for i in size / 2:
+		var b := size - 1 - i
+		ev._round.append({"a": i, "b": b if b < list.size() else -1, "winner": -1})
+	ev._resolve_byes()
+	return ev
+
+
+static func wide(list: Array, p_seed := 1) -> RaceEvent:
+	if list.size() < 2 or list.size() > MAX_ENTRANTS:
+		return null
+	var ev := RaceEvent.new()
+	ev.format = "wide"
+	ev._setup(list, p_seed)
+	return ev
+
+
+func is_done() -> bool:
+	return _champion >= 0
+
+
+func champion() -> int:
+	return _champion
+
+
+## The next race to run: {"entrants": [indices], "round": int, "label": String}, or {} when done.
+func next_race() -> Dictionary:
+	if is_done():
+		return {}
+	if format == "wide":
+		var all: Array[int] = []
+		for i in entrants.size():
+			all.append(i)
+		return {"entrants": all, "round": 0, "label": "Street race"}
+	for m in _round:
+		if m.winner < 0:
+			return {"entrants": [m.a, m.b], "round": _round_number, "label": _round_label()}
+	return {}
+
+
+## Finishing order of the race returned by next_race(), as entrant indices (winner first).
+func report(order: Array) -> void:
+	if is_done() or order.is_empty():
+		return
+	_races_run += 1
+	if format == "wide":
+		for i in order:
+			_finish_order.append(int(i))
+		_champion = int(order[0])
+		return
+	for m in _round:
+		if m.winner < 0 and order.has(m.a) and order.has(m.b):
+			m.winner = int(order[0])
+			_finish_order.append(m.b if m.winner == m.a else m.a)
+			break
+	_advance_if_round_done()
+
+
+## Simulates a race between AI entrants and returns the finishing order.
+func simulate_ai_only_race(race_def: Dictionary) -> Array[int]:
+	var idx: Array = race_def.entrants
+	var specs: Array[CarSpec] = []
+	var drivers: Array[AiDriver] = []
+	var race_seed := seed * 1000 + _races_run
+	for k in idx.size():
+		var e: Dictionary = entrants[idx[k]]
+		specs.append(e.build.to_spec())
+		var p: AiProfile = e.profile if e.profile != null else AiProfile.get_profile("regular")
+		drivers.append(AiDriver.new(p, race_seed * 8 + k))
+	var race := MultiRace.new(specs, ChristmasTree.TreeType.PRO, race_seed)
+	var guard := 0
+	while not race.is_finished() and guard < 120 * 60:
+		var inputs: Array[RunInput] = []
+		for k in drivers.size():
+			inputs.append(drivers[k].input_for(race.lanes[k]))
+		race.step(inputs, DT)
+		guard += 1
+	var order: Array[int] = []
+	for r in race.results():
+		order.append(int(idx[r.lane]))
+	return order
+
+
+## Simulates AI-only races until a race with a human is next (returned) or the event ends ({}).
+func pending_human_race() -> Dictionary:
+	var guard := 0
+	while guard < 32:
+		guard += 1
+		var r := next_race()
+		if r.is_empty():
+			return {}
+		for i in r.entrants:
+			if entrants[i].is_human:
+				return r
+		report(simulate_ai_only_race(r))
+	return {}
+
+
+func standings() -> Array[String]:
+	var order: Array[int] = []
+	if format == "wide":
+		order = _finish_order.duplicate()
+	elif is_done():
+		order.append(_champion)
+		var elim := _finish_order.duplicate()
+		elim.reverse()
+		order.append_array(elim)
+	var lines: Array[String] = []
+	for k in order.size():
+		lines.append("%d. %s" % [k + 1, entrants[order[k]].name])
+	return lines
+
+
+func _setup(list: Array, p_seed: int) -> void:
+	seed = p_seed
+	for e in list:
+		entrants.append(e)
+
+
+func _resolve_byes() -> void:
+	for m in _round:
+		if m.b < 0:
+			m.winner = m.a
+	_advance_if_round_done()
+
+
+func _advance_if_round_done() -> void:
+	for m in _round:
+		if m.winner < 0:
+			return
+	if _round.size() == 1:
+		_champion = _round[0].winner
+		return
+	var next: Array[Dictionary] = []
+	for i in range(0, _round.size(), 2):
+		next.append({"a": _round[i].winner, "b": _round[i + 1].winner, "winner": -1})
+	_round = next
+	_round_number += 1
+	_advance_if_round_done()
+
+
+func _round_label() -> String:
+	match _round.size():
+		1:
+			return "Final"
+		2:
+			return "Semi-final"
+		_:
+			return "Quarter-final"

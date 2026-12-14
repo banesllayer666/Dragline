@@ -15,7 +15,7 @@ var last_slip_lines: Array[String] = []
 ## Set when a save existed but could not be used; the garage shows it.
 var load_warning := ""
 ## The race event in progress (heads-up, bracket, 8-wide), or null for a solo run.
-var event = null  # RaceEvent (typed once Task 4 adds the class)
+var event: RaceEvent = null
 
 
 func _init() -> void:
