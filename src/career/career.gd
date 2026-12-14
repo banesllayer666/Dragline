@@ -23,7 +23,7 @@ const USED_FAULT_CHANCE := 0.25
 const SELL_RATE := 0.4
 const SCRAP_VALUE := 20
 ## Entry fee per kind of night (test = track rental).
-const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300}
+const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300, "dial_in": 100}
 ## Entry fees and prize money grow with the region.
 const REGION_MULT := {1: 1.0, 2: 1.5, 3: 2.0, 4: 3.0, 5: 5.0}
 ## Street heat added by a night there.
@@ -532,6 +532,8 @@ static func payout(kind: String, place: int, field: int) -> int:
 			return 250 if place == 1 else 0
 		"bracket":
 			return [0, 1500, 700, 300, 300][place] if place <= 4 else 0
+		"dial_in":
+			return [0, 1000, 500, 200, 200][place] if place <= 4 else 0
 		"wide":
 			var pot := ENTRY.wide * field
 			return [0, roundi(pot * 0.6), roundi(pot * 0.25), roundi(pot * 0.15)][place] if place <= 3 else 0

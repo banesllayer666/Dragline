@@ -23,6 +23,9 @@ var _races_run := 0
 var _first_pairs: Array = []
 ## best_of_3: race wins per entrant (index 0 and 1).
 var wins: Array[int] = [0, 0]
+## Dial-in (handicap) racing: each entrant's declared ET (entrant index -> seconds).
+var dial_in := false
+var dials := {}
 
 ## Standard bracket placement by bracket size: seed 1 meets the last seed, and the top two seeds
 ## can only meet in the final.
@@ -157,7 +160,8 @@ func simulate_ai_only_race(race_def: Dictionary) -> Array[int]:
 		var e: Dictionary = entrants[idx[k]]
 		specs.append(race_spec(idx[k]))
 		profiles.append(e.profile if e.profile != null else AiProfile.get_profile("regular"))
-	var race := AiDriver.simulate(specs, profiles, race_seed(), ChristmasTree.TreeType.PRO, [], finish_m)
+	var dl := race_dials(idx)
+	var race := AiDriver.simulate(specs, profiles, race_seed(), ChristmasTree.TreeType.PRO, [], finish_m, race_delays(idx), dl)
 	var order: Array[int] = []
 	for r in race.results():
 		order.append(int(idx[r.lane]))
@@ -275,3 +279,18 @@ func _round_label() -> String:
 			return "Semi-final"
 		_:
 			return "Quarter-final"
+
+
+## Dials of a race's entrants (empty unless this is a dial-in event).
+func race_dials(idx: Array) -> Array:
+	if not dial_in:
+		return []
+	var out := []
+	for i in idx:
+		out.append(float(dials.get(int(i), 15.0)))
+	return out
+
+
+## Tree start offsets for a race's entrants (empty unless dial-in).
+func race_delays(idx: Array) -> Array:
+	return [] if not dial_in else RaceRules.dial_delays(race_dials(idx))

@@ -214,7 +214,7 @@ func _build_event_race(seed: int) -> void:
 		else:
 			specs.append(ev.race_spec(race_def.entrants[k]))
 			_ai_drivers[k] = AiDriver.new(e.profile, seed * 8 + k)
-	race = MultiRace.new(specs, tree_type, seed, ev.finish_m)
+	race = MultiRace.new(specs, tree_type, seed, ev.finish_m, ev.race_delays(race_def.entrants), ev.race_dials(race_def.entrants))
 	run = race.lanes[maxi(human_lane, 0)]
 	_set_lane_views(specs.size())
 

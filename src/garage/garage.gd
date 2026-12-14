@@ -80,6 +80,7 @@ var _career_label: Label
 var _venue_pick: OptionButton
 var _travel_pick: OptionButton
 var _raid_row: HBoxContainer
+var _dial_spin: SpinBox
 
 
 func _ready() -> void:
@@ -482,6 +483,17 @@ func _build_race_panel() -> void:
 	br.text = "Bracket - you + 7 drivers"
 	br.pressed.connect(start_bracket)
 	box.add_child(br)
+	var dial_row := HBoxContainer.new()
+	box.add_child(dial_row)
+	_dial_spin = SpinBox.new()
+	_dial_spin.min_value = 2.0
+	_dial_spin.max_value = 30.0
+	_dial_spin.step = 0.01
+	_dial_spin.value = 13.2
+	_dial_spin.prefix = "dial"
+	dial_row.add_child(_dial_spin)
+	_button(dial_row, "Dial-in bracket", func(): start_dial_in(_dial_spin.value))
+	_button(dial_row, "Predict", func(): _dial_spin.value = snappedf(predicted_et() + 0.05, 0.01))
 	var wd := Button.new()
 	wd.text = "Street 8-wide - you + 7 drivers"
 	wd.pressed.connect(start_wide)
@@ -1467,3 +1479,31 @@ func raid_run() -> String:
 
 static func _money(n: float) -> String:
 	return Career.fmt_money(roundi(n))
+
+
+# --- dial-in brackets ---------------------------------------------------------
+
+## What your car should run tonight at this venue (a steady driver's solo pass), for your dial-in.
+func predicted_et() -> float:
+	var v := current_venue()
+	var spec := Session.tonight().apply(Session.build.to_spec()) if v == null or v.legal \
+		else Session.tonight().street().apply(Session.build.to_spec())
+	return AiDriver.typical_et(AiProfile.get_profile("veteran"), spec, v.finish_m if v != null else Timeslip.QUARTER_M)
+
+
+## A dial-in (handicap) bracket at the strip: you dial `dial`, the AI dial what they usually run.
+func start_dial_in(dial: float) -> String:
+	var v := current_venue()
+	if Session.career != null and not v.legal:
+		return _race_refused("Brackets run at the strip")
+	if dial < 2.0 or dial > 30.0:
+		return _race_refused("Dial-in must be between 2 and 30 seconds")
+	if _rained_out() or not _career_entry("dial_in", v):
+		return race_message
+	var ev := _at_venue(RaceEvent.bracket(_field(), _seed()), v)
+	ev.dial_in = true
+	ev.dials[0] = dial
+	for i in range(1, ev.entrants.size()):
+		ev.dials[i] = snappedf(AiDriver.typical_et(ev.entrants[i].profile, ev.race_spec(i), ev.finish_m) + 0.05, 0.01)
+	_go_race(ev)
+	return ""

@@ -66,12 +66,13 @@ func rollout_time(spec: CarSpec) -> float:
 ## seeded race_seed * 8 + k, or race_seed * 8 + seed_lanes[k] when the AI cars are lanes of a bigger
 ## race — online clients use the same seeds to show the same AI runs.
 static func simulate(specs: Array[CarSpec], profiles: Array[AiProfile], race_seed: int,
-		tree_type: ChristmasTree.TreeType, seed_lanes: Array = [], finish_m := Timeslip.QUARTER_M) -> MultiRace:
+		tree_type: ChristmasTree.TreeType, seed_lanes: Array = [], finish_m := Timeslip.QUARTER_M,
+		delays: Array = [], dials: Array = []) -> MultiRace:
 	var drivers: Array[AiDriver] = []
 	for k in specs.size():
 		var lane: int = int(seed_lanes[k]) if k < seed_lanes.size() else k
 		drivers.append(AiDriver.new(profiles[k], race_seed * 8 + lane))
-	var race := MultiRace.new(specs, tree_type, race_seed, finish_m)
+	var race := MultiRace.new(specs, tree_type, race_seed, finish_m, delays, dials)
 	var guard := 0
 	while not race.is_finished() and guard < 120 * 60:
 		var inputs: Array[RunInput] = []
@@ -80,3 +81,10 @@ static func simulate(specs: Array[CarSpec], profiles: Array[AiProfile], race_see
 		race.step(inputs, 1.0 / 120.0)
 		guard += 1
 	return race
+
+
+## What this driver usually runs in this car (their dial-in): a seeded solo run's ET.
+static func typical_et(p: AiProfile, spec: CarSpec, finish_m := Timeslip.QUARTER_M) -> float:
+	var race := simulate([spec] as Array[CarSpec], [p] as Array[AiProfile], 7, ChristmasTree.TreeType.PRO, [], finish_m)
+	var slip := race.lanes[0].timeslip
+	return slip.et_s() if slip != null and slip.is_complete() else 20.0

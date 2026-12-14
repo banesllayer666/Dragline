@@ -10,13 +10,19 @@ const RACE_TIMEOUT_S := 30.0
 var lanes: Array[DragRun] = []
 var tree: ChristmasTree = null
 var time_s := 0.0
+var delays: Array = []
+var dials: Array = []
 
 var _tree_type: ChristmasTree.TreeType
 var _rng := RandomNumberGenerator.new()
 var _first_ready_s := -1.0
 
 
-func _init(specs: Array[CarSpec], tree_type: ChristmasTree.TreeType, seed: int, finish_m := Timeslip.QUARTER_M) -> void:
+## `delays` (per-lane tree start offsets) and `dials` make it a dial-in (handicap) race.
+func _init(specs: Array[CarSpec], tree_type: ChristmasTree.TreeType, seed: int, finish_m := Timeslip.QUARTER_M,
+		p_delays: Array = [], p_dials: Array = []) -> void:
+	delays = p_delays.duplicate()
+	dials = p_dials.duplicate()
 	_tree_type = tree_type
 	_rng.seed = seed
 	for i in specs.size():
@@ -37,12 +43,21 @@ func step(inputs: Array[RunInput], dt: float) -> void:
 func is_finished() -> bool:
 	for l in lanes:
 		if l.phase != DragRun.Phase.FINISHED:
-			return tree != null and time_s > tree.green_time_s() + RACE_TIMEOUT_S
+			return tree != null and time_s > tree.green_time_s() + _max_delay() + RACE_TIMEOUT_S
 	return true
 
 
 func results() -> Array[Dictionary]:
+	if not dials.is_empty():
+		return RaceRules.rank_dial_in(lanes, dials, delays)
 	return RaceRules.rank(lanes)
+
+
+func _max_delay() -> float:
+	var m := 0.0
+	for d in delays:
+		m = maxf(m, float(d))
+	return m
 
 
 func _maybe_arm() -> void:
@@ -59,8 +74,10 @@ func _maybe_arm() -> void:
 	if not ((all_ready and any_ready) or timed_out):
 		return
 	tree = ChristmasTree.new(_tree_type, time_s + _rng.randf_range(DragRun.TREE_DELAY_MIN_S, DragRun.TREE_DELAY_MAX_S))
-	for l in lanes:
+	for k in lanes.size():
+		var l := lanes[k]
 		if l.phase == DragRun.Phase.STAGED:
-			l.arm(tree)
+			var d := float(delays[k]) if k < delays.size() else 0.0
+			l.arm(tree if d == 0.0 else ChristmasTree.new(_tree_type, tree.start_time_s + d))
 		elif l.phase == DragRun.Phase.STAGING:
 			l.disqualify("Didn't stage")
