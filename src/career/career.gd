@@ -230,3 +230,13 @@ static func clean_item(item) -> Dictionary:
 
 static func _num(v) -> bool:
 	return (v is float or v is int) and is_finite(float(v))
+
+
+## 4000 -> "$4,000", -250 -> "-$250"
+static func fmt_money(n: int) -> String:
+	var s := str(absi(n))
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.right(3) + out
+		s = s.left(s.length() - 3)
+	return ("-$" if n < 0 else "$") + s + out

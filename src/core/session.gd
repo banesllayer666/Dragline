@@ -92,6 +92,16 @@ func career_exists() -> bool:
 	return FileAccess.file_exists(CAREER_SAVE)
 
 
+## The saved career without loading it (null if missing or damaged).
+func peek_career() -> Career:
+	if not career_exists():
+		return null
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(CAREER_SAVE)) != OK or not (json.data is Dictionary):
+		return null
+	return Career.from_dict(json.data.get("career"))
+
+
 ## Loads the career save; false (and no career) if it is missing or damaged.
 func load_career() -> bool:
 	career = null

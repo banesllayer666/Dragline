@@ -1,0 +1,80 @@
+extends Control
+## Title screen: continue the career, start a new one (Normal / Hardcore), or the sandbox garage.
+
+const GARAGE_SCENE := "res://src/garage/garage.tscn"
+
+## Replaced in tests; switches scenes in the game.
+var scene_changer: Callable = func(path: String): get_tree().change_scene_to_file(path)
+## "continue", "normal", "hardcore", "sandbox", "quit" -> Button
+var buttons := {}
+var _status: Label
+
+
+func _ready() -> void:
+	size = Vector2(480, 270)
+	var th := Theme.new()
+	th.default_font_size = 8
+	theme = th
+	var bg := ColorRect.new()
+	bg.color = Color("181820")
+	bg.size = size
+	add_child(bg)
+	var box := VBoxContainer.new()
+	box.position = Vector2(160, 40)
+	box.size = Vector2(160, 200)
+	add_child(box)
+	var title := Label.new()
+	title.text = "REDLINE GARAGE"
+	title.add_theme_font_size_override("font_size", 16)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(title)
+	_status = Label.new()
+	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(_status)
+	for b in [["continue", "Continue career", continue_career],
+			["normal", "New career - Normal", func(): new_career("normal")],
+			["hardcore", "New career - Hardcore", func(): new_career("hardcore")],
+			["sandbox", "Sandbox garage (free parts)", sandbox],
+			["quit", "Quit", func(): get_tree().quit()]]:
+		var btn := Button.new()
+		btn.text = b[1]
+		btn.pressed.connect(b[2])
+		box.add_child(btn)
+		buttons[b[0]] = btn
+	_refresh()
+
+
+func status_text() -> String:
+	return _status.text
+
+
+func continue_career() -> void:
+	var c := Session.peek_career()
+	if c == null or c.over or not Session.load_career():
+		_refresh()
+		return
+	scene_changer.call(GARAGE_SCENE)
+
+
+func new_career(difficulty: String) -> void:
+	Session.start_career(difficulty)
+	scene_changer.call(GARAGE_SCENE)
+
+
+func sandbox() -> void:
+	Session.enter_sandbox()
+	scene_changer.call(GARAGE_SCENE)
+
+
+func _refresh() -> void:
+	var c := Session.peek_career()
+	buttons.continue.disabled = c == null or c.over
+	if not Session.career_exists():
+		_status.text = "No career yet"
+	elif c == null:
+		_status.text = "Career save damaged - start a new one"
+	elif c.over:
+		_status.text = "Career over (day %d) - start a new one" % c.day
+	else:
+		_status.text = "Day %d %s   %s   %s" % [c.day, c.weekday(), Career.fmt_money(c.money), c.difficulty.capitalize()]
+	buttons.continue.grab_focus.call_deferred()

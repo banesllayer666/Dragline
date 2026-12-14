@@ -67,6 +67,7 @@ var _service_slot: OptionButton
 ## Last message from the RACE tab (e.g. rained out).
 var race_message := ""
 var _race_info: Label
+var _header: Label
 
 
 func _ready() -> void:
@@ -79,6 +80,9 @@ func _ready() -> void:
 	bg.color = Color("181820")
 	bg.size = size
 	add_child(bg)
+	_header = Label.new()
+	_header.position = Vector2(70, 0)
+	add_child(_header)
 	var nav := VBoxContainer.new()
 	nav.position = Vector2(4, 4)
 	nav.size = Vector2(60, 262)
@@ -256,8 +260,8 @@ func log_message() -> String:
 
 func _panel(name: String) -> Control:
 	var p := Panel.new()
-	p.position = Vector2(70, 4)
-	p.size = Vector2(406, 262)
+	p.position = Vector2(70, 14)
+	p.size = Vector2(406, 252)
 	add_child(p)
 	_panels[name] = p
 	return p
@@ -426,6 +430,8 @@ func _after_change(reason: String) -> void:
 
 func _refresh() -> void:
 	_refreshing = true
+	if _header != null:
+		_header.text = header_text()
 	match tab:
 		"car":
 			_summary.text = "\n".join(summary_lines())
@@ -833,3 +839,14 @@ func _rained_out() -> bool:
 	race_message = "Rained out - legal events need a dry night"
 	_refresh()
 	return true
+
+
+## Top line: the career's day, money and hours (or "Sandbox").
+func header_text() -> String:
+	var c := Session.career
+	if c == null:
+		return "Sandbox"
+	if c.over:
+		return "Career over"
+	return "Day %d %s   %s   %.1f h left   %s" % [c.day, c.weekday(), Career.fmt_money(c.money), c.hours_left,
+		c.difficulty.capitalize()]
