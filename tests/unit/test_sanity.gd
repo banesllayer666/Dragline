@@ -13,3 +13,11 @@ func test_input_map_has_race_actions():
 
 func test_physics_runs_at_120_hz():
 	assert_eq(Engine.physics_ticks_per_second, 120)
+
+
+func test_throttle_deadzone_keeps_trigger_linear():
+	assert_lte(InputMap.action_get_deadzone("throttle"), 0.051)
+
+
+func test_pixel_snapping_on():
+	assert_true(ProjectSettings.get_setting("rendering/2d/snap/snap_2d_transforms_to_pixel", false))

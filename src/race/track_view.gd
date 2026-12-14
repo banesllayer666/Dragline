@@ -2,6 +2,8 @@ class_name TrackView
 extends Node2D
 ## Placeholder drag strip: asphalt, beams, distance boards, fence posts. Drawn once.
 
+## Long enough for the parachute stop from any stage-1 trap speed.
+const TRACK_END_M := 650.0
 const FENCE_SPACING_M := 8.0
 const BOARDS := [[18.288, "60'"], [100.584, "330'"], [201.168, "1/8"], [304.8, "1000'"], [402.336, "1/4"]]
 const C_ASPHALT := Color("3a3a44")
@@ -18,16 +20,16 @@ var ground_y := 214.0
 
 func _draw() -> void:
 	var x0 := -60.0 * px_per_m
-	var x1 := 520.0 * px_per_m
+	var x1 := TRACK_END_M * px_per_m
 	draw_rect(Rect2(x0, ground_y - 40, x1 - x0, 12), C_GRASS)
 	draw_rect(Rect2(x0, ground_y - 28, x1 - x0, 60), C_ASPHALT)
 	draw_rect(Rect2(x0, ground_y + 6, x1 - x0, 26), C_ASPHALT_DARK)
 	var dash := -60.0
-	while dash < 520.0:
+	while dash < TRACK_END_M:
 		draw_rect(Rect2(dash * px_per_m, ground_y + 12, 3.0 * px_per_m, 2), C_LINE)
 		dash += 6.0
 	var post := -56.0
-	while post < 520.0:
+	while post < TRACK_END_M:
 		draw_rect(Rect2(post * px_per_m, ground_y - 54, 2, 16), C_FENCE)
 		post += FENCE_SPACING_M
 	draw_rect(Rect2(x0, ground_y - 50, x1 - x0, 1), C_FENCE)

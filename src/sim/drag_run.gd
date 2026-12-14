@@ -22,14 +22,14 @@ var tree: ChristmasTree = null
 var timeslip: Timeslip = null
 var disqualified_reason := ""
 
-var _tree_type: ChristmasTree.TreeType
+var tree_type: ChristmasTree.TreeType
 var _rng := RandomNumberGenerator.new()
 var _launch_front_m := 0.0
 
 
-func _init(car_spec: CarSpec, tree_type: ChristmasTree.TreeType, seed: int) -> void:
+func _init(car_spec: CarSpec, p_tree_type: ChristmasTree.TreeType, seed: int) -> void:
 	car = CarSim.new(car_spec)
-	_tree_type = tree_type
+	tree_type = p_tree_type
 	_rng.seed = seed
 
 
@@ -77,6 +77,6 @@ func _step_staging(input: RunInput, dt: float) -> void:
 	if stage_lit():
 		phase = Phase.STAGED
 	if phase == Phase.STAGED and input.transbrake:
-		tree = ChristmasTree.new(_tree_type, time_s + _rng.randf_range(TREE_DELAY_MIN_S, TREE_DELAY_MAX_S))
+		tree = ChristmasTree.new(tree_type, time_s + _rng.randf_range(TREE_DELAY_MIN_S, TREE_DELAY_MAX_S))
 		timeslip = Timeslip.new(tree.reference_time_s(), tree.green_time_s())
 		phase = Phase.TREE

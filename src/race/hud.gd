@@ -46,8 +46,7 @@ func _draw_tree(font: Font) -> void:
 	_bulb(Vector2(20, 90), C_GREEN if lit.has("green") else C_DIM, 5)
 	var red := run.timeslip != null and run.timeslip.red_light()
 	_bulb(Vector2(20, 106), C_RED if red else C_DIM, 5)
-	var label := "PRO" if run.tree == null or run.tree.type == ChristmasTree.TreeType.PRO else "FULL"
-	draw_string(font, Vector2(6, 132), label, HORIZONTAL_ALIGNMENT_CENTER, 28, 8, C_TEXT)
+	draw_string(font, Vector2(6, 132), tree_label(), HORIZONTAL_ALIGNMENT_CENTER, 28, 8, C_TEXT)
 
 
 func _draw_dash(font: Font) -> void:
@@ -105,3 +104,9 @@ func _quality_color(q: String) -> Color:
 		"over_rev":
 			return C_RED
 	return C_TEXT
+
+
+func tree_label() -> String:
+	if run == null:
+		return ""
+	return "PRO" if run.tree_type == ChristmasTree.TreeType.PRO else "FULL"

@@ -65,7 +65,7 @@ func step(input: RunInput, dt: float) -> void:
 	var ratio := _ratio(gear)
 	var wheel_equiv_rpm := _rpm_for(gear)
 	nos_active = input.nos and nos_remaining_s > 0.0 and thr >= 0.9 \
-		and engine_rpm >= spec.nos_min_rpm and not is_shifting
+		and engine_rpm >= spec.nos_min_rpm and engine_rpm < spec.rev_limiter_rpm and not is_shifting
 	var nos_torque := 0.0
 	if nos_active:
 		nos_torque = spec.nos_hp * HP_TO_W / (engine_rpm * TAU / 60.0)
@@ -81,7 +81,7 @@ func step(input: RunInput, dt: float) -> void:
 				REV_DOWN_RPM_S * dt)
 	elif engine_rpm > wheel_equiv_rpm + CLUTCH_SLIP_EPS_RPM:
 		drive_t = eng_t * ratio * spec.drivetrain_efficiency
-		engine_rpm = maxf(wheel_equiv_rpm, engine_rpm - CLUTCH_LOCK_RPM_S * dt)
+		engine_rpm = maxf(maxf(wheel_equiv_rpm, spec.idle_rpm), engine_rpm - CLUTCH_LOCK_RPM_S * dt)
 	else:
 		drive_t = eng_t * ratio * spec.drivetrain_efficiency
 		engine_rpm = maxf(wheel_equiv_rpm, spec.idle_rpm)
@@ -118,8 +118,9 @@ func _update_shifting(input: RunInput, dt: float) -> void:
 			is_shifting = false
 			limiter_hit = false
 		return
-	if input.shift_up and gear < spec.gear_count():
-		_begin_shift(gear + 1, _upshift_quality())
+	if input.shift_up:
+		if gear < spec.gear_count():
+			_begin_shift(gear + 1, _upshift_quality())
 	elif input.shift_down and gear > 1 and _rpm_for(gear - 1) < spec.rev_limiter_rpm:
 		_begin_shift(gear - 1, "down")
 

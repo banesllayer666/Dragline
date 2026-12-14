@@ -181,3 +181,34 @@ func test_low_grip_high_launch_spins():
 	gut.p("60ft low-grip %.3f vs default %.3f" % [low.sixty_ft, normal.sixty_ft])
 	assert_true(low.spun)
 	assert_gt(low.sixty_ft, normal.sixty_ft)
+
+
+func test_rpm_never_below_idle_off_transbrake():
+	_ticks(car, RunInput.make(0.0, true), 60)
+	for i in 240:
+		car.step(RunInput.make(0.0, false), DT)
+		assert_gte(car.engine_rpm, spec.idle_rpm, "coasting at tick %d" % i)
+	var from_idle := CarSim.new(spec)
+	for i in 120:
+		from_idle.step(RunInput.make(1.0, false), DT)
+		assert_gte(from_idle.engine_rpm, spec.idle_rpm, "launch off idle at tick %d" % i)
+
+
+func test_downshift_accepted_when_safe():
+	_bot_into_gear(car, 4)
+	var shifts := car.shift_log.size()
+	car.step(RunInput.make(1.0, false, false, true), DT)
+	_ticks(car, RunInput.make(1.0, false), 40)
+	assert_eq(car.gear, 3)
+	assert_eq(car.shift_log.size(), shifts + 1)
+	assert_eq(car.shift_log[-1].quality, "down")
+	assert_lt(car.engine_rpm, spec.rev_limiter_rpm)
+
+
+func test_up_and_down_same_tick_in_top_gear_ignored():
+	_bot_into_gear(car, 5)
+	var shifts := car.shift_log.size()
+	car.step(RunInput.make(1.0, false, true, true), DT)
+	_ticks(car, RunInput.make(1.0, false), 40)
+	assert_eq(car.gear, 5)
+	assert_eq(car.shift_log.size(), shifts)

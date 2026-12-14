@@ -64,3 +64,17 @@ func test_nos_inactive_on_transbrake_and_shifting():
 		car.step(_nos_input(), DT)
 		assert_true(car.is_shifting)
 		assert_false(car.nos_active)
+
+
+func test_nos_not_active_on_limiter():
+	var car := CarSim.new(spec)
+	for i in 120:
+		car.step(RunInput.make(1.0, true), DT)
+	var limiter_ticks := 0
+	for i in 360:
+		var rpm_before := car.engine_rpm
+		car.step(_nos_input(), DT)
+		if rpm_before >= spec.rev_limiter_rpm:
+			limiter_ticks += 1
+			assert_false(car.nos_active, "NOS on the limiter at tick %d" % i)
+	assert_gt(limiter_ticks, 0, "precondition: the run hit the limiter")

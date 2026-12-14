@@ -30,7 +30,7 @@ enabled=PackedStringArray("res://addons/gut/plugin.cfg")
 [input]
 
 throttle={
-"deadzone": 0.2,
+"deadzone": 0.05,
 "events": [Object(InputEventKey,"physical_keycode":87), Object(InputEventKey,"physical_keycode":4194320), Object(InputEventJoypadMotion,"device":-1,"axis":5,"axis_value":1.0)]
 }
 transbrake={
@@ -66,3 +66,5 @@ common/max_physics_steps_per_frame=8
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
+2d/snap/snap_2d_transforms_to_pixel=true
+2d/snap/snap_2d_vertices_to_pixel=true

@@ -40,6 +40,10 @@ func reaction_time_s() -> float:
 	return _crossings[ROLLOUT_M] - reference_time_s
 
 
+func has_left() -> bool:
+	return _crossings.has(ROLLOUT_M)
+
+
 func red_light() -> bool:
 	return _crossings.has(ROLLOUT_M) and _crossings[ROLLOUT_M] < green_time_s
 

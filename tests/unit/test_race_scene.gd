@@ -92,3 +92,18 @@ func test_scripted_keyboard_run_shows_timeslip():
 	assert_true(scene.timeslip_panel.visible)
 	gut.p("keyboard run: RT %.3f  1/4 %.3f @ %.1f" % [run.timeslip.reaction_time_s(),
 		run.timeslip.quarter_et_s(), run.timeslip.quarter_mph()])
+
+
+func test_track_extends_past_parachute_stop():
+	var v_max := 60.0  # m/s, faster than any stage-1 trap speed
+	var stop_m: float = Timeslip.QUARTER_M + v_max * v_max / (2.0 * scene.CHUTE_DECEL_MPS2)
+	assert_gte(TrackView.TRACK_END_M, stop_m + 20.0)
+
+
+func test_hud_shows_chosen_tree_before_arming():
+	assert_eq(scene.hud.tree_label(), "PRO")
+	Input.action_press("toggle_tree")
+	await wait_physics_frames(2)
+	Input.action_release("toggle_tree")
+	assert_eq(scene.run.tree_type, ChristmasTree.TreeType.FULL)
+	assert_eq(scene.hud.tree_label(), "FULL")

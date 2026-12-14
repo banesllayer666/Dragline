@@ -24,7 +24,7 @@ func show_slip(run: DragRun) -> void:
 		_lines.append("REDLINE RACEWAY")
 		_lines.append(run.car.spec.display_name)
 		_lines.append("")
-		_lines.append("R/T      %s%s" % [_fmt(s.reaction_time_s()), "  RED" if _red else ""])
+		_lines.append("R/T      %s" % rt_text(s))
 		_lines.append("60'      %s" % _fmt(s.sixty_ft_s()))
 		_lines.append("330'     %s" % _fmt(s.three_thirty_ft_s()))
 		_lines.append("1/8 ET   %s" % _fmt(s.eighth_et_s()))
@@ -58,3 +58,10 @@ static func _fmt(v: float) -> String:
 
 static func _fmt_mph(v: float) -> String:
 	return "-" if v < 0.0 else "%.2f" % v
+
+
+## Reaction time for the slip; negative (jump start) values are shown, "-" only before leaving.
+static func rt_text(s: Timeslip) -> String:
+	if not s.has_left():
+		return "-"
+	return "%.3f%s" % [s.reaction_time_s(), "  RED" if s.red_light() else ""]

@@ -51,3 +51,18 @@ func test_not_left_yet():
 	assert_eq(slip.reaction_time_s(), -1.0)
 	assert_false(slip.red_light())
 	assert_eq(slip.sixty_ft_s(), -1.0)
+
+
+func test_jump_start_reaction_time_is_shown():
+	var slip := Timeslip.new(2.0, 2.4)  # car leaves at ~1.03 s, long before the tree
+	_feed(slip, 50.0)
+	assert_true(slip.has_left())
+	var text := TimeslipPanel.rt_text(slip)
+	assert_true(text.begins_with("-0.97"), text)
+	assert_true(text.ends_with("RED"), text)
+
+
+func test_rt_text_before_leaving():
+	var slip := Timeslip.new(0.6, 1.0)
+	assert_false(slip.has_left())
+	assert_eq(TimeslipPanel.rt_text(slip), "-")
