@@ -1,0 +1,33 @@
+class_name RemoteRun
+extends DragRun
+## Another player's car in an online race, drawn from the state snapshots they send (about 20 a
+## second). Between snapshots it carries on at the last speed; after the finish it coasts down.
+
+const COAST_DECEL_MPS2 := 8.0
+
+
+## Applies a snapshot {f, v, w, sp, n, p}; ignored unless every field has the right type.
+func apply(s: Dictionary) -> void:
+	for k in ["f", "v", "w", "p"]:
+		if not ((s.get(k) is float or s.get(k) is int) and is_finite(float(s[k]))):
+			return
+	if not (s.get("sp") is bool) or not (s.get("n") is bool):
+		return
+	var p := int(s.p)
+	if p < Phase.STAGING or p > Phase.FINISHED:
+		return
+	front_m = float(s.f)
+	car.speed_mps = maxf(0.0, float(s.v))
+	car.wheel_speed_mps = maxf(0.0, float(s.w))
+	car.wheelspin = s.sp
+	car.nos_active = s.n
+	phase = p as Phase
+
+
+func step(_input: RunInput, dt: float) -> void:
+	time_s += dt
+	if phase == Phase.FINISHED:
+		car.speed_mps = maxf(0.0, car.speed_mps - COAST_DECEL_MPS2 * dt)
+		car.wheel_speed_mps = car.speed_mps
+	if phase == Phase.RUNNING or phase == Phase.FINISHED:
+		front_m += car.speed_mps * dt
