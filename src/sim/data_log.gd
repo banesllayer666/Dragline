@@ -16,6 +16,8 @@ var gear := PackedInt32Array()
 var wheelspin: Array[bool] = []
 var nos: Array[bool] = []
 var wheelie: Array[bool] = []
+## Fault symptoms during the run: {"t", "text"}.
+var events: Array[Dictionary] = []
 
 
 func size() -> int:
@@ -39,6 +41,7 @@ func record(t_since_launch: float, car: CarSim) -> void:
 
 func to_dict() -> Dictionary:
 	var d := {"gear": Array(gear)}
+	d["events"] = events.duplicate(true)
 	for k in FLOAT_KEYS:
 		d[k] = Array(get(k))
 	for k in BOOL_KEYS:
@@ -65,4 +68,9 @@ static func from_dict(d: Dictionary) -> DataLog:
 		for v in d[k]:
 			arr.append(bool(v))
 		log.set(k, arr)
+	var ev = d.get("events")
+	if ev is Array:
+		for e in ev:
+			if e is Dictionary and e.get("text") is String and (e.get("t") is float or e.get("t") is int):
+				log.events.append({"t": float(e.t), "text": e.text})
 	return log

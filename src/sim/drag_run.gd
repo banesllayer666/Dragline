@@ -36,6 +36,7 @@ var _holding := false
 
 func _init(car_spec: CarSpec, p_tree_type: ChristmasTree.TreeType, seed: int) -> void:
 	car = CarSim.new(car_spec)
+	data_log.events = car.events  # fault clues land in the log
 	tree_type = p_tree_type
 	_rng.seed = seed
 
@@ -86,6 +87,8 @@ func step(input: RunInput, dt: float) -> void:
 			car.step(running, dt)
 			front_m = _launch_front_m + car.distance_m
 			data_log.record(time_s - _launch_time_s - dt, car)
+			if car.broken:
+				disqualify("Broke: %s" % car.spec.break_reason)
 	if timeslip != null:
 		timeslip.record(prev_time, prev_front, time_s, front_m)
 		if timeslip.is_complete():

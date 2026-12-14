@@ -22,6 +22,11 @@ const BURNOUT_HEAT_PER_S := 0.5
 const TYRE_HEAT_FADE_S := 90.0
 const TYRE_HEAT_GRIP := 0.06
 const BURNOUT_WHEEL_MPS := 12.0
+## Misfire: power drops to MISFIRE_POWER for MISFIRE_ON_S of every MISFIRE_CYCLE_S above the rpm.
+const MISFIRE_CYCLE_S := 0.12
+const MISFIRE_ON_S := 0.04
+const MISFIRE_POWER := 0.3
+const CUTOUT_S := 0.6
 
 var spec: CarSpec
 var time_s := 0.0
@@ -39,12 +44,19 @@ var nos_active := false
 var nos_remaining_s := 0.0
 ## 0 (at track temperature) .. 1 (fully warmed by a burnout).
 var tyre_heat := 0.0
+## Fault symptoms seen this run, each kind once: {"t": seconds, "text"} (the data log shares it).
+var events: Array[Dictionary] = []
+## A part broke: no more drive.
+var broken := false
 ## {"time_s", "from_gear", "to_gear", "rpm", "quality"}; quality: early|perfect|late|over_rev|down
 var shift_log: Array[Dictionary] = []
 
 var _shift_timer := 0.0
 var _pending_gear := 1
 var _wheelie_hold_s := 0.0
+var _cut_left_s := 0.0
+var _cut_done := false
+var _logged := {}
 
 
 func _init(car_spec: CarSpec) -> void:
@@ -81,8 +93,11 @@ func step(input: RunInput, dt: float) -> void:
 
 	var ratio := _ratio(gear)
 	var wheel_equiv_rpm := _rpm_for(gear)
-	nos_active = input.nos and nos_remaining_s > 0.0 and driver_thr >= 0.9 and spec.nos_hp_for_gear(gear) > 0.0 \
+	var nos_ready := input.nos and nos_remaining_s > 0.0 and driver_thr >= 0.9 and spec.nos_hp_for_gear(gear) > 0.0 \
 		and engine_rpm >= spec.nos_min_rpm and engine_rpm < spec.rev_limiter_rpm and not is_shifting
+	nos_active = nos_ready and not spec.nos_disabled
+	if nos_ready and spec.nos_disabled:
+		_log("nos", "NOS didn't fire")
 	var nos_torque := 0.0
 	if nos_active:
 		nos_torque = spec.nos_hp_for_gear(gear) * HP_TO_W / (engine_rpm * TAU / 60.0)
@@ -91,6 +106,9 @@ func step(input: RunInput, dt: float) -> void:
 	if engine_rpm >= spec.rev_limiter_rpm:
 		eng_t = 0.0
 		limiter_hit = true
+	eng_t = _fault_torque(eng_t, dt)
+	if broken:
+		nos_active = false
 
 	var drive_t := 0.0
 	if is_shifting:
@@ -114,6 +132,34 @@ func step(input: RunInput, dt: float) -> void:
 		lifted = lifted or wheelie
 	wheelspin = spun
 	wheelie = lifted
+
+
+## Engine torque after fault symptoms: misfire, cut-out, breakage (no drive at all).
+func _fault_torque(eng_t: float, dt: float) -> float:
+	if spec.break_at_m >= 0.0 and distance_m >= spec.break_at_m and not broken:
+		broken = true
+		_log("break", "Broke: %s" % spec.break_reason)
+	if broken:
+		return 0.0
+	if spec.cutout_at_m >= 0.0 and not _cut_done and distance_m >= spec.cutout_at_m:
+		_cut_done = true
+		_cut_left_s = CUTOUT_S
+		_log("cutout", "Engine cut out at %d m" % roundi(spec.cutout_at_m))
+	if _cut_left_s > 0.0:
+		_cut_left_s -= dt
+		return 0.0
+	if spec.misfire_rpm > 0.0 and engine_rpm >= spec.misfire_rpm:
+		_log("misfire", "Misfire above %d rpm" % roundi(spec.misfire_rpm))
+		if fmod(time_s, MISFIRE_CYCLE_S) < MISFIRE_ON_S:
+			return eng_t * MISFIRE_POWER
+	return eng_t
+
+
+func _log(kind: String, text: String) -> void:
+	if _logged.has(kind):
+		return
+	_logged[kind] = true
+	events.append({"t": time_s, "text": text})
 
 
 ## Standing burnout (front brake on, rear wheels spinning): the car stays put, the tyres heat up.

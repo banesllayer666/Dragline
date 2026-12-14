@@ -23,6 +23,7 @@ func show_slip(run: DragRun) -> void:
 	if run.disqualified_reason != "":
 		_lines.append("DISQUALIFIED")
 		_lines.append(run.disqualified_reason)
+		_append_notes(run.data_log.events)
 	elif s != null:
 		_red = s.red_light()
 		_lines.append("REDLINE RACEWAY")
@@ -38,6 +39,7 @@ func show_slip(run: DragRun) -> void:
 		_lines.append("1/4 MPH  %s" % _fmt_mph(s.quarter_mph()))
 		_lines.append("")
 		_append_shifts(run.car.shift_log)
+	_append_notes(run.data_log.events)
 	_lines.append("")
 	_lines.append("R - again  T - tree  G - garage")
 	visible = true
@@ -97,7 +99,8 @@ func _append_shifts(log: Array[Dictionary]) -> void:
 
 
 ## Results of a multi-car race (or final standings): title, finishing order, the human's slip, footer.
-func show_results(title: String, order_lines: Array[String], slip: Timeslip, footer: String) -> void:
+func show_results(title: String, order_lines: Array[String], slip: Timeslip, footer: String,
+		notes: Array[Dictionary] = []) -> void:
 	_lines.clear()
 	_red = false
 	_lines.append(title.to_upper())
@@ -106,7 +109,17 @@ func show_results(title: String, order_lines: Array[String], slip: Timeslip, foo
 	if slip != null and slip.is_complete():
 		_lines.append("")
 		_lines.append("You: R/T %s  ET %s @ %s" % [rt_text(slip), _fmt(slip.quarter_et_s()), _fmt_mph(slip.quarter_mph())])
+	_append_notes(notes)
 	_lines.append("")
 	_lines.append(footer)
 	visible = true
 	queue_redraw()
+
+
+## Fault clues from the run ("Misfire above 5,200 rpm", ...).
+func _append_notes(events: Array[Dictionary]) -> void:
+	if events.is_empty():
+		return
+	_lines.append("Notes:")
+	for e in events:
+		_lines.append(" " + str(e.text))

@@ -341,7 +341,7 @@ func _show_race_results() -> void:
 		footer = "R - next race"
 	else:
 		footer = "Out! R - see the rest"
-	timeslip_panel.show_results(label, lines, run.timeslip, footer)
+	timeslip_panel.show_results(label, lines, run.timeslip, footer, run.data_log.events)
 	_update_buttons()
 	Session.last_slip_lines = timeslip_panel.lines().duplicate()
 
@@ -505,7 +505,8 @@ func _show_online_results(m: Dictionary) -> void:
 		_:
 			footer = "R - next race"
 	var slip: Timeslip = net_race.my_run().timeslip if net_race.is_racing() else null
-	timeslip_panel.show_results(str(m.get("label", "")), lines, slip, footer)
+	var notes: Array[Dictionary] = net_race.my_run().data_log.events if net_race.is_racing() else ([] as Array[Dictionary])
+	timeslip_panel.show_results(str(m.get("label", "")), lines, slip, footer, notes)
 	Session.last_slip_lines = timeslip_panel.lines().duplicate()
 	_update_buttons()
 

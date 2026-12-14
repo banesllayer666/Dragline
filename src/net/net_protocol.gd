@@ -11,7 +11,7 @@ const FLOAT_FIELDS: PackedStringArray = ["mass_kg", "idle_rpm", "rev_limiter_rpm
 	"launch_rpm", "final_drive", "drivetrain_efficiency", "shift_time_s", "tyre_radius_m", "tyre_grip",
 	"rear_weight_fraction", "cg_height_m", "wheelbase_m", "drag_area_m2", "rolling_resistance", "nos_hp",
 	"nos_capacity_s", "nos_min_rpm", "clutch_lock_rpm_s", "weight_transfer_mult", "boost_psi", "spool_rpm",
-	"afr", "air_density"]
+	"afr", "air_density", "misfire_rpm", "cutout_at_m", "break_at_m"]
 const FLOAT_ARRAY_FIELDS: PackedStringArray = ["gear_ratios", "nos_hp_by_gear"]
 
 
@@ -32,7 +32,8 @@ static func decode(text: String) -> Dictionary:
 
 
 static func spec_to_dict(spec: CarSpec) -> Dictionary:
-	var d := {"display_name": spec.display_name, "wheelie_bars": spec.wheelie_bars}
+	var d := {"display_name": spec.display_name, "wheelie_bars": spec.wheelie_bars,
+		"break_reason": spec.break_reason, "nos_disabled": spec.nos_disabled}
 	for f in FLOAT_FIELDS:
 		d[f] = spec.get(f)
 	for f in FLOAT_ARRAY_FIELDS:
@@ -55,7 +56,11 @@ static func spec_from_dict(d) -> CarSpec:
 	if not (d.get("display_name") is String) or not (d.get("wheelie_bars") is bool):
 		return null
 	s.display_name = d.display_name
+	if not (d.get("break_reason") is String) or not (d.get("nos_disabled") is bool):
+		return null
 	s.wheelie_bars = d.wheelie_bars
+	s.break_reason = d.break_reason.left(32)
+	s.nos_disabled = d.nos_disabled
 	for f in FLOAT_FIELDS:
 		if not _is_number(d.get(f)):
 			return null
