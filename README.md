@@ -4,6 +4,7 @@ A side-scrolling pixel-art drag racing game (Godot 4.8, GDScript): build and tun
 
 - Run: open the folder in Godot 4.8 and press Play (main scene: the garage).
 - Controls: throttle W / Up / left mouse, transbrake Space / right mouse, shift E-D / Q-A / mouse wheel, NOS N / Shift / middle mouse; R restart (forfeit / next in events), T tree, G garage. Gamepads work too.
+- Weather and faults: tonight's conditions on the RACE tab (Next night), burnout before the beams (throttle + transbrake), wear and diagnosis on the SERVICE tab.
 - Online play: see [docs/online.md](docs/online.md).
 - Tests (all headless): `powershell -NoProfile -File tools/run_tests.ps1`
 - Design: [docs/superpowers/specs](docs/superpowers/specs).

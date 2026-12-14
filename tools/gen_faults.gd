@@ -6,7 +6,7 @@ extends SceneTree
 const FAULTS := [
 	["head_gasket", "Leaking head gasket", "mechanical", "heads", "compression", {"power_mult": 0.88},
 		"Cylinder 3 low on compression - head gasket leaking"],
-	["valve_float", "Weak valve springs", "mechanical", "cams", "compression", {"misfire_frac": 0.93},
+	["valve_float", "Weak valve springs", "mechanical", "cams", "compression", {"misfire_frac": 0.85},
 		"Valves not seating at high rpm - weak valve springs"],
 	["driveshaft_crack", "Cracked driveshaft", "mechanical", "differential", "inspect", {"break_part": "driveshaft"},
 		"Hairline crack in the driveshaft"],

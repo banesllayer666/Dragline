@@ -10,6 +10,6 @@ category = "mechanical"
 slot = "cams"
 test = "compression"
 effects = {
-"misfire_frac": 0.93
+"misfire_frac": 0.85
 }
 clue = "Valves not seating at high rpm - weak valve springs"
