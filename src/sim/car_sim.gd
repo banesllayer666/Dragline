@@ -1,0 +1,150 @@
+class_name CarSim
+extends RefCounted
+## Deterministic 1D drag car physics: engine, clutch, gearbox, rear-tyre traction, aero.
+## Step at a fixed dt (1/120 s). See the stage-1 plan for the model.
+
+const G := 9.81
+const AIR_DENSITY := 1.2
+const REV_UP_RPM_S := 9000.0
+const REV_DOWN_RPM_S := 6000.0
+const CLUTCH_SLIP_EPS_RPM := 30.0
+const CLUTCH_LOCK_RPM_S := 3500.0
+const SLIP_PEAK_MPS := 1.0
+const SPIN_GRIP_FACTOR := 0.8
+const WHEEL_EQUIV_MASS_KG := 150.0
+const HP_TO_W := 745.7
+const SHIFT_WINDOW_RPM := 250.0
+
+var spec: CarSpec
+var time_s := 0.0
+var speed_mps := 0.0
+var wheel_speed_mps := 0.0
+var distance_m := 0.0
+var accel_mps2 := 0.0
+var engine_rpm := 0.0
+var gear := 1
+var is_shifting := false
+var wheelspin := false
+var limiter_hit := false
+var nos_active := false
+var nos_remaining_s := 0.0
+## {"time_s", "from_gear", "to_gear", "rpm", "quality"}; quality: early|perfect|late|over_rev|down
+var shift_log: Array[Dictionary] = []
+
+var _shift_timer := 0.0
+var _pending_gear := 1
+
+
+func _init(car_spec: CarSpec) -> void:
+	spec = car_spec
+	engine_rpm = spec.idle_rpm
+	nos_remaining_s = spec.nos_capacity_s
+
+
+func shift_light_on() -> bool:
+	return engine_rpm >= spec.shift_light_rpm - SHIFT_WINDOW_RPM
+
+
+func step(input: RunInput, dt: float) -> void:
+	time_s += dt
+	var thr := clampf(input.throttle, 0.0, 1.0)
+
+	if input.transbrake:
+		var target := spec.idle_rpm + thr * (spec.launch_rpm - spec.idle_rpm)
+		var rate := REV_UP_RPM_S if target > engine_rpm else REV_DOWN_RPM_S
+		engine_rpm = move_toward(engine_rpm, target, rate * dt)
+		speed_mps = 0.0
+		wheel_speed_mps = 0.0
+		accel_mps2 = 0.0
+		wheelspin = false
+		nos_active = false
+		return
+
+	_update_shifting(input, dt)
+
+	var ratio := _ratio(gear)
+	var wheel_equiv_rpm := _rpm_for(gear)
+	var nos_torque := 0.0
+	var eng_t := thr * spec.torque_at(engine_rpm) + nos_torque
+	if engine_rpm >= spec.rev_limiter_rpm:
+		eng_t = 0.0
+		limiter_hit = true
+
+	var drive_t := 0.0
+	if is_shifting:
+		engine_rpm = move_toward(engine_rpm, maxf(_rpm_for(_pending_gear), spec.idle_rpm),
+				REV_DOWN_RPM_S * dt)
+	elif engine_rpm > wheel_equiv_rpm + CLUTCH_SLIP_EPS_RPM:
+		drive_t = eng_t * ratio * spec.drivetrain_efficiency
+		engine_rpm = maxf(wheel_equiv_rpm, engine_rpm - CLUTCH_LOCK_RPM_S * dt)
+	else:
+		drive_t = eng_t * ratio * spec.drivetrain_efficiency
+		engine_rpm = maxf(wheel_equiv_rpm, spec.idle_rpm)
+
+	var drive_f := drive_t / spec.tyre_radius_m
+	var rear_load := spec.mass_kg * G * spec.rear_weight_fraction \
+		+ spec.mass_kg * accel_mps2 * spec.cg_height_m / spec.wheelbase_m
+	var max_tr := spec.tyre_grip * maxf(rear_load, 0.0)
+	var slip := wheel_speed_mps - speed_mps
+	var traction: float
+	if slip <= SLIP_PEAK_MPS:
+		traction = max_tr * clampf(slip / SLIP_PEAK_MPS, -1.0, 1.0)
+	else:
+		traction = max_tr * SPIN_GRIP_FACTOR
+	wheelspin = slip > SLIP_PEAK_MPS
+
+	var resist := 0.5 * AIR_DENSITY * spec.drag_area_m2 * speed_mps * speed_mps
+	if speed_mps > 0.0:
+		resist += spec.rolling_resistance * spec.mass_kg * G
+	accel_mps2 = (traction - resist) / spec.mass_kg
+	speed_mps = maxf(0.0, speed_mps + accel_mps2 * dt)
+	wheel_speed_mps = maxf(0.0, wheel_speed_mps + (drive_f - traction) / WHEEL_EQUIV_MASS_KG * dt)
+	if not is_shifting:
+		# Hard limiter: the engine can't spin the wheels past the limiter in this gear.
+		wheel_speed_mps = minf(wheel_speed_mps, _wheel_speed_at(spec.rev_limiter_rpm + 1.0, gear))
+	distance_m += speed_mps * dt
+
+
+func _update_shifting(input: RunInput, dt: float) -> void:
+	if is_shifting:
+		_shift_timer -= dt
+		if _shift_timer <= 1e-9:
+			gear = _pending_gear
+			is_shifting = false
+			limiter_hit = false
+		return
+	if input.shift_up and gear < spec.gear_count():
+		_begin_shift(gear + 1, _upshift_quality())
+	elif input.shift_down and gear > 1 and _rpm_for(gear - 1) < spec.rev_limiter_rpm:
+		_begin_shift(gear - 1, "down")
+
+
+func _begin_shift(to_gear: int, quality: String) -> void:
+	shift_log.append({"time_s": time_s, "from_gear": gear, "to_gear": to_gear,
+		"rpm": engine_rpm, "quality": quality})
+	_pending_gear = to_gear
+	_shift_timer = spec.shift_time_s
+	is_shifting = true
+
+
+func _upshift_quality() -> String:
+	if limiter_hit:
+		return "over_rev"
+	if engine_rpm < spec.shift_light_rpm - SHIFT_WINDOW_RPM:
+		return "early"
+	if engine_rpm > spec.shift_light_rpm + SHIFT_WINDOW_RPM:
+		return "late"
+	return "perfect"
+
+
+func _ratio(g: int) -> float:
+	return spec.gear_ratios[g - 1] * spec.final_drive
+
+
+## Engine rpm the drive wheels' surface speed corresponds to in gear `g`.
+func _rpm_for(g: int) -> float:
+	return wheel_speed_mps / spec.tyre_radius_m * 60.0 / TAU * _ratio(g)
+
+
+func _wheel_speed_at(rpm: float, g: int) -> float:
+	return rpm / _ratio(g) * TAU / 60.0 * spec.tyre_radius_m
