@@ -1,0 +1,60 @@
+class_name TimeslipPanel
+extends Node2D
+## End-of-run timeslip, printed like a paper slip.
+
+const C_PAPER := Color("f4efe1")
+const C_INK := Color("1c1c24")
+const C_RED := Color("c0392b")
+const ORIGIN := Vector2(300, 18)
+const SIZE := Vector2(168, 212)
+
+var _lines: Array[String] = []
+var _red := false
+
+
+func show_slip(run: DragRun) -> void:
+	var s := run.timeslip
+	_lines.clear()
+	_red = false
+	if run.disqualified_reason != "":
+		_lines.append("DISQUALIFIED")
+		_lines.append(run.disqualified_reason)
+	elif s != null:
+		_red = s.red_light()
+		_lines.append("REDLINE RACEWAY")
+		_lines.append(run.car.spec.display_name)
+		_lines.append("")
+		_lines.append("R/T      %s%s" % [_fmt(s.reaction_time_s()), "  RED" if _red else ""])
+		_lines.append("60'      %s" % _fmt(s.sixty_ft_s()))
+		_lines.append("330'     %s" % _fmt(s.three_thirty_ft_s()))
+		_lines.append("1/8 ET   %s" % _fmt(s.eighth_et_s()))
+		_lines.append("1/8 MPH  %s" % _fmt_mph(s.eighth_mph()))
+		_lines.append("1000'    %s" % _fmt(s.thousand_ft_s()))
+		_lines.append("1/4 ET   %s" % _fmt(s.quarter_et_s()))
+		_lines.append("1/4 MPH  %s" % _fmt_mph(s.quarter_mph()))
+		_lines.append("")
+		for entry in run.car.shift_log:
+			_lines.append("%d>%d @%5d %s" % [entry.from_gear, entry.to_gear, int(entry.rpm), entry.quality])
+	_lines.append("")
+	_lines.append("R - run again   T - tree")
+	visible = true
+	queue_redraw()
+
+
+func _draw() -> void:
+	draw_rect(Rect2(ORIGIN + Vector2(2, 2), SIZE), Color(0, 0, 0, 0.5))
+	draw_rect(Rect2(ORIGIN, SIZE), C_PAPER)
+	var font := ThemeDB.fallback_font
+	var y := ORIGIN.y + 12
+	for line in _lines:
+		var color := C_RED if (line.ends_with("RED") or line == "DISQUALIFIED") else C_INK
+		draw_string(font, Vector2(ORIGIN.x + 8, y), line, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 12, 9, color)
+		y += 11
+
+
+static func _fmt(v: float) -> String:
+	return "-" if v < 0.0 else "%.3f" % v
+
+
+static func _fmt_mph(v: float) -> String:
+	return "-" if v < 0.0 else "%.2f" % v
