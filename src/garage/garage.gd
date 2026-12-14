@@ -523,7 +523,7 @@ func _build_race_panel() -> void:
 	_dial_spin.prefix = "dial"
 	dial_row.add_child(_dial_spin)
 	_button(dial_row, "Dial-in bracket", func(): start_dial_in(_dial_spin.value))
-	_button(dial_row, "Predict", func(): _dial_spin.value = snappedf(predicted_et() + 0.05, 0.01))
+	_button(dial_row, "Predict", func(): _dial_spin.value = snappedf(predicted_et() + RaceRules.DIAL_MARGIN, 0.01))
 	var wd := Button.new()
 	wd.text = "Street 8-wide - you + 7 drivers"
 	wd.pressed.connect(start_wide)
@@ -1546,7 +1546,7 @@ func start_dial_in(dial: float) -> String:
 	ev.dial_in = true
 	ev.dials[0] = dial
 	for i in range(1, ev.entrants.size()):
-		ev.dials[i] = snappedf(AiDriver.typical_et(ev.entrants[i].profile, ev.race_spec(i), ev.finish_m) + 0.05, 0.01)
+		ev.dials[i] = snappedf(AiDriver.typical_et(ev.entrants[i].profile, ev.race_spec(i), ev.finish_m) + RaceRules.DIAL_MARGIN, 0.01)
 	_go_race(ev)
 	return ""
 

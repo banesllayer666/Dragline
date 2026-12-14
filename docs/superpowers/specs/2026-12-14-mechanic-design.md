@@ -11,7 +11,7 @@
 - 8-car bracket, entry $100 × region, prizes $1,000 / $500 / $200 / $200 × region; no ladder effect.
 - Each racer declares a **dial-in** (their predicted ET). The slower dial leaves first: each lane's tree starts later by (slowest dial − its dial). First to the line wins.
 - **Breakout** (ET quicker than the dial) loses to any clean run; if both break out, the smaller breakout wins. Red lights lose before breakouts; no-finish loses to everything.
-- AI drivers dial their car's typical ET + 0.05 s. The player sets theirs on the RACE tab (default: their car's predicted ET + 0.05 s from a bot run).
+- AI drivers dial a little quicker than their car's typical ET (−0.03 s): running under the dial is a breakout, so you dial quick and take the rest at the stripe. The player sets theirs on the RACE tab (Predict: their car's predicted ET − 0.03 s).
 
 ## Pit stop between runs
 After a run in an event that isn't over, **P / "Pit"** on the race screen opens pit-level adjustments only (spec §7.5): tyre pressure, launch rpm, boost, NOS stage-1 jet, ignition advance — and, for a driver you sent, their **plan**: short-shift (−300 rpm), NOS from gear (0 = none, 1–4), soft launch (−800 rpm launch). Changes apply to your car's tune (clamped as in the garage) and to the next run.

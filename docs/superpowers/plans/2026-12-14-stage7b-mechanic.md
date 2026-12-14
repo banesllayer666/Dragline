@@ -10,7 +10,7 @@
 
 ## Global Constraints
 - Headless tests; suite green at each commit (477 at start); existing formats unchanged.
-- Numbers from the spec (best of 3; dial-in entry 100, prizes 1000/500/200/200 × region; AI dial = typical ET + 0.05; plan: short-shift −300 rpm, soft launch −800 rpm; salary 150 + 60 × skill; rep need 10 × skill; max 2 contracts; rep +3/+10/−2; loyalty start 60, +8/−4/−10, quits < 20; driver share 30 %; test nights 3 passes).
+- Numbers from the spec (best of 3; dial-in entry 100, prizes 1000/500/200/200 × region; AI dial = typical ET − 0.03 (measured; +0.05 gave 88 % breakouts); plan: short-shift −300 rpm, soft launch −800 rpm; salary 150 + 60 × skill; rep need 10 × skill; max 2 contracts; rep +3/+10/−2; loyalty start 60, +8/−4/−10, quits < 20; driver share 30 %; test nights 3 passes).
 - Commits as banesllayer666 ending `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## Review Focus

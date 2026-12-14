@@ -59,7 +59,7 @@ func test_ai_only_dial_in_bracket_runs():
 	var ev := RaceEvent.bracket(list, 3)
 	ev.dial_in = true
 	for i in 4:
-		ev.dials[i] = AiDriver.typical_et(ev.entrants[i].profile, ev.race_spec(i), ev.finish_m) + 0.05
+		ev.dials[i] = AiDriver.typical_et(ev.entrants[i].profile, ev.race_spec(i), ev.finish_m) + RaceRules.DIAL_MARGIN
 	var guard := 0
 	while not ev.is_done() and guard < 10:
 		ev.report(ev.simulate_ai_only_race(ev.next_race()))

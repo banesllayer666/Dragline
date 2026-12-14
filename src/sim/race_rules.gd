@@ -62,6 +62,9 @@ static func _better(a: Dictionary, b: Dictionary) -> bool:
 
 # --- dial-in (handicap) brackets ----------------------------------------------
 
+## Racers dial a little quicker than they expect to run (running under the dial is a breakout).
+const DIAL_MARGIN := -0.03
+
 ## Tree start offsets: the biggest dial leaves first, each other lane later by the difference.
 static func dial_delays(dials: Array) -> Array[float]:
 	var out: Array[float] = []
