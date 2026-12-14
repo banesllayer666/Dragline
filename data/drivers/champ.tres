@@ -6,8 +6,8 @@
 script = ExtResource("1_2gmkg")
 id = "champ"
 display_name = "Ren Takeda"
-reaction_mean_s = -0.22
-reaction_spread_s = 0.02
+reaction_mean_s = 0.025
+reaction_spread_s = 0.01
 shift_error_rpm = 50.0
 parts = PackedStringArray("forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "et_slick")
 boost_psi = 22.0

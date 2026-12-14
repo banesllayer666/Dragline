@@ -6,7 +6,8 @@
 script = ExtResource("1_556bl")
 id = "hothead"
 display_name = "Jax Rourke"
-reaction_mean_s = -0.25
+reaction_mean_s = 0.02
+reaction_spread_s = 0.03
 nos_from_gear = 2
 parts = PackedStringArray("street_cam", "ported_heads", "perf_ignition", "t61_turbo", "high_flow_fuel", "drag_radial", "drag_shocks")
 boost_psi = 12.0

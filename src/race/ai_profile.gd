@@ -1,9 +1,8 @@
 class_name AiProfile
 extends Resource
 ## A computer driver: how they drive (stats) and what they drive (parts + boost on the stock model).
-## reaction_mean_s is when they release the transbrake relative to green: the car needs ~0.28 s to
-## roll out of the beam, so good drivers release *before* green (negative values). Releasing more
-## than ~0.28 s early is a red light.
+## reaction_mean_s is how far off a perfect light they are, in seconds: 0 = a perfect .400 (pro tree),
+## negative = left before green (red light). The driver knows their car's rollout time.
 
 const ROOT := "res://data/drivers"
 const MODEL := "res://data/cars/models/vortek_stinger_gt.tres"

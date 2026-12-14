@@ -7,14 +7,14 @@ const TURBO := ["street_cam", "ported_heads", "perf_ignition", "t61_turbo", "hig
 
 # [id, name, reaction mean, spread, shift error rpm, nos from gear, parts, boost, skill]
 const DRIVERS := [
-	["rookie", "Rusty Dekker", 0.15, 0.08, 400.0, 0, [], 0.0, 1],
-	["regular", "Lou Marsh", 0.0, 0.05, 250.0, 0, STREET, 0.0, 2],
-	["wildcard", "Ziggy Flint", -0.05, 0.12, 300.0, 0, ["roots_blower", "high_flow_fuel", "drag_radial"], 8.0, 2],
-	["sharp", "Kit Navarro", -0.12, 0.04, 150.0, 0, STREET + ["drag_radial"], 0.0, 3],
-	["hothead", "Jax Rourke", -0.25, 0.05, 200.0, 2, TURBO, 12.0, 3],
-	["veteran", "Old Man Pike", -0.15, 0.015, 60.0, 3, STREET + ["drag_radial", "forged_54"], 0.0, 4],
-	["pro", "Dana Voss", -0.2, 0.03, 80.0, 3, TURBO, 12.0, 4],
-	["champ", "Ren Takeda", -0.22, 0.02, 50.0, 0, ["forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "et_slick"], 22.0, 5],
+	["rookie", "Rusty Dekker", 0.25, 0.08, 400.0, 0, [], 0.0, 1],
+	["regular", "Lou Marsh", 0.12, 0.05, 250.0, 0, STREET, 0.0, 2],
+	["wildcard", "Ziggy Flint", 0.08, 0.12, 300.0, 0, ["roots_blower", "high_flow_fuel", "drag_radial"], 8.0, 2],
+	["sharp", "Kit Navarro", 0.05, 0.03, 150.0, 0, STREET + ["drag_radial"], 0.0, 3],
+	["hothead", "Jax Rourke", 0.02, 0.03, 200.0, 2, TURBO, 12.0, 3],
+	["veteran", "Old Man Pike", 0.04, 0.01, 60.0, 3, STREET + ["drag_radial", "forged_54"], 0.0, 4],
+	["pro", "Dana Voss", 0.03, 0.012, 80.0, 3, TURBO, 12.0, 4],
+	["champ", "Ren Takeda", 0.025, 0.01, 50.0, 0, ["forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "et_slick"], 22.0, 5],
 ]
 
 

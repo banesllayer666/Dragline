@@ -22,17 +22,37 @@ var tree: ChristmasTree = null
 var timeslip: Timeslip = null
 var disqualified_reason := ""
 var data_log := DataLog.new()
+## false when a MultiRace arms a shared tree for every lane.
+var auto_arm := true
 
 var tree_type: ChristmasTree.TreeType
 var _rng := RandomNumberGenerator.new()
 var _launch_front_m := 0.0
 var _launch_time_s := 0.0
+var _holding := false
 
 
 func _init(car_spec: CarSpec, p_tree_type: ChristmasTree.TreeType, seed: int) -> void:
 	car = CarSim.new(car_spec)
 	tree_type = p_tree_type
 	_rng.seed = seed
+
+
+## Staged and holding the transbrake on the last tick.
+func is_ready_to_arm() -> bool:
+	return phase == Phase.STAGED and _holding
+
+
+## Starts this lane on `t` (a tree shared with other lanes).
+func arm(t: ChristmasTree) -> void:
+	tree = t
+	timeslip = Timeslip.new(tree.reference_time_s(), tree.green_time_s())
+	phase = Phase.TREE
+
+
+func disqualify(reason: String) -> void:
+	disqualified_reason = reason
+	phase = Phase.FINISHED
 
 
 func pre_stage_lit() -> bool:
@@ -71,6 +91,7 @@ func step(input: RunInput, dt: float) -> void:
 
 
 func _step_staging(input: RunInput, dt: float) -> void:
+	_holding = input.transbrake
 	car.step(RunInput.make(input.throttle, true), dt)
 	if input.throttle > 0.1 and not input.transbrake:
 		front_m += CREEP_SPEED_MPS * dt
@@ -80,7 +101,7 @@ func _step_staging(input: RunInput, dt: float) -> void:
 		return
 	if stage_lit():
 		phase = Phase.STAGED
-	if phase == Phase.STAGED and input.transbrake:
+	if auto_arm and phase == Phase.STAGED and input.transbrake:
 		tree = ChristmasTree.new(tree_type, time_s + _rng.randf_range(TREE_DELAY_MIN_S, TREE_DELAY_MAX_S))
 		timeslip = Timeslip.new(tree.reference_time_s(), tree.green_time_s())
 		phase = Phase.TREE
