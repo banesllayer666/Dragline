@@ -6,6 +6,7 @@ A side-scrolling pixel-art drag racing game (Godot 4.8, GDScript): build and tun
 - Controls: throttle W / Up / left mouse, transbrake Space / right mouse, shift E-D / Q-A / mouse wheel, NOS N / Shift / middle mouse; R restart (forfeit / next in events), T tree, G garage. Gamepads work too.
 - Weather and faults: tonight's conditions on the RACE tab (Next night), burnout before the beams (throttle + transbrake), wear and diagnosis on the SERVICE tab.
 - Career: New career (Normal / Hardcore) on the title screen — customer jobs by day (JOBS), parts and tools (SHOP), race nights for prize money, weekly bills and loans (CAREER). The sandbox garage keeps every part free.
+- World: five regions (Harlan County, Sundown Basin, Minato Bay, Alpenfeld, Grand Finals), each with a legal strip and street spots (1/8 or 1/4 mile), its own weather and drivers; climb each ladder with call-outs and brackets; street heat brings police raids.
 - Online play: see [docs/online.md](docs/online.md).
 - Tests (all headless): `powershell -NoProfile -File tools/run_tests.ps1`
 - Design: [docs/superpowers/specs](docs/superpowers/specs).
