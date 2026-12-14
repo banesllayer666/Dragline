@@ -175,7 +175,8 @@ func pending_human_race() -> Dictionary:
 	return {}
 
 
-func standings() -> Array[String]:
+## Final finishing order by entrant index (winner first); empty until the event is done.
+func final_order() -> Array[int]:
 	var order: Array[int] = []
 	if format == "wide":
 		order = _finish_order.duplicate()
@@ -184,6 +185,22 @@ func standings() -> Array[String]:
 		var elim := _finish_order.duplicate()
 		elim.reverse()
 		order.append_array(elim)
+	return order
+
+
+## 1-based final place of the first human entrant, or 0 if the event isn't done.
+func human_place() -> int:
+	if not is_done():
+		return 0
+	var order := final_order()
+	for k in order.size():
+		if entrants[order[k]].is_human:
+			return k + 1
+	return 0
+
+
+func standings() -> Array[String]:
+	var order := final_order()
 	var lines: Array[String] = []
 	for k in order.size():
 		lines.append("%d. %s" % [k + 1, entrants[order[k]].name])

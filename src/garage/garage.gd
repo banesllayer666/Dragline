@@ -76,6 +76,7 @@ var _jobs_result := ""
 
 func _ready() -> void:
 	Session.ensure_loaded()
+	_settle_career_night()
 	size = Vector2(480, 270)
 	var th := Theme.new()
 	th.default_font_size = 8
@@ -123,6 +124,8 @@ func select_tab(name: String) -> void:
 
 ## Solo test pass (no opponents).
 func start_race() -> void:
+	if not _career_entry("test"):
+		return
 	_go_race(null)
 
 
@@ -130,7 +133,7 @@ func start_heads_up(profile_id: String) -> void:
 	var p := AiProfile.get_profile(profile_id)
 	if p == null:
 		return
-	if _rained_out():
+	if _rained_out() or not _career_entry("heads_up"):
 		return
 	var ev := RaceEvent.heads_up(_you(), RaceEvent.ai_entrant(p), _seed())
 	ev.conditions = Session.tonight()
@@ -139,7 +142,7 @@ func start_heads_up(profile_id: String) -> void:
 
 ## You + 7 AI drivers in an elimination bracket.
 func start_bracket() -> void:
-	if _rained_out():
+	if _rained_out() or not _career_entry("bracket"):
 		return
 	var ev := RaceEvent.bracket(_field(), _seed())
 	ev.conditions = Session.tonight()
@@ -148,6 +151,8 @@ func start_bracket() -> void:
 
 ## You + 7 AI drivers, all eight lanes at once.
 func start_wide() -> void:
+	if not _career_entry("wide"):
+		return
 	var ev := RaceEvent.wide(_field(), _seed())
 	ev.conditions = Session.tonight().street()
 	_go_race(ev)
@@ -844,6 +849,10 @@ func race_lines() -> Array[String]:
 	var lines: Array[String] = ["Tonight: " + Session.tonight().summary()]
 	if Session.tonight().wet:
 		lines.append("Raining: the strip is closed, street racing only")
+	if Session.career != null:
+		var e := Career.ENTRY
+		lines.append("Test night $%d   Heads-up entry $%d (win $250)   Bracket entry $%d (win $1,500)" % [e.test, e.heads_up, e.bracket])
+		lines.append("Street 8-wide buy-in $%d (pot split 60/25/15%%)   One event per night" % e.wide)
 	if race_message != "":
 		lines.append(race_message)
 	return lines
@@ -1160,3 +1169,35 @@ func _refresh_jobs() -> void:
 		r.autowrap_mode = TextServer.AUTOWRAP_WORD
 		r.custom_minimum_size = Vector2(380, 0)
 		_jobs_box.add_child(r)
+
+
+# --- career race nights ---------------------------------------------------------
+
+## In a career, pays tonight's entry; false (with race_message set) if it can't be paid.
+func _career_entry(kind: String) -> bool:
+	if Session.career == null:
+		return true
+	var why := Session.career.start_night(kind)
+	if why != "":
+		race_message = why
+		_refresh()
+		return false
+	return true
+
+
+## Back from a race night: prize money by the real result (none if left early), and the day ends.
+func _settle_career_night() -> void:
+	var c := Session.career
+	if c == null or c.night.is_empty():
+		return
+	var ev := Session.event
+	var place := 0
+	var field := 1
+	if ev != null:
+		place = ev.human_place()
+		field = ev.entrants.size()
+	var kind: String = c.night.kind
+	var pay := c.finish_night(place, field)
+	Session.event = null
+	race_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else "no prize money"]
+	Session.save_build()

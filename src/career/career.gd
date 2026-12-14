@@ -22,6 +22,8 @@ const USED_PRICE_MAX := 0.65
 const USED_FAULT_CHANCE := 0.25
 const SELL_RATE := 0.4
 const SCRAP_VALUE := 20
+## Entry fee per kind of night (test = track rental).
+const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300}
 const STOCK_MODEL := "res://data/cars/models/vortek_stinger_gt.tres"
 const JOB_OFFERS := 3
 const JOB_BAY := 2
@@ -56,6 +58,8 @@ var used_offers: Array[Dictionary] = []
 ## "due_day", "accepted", "diagnosed", "fixed"}.
 var jobs: Array[Dictionary] = []
 var next_job_id := 1
+## Tonight's race night once paid for: {"kind"}; {} = not racing yet.
+var night := {}
 
 
 static func create(p_difficulty: String, seed: int) -> Career:
@@ -217,7 +221,7 @@ func _log(text: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
 		"over": over, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
-		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
+		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
 static func from_dict(d) -> Career:
@@ -256,6 +260,8 @@ static func from_dict(d) -> Career:
 			if not item.is_empty() and _num(o.get("price")):
 				item.price = maxi(1, int(o.price))
 				c.used_offers.append(item)
+	if d.get("night") is Dictionary and ENTRY.has(d.night.get("kind")):
+		c.night = {"kind": d.night.kind}
 	if _num(d.get("next_job_id")):
 		c.next_job_id = maxi(1, int(d.next_job_id))
 	if d.get("jobs") is Array:
@@ -464,3 +470,45 @@ static func _clean_job(j) -> Dictionary:
 		return {}
 	return {"id": int(j.id), "customer": j.customer, "complaint": j.complaint, "fault": j.fault,
 		"pay": int(j.pay), "due_day": int(j.due_day), "accepted": j.accepted, "diagnosed": j.diagnosed, "fixed": j.fixed}
+
+
+# --- race nights ----------------------------------------------------------------
+
+## Pays tonight's entry for `kind` ("test", "heads_up", "bracket", "wide"); "" or why not.
+func start_night(kind: String) -> String:
+	if over:
+		return "Career over"
+	if not ENTRY.has(kind):
+		return "Unknown event"
+	if not night.is_empty():
+		return "You're already racing tonight"
+	if not spend(ENTRY[kind], "%s entry" % kind.replace("_", "-").capitalize()):
+		return "Not enough money"
+	night = {"kind": kind}
+	return ""
+
+
+## Prize money for finishing `place` (1 = won, 0 = left early) of `field` cars.
+static func payout(kind: String, place: int, field: int) -> int:
+	if place < 1:
+		return 0
+	match kind:
+		"heads_up":
+			return 250 if place == 1 else 0
+		"bracket":
+			return [0, 1500, 700, 300, 300][place] if place <= 4 else 0
+		"wide":
+			var pot := ENTRY.wide * field
+			return [0, roundi(pot * 0.6), roundi(pot * 0.25), roundi(pot * 0.15)][place] if place <= 3 else 0
+	return 0
+
+
+## Ends tonight's race night: prize money by the result, then the day ends. Returns what was paid.
+func finish_night(place: int, field: int) -> int:
+	if night.is_empty():
+		return 0
+	var pay := payout(night.kind, place, field)
+	earn(pay, "Prize money (%s, P%d)" % [night.kind.replace("_", "-"), place])
+	night = {}
+	end_day()
+	return pay
