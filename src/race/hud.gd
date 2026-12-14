@@ -104,6 +104,8 @@ func _bulb(c: Vector2, color: Color, r: float) -> void:
 func _hint() -> String:
 	match run.phase:
 		DragRun.Phase.STAGING:
+			if not run.pre_stage_lit() and run.car.tyre_heat < 0.5:
+				return "Burnout: THROTTLE + TRANSBRAKE - then THROTTLE to creep in"
 			return "Hold THROTTLE to creep into the beams"
 		DragRun.Phase.STAGED:
 			return "Staged! Hold TRANSBRAKE (Space) to arm the tree"

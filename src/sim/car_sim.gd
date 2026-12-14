@@ -17,6 +17,11 @@ const TRACTION_SUBSTEPS := 4
 const WHEELIE_THROTTLE_FACTOR := 0.6
 ## Once the front is up it stays up at least this long (no tick-to-tick flicker).
 const WHEELIE_MIN_S := 0.25
+## Burnout: tyre heat rises this much per second; warm tyres grip up to TYRE_HEAT_GRIP more.
+const BURNOUT_HEAT_PER_S := 0.5
+const TYRE_HEAT_FADE_S := 90.0
+const TYRE_HEAT_GRIP := 0.06
+const BURNOUT_WHEEL_MPS := 12.0
 
 var spec: CarSpec
 var time_s := 0.0
@@ -32,6 +37,8 @@ var wheelie := false
 var limiter_hit := false
 var nos_active := false
 var nos_remaining_s := 0.0
+## 0 (at track temperature) .. 1 (fully warmed by a burnout).
+var tyre_heat := 0.0
 ## {"time_s", "from_gear", "to_gear", "rpm", "quality"}; quality: early|perfect|late|over_rev|down
 var shift_log: Array[Dictionary] = []
 
@@ -52,6 +59,7 @@ func shift_light_on() -> bool:
 
 func step(input: RunInput, dt: float) -> void:
 	time_s += dt
+	tyre_heat = maxf(0.0, tyre_heat - dt / TYRE_HEAT_FADE_S)
 	var driver_thr := clampf(input.throttle, 0.0, 1.0)
 	# Front wheels up: the driver pedals it. NOS still follows the driver's foot.
 	var thr := driver_thr * (WHEELIE_THROTTLE_FACTOR if wheelie else 1.0)
@@ -108,6 +116,16 @@ func step(input: RunInput, dt: float) -> void:
 	wheelie = lifted
 
 
+## Standing burnout (front brake on, rear wheels spinning): the car stays put, the tyres heat up.
+func burnout(dt: float) -> void:
+	time_s += dt
+	engine_rpm = move_toward(engine_rpm, spec.launch_rpm, REV_UP_RPM_S * dt)
+	speed_mps = 0.0
+	wheel_speed_mps = BURNOUT_WHEEL_MPS
+	wheelspin = true
+	tyre_heat = minf(1.0, tyre_heat + BURNOUT_HEAT_PER_S * dt)
+
+
 func _integrate_traction(drive_f: float, h: float) -> void:
 	var weight := spec.mass_kg * G
 	# Weight transfer to the rear; it can never exceed the whole car (front wheels up).
@@ -121,7 +139,7 @@ func _integrate_traction(drive_f: float, h: float) -> void:
 		_wheelie_hold_s -= h
 	else:
 		wheelie = false
-	var max_tr := spec.tyre_grip * rear_load
+	var max_tr := spec.tyre_grip * (1.0 + TYRE_HEAT_GRIP * tyre_heat) * rear_load
 	var slip := wheel_speed_mps - speed_mps
 	var traction: float
 	if slip <= SLIP_PEAK_MPS:

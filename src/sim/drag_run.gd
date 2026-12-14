@@ -22,6 +22,8 @@ var tree: ChristmasTree = null
 var timeslip: Timeslip = null
 var disqualified_reason := ""
 var data_log := DataLog.new()
+## Seconds spent doing a burnout before staging.
+var burnout_s := 0.0
 ## false when a MultiRace arms a shared tree for every lane.
 var auto_arm := true
 
@@ -92,6 +94,11 @@ func step(input: RunInput, dt: float) -> void:
 
 func _step_staging(input: RunInput, dt: float) -> void:
 	_holding = input.transbrake
+	# Before the beams, both pedals = burnout (line lock on, rear tyres spinning).
+	if front_m < PRE_STAGE_M and input.throttle > 0.5 and input.transbrake:
+		car.burnout(dt)
+		burnout_s += dt
+		return
 	car.step(RunInput.make(input.throttle, true), dt)
 	if input.throttle > 0.1 and not input.transbrake:
 		front_m += CREEP_SPEED_MPS * dt
