@@ -50,6 +50,7 @@ var _ui: CanvasLayer
 var _online := false
 var _next_sent := false
 var _lost_shown := false
+var _pit_panel: PanelContainer = null
 
 
 func _ready() -> void:
@@ -188,9 +189,9 @@ func go_to_garage() -> void:
 
 func _build_buttons(ui: CanvasLayer) -> void:
 	var box := HBoxContainer.new()
-	box.position = Vector2(326, 4)
+	box.position = Vector2(300, 4)
 	ui.add_child(box)
-	for b_spec in [["restart", "R restart", restart], ["tree", "T tree", toggle_tree], ["garage", "G garage", go_to_garage]]:
+	for b_spec in [["restart", "R restart", restart], ["tree", "T tree", toggle_tree], ["pit", "Pit", pit_open], ["garage", "G garage", go_to_garage]]:
 		var b := Button.new()
 		b.text = b_spec[1]
 		b.focus_mode = Control.FOCUS_NONE  # Space is the transbrake; never let it click a button
@@ -389,6 +390,7 @@ func _update_buttons() -> void:
 	else:
 		b.text = "R forfeit"
 	buttons.tree.disabled = is_event_mode() or _online
+	buttons.pit.disabled = not pit_allowed()
 
 
 func _show_event_over() -> void:
@@ -556,3 +558,90 @@ func _settle_if_career(ev: RaceEvent) -> void:
 
 func _career_test_night() -> bool:
 	return Session.career != null and str(Session.career.night.get("kind", "")) == "test"
+
+
+# --- pit stop (between runs of an event) ----------------------------------------
+
+## Pit-level tune fields (spec: no part swaps or deep tuning at the track).
+const PIT_FIELDS: PackedStringArray = ["tyre_pressure_psi", "launch_rpm", "boost_psi", "nos_jet_1", "ignition_adv_deg"]
+## Driver plan fields -> RaceEvent.plan keys.
+const PLAN_FIELDS := {"plan_short_shift": "short_shift", "plan_nos_from": "nos_from", "plan_soft_launch": "soft_launch"}
+
+
+func pit_allowed() -> bool:
+	return is_event_mode() and _results_shown and not Session.event.is_done() and Session.event.human_alive()
+
+
+func pit_set(field: String, value) -> String:
+	if not pit_allowed():
+		return "Pit stops are between runs"
+	if PLAN_FIELDS.has(field):
+		var key: String = PLAN_FIELDS[field]
+		Session.event.plan[key] = int(value) if key == "nos_from" else bool(value)
+		return ""
+	if not PIT_FIELDS.has(field):
+		return "Not a pit adjustment"
+	var t := Session.build.tune
+	if field == "nos_jet_1":
+		if t.nos_jets_hp.is_empty():
+			return "No nitrous fitted"
+		t.nos_jets_hp[0] = float(value)
+	else:
+		t.set(field, float(value))
+	Session.build.apply_clamp()
+	Session.save_build()
+	return ""
+
+
+func pit_lines() -> Array[String]:
+	var t := Session.build.clamped_tune()
+	var lines: Array[String] = ["PIT - pit-level changes only",
+		"Tyre psi %s   Launch %d rpm   Boost %.1f psi" % ["optimum" if t.tyre_pressure_psi <= 0.0 else "%.1f" % t.tyre_pressure_psi,
+			roundi(t.launch_rpm), t.boost_psi],
+		"NOS jet 1: %s   Ignition %+.0f deg" % ["-" if t.nos_jets_hp.is_empty() else "%d hp" % roundi(t.nos_jets_hp[0]), t.ignition_adv_deg]]
+	if is_event_mode():
+		var p: Dictionary = Session.event.plan
+		lines.append("Driver plan: Short-shift %s   NOS from %s   Soft launch %s" % ["on" if p.short_shift else "off",
+			"own call" if p.nos_from < 0 else ("never" if p.nos_from == 0 else "gear %d" % p.nos_from), "on" if p.soft_launch else "off"])
+	return lines
+
+
+## A small panel with the pit adjustments (opened with the Pit button).
+func pit_open() -> void:
+	if not pit_allowed():
+		return
+	if _pit_panel != null:
+		_pit_panel.queue_free()
+	_pit_panel = PanelContainer.new()
+	_pit_panel.position = Vector2(10, 60)
+	_ui.add_child(_pit_panel)
+	var box := VBoxContainer.new()
+	_pit_panel.add_child(box)
+	var info := Label.new()
+	info.text = "\n".join(pit_lines())
+	info.add_theme_font_size_override("font_size", 8)
+	box.add_child(info)
+	var t := Session.build.clamped_tune()
+	for f in [["tyre_pressure_psi", 0.0, 40.0, 0.5, t.tyre_pressure_psi], ["launch_rpm", 1000.0, 9000.0, 100.0, t.launch_rpm],
+			["boost_psi", 0.0, 30.0, 0.5, t.boost_psi], ["ignition_adv_deg", -6.0, 6.0, 1.0, t.ignition_adv_deg]]:
+		var s := SpinBox.new()
+		s.prefix = f[0].replace("_", " ")
+		s.min_value = f[1]
+		s.max_value = f[2]
+		s.step = f[3]
+		s.value = f[4]
+		s.focus_mode = Control.FOCUS_NONE
+		s.value_changed.connect(func(v): pit_set(f[0], v))
+		box.add_child(s)
+	for p in [["plan_short_shift", "Short-shift"], ["plan_soft_launch", "Soft launch"]]:
+		var c := CheckBox.new()
+		c.text = p[1]
+		c.button_pressed = Session.event.plan[PLAN_FIELDS[p[0]]]
+		c.focus_mode = Control.FOCUS_NONE
+		c.toggled.connect(func(on): pit_set(p[0], on))
+		box.add_child(c)
+	var done := Button.new()
+	done.text = "Done"
+	done.focus_mode = Control.FOCUS_NONE
+	done.pressed.connect(func(): _pit_panel.queue_free(); _pit_panel = null)
+	box.add_child(done)

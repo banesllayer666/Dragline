@@ -24,6 +24,9 @@ var _first_pairs: Array = []
 ## best_of_3: race wins per entrant (index 0 and 1).
 var wins: Array[int] = [0, 0]
 ## Dial-in (handicap) racing: each entrant's declared ET (entrant index -> seconds).
+## A contracted driver racing your car ("" = you drive), and the plan the pit gives them.
+var driver_id := ""
+var plan := {"short_shift": false, "nos_from": -1, "soft_launch": false}
 var dial_in := false
 var dials := {}
 
