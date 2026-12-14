@@ -1,0 +1,200 @@
+extends Node
+## Autoload "Net": the connection to a friends server, kept while scenes change. Can also host a
+## server inside the game. Lobby lists are kept here; race messages are queued for the race scene.
+
+enum State { OFFLINE, CONNECTING, ONLINE }
+
+const DEFAULT_SETTINGS_PATH := "user://net.json"
+const RACE_MESSAGES: PackedStringArray = ["race", "tree", "state", "results"]
+const MAX_QUEUE := 4000
+
+var state := State.OFFLINE
+var my_id := 0
+var players: Array = []
+var rooms: Array = []
+var last_error := ""
+var settings := {}
+var settings_path := DEFAULT_SETTINGS_PATH
+## The latest "race" message until the race scene takes it.
+var pending_race := {}
+## Test seam: when valid, outgoing messages go here instead of the socket.
+var transport: Callable
+
+var client: NetClient = null
+var server: NetServer = null
+var _hello := {}
+var _hello_sent := false
+var _queue: Array[Dictionary] = []
+
+
+func _ready() -> void:
+	load_settings()
+
+
+func _process(delta: float) -> void:
+	poll(delta)
+
+
+static func default_settings() -> Dictionary:
+	return {"address": "127.0.0.1:%d" % NetProtocol.DEFAULT_PORT, "name": "", "key": ""}
+
+
+## "host", "host:port" or a ws:// URL → a ws:// URL (default port 7777).
+static func url_for(address: String) -> String:
+	var a := address.strip_edges()
+	if a.begins_with("ws://") or a.begins_with("wss://"):
+		return a
+	if not a.contains(":"):
+		a += ":%d" % NetProtocol.DEFAULT_PORT
+	return "ws://" + a
+
+
+func is_hosting() -> bool:
+	return server != null
+
+
+## Connects to a server (stops hosting one here).
+func connect_to_server(address: String, name: String, key: String) -> void:
+	_stop_server()
+	connect_client(address, name, key)
+
+
+## Hosts a server in this game on `port` and joins it.
+func host(port: int, name: String, key: String) -> Error:
+	disconnect_from_server()
+	server = NetServer.new(Lobby.new(key))
+	var err := server.listen(port)
+	if err != OK:
+		server = null
+		last_error = "Can't host on port %d" % port
+		return err
+	connect_client("127.0.0.1:%d" % port, name, key)
+	return OK
+
+
+## Connects the client only (a hosted server keeps running).
+func connect_client(address: String, name: String, key: String) -> void:
+	_close_client()
+	settings = {"address": address, "name": name, "key": key}
+	save_settings()
+	last_error = ""
+	client = NetClient.new()
+	if client.connect_to(url_for(address)) != OK:
+		client = null
+		last_error = "Can't connect to %s" % address
+		return
+	_hello = {"t": "hello", "name": name, "key": key, "version": NetProtocol.VERSION}
+	_hello_sent = false
+	state = State.CONNECTING
+
+
+func disconnect_from_server() -> void:
+	_close_client()
+	_stop_server()
+
+
+func poll(dt := 0.016) -> void:
+	if server != null:
+		server.poll(dt)
+	if client == null:
+		return
+	if not _hello_sent and client.is_open():
+		client.send(_hello)
+		_hello_sent = true
+	for m in client.poll():
+		receive(m)
+	if client != null and client.closed:
+		if last_error == "":
+			last_error = "Disconnected from the server" if state == State.ONLINE else "Can't reach the server"
+		_close_client()
+
+
+func send(msg: Dictionary) -> void:
+	if transport.is_valid():
+		transport.call(msg)
+	elif client != null and client.is_open():
+		client.send(msg)
+
+
+func send_car() -> void:
+	send({"t": "set_car", "car": NetProtocol.spec_to_dict(Session.build.to_spec())})
+
+
+func receive(msg: Dictionary) -> void:
+	match msg.get("t"):
+		"welcome":
+			my_id = int(msg.get("id", 0))
+			state = State.ONLINE
+			last_error = ""
+			send_car()
+		"lobby":
+			if msg.get("players") is Array and msg.get("rooms") is Array:
+				players = msg.players
+				rooms = msg.rooms
+		"error":
+			last_error = str(msg.get("msg", "Error"))
+		var t:
+			if RACE_MESSAGES.has(t):
+				if t == "race":
+					pending_race = msg
+				if _queue.size() < MAX_QUEUE:
+					_queue.append(msg)
+
+
+func take_race_messages() -> Array[Dictionary]:
+	var q := _queue
+	_queue = []
+	return q
+
+
+## The room this player is in (from the last lobby message), or {}.
+func my_room() -> Dictionary:
+	for r in rooms:
+		for m in r.get("members", []):
+			if int(m) == my_id:
+				return r
+	return {}
+
+
+func player_name(id: int) -> String:
+	for p in players:
+		if int(p.id) == id:
+			return p.name
+	return "?"
+
+
+func save_settings() -> void:
+	var f := FileAccess.open(settings_path, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(settings))
+
+
+func load_settings() -> void:
+	settings = default_settings()
+	if not FileAccess.file_exists(settings_path):
+		return
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(settings_path)) != OK or not (json.data is Dictionary):
+		return
+	for k in settings:
+		if json.data.get(k) is String:
+			settings[k] = json.data[k]
+
+
+func _close_client() -> void:
+	if client != null:
+		client.close()
+	client = null
+	state = State.OFFLINE
+	my_id = 0
+	players = []
+	rooms = []
+	pending_race = {}
+	_queue = []
+	_hello_sent = false
+
+
+func _stop_server() -> void:
+	if server != null:
+		server.stop()
+	server = null

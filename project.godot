@@ -26,6 +26,7 @@ window/stretch/scale_mode="integer"
 [autoload]
 
 Session="*res://src/core/session.gd"
+Net="*res://src/net/net.gd"
 
 [editor_plugins]
 
