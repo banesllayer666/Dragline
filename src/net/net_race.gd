@@ -19,6 +19,8 @@ var tree: ChristmasTree = null
 var time_s := 0.0
 ## The server's "results" message once it has arrived.
 var results := {}
+## Tonight's weather, applied to every lane.
+var conditions: Conditions = Conditions.standard()
 
 var _drivers := {}  ## lane -> AiDriver
 var _out: Array[Dictionary] = []
@@ -32,6 +34,9 @@ func _init(def: Dictionary, my_peer: int) -> void:
 	race_id = int(def.get("race_id", 0))
 	label = str(def.get("label", ""))
 	seed = int(def.get("seed", 0))
+	var c := Conditions.from_dict(def.get("cond"))
+	if c != null:
+		conditions = c
 	var list = def.get("lanes", [])
 	if not (list is Array):
 		list = []
@@ -42,6 +47,7 @@ func _init(def: Dictionary, my_peer: int) -> void:
 		var spec := NetProtocol.spec_from_dict(l.get("car"))
 		if spec == null:
 			spec = load(STOCK_SPEC)
+		spec = conditions.apply(spec)
 		var peer := int(l.get("peer", 0)) if (l.get("peer") is float or l.get("peer") is int) else 0
 		var run: DragRun
 		if peer == 0:

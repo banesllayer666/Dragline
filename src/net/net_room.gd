@@ -25,6 +25,8 @@ var event: RaceEvent = null
 var phase := Phase.IDLE
 ## Increases with every race sent; messages about another race are ignored.
 var race_id := 0
+## Tonight's weather for this event (rolled at start; legal formats dry, 8-wide on the street).
+var conditions: Conditions = null
 
 ## Lanes of the current race: {"entrant", "peer" (0 = AI), "name", "spec", "profile"}.
 var _lanes: Array[Dictionary] = []
@@ -91,12 +93,18 @@ func start() -> void:
 		if list.size() < size:
 			list.append(RaceEvent.ai_entrant(prof))
 	var event_seed := lobby.rng.randi_range(1, 999999)
+	conditions = Conditions.roll(lobby.rng)
+	if format == "wide":
+		conditions = conditions.street()
+	else:
+		conditions.wet = false  # a legal strip closes in the rain: friends race on a dry night
 	if format == "wide":
 		event = RaceEvent.wide(list, event_seed)
 	else:
 		event = RaceEvent.bracket(list, event_seed)
 		if format == "heads_up":
 			event.format = "heads_up"
+	event.conditions = conditions
 	_next_race()
 
 
@@ -181,7 +189,8 @@ func _next_race() -> void:
 	_first_ready = AI_READY_S if has_ai else -1.0
 	phase = Phase.STAGING
 	for m in members:
-		lobby.send(m, {"t": "race", "race_id": race_id, "label": _label, "seed": _seed, "lanes": lane_msgs})
+		lobby.send(m, {"t": "race", "race_id": race_id, "label": _label, "seed": _seed, "lanes": lane_msgs,
+			"cond": conditions.to_dict()})
 	_check_tree()
 
 
@@ -220,7 +229,7 @@ func _simulate_ai_lanes() -> void:
 	var lanes := []
 	for k in _lanes.size():
 		if _lanes[k].peer == 0:
-			specs.append(_lanes[k].spec)
+			specs.append(conditions.apply(_lanes[k].spec))
 			profiles.append(_lanes[k].profile if _lanes[k].profile != null else AiProfile.get_profile("regular"))
 			lanes.append(k)
 	if lanes.is_empty():
