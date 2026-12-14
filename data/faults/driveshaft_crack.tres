@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_3q0ja"]
+
+[resource]
+script = ExtResource("1_3q0ja")
+id = "driveshaft_crack"
+display_name = "Cracked driveshaft"
+category = "mechanical"
+slot = "differential"
+test = "inspect"
+effects = {
+"break_part": "driveshaft"
+}
+clue = "Hairline crack in the driveshaft"

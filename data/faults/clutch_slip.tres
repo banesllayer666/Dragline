@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_jjqff"]
+
+[resource]
+script = ExtResource("1_jjqff")
+id = "clutch_slip"
+display_name = "Slipping clutch"
+category = "mechanical"
+slot = "clutch"
+test = "inspect"
+effects = {
+"clutch_lock_mult": 0.4,
+"efficiency_add": -0.05
+}
+clue = "Clutch friction plate glazed and worn"

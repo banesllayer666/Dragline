@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_qlg4e"]
+
+[resource]
+script = ExtResource("1_qlg4e")
+id = "worn_bearings"
+display_name = "Worn main bearings"
+category = "mechanical"
+slot = "short_block"
+test = "compression"
+effects = {
+"power_mult": 0.94
+}
+clue = "Low oil pressure, bearing noise - worn main bearings"

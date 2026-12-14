@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_gg4qm"]
+
+[resource]
+script = ExtResource("1_gg4qm")
+id = "boost_leak"
+display_name = "Boost leak"
+category = "mechanical"
+slot = "power_adder"
+test = "inspect"
+effects = {
+"boost_mult": 0.6
+}
+clue = "Split intercooler hose - boost leak"

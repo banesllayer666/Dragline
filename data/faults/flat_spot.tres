@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_rkq3c"]
+
+[resource]
+script = ExtResource("1_rkq3c")
+id = "flat_spot"
+display_name = "Flat-spotted tyres"
+category = "tyres"
+slot = "tyres"
+test = "inspect"
+effects = {
+"grip_mult": 0.94
+}
+clue = "Flat spots on both rear tyres"

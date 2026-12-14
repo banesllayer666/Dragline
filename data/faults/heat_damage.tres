@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_qq13j"]
+
+[resource]
+script = ExtResource("1_qq13j")
+id = "heat_damage"
+display_name = "Heat-damaged tyres"
+category = "tyres"
+slot = "tyres"
+test = "inspect"
+effects = {
+"grip_mult": 0.9
+}
+clue = "Rear tyres blistered from heat"

@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_doe0o"]
+
+[resource]
+script = ExtResource("1_doe0o")
+id = "sensor_fault"
+display_name = "Faulty MAP sensor"
+category = "electrical"
+slot = "fuel_system"
+test = "scan"
+effects = {
+"power_mult": 0.92
+}
+clue = "MAP sensor reading off - engine running rich"

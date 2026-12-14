@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_lgorn"]
+
+[resource]
+script = ExtResource("1_lgorn")
+id = "nos_solenoid"
+display_name = "Dead NOS solenoid"
+category = "electrical"
+slot = "nos"
+test = "multimeter"
+effects = {
+"nos_fail": true
+}
+clue = "NOS solenoid coil open circuit"

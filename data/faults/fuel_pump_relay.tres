@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_5kvxm"]
+
+[resource]
+script = ExtResource("1_5kvxm")
+id = "fuel_pump_relay"
+display_name = "Sticking fuel pump relay"
+category = "electrical"
+slot = "fuel_system"
+test = "multimeter"
+effects = {
+"cutout": true
+}
+clue = "Fuel pump relay contacts burnt - cuts out under load"

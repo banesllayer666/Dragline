@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_lupi3"]
+
+[resource]
+script = ExtResource("1_lupi3")
+id = "ignition_coil"
+display_name = "Failing ignition coil"
+category = "electrical"
+slot = "ignition"
+test = "multimeter"
+effects = {
+"misfire_frac": 0.7
+}
+clue = "Coil 5 out of spec - failing ignition coil"

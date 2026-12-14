@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_y2nh4"]
+
+[resource]
+script = ExtResource("1_y2nh4")
+id = "valve_float"
+display_name = "Weak valve springs"
+category = "mechanical"
+slot = "cams"
+test = "compression"
+effects = {
+"misfire_frac": 0.93
+}
+clue = "Valves not seating at high rpm - weak valve springs"
