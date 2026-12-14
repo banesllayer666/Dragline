@@ -84,5 +84,6 @@ func _refresh() -> void:
 	elif c.over:
 		_status.text = "Career over (day %d) - start a new one" % c.day
 	else:
-		_status.text = "Day %d %s   %s   %s" % [c.day, c.weekday(), Career.fmt_money(c.money), c.difficulty.capitalize()]
+		_status.text = "Day %d %s   %s   %s%s" % [c.day, c.weekday(), Career.fmt_money(c.money), c.difficulty.capitalize(),
+			"   - Number 1!" if c.world.won else ""]
 	buttons.continue.grab_focus.call_deferred()

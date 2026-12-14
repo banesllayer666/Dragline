@@ -76,6 +76,10 @@ var _shop_box: VBoxContainer
 var _jobs_box: VBoxContainer
 var _jobs_result := ""
 var _career_label: Label
+## Selected venue on the RACE tab ("" = the first one available).
+var venue_id := ""
+var _venue_pick: OptionButton
+var _travel_pick: OptionButton
 
 
 func _ready() -> void:
@@ -135,40 +139,95 @@ func select_tab(name: String) -> void:
 	_refresh()
 
 
-## Solo test pass (no opponents).
-func start_race() -> void:
-	if not _career_entry("test"):
-		return
+## Solo test pass (no opponents). In a career it's a paid test-and-tune night at the strip.
+func start_race() -> String:
+	var v := current_venue()
+	if Session.career != null and not v.legal:
+		return _race_refused("Test nights run at the strip")
+	if not _career_entry("test", v):
+		return race_message
 	_go_race(null)
+	return ""
 
 
-func start_heads_up(profile_id: String) -> void:
+## Heads-up: at a career strip it's a call-out up the ladder; on the street a grudge race.
+func start_heads_up(profile_id: String) -> String:
 	var p := AiProfile.get_profile(profile_id)
 	if p == null:
-		return
-	if _rained_out() or not _career_entry("heads_up"):
-		return
+		return _race_refused("Unknown driver")
+	var v := current_venue()
+	if Session.career != null and v.legal and v.region != "finals" \
+			and not Session.career.world.callout_targets(v.region).has(p.id):
+		return _race_refused("Call out a driver one or two places above you")
+	if (v.legal and _rained_out()) or not _career_entry("heads_up", v, p.id):
+		return race_message
 	var ev := RaceEvent.heads_up(_you(), RaceEvent.ai_entrant(p), _seed())
-	ev.conditions = Session.tonight()
-	_go_race(ev)
+	_go_race(_at_venue(ev, v))
+	return ""
 
 
-## You + 7 AI drivers in an elimination bracket.
-func start_bracket() -> void:
-	if _rained_out() or not _career_entry("bracket"):
-		return
-	var ev := RaceEvent.bracket(_field(), _seed())
-	ev.conditions = Session.tonight()
-	_go_race(ev)
+## You + 7 AI drivers in an elimination bracket (a career's strip: the region's drivers).
+func start_bracket() -> String:
+	var v := current_venue()
+	if Session.career != null and not v.legal:
+		return _race_refused("Brackets run at the strip")
+	if _rained_out() or not _career_entry("bracket", v):
+		return race_message
+	_go_race(_at_venue(RaceEvent.bracket(_field(), _seed()), v))
+	return ""
 
 
-## You + 7 AI drivers, all eight lanes at once.
-func start_wide() -> void:
-	if not _career_entry("wide"):
-		return
-	var ev := RaceEvent.wide(_field(), _seed())
+## You + 7 AI drivers, all eight lanes at once (street).
+func start_wide() -> String:
+	var v := current_venue()
+	if Session.career != null and v.legal:
+		return _race_refused("8-wide is a street race")
+	if not _career_entry("wide", v):
+		return race_message
+	var ev := _at_venue(RaceEvent.wide(_field(), _seed()), v)
 	ev.conditions = Session.tonight().street()
 	_go_race(ev)
+	return ""
+
+
+## The venue's distance and tonight's conditions (street spots aren't prepped).
+func _at_venue(ev: RaceEvent, v: Venue) -> RaceEvent:
+	ev.finish_m = v.finish_m
+	ev.conditions = Session.tonight() if v.legal else Session.tonight().street()
+	return ev
+
+
+func _race_refused(why: String) -> String:
+	race_message = why
+	_refresh()
+	return why
+
+
+## Venues you can race at now: a career's current region; the sandbox has them all.
+func venue_ids() -> Array:
+	var list: Array[Venue] = []
+	if Session.career != null:
+		list = WorldData.venues_in(Session.career.world.region)
+	else:
+		for r in WorldData.regions():
+			list.append_array(WorldData.venues_in(r.id))
+	return list.map(func(v): return v.id)
+
+
+func current_venue() -> Venue:
+	var ids := venue_ids()
+	if not ids.has(venue_id) and not ids.is_empty():
+		venue_id = ids[0]
+	return WorldData.venue(venue_id)
+
+
+func select_venue(id: String) -> String:
+	if not venue_ids().has(id):
+		return _race_refused("That venue isn't in this region")
+	venue_id = id
+	race_message = ""
+	_refresh()
+	return ""
 
 
 func _go_race(ev: RaceEvent) -> void:
@@ -181,10 +240,16 @@ func _you() -> Dictionary:
 	return RaceEvent.human_entrant("You", Session.build)
 
 
+## Strongest drivers first: the top seeds, so you (seed 1) open against the weakest.
+## A career races its region's drivers (the finals: the best of every region).
 func _field() -> Array:
-	# Strongest drivers first: the top seeds, so you (seed 1) open against the weakest.
 	var field := [_you()]
-	var drivers := AiProfile.all()
+	var drivers: Array[AiProfile] = AiProfile.all()
+	if Session.career != null:
+		var region := Session.career.world.region
+		drivers = AiProfile.finals_field() if region == "finals" else AiProfile.for_region(region)
+		if region == "finals":
+			drivers.reverse()
 	drivers.reverse()
 	for p in drivers:
 		if field.size() < RaceEvent.MAX_ENTRANTS:
@@ -389,6 +454,14 @@ func _build_race_panel() -> void:
 	box.position = Vector2(8, 8)
 	box.size = Vector2(300, 240)
 	p.add_child(box)
+	var where := HBoxContainer.new()
+	box.add_child(where)
+	_venue_pick = OptionButton.new()
+	_venue_pick.item_selected.connect(func(i): select_venue(_venue_pick.get_item_metadata(i)))
+	where.add_child(_venue_pick)
+	_travel_pick = OptionButton.new()
+	where.add_child(_travel_pick)
+	_button(where, "Travel", func(): travel(_travel_pick.get_item_metadata(maxi(_travel_pick.selected, 0)) if _travel_pick.item_count > 0 else ""))
 	var solo := Button.new()
 	solo.text = "Solo test pass"
 	solo.pressed.connect(start_race)
@@ -396,13 +469,10 @@ func _build_race_panel() -> void:
 	var row := HBoxContainer.new()
 	box.add_child(row)
 	_opponent = OptionButton.new()
-	for prof in AiProfile.all():
-		_opponent.add_item("%s  %s" % [prof.display_name, "*".repeat(prof.skill)])
-		_opponent.set_item_metadata(_opponent.item_count - 1, prof.id)
 	row.add_child(_opponent)
 	var hu := Button.new()
 	hu.text = "Heads-up"
-	hu.pressed.connect(func(): start_heads_up(_opponent.get_item_metadata(maxi(_opponent.selected, 0))))
+	hu.pressed.connect(func(): start_heads_up(_opponent.get_item_metadata(maxi(_opponent.selected, 0)) if _opponent.item_count > 0 else ""))
 	row.add_child(hu)
 	var br := Button.new()
 	br.text = "Bracket - you + 7 drivers"
@@ -479,7 +549,7 @@ func _refresh() -> void:
 		"career":
 			_career_label.text = "\n".join(career_lines())
 		"race":
-			_race_info.text = "\n".join(race_lines())
+			_refresh_race()
 	_refreshing = false
 
 
@@ -864,6 +934,21 @@ func next_night(seed := -1) -> void:
 
 func race_lines() -> Array[String]:
 	var lines: Array[String] = ["Tonight: " + Session.tonight().summary()]
+	var v := current_venue()
+	if v != null:
+		lines.append("At %s (%s, %s)" % [v.display_name, "1/8 mile" if v.finish_m < Timeslip.QUARTER_M else "1/4 mile",
+			"legal strip" if v.legal else "street - heat %d%%" % roundi(Session.career.world.heat_at(v.id)) if Session.career != null else "street"])
+	if Session.career != null:
+		var w := Session.career.world
+		var reg := WorldData.region(w.region)
+		if w.region == "finals":
+			lines.append("Grand Finals: win the bracket to be Number 1")
+		else:
+			var names: Array[String] = []
+			for id in w.callout_targets(w.region):
+				names.append(AiProfile.get_profile(id).display_name)
+			lines.append("%s ladder: #%d of 9%s" % [reg.display_name, w.rank_of_player(w.region),
+				"  - call out: " + ", ".join(names) if not names.is_empty() else "  - you're #1"])
 	if Session.tonight().wet:
 		lines.append("Raining: the strip is closed, street racing only")
 	if Session.career != null:
@@ -1193,10 +1278,10 @@ func _refresh_jobs() -> void:
 # --- career race nights ---------------------------------------------------------
 
 ## In a career, pays tonight's entry; false (with race_message set) if it can't be paid.
-func _career_entry(kind: String) -> bool:
+func _career_entry(kind: String, v: Venue = null, opponent := "") -> bool:
 	if Session.career == null:
 		return true
-	var why := Session.career.start_night(kind)
+	var why := Session.career.start_night(kind, v.id if v != null else "", opponent)
 	if why != "":
 		race_message = why
 		_refresh()
@@ -1286,3 +1371,51 @@ func _build_career_panel() -> void:
 	_button(row, "Rest (end the day)", rest)
 	_button(row, "Borrow $500", func(): borrow(Career.LOAN_STEP))
 	_button(row, "Repay $500", func(): repay(mini(Career.LOAN_STEP, Session.career.loan) if Session.career != null else 0))
+
+
+## Moves the career to another unlocked region (costs money and the day).
+func travel(region_id: String) -> String:
+	if Session.career == null:
+		return "Career only"
+	var why := Session.career.travel(region_id)
+	if why == "":
+		venue_id = ""
+		Session.save_build()
+	race_message = why
+	_refresh()
+	return why
+
+
+## Opponents offered on the RACE tab: call-out targets at a career strip, the region's drivers on
+## the street, everyone in the sandbox.
+func _opponent_ids() -> Array:
+	var v := current_venue()
+	if Session.career == null:
+		return AiProfile.all().map(func(p): return p.id)
+	var w := Session.career.world
+	if v != null and v.legal and w.region != "finals":
+		return w.callout_targets(w.region)
+	return AiProfile.for_region(w.region).map(func(p): return p.id)
+
+
+func _refresh_race() -> void:
+	_race_info.text = "\n".join(race_lines())
+	_venue_pick.clear()
+	for id in venue_ids():
+		_venue_pick.add_item(WorldData.venue(id).display_name)
+		_venue_pick.set_item_metadata(_venue_pick.item_count - 1, id)
+		if id == current_venue().id:
+			_venue_pick.select(_venue_pick.item_count - 1)
+	_opponent.clear()
+	for id in _opponent_ids():
+		var prof := AiProfile.get_profile(id)
+		if prof != null:
+			_opponent.add_item("%s  %s" % [prof.display_name, "*".repeat(prof.skill)])
+			_opponent.set_item_metadata(_opponent.item_count - 1, prof.id)
+	_travel_pick.clear()
+	_travel_pick.visible = Session.career != null
+	if Session.career != null:
+		for r in Session.career.world.unlocked:
+			if r != Session.career.world.region:
+				_travel_pick.add_item("%s ($%d)" % [WorldData.region(r).display_name, 300 * WorldData.region(r).number])
+				_travel_pick.set_item_metadata(_travel_pick.item_count - 1, r)

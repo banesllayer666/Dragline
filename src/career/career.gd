@@ -24,6 +24,10 @@ const SELL_RATE := 0.4
 const SCRAP_VALUE := 20
 ## Entry fee per kind of night (test = track rental).
 const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300}
+## Entry fees and prize money grow with the region.
+const REGION_MULT := {1: 1.0, 2: 1.5, 3: 2.0, 4: 3.0, 5: 5.0}
+## Street heat added by a night there.
+const HEAT_ADD := {"heads_up": 20.0, "wide": 30.0}
 const STOCK_MODEL := "res://data/cars/models/vortek_stinger_gt.tres"
 const JOB_OFFERS := 2
 const JOB_BAY := 2
@@ -264,7 +268,10 @@ static func from_dict(d) -> Career:
 				item.price = maxi(1, int(o.price))
 				c.used_offers.append(item)
 	if d.get("night") is Dictionary and ENTRY.has(d.night.get("kind")):
-		c.night = {"kind": d.night.kind}
+		var n: Dictionary = d.night
+		c.night = {"kind": n.kind, "venue": n.get("venue") if n.get("venue") is String else "",
+			"opponent": n.get("opponent") if n.get("opponent") is String else "",
+			"mult": clampf(float(n.mult), 1.0, 5.0) if _num(n.get("mult")) else 1.0}
 	if _num(d.get("next_job_id")):
 		c.next_job_id = maxi(1, int(d.next_job_id))
 	if d.get("jobs") is Array:
@@ -482,16 +489,19 @@ static func _clean_job(j) -> Dictionary:
 # --- race nights ----------------------------------------------------------------
 
 ## Pays tonight's entry for `kind` ("test", "heads_up", "bracket", "wide"); "" or why not.
-func start_night(kind: String) -> String:
+## `venue_id` (scales entry and prizes by its region) and `opponent` (a call-out) are remembered for
+## the settlement.
+func start_night(kind: String, venue_id := "", opponent := "") -> String:
 	if over:
 		return "Career over"
 	if not ENTRY.has(kind):
 		return "Unknown event"
 	if not night.is_empty():
 		return "You're already racing tonight"
-	if not spend(ENTRY[kind], "%s entry" % kind.replace("_", "-").capitalize()):
+	var mult := venue_mult(venue_id)
+	if not spend(roundi(ENTRY[kind] * mult), "%s entry" % kind.replace("_", "-").capitalize()):
 		return "Not enough money"
-	night = {"kind": kind}
+	night = {"kind": kind, "venue": venue_id, "opponent": opponent, "mult": mult}
 	return ""
 
 
@@ -514,7 +524,8 @@ static func payout(kind: String, place: int, field: int) -> int:
 func finish_night(place: int, field: int) -> int:
 	if night.is_empty():
 		return 0
-	var pay := payout(night.kind, place, field)
+	var pay := roundi(payout(night.kind, place, field) * float(night.get("mult", 1.0)))
+	_night_results(place)
 	earn(pay, "Prize money (%s, P%d)" % [night.kind.replace("_", "-"), place])
 	night = {}
 	end_day()
@@ -537,3 +548,30 @@ func travel(region_id: String) -> String:
 	world.region = region_id
 	end_day()
 	return ""
+
+
+static func venue_mult(venue_id: String) -> float:
+	var v := WorldData.venue(venue_id)
+	if v == null:
+		return 1.0
+	var r := WorldData.region(v.region)
+	return REGION_MULT.get(r.number if r != null else 1, 1.0)
+
+
+## What a night does to the world: street heat, and wins move you up the ladder (or win it all).
+func _night_results(place: int) -> void:
+	var v := WorldData.venue(str(night.get("venue", "")))
+	if v == null:
+		return
+	if not v.legal:
+		world.add_heat(v.id, HEAT_ADD.get(night.kind, 0.0))
+		return
+	if place != 1:
+		return
+	if v.region == "finals" and night.kind == "bracket":
+		world.won = true
+		_log("Won the Grand Finals - Number 1!", 0)
+	elif night.kind == "bracket":
+		world.apply_bracket_win(v.region)
+	elif night.kind == "heads_up" and str(night.get("opponent", "")) != "":
+		world.apply_callout_win(v.region, night.opponent)

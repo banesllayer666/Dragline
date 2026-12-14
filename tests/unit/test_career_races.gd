@@ -65,6 +65,7 @@ func test_entry_charged_and_refused():
 	assert_eq(changed_to, [RACE] as Array[String])
 	Session.career.night = {}
 	Session.career.money = 100
+	g.select_venue("mill_road")
 	g.start_wide()
 	assert_eq(g.race_message, "Not enough money")
 	assert_eq(changed_to.size(), 1)
