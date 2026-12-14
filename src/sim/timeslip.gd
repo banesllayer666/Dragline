@@ -1,0 +1,89 @@
+class_name Timeslip
+extends RefCounted
+## Records when the car's front crosses each timing mark (interpolated between ticks)
+## and turns that into a drag timeslip. Distances in metres from the start line.
+## Unreached values are -1.0.
+
+const ROLLOUT_M := 0.292
+const FT60_M := 18.288
+const FT330_M := 100.584
+const EIGHTH_M := 201.168
+const FT1000_M := 304.8
+const QUARTER_M := 402.336
+const TRAP_M := 20.1168
+const MPS_TO_MPH := 2.236936
+
+const MARKS: Array[float] = [ROLLOUT_M, FT60_M, FT330_M, EIGHTH_M - TRAP_M, EIGHTH_M,
+	FT1000_M, QUARTER_M - TRAP_M, QUARTER_M]
+
+var reference_time_s: float
+var green_time_s: float
+var _crossings := {}  ## mark (float) -> time (float)
+
+
+func _init(p_reference_time_s: float, p_green_time_s: float) -> void:
+	reference_time_s = p_reference_time_s
+	green_time_s = p_green_time_s
+
+
+func record(t_prev: float, front_prev: float, t_now: float, front_now: float) -> void:
+	if front_now <= front_prev:
+		return
+	for mark in MARKS:
+		if not _crossings.has(mark) and front_prev < mark and mark <= front_now:
+			_crossings[mark] = t_prev + (mark - front_prev) / (front_now - front_prev) * (t_now - t_prev)
+
+
+func reaction_time_s() -> float:
+	if not _crossings.has(ROLLOUT_M):
+		return -1.0
+	return _crossings[ROLLOUT_M] - reference_time_s
+
+
+func red_light() -> bool:
+	return _crossings.has(ROLLOUT_M) and _crossings[ROLLOUT_M] < green_time_s
+
+
+func sixty_ft_s() -> float:
+	return _et(FT60_M)
+
+
+func three_thirty_ft_s() -> float:
+	return _et(FT330_M)
+
+
+func eighth_et_s() -> float:
+	return _et(EIGHTH_M)
+
+
+func eighth_mph() -> float:
+	return _trap_mph(EIGHTH_M)
+
+
+func thousand_ft_s() -> float:
+	return _et(FT1000_M)
+
+
+func quarter_et_s() -> float:
+	return _et(QUARTER_M)
+
+
+func quarter_mph() -> float:
+	return _trap_mph(QUARTER_M)
+
+
+func is_complete() -> bool:
+	return _crossings.has(QUARTER_M)
+
+
+func _et(mark: float) -> float:
+	if not (_crossings.has(ROLLOUT_M) and _crossings.has(mark)):
+		return -1.0
+	return _crossings[mark] - _crossings[ROLLOUT_M]
+
+
+func _trap_mph(mark: float) -> float:
+	var start := mark - TRAP_M
+	if not (_crossings.has(start) and _crossings.has(mark)):
+		return -1.0
+	return TRAP_M / (_crossings[mark] - _crossings[start]) * MPS_TO_MPH
