@@ -8,6 +8,8 @@ var scene_changer: Callable = func(path: String): get_tree().change_scene_to_fil
 ## "continue", "normal", "hardcore", "sandbox", "quit" -> Button
 var buttons := {}
 var _status: Label
+## Difficulty clicked once while a live career exists: a second click confirms the overwrite.
+var _confirm := ""
 
 
 func _ready() -> void:
@@ -57,6 +59,12 @@ func continue_career() -> void:
 
 
 func new_career(difficulty: String) -> void:
+	var live := Session.peek_career()
+	if live != null and not live.over and _confirm != difficulty:
+		_confirm = difficulty
+		_status.text = "This replaces your career (day %d) - click again to confirm" % live.day
+		return
+	_confirm = ""
 	Session.start_career(difficulty)
 	scene_changer.call(GARAGE_SCENE)
 

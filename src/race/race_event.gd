@@ -188,6 +188,14 @@ func final_order() -> Array[int]:
 	return order
 
 
+## True while any human entrant can still race.
+func human_alive() -> bool:
+	for i in entrants.size():
+		if entrants[i].is_human and is_alive(i):
+			return true
+	return false
+
+
 ## 1-based final place of the first human entrant, or 0 if the event isn't done.
 func human_place() -> int:
 	if not is_done():

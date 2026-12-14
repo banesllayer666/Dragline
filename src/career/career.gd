@@ -312,8 +312,9 @@ static func fmt_money(n: int) -> String:
 func roll_used_offers() -> void:
 	used_offers.clear()
 	var pool: Array[Part] = []
+	var family: String = (load(STOCK_MODEL) as CarModel).engine_family
 	for p in PartCatalog.all():
-		if p.price > 0:
+		if p.price > 0 and p.fits(family):
 			pool.append(p)
 	if pool.is_empty():
 		return

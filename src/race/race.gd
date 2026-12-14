@@ -342,6 +342,7 @@ func _show_race_results() -> void:
 		lines.append("%d. %s  %s" % [r.place, ev.entrants[entrant].name, what])
 	var label: String = race_def.label
 	ev.report(order)
+	_settle_if_career(ev)
 	var footer: String
 	if ev.is_done():
 		footer = "Champion: %s   G - garage" % ev.entrants[ev.champion()].name
@@ -384,6 +385,7 @@ func _update_buttons() -> void:
 func _show_event_over() -> void:
 	_results_shown = true
 	var ev: RaceEvent = Session.event
+	_settle_if_career(ev)
 	var footer := "G - garage"
 	if ev.is_done():
 		footer = "Champion: %s   G - garage" % ev.entrants[ev.champion()].name
@@ -534,3 +536,10 @@ func _wear_if_abandoned() -> void:
 	if run.timeslip != null and run.timeslip.has_left():
 		_human_done = true
 		Session.after_run(run)
+
+
+## In a career the prize is paid as soon as the player's result is known (won, or out), so closing
+## the game on this screen can't lose it.
+func _settle_if_career(ev: RaceEvent) -> void:
+	if Session.career != null and (ev.is_done() or not ev.human_alive()):
+		Session.settle_career_night()

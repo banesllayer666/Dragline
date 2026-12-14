@@ -106,7 +106,10 @@ func _ready() -> void:
 	menu.text = "MENU"
 	menu.pressed.connect(to_title)
 	nav.add_child(menu)
-	nav.get_child(0).call_deferred("grab_focus")  # gamepad / keyboard navigation starts here
+	for b in nav.get_children():
+		if b.visible:
+			b.call_deferred("grab_focus")  # gamepad / keyboard navigation starts here
+			break
 	_build_car_panel()
 	_build_parts_panel()
 	_build_tune_panel()
@@ -977,6 +980,8 @@ func buy_new(id: String) -> String:
 	var p := PartCatalog.get_part(id)
 	if p == null:
 		return "Unknown part"
+	if not p.fits(Session.build.model.engine_family):
+		return "Doesn't fit the %s engine" % Session.build.model.engine_family
 	var price := p.price if p.price > 0 else STOCK_PART_COST
 	var why := Session.can_work(0.0, price)
 	if why != "":
@@ -1201,20 +1206,13 @@ func _career_entry(kind: String) -> bool:
 
 ## Back from a race night: prize money by the real result (none if left early), and the day ends.
 func _settle_career_night() -> void:
-	var c := Session.career
-	if c == null or c.night.is_empty():
+	if Session.career == null:
 		return
-	var ev := Session.event
-	var place := 0
-	var field := 1
-	if ev != null:
-		place = ev.human_place()
-		field = ev.entrants.size()
-	var kind: String = c.night.kind
-	var pay := c.finish_night(place, field)
+	Session.settle_career_night()
 	Session.event = null
-	race_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else "no prize money"]
-	Session.save_build()
+	if Session.last_night_message != "":
+		race_message = Session.last_night_message
+		Session.last_night_message = ""
 
 
 # --- career tab -----------------------------------------------------------------

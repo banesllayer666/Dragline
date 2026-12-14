@@ -24,6 +24,8 @@ var workshop_hours := 0.0
 var conditions := Conditions.standard()
 ## The career being played, or null in the sandbox garage.
 var career: Career = null
+## What the last settled race night paid ("" when shown); the garage shows it.
+var last_night_message := ""
 
 
 func _init() -> void:
@@ -78,6 +80,26 @@ func can_work(hours: float, money := 0, spanning := false) -> String:
 ## Tonight's weather: the career's forecast, or the sandbox night.
 func tonight() -> Conditions:
 	return career.conditions if career != null else conditions
+
+
+## Ends a career race night once: prize money by the human's real result (an eliminated player
+## still gets their place: the AI-only rest of the event is run now), then the day ends and it saves.
+## Returns {"kind", "pay"}, or {} when no night is pending.
+func settle_career_night() -> Dictionary:
+	if career == null or career.night.is_empty():
+		return {}
+	var place := 0
+	var field := 1
+	if event != null:
+		if not event.is_done() and not event.human_alive():
+			event.pending_human_race()
+		place = event.human_place()
+		field = event.entrants.size()
+	var kind: String = career.night.kind
+	var pay := career.finish_night(place, field)
+	last_night_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else "no prize money"]
+	save_build()
+	return {"kind": kind, "pay": pay}
 
 
 ## A new career: fresh stock car, its own save file.
