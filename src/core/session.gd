@@ -86,7 +86,7 @@ func tonight() -> Conditions:
 ## still gets their place: the AI-only rest of the event is run now), then the day ends and it saves.
 ## Returns {"kind", "pay"}, or {} when no night is pending.
 func settle_career_night() -> Dictionary:
-	if career == null or career.night.is_empty():
+	if career == null or career.night.is_empty() or not career.pending_raid.is_empty():
 		return {}
 	var place := 0
 	var field := 1

@@ -28,6 +28,11 @@ const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300}
 const REGION_MULT := {1: 1.0, 2: 1.5, 3: 2.0, 4: 3.0, 5: 5.0}
 ## Street heat added by a night there.
 const HEAT_ADD := {"heads_up": 20.0, "wide": 30.0}
+## start_night() result when the police show up (the night is over; pay the fine or run).
+const RAIDED := "RAIDED"
+const RAID_FINE := 400
+const RAID_ESCAPE := 0.6
+const IMPOUND_DAYS := 2
 const STOCK_MODEL := "res://data/cars/models/vortek_stinger_gt.tres"
 const JOB_OFFERS := 2
 const JOB_BAY := 2
@@ -66,6 +71,8 @@ var jobs: Array[Dictionary] = []
 var next_job_id := 1
 ## Tonight's race night once paid for: {"kind"}; {} = not racing yet.
 var night := {}
+## A raid waiting for the player's choice: {"venue"}.
+var pending_raid := {}
 
 
 static func create(p_difficulty: String, seed: int) -> Career:
@@ -228,7 +235,7 @@ func _log(text: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
 		"over": over, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
-		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(), "world": world.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
+		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(), "pending_raid": pending_raid.duplicate(), "world": world.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
 static func from_dict(d) -> Career:
@@ -279,6 +286,8 @@ static func from_dict(d) -> Career:
 			var job := _clean_job(j)
 			if not job.is_empty():
 				c.jobs.append(job)
+	if d.get("pending_raid") is Dictionary and d.pending_raid.get("venue") is String and WorldData.venue(d.pending_raid.venue) != null:
+		c.pending_raid = {"venue": d.pending_raid.venue}
 	var w := WorldState.from_dict(d.get("world"))
 	if w != null:
 		c.world = w
@@ -498,10 +507,17 @@ func start_night(kind: String, venue_id := "", opponent := "") -> String:
 		return "Unknown event"
 	if not night.is_empty():
 		return "You're already racing tonight"
+	if impounded():
+		return "Your car is impounded until the end of day %d" % world.impound_until
 	var mult := venue_mult(venue_id)
 	if not spend(roundi(ENTRY[kind] * mult), "%s entry" % kind.replace("_", "-").capitalize()):
 		return "Not enough money"
 	night = {"kind": kind, "venue": venue_id, "opponent": opponent, "mult": mult}
+	var v := WorldData.venue(venue_id)
+	if v != null and not v.legal and HEAT_ADD.has(kind) and rng.randf() < world.heat_at(v.id) / 200.0:
+		pending_raid = {"venue": v.id}
+		_log("Police raid at " + v.display_name, 0)
+		return RAIDED
 	return ""
 
 
@@ -575,3 +591,53 @@ func _night_results(place: int) -> void:
 		world.apply_bracket_win(v.region)
 	elif night.kind == "heads_up" and str(night.get("opponent", "")) != "":
 		world.apply_callout_win(v.region, night.opponent)
+
+
+# --- raids ----------------------------------------------------------------------
+
+func impounded() -> bool:
+	return world.impound_until >= day
+
+
+func _raid_fine() -> int:
+	var r := WorldData.region(WorldData.venue(pending_raid.venue).region)
+	return RAID_FINE * (r.number if r != null else 1)
+
+
+## Pays the police and goes home: the night is over.
+func raid_pay_fine() -> String:
+	if pending_raid.is_empty():
+		return "No raid"
+	if not spend(_raid_fine(), "Police fine"):
+		return "Not enough money - you'll have to run"
+	_end_raid()
+	return ""
+
+
+## Runs for it: 60 % get away; otherwise a double fine and the car impounded for 2 days.
+func raid_run() -> String:
+	if pending_raid.is_empty():
+		return "No raid"
+	var msg := "You got away"
+	if rng.randf() >= RAID_ESCAPE:
+		_forced_charge(_raid_fine() * 2, "Police fine (caught running)")
+		world.impound_until = day + IMPOUND_DAYS
+		msg = "Caught - car impounded until the end of day %d" % world.impound_until
+	_end_raid()
+	return msg
+
+
+func _end_raid() -> void:
+	pending_raid = {}
+	night = {}
+	end_day()
+
+
+## A charge you can't refuse: what you have, the rest on the loan.
+func _forced_charge(amount: int, text: String) -> void:
+	money -= amount
+	_log(text, -amount)
+	if money < 0:
+		loan += -money
+		_log("Fine on credit", -money)
+		money = 0

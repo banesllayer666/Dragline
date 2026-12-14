@@ -80,6 +80,7 @@ var _career_label: Label
 var venue_id := ""
 var _venue_pick: OptionButton
 var _travel_pick: OptionButton
+var _raid_row: HBoxContainer
 
 
 func _ready() -> void:
@@ -486,6 +487,11 @@ func _build_race_panel() -> void:
 	night.text = "Next night (new weather)"
 	night.pressed.connect(func(): next_night())
 	box.add_child(night)
+	var raid_row := HBoxContainer.new()
+	box.add_child(raid_row)
+	_button(raid_row, "Pay the fine", raid_pay_fine)
+	_button(raid_row, "Run for it", raid_run)
+	_raid_row = raid_row
 	_race_info = Label.new()
 	box.add_child(_race_info)
 
@@ -938,6 +944,10 @@ func race_lines() -> Array[String]:
 	if v != null:
 		lines.append("At %s (%s, %s)" % [v.display_name, "1/8 mile" if v.finish_m < Timeslip.QUARTER_M else "1/4 mile",
 			"legal strip" if v.legal else "street - heat %d%%" % roundi(Session.career.world.heat_at(v.id)) if Session.career != null else "street"])
+	if Session.career != null and not Session.career.pending_raid.is_empty():
+		var rv := WorldData.venue(Session.career.pending_raid.venue)
+		lines.append("Police raid at %s! Pay the fine (%s) or run (60%% get away)" % [rv.display_name,
+			Career.fmt_money(Session.career._raid_fine())])
 	if Session.career != null:
 		var w := Session.career.world
 		var reg := WorldData.region(w.region)
@@ -1282,6 +1292,9 @@ func _career_entry(kind: String, v: Venue = null, opponent := "") -> bool:
 	if Session.career == null:
 		return true
 	var why := Session.career.start_night(kind, v.id if v != null else "", opponent)
+	if why == Career.RAIDED:
+		Session.save_build()
+		why = "Police! The night is over before it started"
 	if why != "":
 		race_message = why
 		_refresh()
@@ -1399,6 +1412,7 @@ func _opponent_ids() -> Array:
 
 
 func _refresh_race() -> void:
+	_raid_row.visible = Session.career != null and not Session.career.pending_raid.is_empty()
 	_race_info.text = "\n".join(race_lines())
 	_venue_pick.clear()
 	for id in venue_ids():
@@ -1419,3 +1433,23 @@ func _refresh_race() -> void:
 			if r != Session.career.world.region:
 				_travel_pick.add_item("%s ($%d)" % [WorldData.region(r).display_name, 300 * WorldData.region(r).number])
 				_travel_pick.set_item_metadata(_travel_pick.item_count - 1, r)
+
+
+func raid_pay_fine() -> String:
+	if Session.career == null:
+		return "Career only"
+	var why := Session.career.raid_pay_fine()
+	race_message = why if why != "" else "Fine paid - the night is over"
+	Session.save_build()
+	_refresh()
+	return why
+
+
+func raid_run() -> String:
+	if Session.career == null:
+		return "Career only"
+	var msg := Session.career.raid_run()
+	race_message = msg
+	Session.save_build()
+	_refresh()
+	return msg
