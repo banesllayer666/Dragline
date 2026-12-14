@@ -248,6 +248,10 @@ func _set_lane_views(n: int) -> void:
 		v.body_color = LANE_COLORS[display_order(i) % LANE_COLORS.size()]
 		v.scale = Vector2.ONE * (1.0 if n <= 2 else 0.5)
 		v.label = names[i]
+		if race != null and net_race == null and is_event_mode():
+			var e: Dictionary = Session.event.entrants[race_def.entrants[i]]
+			if not e.is_human and e.profile != null:
+				v.livery = e.profile.look()
 		v.z_index = n - display_order(i)  # the human's (front) lane draws on top
 		add_child(v)
 		lane_views.append(v)

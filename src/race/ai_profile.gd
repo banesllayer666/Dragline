@@ -27,6 +27,13 @@ const MODEL := "res://data/cars/models/vortek_stinger_gt.tres"
 ## Can be signed by a mechanic, and their weekly salary.
 @export var hireable: bool = false
 @export var salary: int = 0
+## Optional hand-made livery (Livery.to_dict()); empty = generated from the id.
+@export var livery: Dictionary = {}
+
+
+## Their signature look: the livery override if set, else one made from their id (stable).
+func look() -> Livery:
+	return Livery.from_dict(livery) if not livery.is_empty() else Livery.random_for(id.hash())
 
 
 func build() -> CarBuild:
