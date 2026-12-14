@@ -4,7 +4,10 @@ extends Control
 ## (install_part_id, set_tune, select_tab, start_race) so they are testable headless.
 
 const RACE_SCENE := "res://src/race/race.tscn"
-const TABS: PackedStringArray = ["car", "parts", "tune", "dyno", "service", "shop", "jobs", "log", "race", "friends"]
+const TITLE_SCENE := "res://src/menu/title.tscn"
+## Tabs that only exist in a career.
+const CAREER_TABS: PackedStringArray = ["career", "shop", "jobs"]
+const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "log", "race", "friends"]
 ## Diagnosis tests: kind -> [cost $, hours, label].
 const SERVICE_TESTS := {"inspect": [0, 0.5, "Inspect"], "compression": [40, 1.0, "Compression test"],
 	"multimeter": [20, 0.5, "Multimeter"], "scan": [60, 0.5, "Scan tool"], "dyno": [80, 1.0, "Dyno pull"]}
@@ -72,6 +75,7 @@ var _shop_label: Label
 var _shop_box: VBoxContainer
 var _jobs_box: VBoxContainer
 var _jobs_result := ""
+var _career_label: Label
 
 
 func _ready() -> void:
@@ -97,6 +101,11 @@ func _ready() -> void:
 		b.text = t.to_upper()
 		b.pressed.connect(select_tab.bind(t))
 		nav.add_child(b)
+		b.visible = Session.career != null or not CAREER_TABS.has(t)
+	var menu := Button.new()
+	menu.text = "MENU"
+	menu.pressed.connect(to_title)
+	nav.add_child(menu)
 	nav.get_child(0).call_deferred("grab_focus")  # gamepad / keyboard navigation starts here
 	_build_car_panel()
 	_build_parts_panel()
@@ -108,7 +117,8 @@ func _ready() -> void:
 	_build_service_panel()
 	_build_shop_panel()
 	_build_jobs_panel()
-	select_tab("car")
+	_build_career_panel()
+	select_tab("career" if Session.career != null else "car")
 
 
 # --- public API ---------------------------------------------------------------
@@ -463,6 +473,8 @@ func _refresh() -> void:
 			_refresh_shop()
 		"jobs":
 			_refresh_jobs()
+		"career":
+			_career_label.text = "\n".join(career_lines())
 		"race":
 			_race_info.text = "\n".join(race_lines())
 	_refreshing = false
@@ -837,6 +849,8 @@ func _refresh_service() -> void:
 
 ## Rolls tonight's weather (a new night) and saves it.
 func next_night(seed := -1) -> void:
+	if Session.career != null:
+		return  # in a career nights pass by racing or resting
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed if seed >= 0 else Time.get_ticks_usec()
 	Session.conditions = Conditions.roll(rng)
@@ -1201,3 +1215,76 @@ func _settle_career_night() -> void:
 	Session.event = null
 	race_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else "no prize money"]
 	Session.save_build()
+
+
+# --- career tab -----------------------------------------------------------------
+
+func career_lines() -> Array[String]:
+	var lines: Array[String] = []
+	var c := Session.career
+	if c == null:
+		lines.append("Sandbox garage: no money, no days. Start a career from the title screen.")
+		return lines
+	if c.over:
+		lines.append("Career over - the bank took the garage on day %d." % c.day)
+		return lines
+	lines.append("Day %d %s   %s   %.1f h left today%s" % [c.day, c.weekday(), Career.fmt_money(c.money), c.hours_left,
+		"  (+%.1f h of work carried over)" % c.carry_hours if c.carry_hours > 0.0 else ""])
+	lines.append("Bills in %d days: %s (rent, utilities%s)" % [c.days_to_bills(), Career.fmt_money(c.bills_due()),
+		", loan payment" if c.loan > 0 else ""])
+	lines.append("Loan: %s of %s   (2%% a week, 10%% repaid with the bills)" % [Career.fmt_money(c.loan),
+		Career.fmt_money(c.loan_limit())])
+	lines.append("Tonight: " + c.conditions.summary() + ("   racing: " + c.night.kind if not c.night.is_empty() else ""))
+	lines.append("%s mode%s" % [c.difficulty.capitalize(), "  - losing everything ends the career" if c.difficulty == "hardcore" else ""])
+	lines.append("Recent money:")
+	for e in c.ledger.slice(maxi(0, c.ledger.size() - 8)):
+		lines.append("  day %d  %-34s %s" % [e.day, e.text, Career.fmt_money(e.amount)])
+	return lines
+
+
+## Ends the day without racing.
+func rest() -> void:
+	var c := Session.career
+	if c == null or c.over:
+		return
+	c.night = {}
+	c.end_day()
+	race_message = ""
+	Session.save_build()
+	_refresh()
+
+
+func borrow(amount: int) -> String:
+	if Session.career == null:
+		return "Career only"
+	var why := Session.career.borrow(amount)
+	Session.save_build()
+	_refresh()
+	return why
+
+
+func repay(amount: int) -> String:
+	if Session.career == null:
+		return "Career only"
+	var why := Session.career.repay(amount)
+	Session.save_build()
+	_refresh()
+	return why
+
+
+func to_title() -> void:
+	Session.save_build()
+	scene_changer.call(TITLE_SCENE)
+
+
+func _build_career_panel() -> void:
+	var p := _panel("career")
+	_career_label = Label.new()
+	_career_label.position = Vector2(6, 4)
+	p.add_child(_career_label)
+	var row := HBoxContainer.new()
+	row.position = Vector2(6, 226)
+	p.add_child(row)
+	_button(row, "Rest (end the day)", rest)
+	_button(row, "Borrow $500", func(): borrow(Career.LOAN_STEP))
+	_button(row, "Repay $500", func(): repay(mini(Career.LOAN_STEP, Session.career.loan) if Session.career != null else 0))
