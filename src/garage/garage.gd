@@ -123,7 +123,7 @@ func start_heads_up(profile_id: String) -> void:
 	if _rained_out():
 		return
 	var ev := RaceEvent.heads_up(_you(), RaceEvent.ai_entrant(p), _seed())
-	ev.conditions = Session.conditions
+	ev.conditions = Session.tonight()
 	_go_race(ev)
 
 
@@ -132,14 +132,14 @@ func start_bracket() -> void:
 	if _rained_out():
 		return
 	var ev := RaceEvent.bracket(_field(), _seed())
-	ev.conditions = Session.conditions
+	ev.conditions = Session.tonight()
 	_go_race(ev)
 
 
 ## You + 7 AI drivers, all eight lanes at once.
 func start_wide() -> void:
 	var ev := RaceEvent.wide(_field(), _seed())
-	ev.conditions = Session.conditions.street()
+	ev.conditions = Session.tonight().street()
 	_go_race(ev)
 
 
@@ -810,8 +810,8 @@ func next_night(seed := -1) -> void:
 
 
 func race_lines() -> Array[String]:
-	var lines: Array[String] = ["Tonight: " + Session.conditions.summary()]
-	if Session.conditions.wet:
+	var lines: Array[String] = ["Tonight: " + Session.tonight().summary()]
+	if Session.tonight().wet:
 		lines.append("Raining: the strip is closed, street racing only")
 	if race_message != "":
 		lines.append(race_message)
@@ -821,14 +821,14 @@ func race_lines() -> Array[String]:
 ## Peak power and torque (standard air) and what the engine makes in tonight's air.
 func dyno_text() -> String:
 	var d := _last_dyno if not _last_dyno.is_empty() else dyno_result()
-	var tonight: float = Dyno.run(Session.conditions.apply(Session.build.to_spec()),
+	var tonight: float = Dyno.run(Session.tonight().apply(Session.build.to_spec()),
 		_nos_check != null and _nos_check.button_pressed).peak_hp
 	return "%d hp @ %d   %d Nm @ %d   tonight %d hp" % [roundi(d.peak_hp), int(d.peak_hp_rpm),
 		roundi(d.peak_torque_nm), int(d.peak_torque_rpm), roundi(tonight)]
 
 
 func _rained_out() -> bool:
-	if not Session.conditions.wet:
+	if not Session.tonight().wet:
 		return false
 	race_message = "Rained out - legal events need a dry night"
 	_refresh()

@@ -2,7 +2,8 @@ extends Node
 ## Autoload "Session": the player's car build and last run, shared by the garage and race scenes.
 ## The build is saved as versioned JSON; anything invalid on load falls back to the stock build.
 
-const SAVE_VERSION := 2
+const SAVE_VERSION := 3
+const CAREER_SAVE := "user://career.json"
 const DEFAULT_SAVE := "user://build.json"
 const MODEL_PATH := "res://data/cars/models/vortek_stinger_gt.tres"
 
@@ -21,6 +22,8 @@ var workshop_money := 0
 var workshop_hours := 0.0
 ## Tonight's weather and track (standard until the player rolls a night).
 var conditions := Conditions.standard()
+## The career being played, or null in the sandbox garage.
+var career: Career = null
 
 
 func _init() -> void:
@@ -41,11 +44,80 @@ func ensure_loaded() -> void:
 
 ## Wear and maybe a new fault after one of the player's runs (only runs that left the line), then save.
 ## Returns the new fault id or "".
-## Adds garage work to the running totals (charged once the career exists) and saves.
-func charge(money: int, hours: float) -> void:
-	workshop_money += money
-	workshop_hours += hours
+## Pays for garage work: in a career from its money and today's hours (check can_work first);
+## in the sandbox it only adds to the running totals. Saves.
+func charge(money: int, hours: float, what := "Workshop") -> void:
+	if career != null:
+		if money > 0:
+			career.spend(money, what)
+		if hours > 0.0:
+			career.use_hours(hours)
+	else:
+		workshop_money += money
+		workshop_hours += hours
 	save_build()
+
+
+## "" when the work can be done now, else why not (career only; the sandbox has no limits).
+func can_work(hours: float, money := 0) -> String:
+	if career == null:
+		return ""
+	if career.over:
+		return "Career over"
+	if hours > career.hours_left + 1e-6:
+		return "Not enough hours left today"
+	if money > career.money:
+		return "Not enough money"
+	return ""
+
+
+## Tonight's weather: the career's forecast, or the sandbox night.
+func tonight() -> Conditions:
+	return career.conditions if career != null else conditions
+
+
+## A new career: fresh stock car, its own save file.
+func start_career(difficulty: String, seed := -1) -> void:
+	career = Career.create(difficulty, seed if seed >= 0 else Time.get_ticks_usec())
+	reset_to_stock()
+	workshop_money = 0
+	workshop_hours = 0.0
+	event = null
+	save_path = CAREER_SAVE
+	loaded_from_disk = true
+	save_build()
+
+
+func career_exists() -> bool:
+	return FileAccess.file_exists(CAREER_SAVE)
+
+
+## Loads the career save; false (and no career) if it is missing or damaged.
+func load_career() -> bool:
+	career = null
+	if not career_exists():
+		return false
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(CAREER_SAVE)) != OK or not (json.data is Dictionary):
+		return false
+	var c := Career.from_dict(json.data.get("career"))
+	if c == null or not build_from_dict(json.data):
+		reset_to_stock()
+		return false
+	career = c
+	event = null
+	save_path = CAREER_SAVE
+	loaded_from_disk = true
+	return true
+
+
+## The free sandbox garage (its own save).
+func enter_sandbox() -> void:
+	career = null
+	event = null
+	save_path = DEFAULT_SAVE
+	loaded_from_disk = false
+	ensure_loaded()
 
 
 func after_run(run: DragRun, seed := -1) -> String:
@@ -69,9 +141,12 @@ func build_to_dict() -> Dictionary:
 	var faults := []
 	for f in build.faults:
 		faults.append({"id": f.id, "diagnosed": f.diagnosed, "at_m": f.at_m})
-	return {"version": SAVE_VERSION, "model": build.model.id, "parts": parts, "tune": build.tune.to_dict(),
+	var d := {"version": SAVE_VERSION, "model": build.model.id, "parts": parts, "tune": build.tune.to_dict(),
 		"wear": build.wear.duplicate(), "faults": faults,
 		"workshop": {"money": workshop_money, "hours": workshop_hours}, "conditions": conditions.to_dict()}
+	if career != null:
+		d["career"] = career.to_dict()
+	return d
 
 
 ## Replaces the build with `d`; on any problem keeps a stock build and returns false.

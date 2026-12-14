@@ -29,6 +29,8 @@ var tools: Array[String] = []
 ## Owned parts not on the car: {"part": id, "wear": 0..100, "fault": id or ""}.
 var inventory: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
+## Tonight's weather (rolled each morning; the forecast for the night).
+var conditions := Conditions.standard()
 
 
 static func create(p_difficulty: String, seed: int) -> Career:
@@ -122,9 +124,9 @@ func end_day() -> void:
 	_start_day()
 
 
-## Hook for what a new morning brings (job and market offers, weather).
+## What a new morning brings: tonight's weather (then job and market offers).
 func _start_day() -> void:
-	pass
+	conditions = Conditions.roll(rng)
 
 
 func _pay_bills() -> void:
@@ -170,7 +172,7 @@ func _log(text: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "loan": loan,
 		"over": over, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
-		"inventory": inventory.duplicate(true), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
+		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
 static func from_dict(d) -> Career:
@@ -201,6 +203,9 @@ static func from_dict(d) -> Career:
 			var clean := clean_item(item)
 			if not clean.is_empty():
 				c.inventory.append(clean)
+	var cond := Conditions.from_dict(d.get("conditions"))
+	if cond != null:
+		c.conditions = cond
 	if d.get("rng_seed") is String and d.get("rng_state") is String:
 		c.rng.seed = d.rng_seed.to_int()
 		c.rng.state = d.rng_state.to_int()

@@ -102,7 +102,7 @@ func start_new_run(seed: int) -> void:
 	else:
 		race = null
 		human_lane = 0
-		spec = Session.conditions.apply(Session.build.to_spec())  # tonight; wear and faults change between passes
+		spec = Session.tonight().apply(Session.build.to_spec())  # tonight; wear and faults change between passes
 		run = DragRun.new(spec, tree_type, seed)
 		_set_lane_views(1)
 	hud.run = run
