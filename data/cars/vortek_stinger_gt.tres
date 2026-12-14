@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CarSpec" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_spec"]
+
+[resource]
+script = ExtResource("1_spec")
+display_name = "Vortek Stinger GT"
+mass_kg = 1400.0
+torque_curve = PackedVector2Array(1000, 250, 2000, 320, 3000, 380, 4000, 410, 5000, 400, 6000, 360, 6800, 320, 7000, 300)
+idle_rpm = 900.0
+rev_limiter_rpm = 7000.0
+shift_light_rpm = 6600.0
+launch_rpm = 4500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1.0, 0.68)
+final_drive = 3.73
+drivetrain_efficiency = 0.85
+shift_time_s = 0.25
+tyre_radius_m = 0.32
+tyre_grip = 1.1
+rear_weight_fraction = 0.48
+cg_height_m = 0.5
+wheelbase_m = 2.5
+drag_area_m2 = 0.7
+rolling_resistance = 0.015
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_min_rpm = 3000.0
