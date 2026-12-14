@@ -8,13 +8,14 @@ const AIR_DENSITY := 1.2
 const REV_UP_RPM_S := 9000.0
 const REV_DOWN_RPM_S := 6000.0
 const CLUTCH_SLIP_EPS_RPM := 30.0
-const CLUTCH_LOCK_RPM_S := 3500.0
 const SLIP_PEAK_MPS := 1.0
 const SPIN_GRIP_FACTOR := 0.8
 const WHEEL_EQUIV_MASS_KG := 150.0
 const HP_TO_W := 745.7
 const SHIFT_WINDOW_RPM := 250.0
 const TRACTION_SUBSTEPS := 4
+## Throttle the driver can keep while the front wheels are up (no wheelie bars): they pedal it.
+const WHEELIE_THROTTLE_FACTOR := 0.6
 
 var spec: CarSpec
 var time_s := 0.0
@@ -26,6 +27,7 @@ var engine_rpm := 0.0
 var gear := 1
 var is_shifting := false
 var wheelspin := false
+var wheelie := false
 var limiter_hit := false
 var nos_active := false
 var nos_remaining_s := 0.0
@@ -49,6 +51,8 @@ func shift_light_on() -> bool:
 func step(input: RunInput, dt: float) -> void:
 	time_s += dt
 	var thr := clampf(input.throttle, 0.0, 1.0)
+	if wheelie:
+		thr *= WHEELIE_THROTTLE_FACTOR
 
 	if input.transbrake:
 		var target := spec.idle_rpm + thr * (spec.launch_rpm - spec.idle_rpm)
@@ -59,19 +63,20 @@ func step(input: RunInput, dt: float) -> void:
 		accel_mps2 = 0.0
 		wheelspin = false
 		nos_active = false
+		wheelie = false
 		return
 
 	_update_shifting(input, dt)
 
 	var ratio := _ratio(gear)
 	var wheel_equiv_rpm := _rpm_for(gear)
-	nos_active = input.nos and nos_remaining_s > 0.0 and thr >= 0.9 \
+	nos_active = input.nos and nos_remaining_s > 0.0 and thr >= 0.9 and spec.nos_hp_for_gear(gear) > 0.0 \
 		and engine_rpm >= spec.nos_min_rpm and engine_rpm < spec.rev_limiter_rpm and not is_shifting
 	var nos_torque := 0.0
 	if nos_active:
-		nos_torque = spec.nos_hp * HP_TO_W / (engine_rpm * TAU / 60.0)
+		nos_torque = spec.nos_hp_for_gear(gear) * HP_TO_W / (engine_rpm * TAU / 60.0)
 		nos_remaining_s = maxf(0.0, nos_remaining_s - dt)
-	var eng_t := thr * spec.torque_at(engine_rpm) + nos_torque
+	var eng_t := thr * spec.engine_torque_at(engine_rpm) + nos_torque
 	if engine_rpm >= spec.rev_limiter_rpm:
 		eng_t = 0.0
 		limiter_hit = true
@@ -82,7 +87,7 @@ func step(input: RunInput, dt: float) -> void:
 				REV_DOWN_RPM_S * dt)
 	elif engine_rpm > wheel_equiv_rpm + CLUTCH_SLIP_EPS_RPM:
 		drive_t = eng_t * ratio * spec.drivetrain_efficiency
-		engine_rpm = maxf(maxf(wheel_equiv_rpm, spec.idle_rpm), engine_rpm - CLUTCH_LOCK_RPM_S * dt)
+		engine_rpm = maxf(maxf(wheel_equiv_rpm, spec.idle_rpm), engine_rpm - spec.clutch_lock_rpm_s * dt)
 	else:
 		drive_t = eng_t * ratio * spec.drivetrain_efficiency
 		engine_rpm = maxf(wheel_equiv_rpm, spec.idle_rpm)
@@ -91,17 +96,22 @@ func step(input: RunInput, dt: float) -> void:
 	# Tyre/body integration is stiff at high grip: sub-step it so it stays stable.
 	var h := dt / TRACTION_SUBSTEPS
 	var spun := false
+	var lifted := false
 	for i in TRACTION_SUBSTEPS:
 		_integrate_traction(drive_f, h)
 		spun = spun or wheelspin
+		lifted = lifted or wheelie
 	wheelspin = spun
+	wheelie = lifted
 
 
 func _integrate_traction(drive_f: float, h: float) -> void:
 	var weight := spec.mass_kg * G
 	# Weight transfer to the rear; it can never exceed the whole car (front wheels up).
-	var rear_load := clampf(weight * spec.rear_weight_fraction
-		+ spec.mass_kg * accel_mps2 * spec.cg_height_m / spec.wheelbase_m, 0.0, weight)
+	var raw_rear := weight * spec.rear_weight_fraction \
+		+ spec.mass_kg * accel_mps2 * spec.cg_height_m / spec.wheelbase_m * spec.weight_transfer_mult
+	var rear_load := clampf(raw_rear, 0.0, weight)
+	wheelie = raw_rear > weight and not spec.wheelie_bars
 	var max_tr := spec.tyre_grip * rear_load
 	var slip := wheel_speed_mps - speed_mps
 	var traction: float

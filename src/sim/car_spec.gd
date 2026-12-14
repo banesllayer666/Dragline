@@ -25,6 +25,21 @@ extends Resource
 @export var nos_hp: float = 0.0
 @export var nos_capacity_s: float = 0.0
 @export var nos_min_rpm: float = 3000.0
+## Engine rpm drop per second while the clutch slips at launch (higher = harder bite).
+@export var clutch_lock_rpm_s: float = 3500.0
+## Scales the weight transferred to the rear under acceleration (suspension).
+@export var weight_transfer_mult: float = 1.0
+## NOS hp per gear (index 0 = 1st). Empty = nos_hp in every gear.
+@export var nos_hp_by_gear: PackedFloat32Array = PackedFloat32Array()
+@export var boost_psi: float = 0.0
+## Rpm where boost is fully built; 0 = supercharger (always full).
+@export var spool_rpm: float = 0.0
+## Air/fuel ratio of the tune (shown in the data log; power effect is baked into the curve).
+@export var afr: float = 12.8
+@export var wheelie_bars: bool = false
+
+const BOOST_EFFICIENCY := 0.7
+const ATMOSPHERE_PSI := 14.7
 
 
 ## Engine torque at `rpm`, linearly interpolated, clamped to the curve's end values.
@@ -46,3 +61,21 @@ func torque_at(rpm: float) -> float:
 
 func gear_count() -> int:
 	return gear_ratios.size()
+
+
+## Boost at `rpm`: ramps in over the 1000 rpm below spool_rpm.
+func boost_at(rpm: float) -> float:
+	return boost_psi * clampf((rpm - spool_rpm + 1000.0) / 1000.0, 0.0, 1.0)
+
+
+## Torque including boost.
+func engine_torque_at(rpm: float) -> float:
+	return torque_at(rpm) * (1.0 + boost_at(rpm) / ATMOSPHERE_PSI * BOOST_EFFICIENCY)
+
+
+func nos_hp_for_gear(g: int) -> float:
+	if nos_hp_by_gear.is_empty():
+		return nos_hp
+	if g - 1 < nos_hp_by_gear.size():
+		return nos_hp_by_gear[g - 1]
+	return nos_hp_by_gear[nos_hp_by_gear.size() - 1]
