@@ -1,0 +1,36 @@
+# Playing online with friends
+
+Everyone needs **the same build** of the game (the server refuses other versions, so live races are fair), the **server address** and the **group key** you agreed on.
+
+## Quick start: one of you hosts from the game
+
+1. Garage → **FRIENDS** tab.
+2. Type an address with the port you want (e.g. `0.0.0.0:7777`, only the port matters for hosting), your name and a group key, then press **Host here**. You are now the server and already joined.
+3. Friends type *your* address (LAN IP, Tailscale IP or tunnel name) with the same port, their name and the same key, and press **Connect**.
+
+Your PC must accept incoming TCP connections on that port (Windows will ask to allow Godot through the firewall the first time).
+
+## Running the server on its own (e.g. baneserver)
+
+The server is the game itself, run headless — no window, no graphics:
+
+```
+godot --headless --path <game folder> -s res://src/net/server_main.gd -- --key <group key> --port 7777
+```
+
+On Windows there is a helper: `powershell -NoProfile -File tools/run_server.ps1 -Key <group key> [-Port 7777]`.
+
+It needs a Godot 4.8 binary for the server's OS and a copy of this project folder (same version as the players' builds). One TCP port; it speaks WebSocket, so it works on a LAN, over Tailscale, or behind a tunnel.
+
+**How friends reach baneserver is still open.** Recommended: Tailscale (everyone joins the same tailnet, connect to baneserver's Tailscale name — nothing exposed to the internet).
+
+## Racing
+
+- **Create room:** pick heads-up, bracket or 8-wide and how many racers (2–8). Friends press **Join room #n**. The host presses **Start**; empty places are filled with AI drivers, strongest first.
+- Every race is shown to everyone in the room: racers race, the others watch. AI-only bracket races are decided instantly.
+- The tree starts when every racer is staged (or 10 s after the first is ready, or 60 s at most); anyone not staged then is out.
+- Each player's car is simulated on their own PC and their result is sent to the server, so ping doesn't change who wins.
+- **R** during a race forfeits; after the results **R** says you're ready for the next race (it starts when everyone is, or after 20 s). **G** goes back to the garage — the next race brings you back.
+- Leaving or disconnecting loses the race in progress; the event carries on without you.
+
+Not yet: ghosts, the friends ladder, bets and pink slips (they come with the career and economy).
