@@ -19,6 +19,9 @@ const MODEL := "res://data/cars/models/vortek_stinger_gt.tres"
 @export var boost_psi: float = 0.0
 ## 1 (rookie) .. 5 (champion), for display.
 @export var skill: int = 1
+## Home region ("" = Harlan County, the first region) and a line about them.
+@export var region: String = ""
+@export var personality: String = ""
 
 
 func build() -> CarBuild:
@@ -47,8 +50,49 @@ static func all() -> Array[AiProfile]:
 	return out
 
 
-static func get_profile(pid: String) -> AiProfile:
-	for p in all():
-		if p.id == pid:
-			return p
+## A region's drivers, weakest first. Harlan County's are the original eight (all()).
+static func for_region(region_id: String) -> Array[AiProfile]:
+	if region_id == "" or region_id == "harlan":
+		return all()
+	var out: Array[AiProfile] = []
+	var dir := DirAccess.open(ROOT.path_join(region_id))
+	if dir == null:
+		return out
+	for f in dir.get_files():
+		var file := f.trim_suffix(".remap")
+		if file.ends_with(".tres"):
+			var p = load(ROOT.path_join(region_id).path_join(file))
+			if p is AiProfile:
+				out.append(p)
+	out.sort_custom(func(a: AiProfile, b: AiProfile): return a.skill < b.skill or (a.skill == b.skill and a.id < b.id))
+	return out
+
+
+## The Grand Finals field: each region's strongest driver, then the strongest of the rest (7 in all).
+static func finals_field() -> Array[AiProfile]:
+	var out: Array[AiProfile] = []
+	var rest: Array[AiProfile] = []
+	for rid in ["harlan", "sundown", "minato", "alpenfeld"]:
+		var list := for_region(rid)
+		if list.is_empty():
+			continue
+		out.append(list[-1])
+		rest.append_array(list.slice(0, list.size() - 1))
+	rest.sort_custom(func(a: AiProfile, b: AiProfile): return a.skill > b.skill or (a.skill == b.skill and a.id < b.id))
+	for p in rest:
+		if out.size() < 7:
+			out.append(p)
+	return out
+
+
+## Any driver by id, in any region.
+static func find(pid: String) -> AiProfile:
+	for rid in ["harlan", "sundown", "minato", "alpenfeld"]:
+		for p in for_region(rid):
+			if p.id == pid:
+				return p
 	return null
+
+
+static func get_profile(pid: String) -> AiProfile:
+	return find(pid)

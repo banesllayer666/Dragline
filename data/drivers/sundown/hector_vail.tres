@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_a63il"]
+
+[resource]
+script = ExtResource("1_a63il")
+id = "hector_vail"
+display_name = "Hector Vail"
+reaction_mean_s = 0.05
+reaction_spread_s = 0.03
+shift_error_rpm = 140.0
+nos_from_gear = 3
+parts = PackedStringArray("street_cam", "ported_heads", "perf_ignition", "t61_turbo", "high_flow_fuel", "drag_radial", "drag_shocks", "nos_dual")
+boost_psi = 12.0
+skill = 3
+region = "sundown"
+personality = "Loves the button"

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_lfu08"]
+
+[resource]
+script = ExtResource("1_lfu08")
+id = "yuki_nagano"
+display_name = "Yuki Nagano"
+reaction_mean_s = 0.04
+reaction_spread_s = 0.02
+shift_error_rpm = 100.0
+parts = PackedStringArray("forged_54", "street_cam", "ported_heads", "perf_ignition", "t76_turbo", "race_fuel", "et_slick", "ladder_bar", "drag_struts", "wheelie_bars", "twin_disc")
+boost_psi = 18.0
+skill = 4
+region = "minato"
+personality = "Never misses a shift"

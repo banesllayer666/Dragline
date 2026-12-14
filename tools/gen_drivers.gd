@@ -18,6 +18,48 @@ const DRIVERS := [
 ]
 
 
+const B_STREET := STREET + ["drag_radial"]
+const B_BLOWER := ["roots_blower", "high_flow_fuel", "drag_radial"]
+const B_T61N := TURBO + ["nos_dual"]
+const B_T76 := ["street_cam", "ported_heads", "perf_ignition", "t76_turbo", "race_fuel", "drag_radial", "drag_shocks"]
+const B_T76S := ["forged_54", "street_cam", "ported_heads", "perf_ignition", "t76_turbo", "race_fuel", "et_slick", "ladder_bar", "drag_struts", "wheelie_bars", "twin_disc"]
+const B_RACE := ["forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "et_slick", "twin_disc"]
+
+# Regional rosters: [id, name, reaction mean, spread, shift error, nos from, parts, boost, skill, personality]
+const REGIONAL := {
+	"sundown": [
+		["cal_ortega", "Cal Ortega", 0.10, 0.05, 220.0, 0, B_STREET, 0.0, 2, "Runs a tyre shop, races for the shop sign"],
+		["dusty_rhoades", "Dusty Rhoades", 0.09, 0.06, 200.0, 0, B_BLOWER, 8.0, 2, "Blower whine you hear a mile off"],
+		["mina_kowalski", "Mina Kowalski", 0.07, 0.04, 160.0, 0, TURBO, 12.0, 3, "Engineer, never smiles at the tree"],
+		["sid_barlow", "Sid Barlow", 0.06, 0.05, 180.0, 0, TURBO, 12.0, 3, "Talks a big game"],
+		["hector_vail", "Hector Vail", 0.05, 0.03, 140.0, 3, B_T61N, 12.0, 3, "Loves the button"],
+		["jolene_pratt", "Jolene Pratt", 0.045, 0.025, 110.0, 0, B_T76, 15.0, 4, "Quiet, consistent, dangerous"],
+		["rex_calder", "Rex Calder", 0.04, 0.02, 100.0, 0, B_T76, 18.0, 4, "Desert king for ten years"],
+		["ivy_santos", "Ivy Santos", 0.035, 0.015, 80.0, 0, B_T76S, 18.0, 5, "Slicks, wheelie bars and a grudge"],
+	],
+	"minato": [
+		["kenji_mori", "Kenji Mori", 0.06, 0.04, 150.0, 3, B_T61N, 12.0, 3, "Delivers noodles by day"],
+		["aya_fujita", "Aya Fujita", 0.05, 0.03, 120.0, 0, B_T76, 15.0, 3, "Builds her own wiring looms"],
+		["taro_ishida", "Taro Ishida", 0.045, 0.03, 110.0, 0, B_T76, 18.0, 4, "Highway legend, hates strips"],
+		["yuki_nagano", "Yuki Nagano", 0.04, 0.02, 100.0, 0, B_T76S, 18.0, 4, "Never misses a shift"],
+		["daisuke_ota", "Daisuke Ota", 0.035, 0.02, 90.0, 0, B_T76S, 22.0, 4, "All boost, all the time"],
+		["rina_kato", "Rina Kato", 0.03, 0.015, 80.0, 0, B_T76S, 22.0, 5, "Container-yard queen"],
+		["sho_hayama", "Sho Hayama", 0.03, 0.012, 70.0, 0, B_RACE, 18.0, 5, "Ex-pro, back for the money"],
+		["mei_tanabe", "Mei Tanabe", 0.025, 0.01, 60.0, 0, B_RACE, 22.0, 5, "Bay-side champion"],
+	],
+	"alpenfeld": [
+		["lukas_brenner", "Lukas Brenner", 0.04, 0.02, 100.0, 0, B_T76S, 22.0, 4, "Airfield mechanic"],
+		["greta_vogt", "Greta Vogt", 0.035, 0.015, 90.0, 0, B_RACE, 18.0, 4, "Cold-weather specialist"],
+		["matteo_ricci", "Matteo Ricci", 0.03, 0.015, 80.0, 0, B_RACE, 20.0, 5, "Came over the pass for this"],
+		["sven_aalto", "Sven Aalto", 0.03, 0.012, 70.0, 0, B_RACE, 22.0, 5, "Says nothing, wins a lot"],
+		["elise_moreau", "Elise Moreau", 0.028, 0.012, 70.0, 0, B_RACE, 22.0, 5, "Runs the old-runway meets"],
+		["jonas_keller", "Jonas Keller", 0.026, 0.01, 60.0, 0, B_RACE, 22.0, 5, "Precision, no drama"],
+		["anke_weiss", "Anke Weiss", 0.024, 0.01, 55.0, 0, B_RACE, 22.0, 5, "Mountain-pass record holder"],
+		["viktor_hale", "Viktor Hale", 0.02, 0.008, 50.0, 0, B_RACE, 22.0, 5, "The one everyone wants to beat"],
+	],
+}
+
+
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute("res://data/drivers")
 	var failures := 0
@@ -34,5 +76,22 @@ func _init() -> void:
 		p.skill = d[8]
 		if ResourceSaver.save(p, "res://data/drivers/%s.tres" % p.id) != OK:
 			failures += 1
+	for region in REGIONAL:
+		DirAccess.make_dir_recursive_absolute("res://data/drivers/%s" % region)
+		for d in REGIONAL[region]:
+			var p := AiProfile.new()
+			p.id = d[0]
+			p.display_name = d[1]
+			p.reaction_mean_s = d[2]
+			p.reaction_spread_s = d[3]
+			p.shift_error_rpm = d[4]
+			p.nos_from_gear = d[5]
+			p.parts = PackedStringArray(d[6])
+			p.boost_psi = d[7]
+			p.skill = d[8]
+			p.personality = d[9]
+			p.region = region
+			if ResourceSaver.save(p, "res://data/drivers/%s/%s.tres" % [region, p.id]) != OK:
+				failures += 1
 	print("gen_drivers: %d drivers, %d failures" % [DRIVERS.size(), failures])
 	quit(1 if failures > 0 else 0)

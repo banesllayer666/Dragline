@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_34f4g"]
+
+[resource]
+script = ExtResource("1_34f4g")
+id = "matteo_ricci"
+display_name = "Matteo Ricci"
+reaction_mean_s = 0.03
+reaction_spread_s = 0.015
+shift_error_rpm = 80.0
+parts = PackedStringArray("forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "et_slick", "twin_disc")
+boost_psi = 20.0
+skill = 5
+region = "alpenfeld"
+personality = "Came over the pass for this"

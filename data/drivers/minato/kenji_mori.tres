@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_wiy05"]
+
+[resource]
+script = ExtResource("1_wiy05")
+id = "kenji_mori"
+display_name = "Kenji Mori"
+reaction_mean_s = 0.06
+reaction_spread_s = 0.04
+shift_error_rpm = 150.0
+nos_from_gear = 3
+parts = PackedStringArray("street_cam", "ported_heads", "perf_ignition", "t61_turbo", "high_flow_fuel", "drag_radial", "drag_shocks", "nos_dual")
+boost_psi = 12.0
+skill = 3
+region = "minato"
+personality = "Delivers noodles by day"

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_e7j5k"]
+
+[resource]
+script = ExtResource("1_e7j5k")
+id = "jolene_pratt"
+display_name = "Jolene Pratt"
+reaction_mean_s = 0.045
+reaction_spread_s = 0.025
+shift_error_rpm = 110.0
+parts = PackedStringArray("street_cam", "ported_heads", "perf_ignition", "t76_turbo", "race_fuel", "drag_radial", "drag_shocks")
+boost_psi = 15.0
+skill = 4
+region = "sundown"
+personality = "Quiet, consistent, dangerous"

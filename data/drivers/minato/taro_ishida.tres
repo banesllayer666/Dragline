@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_21qa2"]
+
+[resource]
+script = ExtResource("1_21qa2")
+id = "taro_ishida"
+display_name = "Taro Ishida"
+reaction_mean_s = 0.045
+reaction_spread_s = 0.03
+shift_error_rpm = 110.0
+parts = PackedStringArray("street_cam", "ported_heads", "perf_ignition", "t76_turbo", "race_fuel", "drag_radial", "drag_shocks")
+boost_psi = 18.0
+skill = 4
+region = "minato"
+personality = "Highway legend, hates strips"

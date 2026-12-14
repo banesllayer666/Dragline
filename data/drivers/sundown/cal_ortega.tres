@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_y63a7"]
+
+[resource]
+script = ExtResource("1_y63a7")
+id = "cal_ortega"
+display_name = "Cal Ortega"
+reaction_mean_s = 0.1
+shift_error_rpm = 220.0
+parts = PackedStringArray("street_cam", "ported_heads", "long_runner", "perf_ignition", "drag_radial")
+skill = 2
+region = "sundown"
+personality = "Runs a tyre shop, races for the shop sign"

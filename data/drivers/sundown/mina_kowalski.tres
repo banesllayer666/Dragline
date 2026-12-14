@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_pa6nu"]
+
+[resource]
+script = ExtResource("1_pa6nu")
+id = "mina_kowalski"
+display_name = "Mina Kowalski"
+reaction_mean_s = 0.07
+reaction_spread_s = 0.04
+shift_error_rpm = 160.0
+parts = PackedStringArray("street_cam", "ported_heads", "perf_ignition", "t61_turbo", "high_flow_fuel", "drag_radial", "drag_shocks")
+boost_psi = 12.0
+skill = 3
+region = "sundown"
+personality = "Engineer, never smiles at the tree"
