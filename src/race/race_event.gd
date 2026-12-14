@@ -16,6 +16,11 @@ var _round_number := 0
 var _champion := -1
 var _finish_order: Array[int] = []  ## wide: final order; bracket: elimination order, reversed later
 var _races_run := 0
+var _first_pairs: Array = []
+
+## Standard bracket placement by bracket size: seed 1 meets the last seed, and the top two seeds
+## can only meet in the final.
+const SEED_PAIRS := {2: [[0, 1]], 4: [[0, 3], [1, 2]], 8: [[0, 7], [3, 4], [1, 6], [2, 5]]}
 
 
 static func human_entrant(name: String, build: CarBuild) -> Dictionary:
@@ -41,10 +46,10 @@ static func bracket(list: Array, p_seed := 1) -> RaceEvent:
 	var size := 2
 	while size < list.size():
 		size *= 2
-	# Seed 0 meets the last slot, 1 the second-last…; slots past the field are byes for top seeds.
-	for i in size / 2:
-		var b := size - 1 - i
-		ev._round.append({"a": i, "b": b if b < list.size() else -1, "winner": -1})
+	# Slots past the field are byes, which fall to the top seeds.
+	for pair in SEED_PAIRS[size]:
+		ev._first_pairs.append(pair.duplicate())
+		ev._round.append({"a": pair[0], "b": pair[1] if pair[1] < list.size() else -1, "winner": -1})
 	ev._resolve_byes()
 	return ev
 
@@ -56,6 +61,20 @@ static func wide(list: Array, p_seed := 1) -> RaceEvent:
 	ev.format = "wide"
 	ev._setup(list, p_seed)
 	return ev
+
+
+func races_run() -> int:
+	return _races_run
+
+
+## First-round pairings by entrant index (a bye shows the empty slot's index).
+func first_round_pairs() -> Array:
+	return _first_pairs
+
+
+## True while entrant `i` can still race in this event.
+func is_alive(i: int) -> bool:
+	return not is_done() and not _finish_order.has(i)
 
 
 func is_done() -> bool:
@@ -85,14 +104,15 @@ func next_race() -> Dictionary:
 func report(order: Array) -> void:
 	if is_done() or order.is_empty():
 		return
-	_races_run += 1
 	if format == "wide":
+		_races_run += 1
 		for i in order:
 			_finish_order.append(int(i))
 		_champion = int(order[0])
 		return
 	for m in _round:
 		if m.winner < 0 and order.has(m.a) and order.has(m.b):
+			_races_run += 1
 			m.winner = int(order[0])
 			_finish_order.append(m.b if m.winner == m.a else m.a)
 			break
@@ -183,6 +203,8 @@ func _advance_if_round_done() -> void:
 
 
 func _round_label() -> String:
+	if format == "heads_up":
+		return "Heads-up"
 	match _round.size():
 		1:
 			return "Final"

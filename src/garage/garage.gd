@@ -121,8 +121,11 @@ func _you() -> Dictionary:
 
 
 func _field() -> Array:
+	# Strongest drivers first: the top seeds, so you (seed 1) open against the weakest.
 	var field := [_you()]
-	for p in AiProfile.all():
+	var drivers := AiProfile.all()
+	drivers.reverse()
+	for p in drivers:
 		if field.size() < RaceEvent.MAX_ENTRANTS:
 			field.append(RaceEvent.ai_entrant(p))
 	return field

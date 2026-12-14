@@ -111,6 +111,8 @@ func _hint() -> String:
 			return "Rev it... release TRANSBRAKE on green"
 		DragRun.Phase.FINISHED:
 			if run.disqualified_reason != "":
+				if race != null:
+					return run.disqualified_reason + "  -  waiting for the others"
 				return run.disqualified_reason + "  -  R to restart"
 	return ""
 

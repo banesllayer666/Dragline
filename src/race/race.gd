@@ -34,8 +34,9 @@ var human_input_override: Callable
 var buttons := {}
 
 var _ai_drivers := {}  ## lane -> AiDriver
-var _pending_shift_up := false
-var _pending_shift_down := false
+## Mouse-wheel notches waiting to be used as shifts (one per tick); fractional for trackpads.
+var _wheel_up := 0.0
+var _wheel_down := 0.0
 var _view_front: Array[float] = []
 var _coast: Array[float] = []
 var _human_done := false
@@ -71,6 +72,8 @@ func start_new_run(seed: int) -> void:
 	_human_done = false
 	_results_shown = false
 	timeslip_panel.visible = false
+	_wheel_up = 0.0
+	_wheel_down = 0.0
 	if is_event_mode():
 		if race_def.is_empty():
 			race_def = Session.event.pending_human_race()
@@ -86,6 +89,7 @@ func start_new_run(seed: int) -> void:
 	hud.run = run
 	hud.race = race
 	hud.human_lane = human_lane
+	_update_buttons()
 	_update_views()
 
 
@@ -93,29 +97,36 @@ func read_input() -> RunInput:
 	var i := RunInput.make(
 		Input.get_action_strength("throttle"),
 		Input.is_action_pressed("transbrake"),
-		Input.is_action_just_pressed("shift_up") or _pending_shift_up,
-		Input.is_action_just_pressed("shift_down") or _pending_shift_down,
+		Input.is_action_just_pressed("shift_up") or _wheel_up >= 1.0,
+		Input.is_action_just_pressed("shift_down") or _wheel_down >= 1.0,
 		Input.is_action_pressed("nos"))
-	_pending_shift_up = false
-	_pending_shift_down = false
+	if _wheel_up >= 1.0:
+		_wheel_up -= 1.0
+	if _wheel_down >= 1.0:
+		_wheel_down -= 1.0
 	return i
 
 
 ## Mouse wheel notches press and release in one frame, so they are latched here for read_input.
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
+		var notch: float = event.factor if event.factor > 0.0 else 1.0
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_pending_shift_up = true
+			_wheel_up += notch
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_pending_shift_down = true
+			_wheel_down += notch
 
 
-## R: in an event, after a race it moves on to the next one; otherwise it restarts the pass.
+## R: solo → restart the pass. Event → after the race, go on; during it, forfeit (a race can't
+## be wiped and re-run, so a red light still loses).
 func restart() -> void:
-	if is_event_mode() and _results_shown:
+	if not is_event_mode():
+		start_new_run(Time.get_ticks_usec())
+	elif _results_shown:
 		continue_event()
-		return
-	start_new_run(Time.get_ticks_usec())
+	elif run != null and run.phase != DragRun.Phase.FINISHED:
+		run.disqualify("Forfeit")
+		_update_buttons()
 
 
 func continue_event() -> void:
@@ -123,7 +134,10 @@ func continue_event() -> void:
 	start_new_run(Time.get_ticks_usec())
 
 
+## The tree type is fixed for the whole of an event.
 func toggle_tree() -> void:
+	if is_event_mode():
+		return
 	tree_type = ChristmasTree.TreeType.FULL if tree_type == ChristmasTree.TreeType.PRO \
 		else ChristmasTree.TreeType.PRO
 	start_new_run(Time.get_ticks_usec())
@@ -178,6 +192,7 @@ func _set_lane_views(n: int) -> void:
 		v.body_color = LANE_COLORS[display_order(i) % LANE_COLORS.size()]
 		v.scale = Vector2.ONE * (1.0 if n <= 2 else 0.5)
 		v.label = names[i]
+		v.z_index = n - display_order(i)  # the human's (front) lane draws on top
 		add_child(v)
 		lane_views.append(v)
 		_view_front.append(DragRun.START_FRONT_M)
@@ -281,23 +296,32 @@ func _show_race_results() -> void:
 	if ev.is_done():
 		footer = "Champion: %s   G - garage" % ev.entrants[ev.champion()].name
 	elif _human_still_in(ev):
-		footer = "R / click - next race"
+		footer = "R - next race"
 	else:
-		footer = "Out! R - see the rest   G - garage"
+		footer = "Out! R - see the rest"
 	timeslip_panel.show_results(label, lines, run.timeslip, footer)
+	_update_buttons()
 	Session.last_slip_lines = timeslip_panel.lines().duplicate()
 
 
 func _human_still_in(ev: RaceEvent) -> bool:
-	if ev.format == "wide":
-		return false
-	var next := ev.next_race()
-	while not next.is_empty():
-		for i in next.entrants:
-			if ev.entrants[i].is_human:
-				return true
-		return false
+	for i in ev.entrants.size():
+		if ev.entrants[i].is_human:
+			return ev.is_alive(i)
 	return false
+
+
+func _update_buttons() -> void:
+	if buttons.is_empty():
+		return
+	var b: Button = buttons.restart
+	if not is_event_mode():
+		b.text = "R restart"
+	elif _results_shown:
+		b.text = "R next"
+	else:
+		b.text = "R forfeit"
+	buttons.tree.disabled = is_event_mode()
 
 
 func _show_event_over() -> void:
@@ -307,6 +331,7 @@ func _show_event_over() -> void:
 	if ev.is_done():
 		footer = "Champion: %s   G - garage" % ev.entrants[ev.champion()].name
 	timeslip_panel.show_results("Final standings", ev.standings(), null, footer)
+	_update_buttons()
 
 
 func _update_views() -> void:
