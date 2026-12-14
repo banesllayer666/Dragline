@@ -20,6 +20,8 @@ var display_speed_mps := 0.0
 ## Set in multi-car races: all lanes, and which one is the human (empty for a solo pass).
 var lanes: Array[DragRun] = []
 var human_lane := 0
+## Shown when a contracted driver is racing your car.
+var watch_text := ""
 
 
 ## The human's place by distance covered (1 = leading), or 0 outside a multi-car race.
@@ -43,6 +45,8 @@ func _draw() -> void:
 	if lanes.size() > 1:
 		draw_string(font, Vector2(0, 54), "Position %d / %d" % [current_place(), lanes.size()],
 			HORIZONTAL_ALIGNMENT_CENTER, 480, FONT_SIZE, C_TEXT)
+	if watch_text != "":
+		draw_string(font, Vector2(0, 66), watch_text, HORIZONTAL_ALIGNMENT_CENTER, 480, FONT_SIZE, C_TEXT)
 	var hint := _hint()
 	if hint != "":
 		draw_string(font, Vector2(0, 22), hint, HORIZONTAL_ALIGNMENT_CENTER, 480, FONT_SIZE, C_TEXT)

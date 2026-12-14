@@ -82,6 +82,7 @@ var _travel_pick: OptionButton
 var _raid_row: HBoxContainer
 var _dial_spin: SpinBox
 var _drivers_box: VBoxContainer
+var _driver_pick: OptionButton
 
 
 func _ready() -> void:
@@ -238,13 +239,37 @@ func select_venue(id: String) -> String:
 
 
 func _go_race(ev: RaceEvent) -> void:
+	if ev != null:
+		ev.driver_id = _sent_driver()
 	Session.event = ev
 	Session.save_build()
 	scene_changer.call(RACE_SCENE)
 
 
+## Your car in an event, under your name or the contracted driver's you send.
 func _you() -> Dictionary:
-	return RaceEvent.human_entrant("You", Session.build)
+	var d := _sent_driver()
+	return RaceEvent.human_entrant(AiProfile.get_profile(d).display_name if d != "" else "You", Session.build)
+
+
+## The contracted driver picked to race tonight ("" = you), if still on the team.
+func _sent_driver() -> String:
+	var c := Session.career
+	if c == null or Session.driver_id == "" or c.contract(Session.driver_id).is_empty():
+		return ""
+	return Session.driver_id
+
+
+func set_driver(id: String) -> String:
+	if id == "":
+		Session.driver_id = ""
+		return ""
+	var p := AiProfile.get_profile(id)
+	if Session.career == null or p == null or Session.career.contract(id).is_empty():
+		return _race_refused("%s isn't on your team" % (p.display_name if p != null else id))
+	Session.driver_id = id
+	_refresh()
+	return ""
 
 
 ## Strongest drivers first: the top seeds, so you (seed 1) open against the weakest.
@@ -487,6 +512,9 @@ func _build_race_panel() -> void:
 	box.add_child(br)
 	var dial_row := HBoxContainer.new()
 	box.add_child(dial_row)
+	_driver_pick = OptionButton.new()
+	_driver_pick.item_selected.connect(func(i): set_driver(_driver_pick.get_item_metadata(i)))
+	dial_row.add_child(_driver_pick)
 	_dial_spin = SpinBox.new()
 	_dial_spin.min_value = 2.0
 	_dial_spin.max_value = 30.0
@@ -1438,6 +1466,16 @@ func _opponent_ids() -> Array:
 
 
 func _refresh_race() -> void:
+	_driver_pick.clear()
+	_driver_pick.add_item("You drive")
+	_driver_pick.set_item_metadata(0, "")
+	_driver_pick.visible = Session.career != null and not Session.career.contracts.is_empty()
+	if Session.career != null:
+		for ct in Session.career.contracts:
+			_driver_pick.add_item("Send " + AiProfile.get_profile(ct.id).display_name)
+			_driver_pick.set_item_metadata(_driver_pick.item_count - 1, ct.id)
+			if ct.id == Session.driver_id:
+				_driver_pick.select(_driver_pick.item_count - 1)
 	_raid_row.visible = Session.career != null and not Session.career.pending_raid.is_empty()
 	_race_info.text = "\n".join(race_lines())
 	_venue_pick.clear()

@@ -24,6 +24,8 @@ var workshop_hours := 0.0
 var conditions := Conditions.standard()
 ## The career being played, or null in the sandbox garage.
 var career: Career = null
+## Contracted driver sent to race your car ("" = you drive).
+var driver_id := ""
 ## Passes run on tonight's career test night (3 allowed).
 var test_passes := 0
 ## Venue picked on the RACE tab ("" = the first one available); kept while scenes change.
@@ -100,7 +102,10 @@ func settle_career_night() -> Dictionary:
 		place = event.human_place()
 		field = event.entrants.size()
 	var kind: String = career.night.kind
-	var pay := career.finish_night(place, field)
+	var wins := event.human_race_wins if event != null else 0
+	var broke := event.human_broke if event != null else false
+	var drv := event.driver_id if event != null else ""
+	var pay := career.finish_night(place, field, wins, broke, drv)
 	last_night_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else "no prize money"]
 	save_build()
 	return {"kind": kind, "pay": pay}
@@ -109,6 +114,7 @@ func settle_career_night() -> Dictionary:
 ## A new career: fresh stock car, its own save file.
 func start_career(difficulty: String, seed := -1) -> void:
 	venue_id = ""
+	driver_id = ""
 	career = Career.create(difficulty, seed if seed >= 0 else Time.get_ticks_usec())
 	reset_to_stock()
 	workshop_money = 0
@@ -136,6 +142,7 @@ func peek_career() -> Career:
 ## Loads the career save; false (and no career) if it is missing or damaged.
 func load_career() -> bool:
 	venue_id = ""
+	driver_id = ""
 	career = null
 	if not career_exists():
 		return false
@@ -156,6 +163,7 @@ func load_career() -> bool:
 ## The free sandbox garage (its own save).
 func enter_sandbox() -> void:
 	venue_id = ""
+	driver_id = ""
 	career = null
 	event = null
 	save_path = DEFAULT_SAVE

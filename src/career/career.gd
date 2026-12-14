@@ -563,11 +563,19 @@ static func payout(kind: String, place: int, field: int) -> int:
 
 
 ## Ends tonight's race night: prize money by the result, then the day ends. Returns what was paid.
-func finish_night(place: int, field: int) -> int:
+func finish_night(place: int, field: int, race_wins := 0, broke := false, driver_id := "") -> int:
 	if night.is_empty():
 		return 0
 	var pay := roundi(payout(night.kind, place, field) * float(night.get("mult", 1.0)))
 	_night_results(place)
+	if night.kind != "test":
+		team_result(race_wins, place == 1, broke)
+	if driver_id != "" and not contract(driver_id).is_empty():
+		driver_result(driver_id, place == 1, broke)
+		if pay > 0:
+			var share := roundi(pay * DRIVER_SHARE)
+			money -= share
+			_log("%s's share" % AiProfile.get_profile(driver_id).display_name, -share)
 	earn(pay, "Prize money (%s, P%d)" % [night.kind.replace("_", "-"), place])
 	night = {}
 	end_day()

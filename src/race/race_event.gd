@@ -27,6 +27,9 @@ var wins: Array[int] = [0, 0]
 ## A contracted driver racing your car ("" = you drive), and the plan the pit gives them.
 var driver_id := ""
 var plan := {"short_shift": false, "nos_from": -1, "soft_launch": false}
+## Races won by the human's car this event, and whether a part broke under it.
+var human_race_wins := 0
+var human_broke := false
 var dial_in := false
 var dials := {}
 
@@ -131,6 +134,8 @@ func next_race() -> Dictionary:
 func report(order: Array) -> void:
 	if is_done() or order.is_empty():
 		return
+	if entrants[int(order[0])].is_human:
+		human_race_wins += 1
 	if format == "best_of_3":
 		_races_run += 1
 		var w := int(order[0])

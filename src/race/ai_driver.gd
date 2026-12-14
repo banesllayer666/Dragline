@@ -11,6 +11,9 @@ var _armed_tree: ChristmasTree = null
 var _shift_target := -1.0
 var _target_gear := -1
 var _rollout_s := -1.0
+## The pit's plan: shift earlier by this much, and the gear NOS comes on (-1 = their own call).
+var shift_offset_rpm := 0.0
+var nos_from := -1
 
 
 func _init(p: AiProfile, seed: int) -> void:
@@ -41,9 +44,10 @@ func _drive(car: CarSim) -> RunInput:
 		var err := clampf(_rng.randfn(0.0, profile.shift_error_rpm), -3.0 * profile.shift_error_rpm,
 			3.0 * profile.shift_error_rpm)
 		# A late shifter bangs the limiter, then shifts (the engine can never exceed the limiter).
-		_shift_target = minf(car.spec.shift_light_rpm + err, car.spec.rev_limiter_rpm - 1.0)
+		_shift_target = minf(car.spec.shift_light_rpm + err + shift_offset_rpm, car.spec.rev_limiter_rpm - 1.0)
 	var up := not car.is_shifting and car.gear < car.spec.gear_count() and car.engine_rpm >= _shift_target
-	var nos := profile.nos_from_gear > 0 and car.gear >= profile.nos_from_gear
+	var from := profile.nos_from_gear if nos_from < 0 else nos_from
+	var nos := from > 0 and car.gear >= from
 	return RunInput.make(1.0, false, up, false, nos)
 
 
@@ -67,11 +71,12 @@ func rollout_time(spec: CarSpec) -> float:
 ## race — online clients use the same seeds to show the same AI runs.
 static func simulate(specs: Array[CarSpec], profiles: Array[AiProfile], race_seed: int,
 		tree_type: ChristmasTree.TreeType, seed_lanes: Array = [], finish_m := Timeslip.QUARTER_M,
-		delays: Array = [], dials: Array = []) -> MultiRace:
+		delays: Array = [], dials: Array = [], plan := {}) -> MultiRace:
 	var drivers: Array[AiDriver] = []
 	for k in specs.size():
 		var lane: int = int(seed_lanes[k]) if k < seed_lanes.size() else k
 		drivers.append(AiDriver.new(profiles[k], race_seed * 8 + lane))
+		drivers[-1].set_plan(plan)
 	var race := MultiRace.new(specs, tree_type, race_seed, finish_m, delays, dials)
 	var guard := 0
 	while not race.is_finished() and guard < 120 * 60:
@@ -88,3 +93,9 @@ static func typical_et(p: AiProfile, spec: CarSpec, finish_m := Timeslip.QUARTER
 	var race := simulate([spec] as Array[CarSpec], [p] as Array[AiProfile], 7, ChristmasTree.TreeType.PRO, [], finish_m)
 	var slip := race.lanes[0].timeslip
 	return slip.et_s() if slip != null and slip.is_complete() else 20.0
+
+
+## Applies a pit plan: {"short_shift": bool, "nos_from": int (-1 = own call, 0 = never), ...}.
+func set_plan(plan: Dictionary) -> void:
+	shift_offset_rpm = -300.0 if plan.get("short_shift", false) else 0.0
+	nos_from = int(plan.get("nos_from", -1))

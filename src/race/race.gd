@@ -51,6 +51,8 @@ var _online := false
 var _next_sent := false
 var _lost_shown := false
 var _pit_panel: PanelContainer = null
+## Drives your car when you sent a contracted driver (you watch).
+var _driver_ai: AiDriver = null
 
 
 func _ready() -> void:
@@ -119,6 +121,8 @@ func start_new_run(seed: int) -> void:
 	else:
 		hud.lanes = race.lanes if race != null else ([] as Array[DragRun])
 	hud.human_lane = human_lane
+	hud.watch_text = "Watching %s - pit calls between runs" % AiProfile.get_profile(Session.event.driver_id).display_name \
+		if _driver_ai != null and is_event_mode() and race != null else ""
 	_update_buttons()
 	_update_views()
 
@@ -157,6 +161,8 @@ func restart() -> void:
 		start_new_run(Time.get_ticks_usec())
 	elif _results_shown:
 		continue_event()
+	elif _driver_ai != null:
+		return  # your driver is racing; nothing to forfeit from the pit wall
 	elif run != null and run.phase != DragRun.Phase.FINISHED:
 		run.disqualify("Forfeit")
 		_update_buttons()
@@ -211,7 +217,14 @@ func _build_event_race(seed: int) -> void:
 		if e.is_human:
 			human_lane = k
 			var cond: Conditions = ev.conditions if ev.conditions != null else Conditions.standard()
-			specs.append(cond.apply(Session.build.to_spec()))
+			var mine := cond.apply(Session.build.to_spec())
+			if ev.driver_id != "" and ev.plan.get("soft_launch", false):
+				mine.launch_rpm = maxf(mine.idle_rpm + 500.0, mine.launch_rpm - 800.0)
+			specs.append(mine)
+			_driver_ai = null
+			if ev.driver_id != "" and AiProfile.get_profile(ev.driver_id) != null:
+				_driver_ai = AiDriver.new(AiProfile.get_profile(ev.driver_id), seed * 8 + k)
+				_driver_ai.set_plan(ev.plan)
 		else:
 			specs.append(ev.race_spec(race_def.entrants[k]))
 			_ai_drivers[k] = AiDriver.new(e.profile, seed * 8 + k)
@@ -303,6 +316,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _human_input() -> RunInput:
+	if _driver_ai != null and is_event_mode():
+		return _driver_ai.input_for(run)
 	if human_input_override.is_valid():
 		return human_input_override.call(run)
 	return read_input()
@@ -350,6 +365,8 @@ func _show_race_results() -> void:
 		order.append(entrant)
 		var what: String = "%.3f" % r.total_s if not (r.dnf or r.red_light) else r.reason
 		lines.append("%d. %s  %s" % [r.place, ev.entrants[entrant].name, what])
+	if run.disqualified_reason.begins_with("Broke"):
+		ev.human_broke = true
 	var label: String = race_def.label
 	ev.report(order)
 	_settle_if_career(ev)
