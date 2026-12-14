@@ -2,6 +2,8 @@ extends Node2D
 ## The race screen. Solo mode (no Session.event): one DragRun, as in stage 1.
 ## Event mode: the next race of Session.event (heads-up, bracket round or 8-wide) as a MultiRace —
 ## the human lane reads the input map (keyboard / gamepad / mouse), other lanes are AI drivers.
+## Online mode: the race the friends server sent (Net), as a NetRace — own car local, friends' cars
+## from their snapshots; results come from the server.
 
 const DT := 1.0 / 120.0
 const GARAGE_SCENE := "res://src/garage/garage.tscn"
@@ -32,6 +34,8 @@ var scene_changer: Callable = func(path: String): get_tree().change_scene_to_fil
 var human_input_override: Callable
 ## Clickable race buttons: "restart", "tree", "garage".
 var buttons := {}
+## The online race being shown (online mode), or null.
+var net_race: NetRace = null
 
 var _ai_drivers := {}  ## lane -> AiDriver
 ## Mouse-wheel notches waiting to be used as shifts (one per tick); fractional for trackpads.
@@ -42,6 +46,8 @@ var _coast: Array[float] = []
 var _human_done := false
 var _results_shown := false
 var _ui: CanvasLayer
+var _online := false
+var _next_sent := false
 
 
 func _ready() -> void:
@@ -61,7 +67,12 @@ func _ready() -> void:
 	timeslip_panel = TimeslipPanel.new()
 	_ui.add_child(timeslip_panel)
 	_build_buttons(_ui)
+	_online = Session.event == null and not Net.pending_race.is_empty()
 	start_new_run(Time.get_ticks_usec())
+
+
+func is_online_mode() -> bool:
+	return _online
 
 
 func is_event_mode() -> bool:
@@ -74,7 +85,12 @@ func start_new_run(seed: int) -> void:
 	timeslip_panel.visible = false
 	_wheel_up = 0.0
 	_wheel_down = 0.0
-	if is_event_mode():
+	if _online:
+		if Net.pending_race.is_empty() and net_race != null:
+			return
+		_build_online_race(Net.pending_race)
+		Net.pending_race = {}
+	elif is_event_mode():
 		if race_def.is_empty():
 			race_def = Session.event.pending_human_race()
 		if race_def.is_empty():
@@ -87,7 +103,10 @@ func start_new_run(seed: int) -> void:
 		run = DragRun.new(spec, tree_type, seed)
 		_set_lane_views(1)
 	hud.run = run
-	hud.lanes = race.lanes if race != null else ([] as Array[DragRun])
+	if net_race != null:
+		hud.lanes = net_race.lanes
+	else:
+		hud.lanes = race.lanes if race != null else ([] as Array[DragRun])
 	hud.human_lane = human_lane
 	_update_buttons()
 	_update_views()
@@ -120,7 +139,9 @@ func _input(event: InputEvent) -> void:
 ## R: solo → restart the pass. Event → after the race, go on; during it, forfeit (a race can't
 ## be wiped and re-run, so a red light still loses).
 func restart() -> void:
-	if not is_event_mode():
+	if _online:
+		_online_restart()
+	elif not is_event_mode():
 		start_new_run(Time.get_ticks_usec())
 	elif _results_shown:
 		continue_event()
@@ -136,7 +157,7 @@ func continue_event() -> void:
 
 ## The tree type is fixed for the whole of an event.
 func toggle_tree() -> void:
-	if is_event_mode():
+	if is_event_mode() or _online:
 		return
 	tree_type = ChristmasTree.TreeType.FULL if tree_type == ChristmasTree.TreeType.PRO \
 		else ChristmasTree.TreeType.PRO
@@ -144,6 +165,11 @@ func toggle_tree() -> void:
 
 
 func go_to_garage() -> void:
+	if net_race != null and net_race.is_racing() and not _results_shown:
+		var mine := net_race.my_run()
+		if mine.phase != DragRun.Phase.FINISHED:
+			net_race.forfeit()
+			Net.send(net_race.result_payload())
 	scene_changer.call(GARAGE_SCENE)
 
 
@@ -203,7 +229,9 @@ func _set_lane_views(n: int) -> void:
 func _lane_names(n: int) -> Array[String]:
 	var out: Array[String] = []
 	for i in n:
-		if race == null:
+		if net_race != null:
+			out.append(net_race.names[i])
+		elif race == null:
 			out.append("")
 		else:
 			out.append(Session.event.entrants[race_def.entrants[i]].name)
@@ -236,9 +264,13 @@ func _physics_process(_delta: float) -> void:
 	if Input.is_action_just_pressed("restart"):
 		restart()
 		return
+	if _online:
+		_read_net_messages()
 	if run == null:
 		return
-	if race == null:
+	if net_race != null:
+		_step_online()
+	elif race == null:
 		_step_solo()
 	else:
 		_step_event()
@@ -315,13 +347,20 @@ func _update_buttons() -> void:
 	if buttons.is_empty():
 		return
 	var b: Button = buttons.restart
-	if not is_event_mode():
+	if _online:
+		if _results_shown:
+			b.text = "R next"
+		elif net_race != null and net_race.is_racing():
+			b.text = "R forfeit"
+		else:
+			b.text = "R -"
+	elif not is_event_mode():
 		b.text = "R restart"
 	elif _results_shown:
 		b.text = "R next"
 	else:
 		b.text = "R forfeit"
-	buttons.tree.disabled = is_event_mode()
+	buttons.tree.disabled = is_event_mode() or _online
 
 
 func _show_event_over() -> void:
@@ -338,7 +377,9 @@ func _update_views() -> void:
 	if run == null:
 		return
 	var lanes: Array[DragRun] = []
-	if race == null:
+	if net_race != null:
+		lanes = net_race.lanes
+	elif race == null:
 		lanes.append(run)
 	else:
 		lanes = race.lanes
@@ -357,8 +398,103 @@ func _update_views() -> void:
 		var finished := lane.phase == DragRun.Phase.FINISHED
 		v.update_state(_coast[i] if finished else lane.car.wheel_speed_mps,
 			lane.car.wheelspin and lane.phase == DragRun.Phase.RUNNING, lane.car.nos_active, DT, PX_PER_M)
-	var h := clampi(human_lane, 0, lanes.size() - 1)
+	var h := clampi(focus_lane(), 0, lanes.size() - 1)
+	if net_race != null and hud.run != lanes[h]:
+		hud.run = lanes[h]
+		hud.human_lane = h
 	hud.display_speed_mps = _coast[h] if lanes[h].phase == DragRun.Phase.FINISHED else lanes[h].car.speed_mps
 	var mid_y := GROUND_Y - (lane_views.size() - 1) * lane_spacing(lane_views.size()) * 0.5
 	camera.position = Vector2(_view_front[h] * PX_PER_M + CAMERA_LEAD_PX, minf(135.0, mid_y - 40.0))
 	hud.queue_redraw()
+
+
+# --- online mode --------------------------------------------------------------
+
+## The lane the camera and HUD follow: the player's own, or the leader when watching.
+func focus_lane() -> int:
+	if net_race == null or net_race.my_lane >= 0:
+		return human_lane
+	var best := 0
+	for i in net_race.lanes.size():
+		if net_race.lanes[i].front_m > net_race.lanes[best].front_m:
+			best = i
+	return best
+
+
+func _build_online_race(def: Dictionary) -> void:
+	net_race = NetRace.new(def, Net.my_id)
+	race = null
+	_next_sent = false
+	human_lane = maxi(net_race.my_lane, 0)
+	run = net_race.lanes[human_lane] if not net_race.lanes.is_empty() else null
+	_set_lane_views(net_race.lanes.size())
+
+
+func _read_net_messages() -> void:
+	for m in Net.take_race_messages():
+		var rid := int(m.get("race_id", -1)) if (m.get("race_id") is float or m.get("race_id") is int) else -1
+		if m.t == "race":
+			if net_race == null or rid != net_race.race_id:
+				Net.pending_race = m
+				start_new_run(0)
+			continue
+		if net_race == null or rid != net_race.race_id:
+			continue
+		match m.t:
+			"tree":
+				if (m.get("delay_s") is float or m.get("delay_s") is int) and m.get("out") is Array:
+					net_race.on_tree(float(m.delay_s), m.out)
+			"state":
+				if (m.get("lane") is float or m.get("lane") is int) and m.get("s") is Dictionary:
+					net_race.on_state(int(m.lane), m.s)
+			"results":
+				_show_online_results(m)
+	if Net.pending_race.has("race_id") and net_race != null and int(Net.pending_race.race_id) == net_race.race_id:
+		Net.pending_race = {}
+
+
+func _step_online() -> void:
+	var input := _human_input() if net_race.is_racing() else RunInput.make(0.0, false)
+	net_race.step(input, DT)
+	for m in net_race.take_outgoing():
+		Net.send(m)
+	if net_race.is_racing() and run.phase == DragRun.Phase.FINISHED and not _human_done:
+		_on_human_finished()
+
+
+func _online_restart() -> void:
+	if net_race == null:
+		return
+	if _results_shown:
+		if not _next_sent:
+			_next_sent = true
+			Net.send({"t": "next"})
+	elif net_race.is_racing():
+		net_race.forfeit()
+	_update_buttons()
+
+
+func _show_online_results(m: Dictionary) -> void:
+	_results_shown = true
+	var lines: Array[String] = []
+	var rows = m.get("rows", [])
+	if rows is Array:
+		for r in rows:
+			if r is Dictionary:
+				lines.append("%d. %s  %s" % [int(r.get("place", 0)), str(r.get("name", "?")), str(r.get("text", ""))])
+	var standings = m.get("standings", [])
+	if lines.is_empty() and standings is Array:
+		for s in standings:
+			lines.append(str(s))
+	var footer: String
+	match str(m.get("status", "")):
+		"done":
+			footer = "Champion: %s   G - garage" % str(m.get("champion", "?"))
+		"out":
+			footer = "Out! R - watch the rest"
+		_:
+			footer = "R - next race"
+	var slip: Timeslip = net_race.my_run().timeslip if net_race.is_racing() else null
+	timeslip_panel.show_results(str(m.get("label", "")), lines, slip, footer)
+	Session.last_slip_lines = timeslip_panel.lines().duplicate()
+	_update_buttons()
