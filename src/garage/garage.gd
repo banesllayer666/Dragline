@@ -7,7 +7,7 @@ const RACE_SCENE := "res://src/race/race.tscn"
 const TITLE_SCENE := "res://src/menu/title.tscn"
 ## Tabs that only exist in a career.
 const CAREER_TABS: PackedStringArray = ["career", "shop", "jobs", "drivers"]
-const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "log", "race", "friends"]
+const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "style", "log", "race", "friends"]
 ## Diagnosis tests: kind -> [cost $, hours, label].
 const SERVICE_TESTS := {"inspect": [0, 0.5, "Inspect"], "compression": [40, 1.0, "Compression test"],
 	"multimeter": [20, 0.5, "Multimeter"], "scan": [60, 0.5, "Scan tool"], "dyno": [80, 1.0, "Dyno pull"]}
@@ -83,6 +83,9 @@ var _raid_row: HBoxContainer
 var _dial_spin: SpinBox
 var _drivers_box: VBoxContainer
 var _driver_pick: OptionButton
+var _style_box: VBoxContainer
+var _style_car: CarView
+var _style_driver: DriverView
 
 
 func _ready() -> void:
@@ -129,6 +132,7 @@ func _ready() -> void:
 	_build_jobs_panel()
 	_build_career_panel()
 	_build_drivers_panel()
+	_build_style_panel()
 	select_tab("career" if Session.career != null else "car")
 
 
@@ -601,6 +605,8 @@ func _refresh() -> void:
 			_refresh_jobs()
 		"drivers":
 			_refresh_drivers()
+		"style":
+			_refresh_style()
 		"career":
 			_career_label.text = "\n".join(career_lines())
 		"race":
@@ -1620,3 +1626,149 @@ func _refresh_drivers() -> void:
 			_button(_drivers_box, "Sign " + p.display_name, hire_driver.bind(p.id))
 	if race_message != "":
 		_drivers_box.add_child(_label(race_message))
+
+
+# --- style (customisation) --------------------------------------------------------
+
+## Body-shop work in a career: field -> [cost $, hours]. Fields not listed are free.
+const LOOK_COSTS := {"body": [200, 2.0], "stripe_color": [200, 2.0], "roof": [200, 2.0], "stripe": [150, 1.0],
+	"wheel_style": [500, 1.0], "rim_color": [100, 0.5], "wing": [400, 2.0], "scoop": [300, 2.0], "kit": [800, 6.0],
+	"tint": [100, 0.5], "exhaust": [250, 1.0], "ride": [0, 0.5]}
+
+
+## Changes one look option: a Livery field, "sponsor" (toggles a decal), or "driver_<field>".
+## In a career car work costs money and hours (the same value again is free).
+func set_look(field: String, value) -> String:
+	if field.begins_with("driver_"):
+		var key := field.trim_prefix("driver_")
+		var d := Session.driver_look.to_dict()
+		if not d.has(key):
+			return "Not an option"
+		if key == "nickname":
+			var why := DriverLook.check_nickname(str(value))
+			if why != "":
+				return why
+		d[key] = value
+		var look := DriverLook.from_dict(d)
+		if str(look.to_dict()[key]) != str(value).strip_edges():
+			return "Not an option"
+		Session.driver_look = look
+		return _look_done()
+	var ld := Session.livery.to_dict()
+	if field == "sponsor":
+		var list: Array = ld.sponsors
+		if list.has(value):
+			list.erase(value)
+		else:
+			list.append(value)
+		var l := Livery.from_dict(ld)
+		if not list.has(value) or l.sponsors.has(value):
+			Session.livery = l
+			return _look_done()
+		return "Not an option" if not Livery.SPONSORS.has(value) else "Three sponsors at most"
+	if not ld.has(field) or field == "sponsors":
+		return "Not an option"
+	if str(ld[field]) == str(value):
+		return ""
+	ld[field] = value
+	var nl := Livery.from_dict(ld)
+	if str(nl.to_dict()[field]) != str(value):
+		return "Not an option"
+	if Session.career != null and LOOK_COSTS.has(field):
+		var c: Array = LOOK_COSTS[field]
+		var why := Session.can_work(float(c[1]), int(c[0]), true)
+		if why != "":
+			return why
+		Session.charge(int(c[0]), float(c[1]), "Body shop: " + field.replace("_", " "), true)
+	Session.livery = nl
+	return _look_done()
+
+
+func style_lines() -> Array[String]:
+	var l := Session.livery
+	var lines: Array[String] = []
+	lines.append("Paint %s / stripe %s / roof %s   stripe: %s   number: %s" % [l.body, l.stripe_color, l.roof, l.stripe,
+		str(l.number) if l.number >= 0 else "none"])
+	lines.append("Wheels %s (%s)   wing %s   scoop %s   kit %s" % [l.wheel_style.replace("_", " "), l.rim_color, l.wing, l.scoop,
+		l.kit.replace("_", " ")])
+	lines.append("Ride %+d   tint %s   exhaust %s   sponsors: %s" % [l.ride, l.tint, l.exhaust,
+		", ".join(l.sponsors) if not l.sponsors.is_empty() else "none"])
+	lines.append("Driver: %s" % Session.driver_look.nickname)
+	if Session.career != null:
+		lines.append("Body shop: paint $200 2h, kit $800 6h, wing $400 2h, wheels $500 1h - numbers and decals free")
+	return lines
+
+
+func _look_done() -> String:
+	Session.save_build()
+	_refresh()
+	return ""
+
+
+func _build_style_panel() -> void:
+	var p := _panel("style")
+	_style_car = CarView.new()
+	_style_car.position = Vector2(150, 60)
+	p.add_child(_style_car)
+	_style_driver = DriverView.new()
+	_style_driver.position = Vector2(170, 20)
+	p.add_child(_style_driver)
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(4, 70)
+	scroll.size = Vector2(398, 178)
+	p.add_child(scroll)
+	_style_box = VBoxContainer.new()
+	_style_box.custom_minimum_size = Vector2(384, 0)
+	scroll.add_child(_style_box)
+
+
+func _refresh_style() -> void:
+	_style_car.livery = Session.livery
+	_style_car.queue_redraw()
+	_style_driver.look = Session.driver_look
+	_style_driver.queue_redraw()
+	for ch in _style_box.get_children():
+		ch.queue_free()
+	_style_box.add_child(_label("\n".join(style_lines())))
+	var l := Session.livery.to_dict()
+	for f in Livery.COLOUR_FIELDS:
+		_style_box.add_child(_pick_row(f, Array(Livery.PALETTE), str(l[f])))
+	for f in Livery.OPTIONS:
+		_style_box.add_child(_pick_row(f, Livery.OPTIONS[f], str(l[f])))
+	_style_box.add_child(_pick_row("number", ["-1"] + range(100).map(func(i): return str(i)), str(l.number)))
+	_style_box.add_child(_pick_row("ride", ["-2", "-1", "0", "1", "2"], str(l.ride)))
+	var spons := HBoxContainer.new()
+	_style_box.add_child(spons)
+	for s in Livery.SPONSORS:
+		var c := CheckBox.new()
+		c.text = s
+		c.button_pressed = Session.livery.sponsors.has(s)
+		c.toggled.connect(func(_on): set_look("sponsor", s))
+		spons.add_child(c)
+	var nick_row := HBoxContainer.new()
+	_style_box.add_child(nick_row)
+	var nick := _edit(nick_row, "nickname", Session.driver_look.nickname, 100)
+	_button(nick_row, "Set nickname", func(): set_look("driver_nickname", nick.text))
+	var dl := Session.driver_look.to_dict()
+	_style_box.add_child(_pick_row("driver_skin", Array(DriverLook.SKINS), dl.skin))
+	_style_box.add_child(_pick_row("driver_hair_style", Array(DriverLook.HAIR_STYLES), dl.hair_style))
+	_style_box.add_child(_pick_row("driver_hair_color", Array(DriverLook.HAIR_COLOURS), dl.hair_color))
+	_style_box.add_child(_pick_row("driver_helmet", Array(Livery.PALETTE), dl.helmet))
+	_style_box.add_child(_pick_row("driver_suit", Array(Livery.PALETTE), dl.suit))
+
+
+## A labelled OptionButton for one look field.
+func _pick_row(field: String, options: Array, current: String) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_child(_label(field.trim_prefix("driver_").replace("_", " ")))
+	var pick := OptionButton.new()
+	for o in options:
+		pick.add_item(str(o).replace("_", " "))
+		pick.set_item_metadata(pick.item_count - 1, o)
+		if str(o) == current:
+			pick.select(pick.item_count - 1)
+	pick.item_selected.connect(func(i):
+		var v = pick.get_item_metadata(i)
+		set_look(field, int(v) if field in ["number", "ride"] else v))
+	row.add_child(pick)
+	return row
