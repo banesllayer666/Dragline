@@ -145,6 +145,7 @@ func restart() -> void:
 	if _online:
 		_online_restart()
 	elif not is_event_mode():
+		_wear_if_abandoned()
 		start_new_run(Time.get_ticks_usec())
 	elif _results_shown:
 		continue_event()
@@ -162,12 +163,14 @@ func continue_event() -> void:
 func toggle_tree() -> void:
 	if is_event_mode() or _online:
 		return
+	_wear_if_abandoned()
 	tree_type = ChristmasTree.TreeType.FULL if tree_type == ChristmasTree.TreeType.PRO \
 		else ChristmasTree.TreeType.PRO
 	start_new_run(Time.get_ticks_usec())
 
 
 func go_to_garage() -> void:
+	_wear_if_abandoned()
 	if net_race != null and net_race.is_racing() and not _results_shown:
 		var mine := net_race.my_run()
 		if mine.phase != DragRun.Phase.FINISHED:
@@ -323,8 +326,8 @@ func _on_human_finished() -> void:
 	_human_done = true
 	Session.last_log = run.data_log
 	Session.after_run(run)
-	if _online:
-		Net.send_car()  # a new fault changes the car for the next race
+	if Net.state == Net.State.ONLINE:
+		Net.send_car()  # a new fault changes the car for the next event
 
 
 func _show_race_results() -> void:
@@ -522,3 +525,12 @@ func _show_connection_lost() -> void:
 	var why := Net.last_error if Net.last_error != "" else "Disconnected from the server"
 	timeslip_panel.show_results("Connection lost", [why] as Array[String], null, "G - garage")
 	_update_buttons()
+
+
+## A solo pass thrown away after launch (R, T, G) still wore the car.
+func _wear_if_abandoned() -> void:
+	if race != null or net_race != null or run == null or _human_done:
+		return
+	if run.timeslip != null and run.timeslip.has_left():
+		_human_done = true
+		Session.after_run(run)

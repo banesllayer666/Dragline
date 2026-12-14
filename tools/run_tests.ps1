@@ -13,6 +13,12 @@ if (-not $godot) { Write-Error "Godot not found: set GODOT to the Godot console 
 
 # Tests get their own user:// folder so they can never touch a player's real save or settings.
 $override = Join-Path $root "override.cfg"
+if ((Test-Path $override) -and -not (Select-String -Path $override -Pattern "redline_garage_tests" -Quiet)) {
+    Write-Error "override.cfg already exists and isn't the test runner's - move it away first"; exit 2
+}
+# Every run starts from an empty test folder (no state carried over from the last run).
+$testUserDir = Join-Path $env:APPDATA "redline_garage_tests"
+if (Test-Path $testUserDir) { Remove-Item -Recurse -Force $testUserDir -ErrorAction SilentlyContinue }
 Set-Content -Path $override -Encoding ascii -Value "[application]`nconfig/use_custom_user_dir=true`nconfig/custom_user_dir_name=`"redline_garage_tests`"`n"
 try {
 # Import first so class_name scripts and resources are registered.

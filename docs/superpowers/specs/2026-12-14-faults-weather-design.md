@@ -20,7 +20,7 @@ Racing nights differ (hot, humid, high or wet nights are slower; cold tracks don
 
 ## Wear and faults
 - Every fitted part (stock ones too) has **wear 0–100 %**. After each of the player's runs, wear rises by the slot's base rate × run stress × quality (street ×1.5, sport ×1.0, race ×0.7). Stress grows with NOS seconds, time on the limiter, wheelspin time and power over stock.
-- After each run, one new fault may appear: per slot `chance = (wear/100)² × 0.25 × quality factor` (+2 % hidden-defect chance for street-quality parts); at most one new fault per run. Faults are hidden until diagnosed.
+- After each run, one new fault may appear: per slot `chance = (wear/100)² × 0.25 × quality factor` (+0.2 % hidden-defect chance per slot for street-quality parts; 2 % made a stock car fail on ~1 run in 5); at most one new fault per run. Faults are hidden until diagnosed.
 - **Fault catalogue** (data, `data/faults/*.tres`): mechanical — head gasket, valve float, cracked driveshaft, slipping clutch, worn bearings; electrical — ignition coil, sensor, NOS solenoid, fuel pump relay; tyres — flat spot, heat damage; power adder — boost leak.
 - **Symptoms:** power loss, misfire above an rpm, a cut-out at some point of the run (0.6 s), NOS doesn't fire, breakage (run ends: "Broke: …"), lost grip, slipping clutch, lost boost. Where a cut-out or breakage happens is rolled per car snapshot, so it's deterministic for a race.
 - **Clues:** in-run events go into the data log (`events`) and as "Notes" on the timeslip ("Misfire above 5,200 rpm", "Engine cut out at 210 m", "NOS didn't fire", "Broke: driveshaft"). Power and grip faults show only as slower numbers — and on the dyno.

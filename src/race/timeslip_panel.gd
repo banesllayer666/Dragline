@@ -23,7 +23,6 @@ func show_slip(run: DragRun) -> void:
 	if run.disqualified_reason != "":
 		_lines.append("DISQUALIFIED")
 		_lines.append(run.disqualified_reason)
-		_append_notes(run.data_log.events)
 	elif s != null:
 		_red = s.red_light()
 		_lines.append("REDLINE RACEWAY")
@@ -38,7 +37,8 @@ func show_slip(run: DragRun) -> void:
 		_lines.append("1/4 ET   %s" % _fmt(s.quarter_et_s()))
 		_lines.append("1/4 MPH  %s" % _fmt_mph(s.quarter_mph()))
 		_lines.append("")
-		_append_shifts(run.car.shift_log)
+		var notes := run.data_log.events.size()
+		_append_shifts(run.car.shift_log, notes + 1 if notes > 0 else 0)
 	_append_notes(run.data_log.events)
 	_lines.append("")
 	_lines.append("R - again  T - tree  G - garage")
@@ -86,8 +86,9 @@ static func max_lines() -> int:
 
 
 ## Lists the shifts, keeping the last ones and summarising the rest so the slip never overflows.
-func _append_shifts(log: Array[Dictionary]) -> void:
-	var room := max_lines() - _lines.size() - FOOTER_LINES
+## `reserved`: lines needed after the shifts (fault notes).
+func _append_shifts(log: Array[Dictionary], reserved := 0) -> void:
+	var room := max_lines() - _lines.size() - FOOTER_LINES - reserved
 	var shown := log
 	var hidden := 0
 	if log.size() > room:

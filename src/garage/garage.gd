@@ -737,6 +737,8 @@ func replace_part(slot: String) -> String:
 	var hours := maxf(0.5, part.install_hours)
 	Session.build.replace_part(slot)
 	Session.charge(cost, hours)
+	if Net.state == Net.State.ONLINE:
+		Net.send_car()  # friends race the repaired car
 	var msg := "Replaced %s: $%d, %.1f h" % [part.display_name, cost, hours]
 	_set_service_result([msg] as Array[String])
 	return msg
@@ -751,7 +753,10 @@ func service_lines() -> Array[String]:
 	var known: Array[String] = []
 	for f in Session.build.faults:
 		if f.diagnosed:
-			known.append("  " + FaultCatalog.get_fault(f.id).display_name)
+			var fault := FaultCatalog.get_fault(f.id)
+			var part: Part = Session.build.parts.get(fault.slot)
+			known.append("  %s (replace %s: %s)" % [fault.display_name, fault.slot,
+				part.display_name if part != null else "not fitted"])
 	lines.append("Known faults:" + ("" if not known.is_empty() else " none found"))
 	lines.append_array(known)
 	lines.append("Workshop so far: $%d, %.1f h" % [Session.workshop_money, Session.workshop_hours])
