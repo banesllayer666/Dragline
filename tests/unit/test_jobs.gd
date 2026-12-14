@@ -11,30 +11,30 @@ func _offer(c: Career, i := 0) -> Dictionary:
 	return c.jobs.filter(func(j): return not j.accepted)[i]
 
 
-func test_three_offers_each_morning():
+func test_two_offers_each_morning():
 	var c := _c()
-	assert_eq(c.jobs.size(), 3)
+	assert_eq(c.jobs.size(), 2)
 	for j in c.jobs:
 		assert_false(j.accepted)
 		assert_eq(j.due_day, 3)
-		assert_between(j.pay, 80, 250)
+		assert_between(j.pay, 60, 200)
 		var f := FaultCatalog.get_fault(j.fault)
 		assert_not_null(f)
 		assert_true(CarBuild.stock(load(Session.MODEL_PATH)).parts.has(f.slot), "faults a stock car can have")
 		assert_ne(j.complaint, "")
 		assert_ne(j.customer, "")
 	c.end_day()
-	assert_eq(c.jobs.size(), 3, "unaccepted offers are replaced")
+	assert_eq(c.jobs.size(), 2, "unaccepted offers are replaced")
 
 
 func test_accept_limit_two():
 	var c := _c()
 	assert_eq(c.accept_job(c.jobs[0].id), "")
 	assert_eq(c.accept_job(c.jobs[1].id), "")
-	assert_eq(c.accept_job(c.jobs[2].id), "Bay full - finish a job first")
 	c.end_day()
 	assert_eq(c.jobs.filter(func(j): return j.accepted).size(), 2, "accepted jobs stay")
-	assert_eq(c.jobs.size(), 5)
+	assert_eq(c.jobs.size(), 4)
+	assert_eq(c.accept_job(c.jobs[2].id), "Bay full - finish a job first")
 
 
 func test_test_reveals_only_the_matching_kind():

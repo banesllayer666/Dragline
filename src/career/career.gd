@@ -25,14 +25,14 @@ const SCRAP_VALUE := 20
 ## Entry fee per kind of night (test = track rental).
 const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300}
 const STOCK_MODEL := "res://data/cars/models/vortek_stinger_gt.tres"
-const JOB_OFFERS := 3
+const JOB_OFFERS := 2
 const JOB_BAY := 2
 const JOB_DAYS := 2
 const JOB_PART_COST := 150
 const JOB_REPLACE_HOURS := 0.5
 const JOB_TEST_HOURS := {"inspect": 0.5, "compression": 1.0, "multimeter": 0.5, "scan": 0.5, "dyno": 1.0}
 ## Labour pay range by how hard the fault is to find.
-const JOB_PAY := {"inspect": [80, 140], "multimeter": [120, 180], "compression": [150, 220], "scan": [180, 250]}
+const JOB_PAY := {"inspect": [60, 110], "multimeter": [90, 140], "compression": [110, 170], "scan": [130, 200]}
 const CUSTOMERS: PackedStringArray = ["Mrs. Okafor", "Dale from the diner", "Coach Briggs", "Pastor Lin",
 	"the Romero twins", "Old Man Hutch", "Nadia (delivery van)", "Sheriff's nephew", "Marisol", "Teddy Vance"]
 
@@ -351,7 +351,7 @@ func roll_jobs() -> void:
 		return
 	for i in JOB_OFFERS:
 		var f: Fault = pool[rng.randi_range(0, pool.size() - 1)]
-		var pay_range: Array = JOB_PAY.get(f.test, [80, 140])
+		var pay_range: Array = JOB_PAY.get(f.test, [60, 110])
 		jobs.append({"id": next_job_id, "customer": CUSTOMERS[rng.randi_range(0, CUSTOMERS.size() - 1)],
 			"complaint": complaint_for(f), "fault": f.id, "pay": rng.randi_range(pay_range[0], pay_range[1]),
 			"due_day": day + JOB_DAYS, "accepted": false, "diagnosed": false, "fixed": false})

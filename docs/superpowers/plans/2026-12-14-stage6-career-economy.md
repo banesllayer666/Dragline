@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - All tests headless; suite green at each commit (347 at start). Sandbox behaviour unchanged (all existing tests pass untouched).
-- Numbers (from the spec): 10 h/day; bills every 7th day: rent 350 + utilities 60 + loan payment; loan step 500, limit 8000 Normal / 4000 Hardcore, interest 2 %/week, payment max(50, 10 % of balance) (or the rest); start $4000, day 1 Monday; tools lift 2500, welder 1500, engine_hoist 1000, dyno 5000; used offers 4/day at 45–65 % price, 30–70 % wear, 25 % hidden fault; sell 40 % × (1 − wear/100), stock parts $20; jobs 3/day, pay 80–250, due in 2 days, max 2 accepted; entries: test 40, heads-up 50 (win 250), bracket 150 (1500/700/300/300), street 300 buy-in (pot 8 × 300: 60/25/15 %).
+- Numbers (from the spec): 10 h/day; bills every 7th day: rent 350 + utilities 60 + loan payment; loan step 500, limit 8000 Normal / 4000 Hardcore, interest 2 %/week, payment max(50, 10 % of balance) (or the rest); start $4000, day 1 Monday; tools lift 2500, welder 1500, engine_hoist 1000, dyno 5000; used offers 4/day at 45–65 % price, 30–70 % wear, 25 % hidden fault; sell 40 % × (1 − wear/100), stock parts $20; jobs 2/day, pay 60–200, due in 2 days, max 2 accepted; entries: test 40, heads-up 50 (win 250), bracket 150 (1500/700/300/300), street 300 buy-in (pot 8 × 300: 60/25/15 %).
 - Career save `user://career.json` (Session save version 3 adds `career`); sandbox save unchanged path.
 - Every random roll uses a seeded RNG stored in the career (`rng_state`) so a day replays identically from a save.
 - Commits as banesllayer666, ending `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
