@@ -16,6 +16,12 @@ const LOAN_MIN_PAYMENT := 50
 const WEEKDAYS: PackedStringArray = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 const TOOLS := {"lift": 2500, "welder": 1500, "engine_hoist": 1000, "dyno": 5000}
 const LEDGER_KEEP := 200
+const USED_OFFERS := 4
+const USED_PRICE_MIN := 0.45
+const USED_PRICE_MAX := 0.65
+const USED_FAULT_CHANCE := 0.25
+const SELL_RATE := 0.4
+const SCRAP_VALUE := 20
 
 var difficulty := "normal"
 var money := START_MONEY
@@ -33,6 +39,8 @@ var inventory: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
 ## Tonight's weather (rolled each morning; the forecast for the night).
 var conditions := Conditions.standard()
+## Today's used-parts market: {"part", "wear", "fault", "price"}.
+var used_offers: Array[Dictionary] = []
 
 
 static func create(p_difficulty: String, seed: int) -> Career:
@@ -143,6 +151,7 @@ func end_day() -> void:
 ## What a new morning brings: tonight's weather (then job and market offers).
 func _start_day() -> void:
 	conditions = Conditions.roll(rng)
+	roll_used_offers()
 
 
 func _pay_bills() -> void:
@@ -188,7 +197,7 @@ func _log(text: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
 		"over": over, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
-		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
+		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
 static func from_dict(d) -> Career:
@@ -221,6 +230,12 @@ static func from_dict(d) -> Career:
 			var clean := clean_item(item)
 			if not clean.is_empty():
 				c.inventory.append(clean)
+	if d.get("used_offers") is Array:
+		for o in d.used_offers:
+			var item := clean_item(o)
+			if not item.is_empty() and _num(o.get("price")):
+				item.price = maxi(1, int(o.price))
+				c.used_offers.append(item)
 	var cond := Conditions.from_dict(d.get("conditions"))
 	if cond != null:
 		c.conditions = cond
@@ -258,3 +273,32 @@ static func fmt_money(n: int) -> String:
 		out = "," + s.right(3) + out
 		s = s.left(s.length() - 3)
 	return ("-$" if n < 0 else "$") + s + out
+
+
+## Four used parts for sale today: 45–65 % of the price, 30–70 % worn, a quarter with a hidden fault.
+func roll_used_offers() -> void:
+	used_offers.clear()
+	var pool: Array[Part] = []
+	for p in PartCatalog.all():
+		if p.price > 0:
+			pool.append(p)
+	if pool.is_empty():
+		return
+	for i in USED_OFFERS:
+		var p: Part = pool[rng.randi_range(0, pool.size() - 1)]
+		var price := roundi(p.price * rng.randf_range(USED_PRICE_MIN, USED_PRICE_MAX))
+		var wear := roundf(rng.randf_range(30.0, 70.0))
+		var faulty := rng.randf() < USED_FAULT_CHANCE
+		var options := FaultCatalog.for_slot(p.slot)
+		var fault := ""
+		if faulty and not options.is_empty():
+			fault = options[rng.randi_range(0, options.size() - 1)].id
+		used_offers.append({"part": p.id, "wear": wear, "fault": fault, "price": price})
+
+
+## What a dealer pays for an inventory part: 40 % of the price, less for wear; stock parts scrap.
+static func sell_value(item: Dictionary) -> int:
+	var p := PartCatalog.get_part(item.part)
+	if p == null or p.price <= 0:
+		return SCRAP_VALUE
+	return roundi(p.price * SELL_RATE * (1.0 - clampf(float(item.wear), 0.0, 100.0) / 100.0))

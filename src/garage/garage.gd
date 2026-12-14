@@ -4,7 +4,7 @@ extends Control
 ## (install_part_id, set_tune, select_tab, start_race) so they are testable headless.
 
 const RACE_SCENE := "res://src/race/race.tscn"
-const TABS: PackedStringArray = ["car", "parts", "tune", "dyno", "service", "log", "race", "friends"]
+const TABS: PackedStringArray = ["car", "parts", "tune", "dyno", "service", "shop", "log", "race", "friends"]
 ## Diagnosis tests: kind -> [cost $, hours, label].
 const SERVICE_TESTS := {"inspect": [0, 0.5, "Inspect"], "compression": [40, 1.0, "Compression test"],
 	"multimeter": [20, 0.5, "Multimeter"], "scan": [60, 0.5, "Scan tool"], "dyno": [80, 1.0, "Dyno pull"]}
@@ -68,6 +68,8 @@ var _service_slot: OptionButton
 var race_message := ""
 var _race_info: Label
 var _header: Label
+var _shop_label: Label
+var _shop_box: VBoxContainer
 
 
 func _ready() -> void:
@@ -101,6 +103,7 @@ func _ready() -> void:
 	_build_race_panel()
 	_build_friends_panel()
 	_build_service_panel()
+	_build_shop_panel()
 	select_tab("car")
 
 
@@ -448,6 +451,8 @@ func _refresh() -> void:
 			_refresh_friends()
 		"service":
 			_refresh_service()
+		"shop":
+			_refresh_shop()
 		"race":
 			_race_info.text = "\n".join(race_lines())
 	_refreshing = false
@@ -484,6 +489,10 @@ func _refresh_tune() -> void:
 
 
 func _refresh_dyno() -> void:
+	if Session.career != null and not Session.career.has_tool("dyno"):
+		_dyno_graph.set_series([] as Array[Dictionary])
+		_dyno_peaks.text = "Needs a dyno - buy one in the SHOP"
+		return
 	var d := dyno_result()
 	var series: Array[Dictionary] = [
 		{"x": d.rpm, "y": d.power_hp, "color": C_POWER, "label": "hp"},
@@ -714,6 +723,13 @@ func run_test(kind: String) -> Array[String]:
 		lines.append("No such test")
 		return lines
 	var t: Array = SERVICE_TESTS[kind]
+	if kind == "dyno" and Session.career != null and not Session.career.has_tool("dyno"):
+		lines.append("Needs a dyno - buy one in the SHOP")
+		return lines
+	var why := Session.can_work(float(t[1]), int(t[0]))
+	if why != "":
+		lines.append(why)
+		return lines
 	if kind == "dyno":
 		var measured: float = Dyno.run(Session.build.to_spec()).peak_hp
 		var expected: float = Dyno.run(Session.build.to_spec(false)).peak_hp
@@ -730,7 +746,7 @@ func run_test(kind: String) -> Array[String]:
 				lines.append("Found: %s - %s" % [fault.display_name, fault.clue])
 		if lines.is_empty():
 			lines.append("%s: nothing found" % t[2])
-	Session.charge(int(t[0]), float(t[1]))
+	Session.charge(int(t[0]), float(t[1]), t[2])
 	_set_service_result(lines)
 	return lines
 
@@ -742,8 +758,11 @@ func replace_part(slot: String) -> String:
 		return "Nothing fitted there"
 	var cost := part.price if part.price > 0 else STOCK_PART_COST
 	var hours := maxf(0.5, part.install_hours)
+	var why := Session.can_work(hours, cost, true)
+	if why != "":
+		return why
 	Session.build.replace_part(slot)
-	Session.charge(cost, hours)
+	Session.charge(cost, hours, "Replace " + part.display_name, true)
 	if Net.state == Net.State.ONLINE:
 		Net.send_car()  # friends race the repaired car
 	var msg := "Replaced %s: $%d, %.1f h" % [part.display_name, cost, hours]
@@ -920,3 +939,132 @@ func _take_off(slot: String) -> void:
 			fault = f.id
 			break
 	Session.career.inventory.append({"part": old.id, "wear": float(Session.build.wear.get(slot, 0.0)), "fault": fault})
+
+
+# --- shop (career) ------------------------------------------------------------
+
+func buy_new(id: String) -> String:
+	if Session.career == null:
+		return "Career only"
+	var p := PartCatalog.get_part(id)
+	if p == null:
+		return "Unknown part"
+	var price := p.price if p.price > 0 else STOCK_PART_COST
+	var why := Session.can_work(0.0, price)
+	if why != "":
+		return why
+	Session.career.spend(price, "Bought " + p.display_name)
+	Session.career.inventory.append({"part": p.id, "wear": 0.0, "fault": ""})
+	return _shop_done()
+
+
+func buy_used(index: int) -> String:
+	if Session.career == null:
+		return "Career only"
+	var offers := Session.career.used_offers
+	if index < 0 or index >= offers.size():
+		return "No such offer"
+	var o: Dictionary = offers[index]
+	var why := Session.can_work(0.0, int(o.price))
+	if why != "":
+		return why
+	Session.career.spend(int(o.price), "Bought used " + PartCatalog.get_part(o.part).display_name)
+	Session.career.inventory.append({"part": o.part, "wear": o.wear, "fault": o.fault})
+	offers.remove_at(index)
+	return _shop_done()
+
+
+func buy_tool(id: String) -> String:
+	if Session.career == null:
+		return "Career only"
+	if not Career.TOOLS.has(id):
+		return "Unknown tool"
+	if Session.career.has_tool(id):
+		return "You already have one"
+	var why := Session.can_work(0.0, Career.TOOLS[id])
+	if why != "":
+		return why
+	Session.career.spend(Career.TOOLS[id], "Bought a " + id.replace("_", " "))
+	Session.career.tools.append(id)
+	return _shop_done()
+
+
+func sell(index: int) -> String:
+	if Session.career == null:
+		return "Career only"
+	var inv := Session.career.inventory
+	if index < 0 or index >= inv.size():
+		return "Nothing to sell"
+	var item: Dictionary = inv[index]
+	Session.career.earn(Career.sell_value(item), "Sold " + PartCatalog.get_part(item.part).display_name)
+	inv.remove_at(index)
+	return _shop_done()
+
+
+func shop_lines() -> Array[String]:
+	if Session.career == null:
+		return ["Career only: in the sandbox every part is free."] as Array[String]
+	var c := Session.career
+	var tools: Array[String] = []
+	for t in c.tools:
+		tools.append(t.replace("_", " "))
+	return ["Money %s   Tools: %s" % [Career.fmt_money(c.money), ", ".join(tools) if not tools.is_empty() else "none"],
+		"In storage: %d parts" % c.inventory.size()] as Array[String]
+
+
+func _shop_done() -> String:
+	Session.save_build()
+	_refresh()
+	return ""
+
+
+func _build_shop_panel() -> void:
+	var p := _panel("shop")
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(4, 4)
+	scroll.size = Vector2(398, 244)
+	p.add_child(scroll)
+	_shop_box = VBoxContainer.new()
+	_shop_box.custom_minimum_size = Vector2(384, 0)
+	scroll.add_child(_shop_box)
+
+
+func _refresh_shop() -> void:
+	for ch in _shop_box.get_children():
+		ch.queue_free()
+	var head := Label.new()
+	head.text = "\n".join(shop_lines())
+	_shop_box.add_child(head)
+	var c := Session.career
+	if c == null:
+		return
+	var new_row := HBoxContainer.new()
+	_shop_box.add_child(new_row)
+	var pick := OptionButton.new()
+	for part in PartCatalog.all():
+		if part.price > 0 and part.fits(Session.build.model.engine_family):
+			pick.add_item("%s %s" % [part.display_name, Career.fmt_money(part.price)])
+			pick.set_item_metadata(pick.item_count - 1, part.id)
+	new_row.add_child(pick)
+	_button(new_row, "Buy new", func(): buy_new(pick.get_item_metadata(maxi(pick.selected, 0))))
+	_shop_box.add_child(_label("Used today:"))
+	for i in c.used_offers.size():
+		var o: Dictionary = c.used_offers[i]
+		_button(_shop_box, "%s  %d%% worn  %s" % [PartCatalog.get_part(o.part).display_name, roundi(o.wear),
+			Career.fmt_money(o.price)], buy_used.bind(i))
+	var tools_row := HBoxContainer.new()
+	_shop_box.add_child(tools_row)
+	for t in Career.TOOLS:
+		var b := _button(tools_row, "%s %s" % [t.replace("_", " "), Career.fmt_money(Career.TOOLS[t])], buy_tool.bind(t))
+		b.disabled = c.has_tool(t)
+	_shop_box.add_child(_label("Storage (sell):"))
+	for i in c.inventory.size():
+		var item: Dictionary = c.inventory[i]
+		_button(_shop_box, "Sell %s  %d%% worn  %s" % [PartCatalog.get_part(item.part).display_name, roundi(item.wear),
+			Career.fmt_money(Career.sell_value(item))], sell.bind(i))
+
+
+func _label(text: String) -> Label:
+	var l := Label.new()
+	l.text = text
+	return l
