@@ -4,7 +4,7 @@ extends Control
 ## (install_part_id, set_tune, select_tab, start_race) so they are testable headless.
 
 const RACE_SCENE := "res://src/race/race.tscn"
-const TABS: PackedStringArray = ["car", "parts", "tune", "dyno", "service", "shop", "log", "race", "friends"]
+const TABS: PackedStringArray = ["car", "parts", "tune", "dyno", "service", "shop", "jobs", "log", "race", "friends"]
 ## Diagnosis tests: kind -> [cost $, hours, label].
 const SERVICE_TESTS := {"inspect": [0, 0.5, "Inspect"], "compression": [40, 1.0, "Compression test"],
 	"multimeter": [20, 0.5, "Multimeter"], "scan": [60, 0.5, "Scan tool"], "dyno": [80, 1.0, "Dyno pull"]}
@@ -70,6 +70,8 @@ var _race_info: Label
 var _header: Label
 var _shop_label: Label
 var _shop_box: VBoxContainer
+var _jobs_box: VBoxContainer
+var _jobs_result := ""
 
 
 func _ready() -> void:
@@ -104,6 +106,7 @@ func _ready() -> void:
 	_build_friends_panel()
 	_build_service_panel()
 	_build_shop_panel()
+	_build_jobs_panel()
 	select_tab("car")
 
 
@@ -453,6 +456,8 @@ func _refresh() -> void:
 			_refresh_service()
 		"shop":
 			_refresh_shop()
+		"jobs":
+			_refresh_jobs()
 		"race":
 			_race_info.text = "\n".join(race_lines())
 	_refreshing = false
@@ -1068,3 +1073,90 @@ func _label(text: String) -> Label:
 	var l := Label.new()
 	l.text = text
 	return l
+
+
+# --- jobs (career) --------------------------------------------------------------
+
+func accept_job(id: int) -> String:
+	return _job_done(Session.career.accept_job(id) if Session.career != null else "Career only")
+
+
+func job_test(id: int, kind: String) -> Array[String]:
+	var out: Array[String] = ["Career only"] if Session.career == null else Session.career.job_test(id, kind)
+	_jobs_result = "\n".join(out)
+	_job_done("")
+	return out
+
+
+func job_replace(id: int, slot: String) -> String:
+	return _job_done(Session.career.job_replace(id, slot) if Session.career != null else "Career only")
+
+
+func deliver_job(id: int) -> String:
+	return _job_done(Session.career.deliver(id) if Session.career != null else "Career only")
+
+
+func job_lines() -> Array[String]:
+	var lines: Array[String] = []
+	if Session.career == null:
+		lines.append("Career only: customers bring their cars in during a career.")
+		return lines
+	for j in Session.career.jobs:
+		lines.append("%s #%d %s: \"%s\"  pays %s  due day %d%s%s" % ["[BAY]" if j.accepted else "Offer", j.id,
+			j.customer, j.complaint, Career.fmt_money(j.pay), j.due_day,
+			"  (found it)" if j.diagnosed else "", "  (fixed)" if j.fixed else ""])
+	if lines.is_empty():
+		lines.append("No customers today.")
+	return lines
+
+
+func _job_done(msg: String) -> String:
+	if msg != "":
+		_jobs_result = msg
+	Session.save_build()
+	_refresh()
+	return msg
+
+
+func _build_jobs_panel() -> void:
+	var p := _panel("jobs")
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(4, 4)
+	scroll.size = Vector2(398, 244)
+	p.add_child(scroll)
+	_jobs_box = VBoxContainer.new()
+	_jobs_box.custom_minimum_size = Vector2(384, 0)
+	scroll.add_child(_jobs_box)
+
+
+func _refresh_jobs() -> void:
+	for ch in _jobs_box.get_children():
+		ch.queue_free()
+	var lines := job_lines()
+	if Session.career == null:
+		_jobs_box.add_child(_label(lines[0]))
+		return
+	for j in Session.career.jobs:
+		var l := _label("%s #%d %s: \"%s\" - %s, due day %d%s%s" % ["BAY" if j.accepted else "Offer", j.id, j.customer,
+			j.complaint, Career.fmt_money(j.pay), j.due_day, " (found)" if j.diagnosed else "", " (fixed)" if j.fixed else ""])
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD
+		l.custom_minimum_size = Vector2(380, 0)
+		_jobs_box.add_child(l)
+		var row := HBoxContainer.new()
+		_jobs_box.add_child(row)
+		if not j.accepted:
+			_button(row, "Accept", accept_job.bind(j.id))
+			continue
+		for kind in Career.JOB_TEST_HOURS:
+			_button(row, kind.left(5), job_test.bind(j.id, kind))
+		var slot_pick := OptionButton.new()
+		for slot in (load(Career.STOCK_MODEL) as CarModel).stock_parts:
+			slot_pick.add_item(slot)
+		row.add_child(slot_pick)
+		_button(row, "Replace $150", func(): job_replace(j.id, slot_pick.get_item_text(maxi(slot_pick.selected, 0))))
+		_button(row, "Deliver", deliver_job.bind(j.id))
+	if _jobs_result != "":
+		var r := _label(_jobs_result)
+		r.autowrap_mode = TextServer.AUTOWRAP_WORD
+		r.custom_minimum_size = Vector2(380, 0)
+		_jobs_box.add_child(r)

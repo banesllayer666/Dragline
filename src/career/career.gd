@@ -22,6 +22,17 @@ const USED_PRICE_MAX := 0.65
 const USED_FAULT_CHANCE := 0.25
 const SELL_RATE := 0.4
 const SCRAP_VALUE := 20
+const STOCK_MODEL := "res://data/cars/models/vortek_stinger_gt.tres"
+const JOB_OFFERS := 3
+const JOB_BAY := 2
+const JOB_DAYS := 2
+const JOB_PART_COST := 150
+const JOB_REPLACE_HOURS := 0.5
+const JOB_TEST_HOURS := {"inspect": 0.5, "compression": 1.0, "multimeter": 0.5, "scan": 0.5, "dyno": 1.0}
+## Labour pay range by how hard the fault is to find.
+const JOB_PAY := {"inspect": [80, 140], "multimeter": [120, 180], "compression": [150, 220], "scan": [180, 250]}
+const CUSTOMERS: PackedStringArray = ["Mrs. Okafor", "Dale from the diner", "Coach Briggs", "Pastor Lin",
+	"the Romero twins", "Old Man Hutch", "Nadia (delivery van)", "Sheriff's nephew", "Marisol", "Teddy Vance"]
 
 var difficulty := "normal"
 var money := START_MONEY
@@ -41,6 +52,10 @@ var rng := RandomNumberGenerator.new()
 var conditions := Conditions.standard()
 ## Today's used-parts market: {"part", "wear", "fault", "price"}.
 var used_offers: Array[Dictionary] = []
+## Customer jobs: offers and the ones in your bay. {"id", "customer", "complaint", "fault", "pay",
+## "due_day", "accepted", "diagnosed", "fixed"}.
+var jobs: Array[Dictionary] = []
+var next_job_id := 1
 
 
 static func create(p_difficulty: String, seed: int) -> Career:
@@ -141,6 +156,10 @@ func end_day() -> void:
 		return
 	if day % 7 == 0:
 		_pay_bills()
+	for j in jobs.duplicate():
+		if j.accepted and j.due_day <= day:
+			jobs.erase(j)
+			_log("Job lost: %s's car went elsewhere" % j.customer, 0)
 	day += 1
 	var busy := minf(carry_hours, HOURS_PER_DAY)
 	carry_hours -= busy
@@ -152,6 +171,7 @@ func end_day() -> void:
 func _start_day() -> void:
 	conditions = Conditions.roll(rng)
 	roll_used_offers()
+	roll_jobs()
 
 
 func _pay_bills() -> void:
@@ -197,7 +217,7 @@ func _log(text: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
 		"over": over, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
-		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
+		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
 static func from_dict(d) -> Career:
@@ -236,6 +256,13 @@ static func from_dict(d) -> Career:
 			if not item.is_empty() and _num(o.get("price")):
 				item.price = maxi(1, int(o.price))
 				c.used_offers.append(item)
+	if _num(d.get("next_job_id")):
+		c.next_job_id = maxi(1, int(d.next_job_id))
+	if d.get("jobs") is Array:
+		for j in d.jobs:
+			var job := _clean_job(j)
+			if not job.is_empty():
+				c.jobs.append(job)
 	var cond := Conditions.from_dict(d.get("conditions"))
 	if cond != null:
 		c.conditions = cond
@@ -302,3 +329,138 @@ static func sell_value(item: Dictionary) -> int:
 	if p == null or p.price <= 0:
 		return SCRAP_VALUE
 	return roundi(p.price * SELL_RATE * (1.0 - clampf(float(item.wear), 0.0, 100.0) / 100.0))
+
+
+# --- customer jobs --------------------------------------------------------------
+
+## New offers each morning (unaccepted ones from yesterday are gone).
+func roll_jobs() -> void:
+	jobs = jobs.filter(func(j): return j.accepted)
+	var slots: Array = (load(STOCK_MODEL) as CarModel).stock_parts.keys()
+	var pool: Array[Fault] = []
+	for f in FaultCatalog.all():
+		if slots.has(f.slot):
+			pool.append(f)
+	if pool.is_empty():
+		return
+	for i in JOB_OFFERS:
+		var f: Fault = pool[rng.randi_range(0, pool.size() - 1)]
+		var pay_range: Array = JOB_PAY.get(f.test, [80, 140])
+		jobs.append({"id": next_job_id, "customer": CUSTOMERS[rng.randi_range(0, CUSTOMERS.size() - 1)],
+			"complaint": complaint_for(f), "fault": f.id, "pay": rng.randi_range(pay_range[0], pay_range[1]),
+			"due_day": day + JOB_DAYS, "accepted": false, "diagnosed": false, "fixed": false})
+		next_job_id += 1
+
+
+## What the customer says is wrong (from the fault's symptoms).
+static func complaint_for(f: Fault) -> String:
+	var fx := f.effects
+	if fx.has("misfire_frac"):
+		return "Misfires at high revs"
+	if fx.get("cutout", false):
+		return "Cuts out under load"
+	if fx.get("nos_fail", false):
+		return "The nitrous doesn't work"
+	if fx.has("break_part"):
+		return "Heard a clunk underneath"
+	if fx.has("clutch_lock_mult"):
+		return "Revs flare but it won't pull"
+	if fx.has("grip_mult"):
+		return "Won't hook up - spins everywhere"
+	return "Down on power"
+
+
+func job(id: int) -> Dictionary:
+	for j in jobs:
+		if j.id == id:
+			return j
+	return {}
+
+
+func accept_job(id: int) -> String:
+	var j := job(id)
+	if j.is_empty():
+		return "No such job"
+	if j.accepted:
+		return ""
+	if jobs.filter(func(x): return x.accepted).size() >= JOB_BAY:
+		return "Bay full - finish a job first"
+	j.accepted = true
+	return ""
+
+
+## A diagnosis test on a customer's car: your tools, so only hours.
+func job_test(id: int, kind: String) -> Array[String]:
+	var out: Array[String] = []
+	var j := job(id)
+	if j.is_empty() or not j.accepted:
+		out.append("No such job")
+		return out
+	if not JOB_TEST_HOURS.has(kind):
+		out.append("No such test")
+		return out
+	if kind == "dyno" and not has_tool("dyno"):
+		out.append("Needs a dyno - buy one in the SHOP")
+		return out
+	if not use_hours(JOB_TEST_HOURS[kind]):
+		out.append("Not enough hours left today")
+		return out
+	var f := FaultCatalog.get_fault(j.fault)
+	if kind == "dyno":
+		var pm := float(f.effects.get("power_mult", 1.0))
+		out.append("Dyno pull: power down %d%%" % roundi((1.0 - pm) * 100.0) if pm < 1.0 else "Dyno pull: power as expected")
+	elif f.test == kind:
+		j.diagnosed = true
+		out.append("Found: %s - %s (%s)" % [f.display_name, f.clue, f.slot])
+	else:
+		out.append("%s: nothing found" % kind.capitalize())
+	return out
+
+
+## Fits a new stock part to the customer's car ($150, 0.5 h, your money).
+func job_replace(id: int, slot: String) -> String:
+	var j := job(id)
+	if j.is_empty() or not j.accepted:
+		return "No such job"
+	if not (load(STOCK_MODEL) as CarModel).stock_parts.has(slot):
+		return "Nothing fitted there"
+	if hours_left + 1e-6 < JOB_REPLACE_HOURS:
+		return "Not enough hours left today"
+	if not can_afford(JOB_PART_COST):
+		return "Not enough money"
+	use_hours(JOB_REPLACE_HOURS)
+	spend(JOB_PART_COST, "Part for %s's car (%s)" % [j.customer, slot])
+	if FaultCatalog.get_fault(j.fault).slot == slot:
+		j.fixed = true
+	return ""
+
+
+## Hands the car back: paid (plus the right part) if it's fixed, nothing if not.
+func deliver(id: int) -> String:
+	var j := job(id)
+	if j.is_empty() or not j.accepted:
+		return "No such job"
+	jobs.erase(j)
+	if not j.fixed:
+		_log("%s's car not fixed - unpaid" % j.customer, 0)
+		return "Customer not happy - nothing paid"
+	var total: int = j.pay + JOB_PART_COST
+	earn(total, "%s paid for the repair" % j.customer)
+	return "Paid %s" % fmt_money(total)
+
+
+static func _clean_job(j) -> Dictionary:
+	if not (j is Dictionary):
+		return {}
+	for k in ["id", "pay", "due_day"]:
+		if not _num(j.get(k)):
+			return {}
+	for k in ["accepted", "diagnosed", "fixed"]:
+		if not (j.get(k) is bool):
+			return {}
+	if not (j.get("customer") is String) or not (j.get("complaint") is String) or not (j.get("fault") is String):
+		return {}
+	if FaultCatalog.get_fault(j.fault) == null:
+		return {}
+	return {"id": int(j.id), "customer": j.customer, "complaint": j.complaint, "fault": j.fault,
+		"pay": int(j.pay), "due_day": int(j.due_day), "accepted": j.accepted, "diagnosed": j.diagnosed, "fixed": j.fixed}
