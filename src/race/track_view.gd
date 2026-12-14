@@ -14,6 +14,8 @@ const C_BOARD := Color("f2d24b")
 const C_BOARD_TEXT := Color("1a1a1a")
 const C_GRASS := Color("2f4a2a")
 
+## Where the checkered line is drawn (the venue's distance).
+var finish_m := Timeslip.QUARTER_M
 var px_per_m := 24.0
 var ground_y := 214.0
 var lane_count := 1
@@ -68,7 +70,7 @@ func _draw() -> void:
 		draw_rect(Rect2(bx - 16, top - 84, 32, 14), C_BOARD)
 		draw_string(font, Vector2(bx - 14, top - 73), b[1], HORIZONTAL_ALIGNMENT_CENTER, 28, 10, C_BOARD_TEXT)
 	# Checkered finish line.
-	var fx := Timeslip.QUARTER_M * px_per_m
+	var fx := finish_m * px_per_m
 	for i in int(strip_h / 4.0):
 		var c := C_LINE if i % 2 == 0 else Color.BLACK
 		draw_rect(Rect2(fx, top - 28 + i * 4, 4, 4), c)

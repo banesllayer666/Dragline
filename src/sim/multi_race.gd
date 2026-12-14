@@ -16,12 +16,13 @@ var _rng := RandomNumberGenerator.new()
 var _first_ready_s := -1.0
 
 
-func _init(specs: Array[CarSpec], tree_type: ChristmasTree.TreeType, seed: int) -> void:
+func _init(specs: Array[CarSpec], tree_type: ChristmasTree.TreeType, seed: int, finish_m := Timeslip.QUARTER_M) -> void:
 	_tree_type = tree_type
 	_rng.seed = seed
 	for i in specs.size():
 		var lane := DragRun.new(specs[i], tree_type, seed * 31 + i)
 		lane.auto_arm = false
+		lane.finish_m = finish_m
 		lanes.append(lane)
 
 

@@ -239,8 +239,8 @@ func _simulate_ai_lanes() -> void:
 		var e := RaceRules.entry_for(race.lanes[j], lanes[j])
 		var slip := race.lanes[j].timeslip
 		if not e.dnf and not e.red_light:
-			e.et = slip.quarter_et_s()
-			e.mph = slip.quarter_mph()
+			e.et = slip.et_s()
+			e.mph = slip.mph()
 		if e.total_s == INF or e.red_light:
 			e.total_s = INF
 		_entries[lanes[j]] = e

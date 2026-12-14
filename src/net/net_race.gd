@@ -136,8 +136,8 @@ func result_payload() -> Dictionary:
 		"foul_s": e.foul_s, "reason": e.reason}
 	if not e.dnf and not e.red_light:
 		d.rt = run.timeslip.reaction_time_s()
-		d.et = run.timeslip.quarter_et_s()
-		d.mph = run.timeslip.quarter_mph()
+		d.et = run.timeslip.et_s()
+		d.mph = run.timeslip.mph()
 	return d
 
 

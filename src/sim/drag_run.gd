@@ -24,6 +24,8 @@ var disqualified_reason := ""
 var data_log := DataLog.new()
 ## Seconds spent doing a burnout before staging.
 var burnout_s := 0.0
+## Finish line for this run (set before the tree arms).
+var finish_m := Timeslip.QUARTER_M
 ## false when a MultiRace arms a shared tree for every lane.
 var auto_arm := true
 
@@ -49,7 +51,7 @@ func is_ready_to_arm() -> bool:
 ## Starts this lane on `t` (a tree shared with other lanes).
 func arm(t: ChristmasTree) -> void:
 	tree = t
-	timeslip = Timeslip.new(tree.reference_time_s(), tree.green_time_s())
+	timeslip = Timeslip.new(tree.reference_time_s(), tree.green_time_s(), finish_m)
 	phase = Phase.TREE
 
 
@@ -113,5 +115,5 @@ func _step_staging(input: RunInput, dt: float) -> void:
 		phase = Phase.STAGED
 	if auto_arm and phase == Phase.STAGED and input.transbrake:
 		tree = ChristmasTree.new(tree_type, time_s + _rng.randf_range(TREE_DELAY_MIN_S, TREE_DELAY_MAX_S))
-		timeslip = Timeslip.new(tree.reference_time_s(), tree.green_time_s())
+		timeslip = Timeslip.new(tree.reference_time_s(), tree.green_time_s(), finish_m)
 		phase = Phase.TREE

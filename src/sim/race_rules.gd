@@ -14,7 +14,7 @@ static func entry_for(lane: DragRun, index: int) -> Dictionary:
 		reason = "Didn't finish"
 	return {
 		"lane": index,
-		"total_s": slip.reaction_time_s() + slip.quarter_et_s() if complete else INF,
+		"total_s": slip.reaction_time_s() + slip.et_s() if complete else INF,
 		"red_light": red,
 		"foul_s": (slip.green_time_s - slip.reference_time_s) - slip.reaction_time_s() if red else 0.0,
 		"dnf": not red and not complete,

@@ -66,12 +66,12 @@ func rollout_time(spec: CarSpec) -> float:
 ## seeded race_seed * 8 + k, or race_seed * 8 + seed_lanes[k] when the AI cars are lanes of a bigger
 ## race — online clients use the same seeds to show the same AI runs.
 static func simulate(specs: Array[CarSpec], profiles: Array[AiProfile], race_seed: int,
-		tree_type: ChristmasTree.TreeType, seed_lanes: Array = []) -> MultiRace:
+		tree_type: ChristmasTree.TreeType, seed_lanes: Array = [], finish_m := Timeslip.QUARTER_M) -> MultiRace:
 	var drivers: Array[AiDriver] = []
 	for k in specs.size():
 		var lane: int = int(seed_lanes[k]) if k < seed_lanes.size() else k
 		drivers.append(AiDriver.new(profiles[k], race_seed * 8 + lane))
-	var race := MultiRace.new(specs, tree_type, race_seed)
+	var race := MultiRace.new(specs, tree_type, race_seed, finish_m)
 	var guard := 0
 	while not race.is_finished() and guard < 120 * 60:
 		var inputs: Array[RunInput] = []

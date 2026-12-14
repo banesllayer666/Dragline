@@ -18,12 +18,15 @@ const MARKS: Array[float] = [ROLLOUT_M, FT60_M, FT330_M, EIGHTH_M - TRAP_M, EIGH
 
 var reference_time_s: float
 var green_time_s: float
+## Where this race finishes (1/4 or 1/8 mile).
+var finish_m := QUARTER_M
 var _crossings := {}  ## mark (float) -> time (float)
 
 
-func _init(p_reference_time_s: float, p_green_time_s: float) -> void:
+func _init(p_reference_time_s: float, p_green_time_s: float, p_finish_m := QUARTER_M) -> void:
 	reference_time_s = p_reference_time_s
 	green_time_s = p_green_time_s
+	finish_m = p_finish_m
 
 
 func record(t_prev: float, front_prev: float, t_now: float, front_now: float) -> void:
@@ -76,8 +79,17 @@ func quarter_mph() -> float:
 	return _trap_mph(QUARTER_M)
 
 
+## Elapsed time and trap speed at the finish (whatever the distance).
+func et_s() -> float:
+	return _et(finish_m)
+
+
+func mph() -> float:
+	return _trap_mph(finish_m)
+
+
 func is_complete() -> bool:
-	return _crossings.has(QUARTER_M)
+	return _crossings.has(finish_m)
 
 
 func _et(mark: float) -> float:

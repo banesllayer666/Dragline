@@ -207,7 +207,7 @@ func _build_event_race(seed: int) -> void:
 		else:
 			specs.append(ev.race_spec(race_def.entrants[k]))
 			_ai_drivers[k] = AiDriver.new(e.profile, seed * 8 + k)
-	race = MultiRace.new(specs, tree_type, seed)
+	race = MultiRace.new(specs, tree_type, seed, ev.finish_m)
 	run = race.lanes[maxi(human_lane, 0)]
 	_set_lane_views(specs.size())
 
@@ -219,6 +219,8 @@ func _set_lane_views(n: int) -> void:
 	_view_front.clear()
 	_coast.clear()
 	track_view.set_lanes(n, lane_spacing(n))
+	track_view.finish_m = run.finish_m if run != null else Timeslip.QUARTER_M
+	track_view.queue_redraw()
 	var names := _lane_names(n)
 	for i in n:
 		var v := CarView.new()
@@ -406,7 +408,7 @@ func _update_views() -> void:
 	for i in lanes.size():
 		var lane: DragRun = lanes[i]
 		if lane.phase == DragRun.Phase.FINISHED and lane.timeslip != null and lane.timeslip.is_complete():
-			if _coast[i] == 0.0 and _view_front[i] < Timeslip.QUARTER_M + 1.0:
+			if _coast[i] == 0.0 and _view_front[i] < lane.finish_m + 1.0:
 				_coast[i] = lane.car.speed_mps
 				_view_front[i] = lane.front_m
 			_coast[i] = maxf(0.0, _coast[i] - CHUTE_DECEL_MPS2 * DT)

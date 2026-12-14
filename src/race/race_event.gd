@@ -12,6 +12,8 @@ var entrants: Array[Dictionary] = []
 var seed: int = 1
 ## Weather and track for every race of the event (null = standard night).
 var conditions: Conditions = null
+## Race distance of the event's venue.
+var finish_m := Timeslip.QUARTER_M
 
 var _round: Array[Dictionary] = []  ## matches: {"a", "b", "winner"}; b == -1 is a bye
 var _round_number := 0
@@ -135,7 +137,7 @@ func simulate_ai_only_race(race_def: Dictionary) -> Array[int]:
 		var e: Dictionary = entrants[idx[k]]
 		specs.append(race_spec(idx[k]))
 		profiles.append(e.profile if e.profile != null else AiProfile.get_profile("regular"))
-	var race := AiDriver.simulate(specs, profiles, race_seed(), ChristmasTree.TreeType.PRO)
+	var race := AiDriver.simulate(specs, profiles, race_seed(), ChristmasTree.TreeType.PRO, [], finish_m)
 	var order: Array[int] = []
 	for r in race.results():
 		order.append(int(idx[r.lane]))
