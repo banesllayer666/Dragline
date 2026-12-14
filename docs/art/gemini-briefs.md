@@ -1,0 +1,53 @@
+# Art pass — Gemini briefs and import steps
+
+The art is generated with Gemini in the browser (Claude in Chrome drives it, spec §15) and cleaned by the game's
+own pipeline (`src/art/pixel_pipeline.gd`, no Python needed). Until a model has art, the game draws the
+placeholder car, so art can arrive one model at a time.
+
+## Fixed style brief (paste before every asset prompt)
+
+> Pixel art, side view facing right, single object centred on a pure white (#FFFFFF) background, no shadow
+> on the background, no text, no logos. Crisp square pixels with a visible pixel grid (each art pixel drawn as
+> a block of at least 4×4 screen pixels), no anti-aliasing, no gradients, no blur. Thick dark outline
+> (#141018) around the silhouette, thinner dark detail lines. Flat colours with 2–3 tones per colour (base,
+> highlight, shadow). Light-blue windows (#9CD3F0) with a single white diagonal glint. Late-1960s to
+> 2000s drag/tuner style, fictional make, nothing that looks like a real brand. About 110 pixels long and
+> 36 pixels tall in art pixels.
+
+## Paint-zone keys (cars only)
+
+Paint the three customisable zones in these exact flat key colours — the game recolours them from the
+player's livery:
+
+| Zone | Key colour |
+|---|---|
+| Main body | pure magenta #FF00FF |
+| Stripe / accent | pure cyan #00FFFF |
+| Roof / top panel | pure yellow #FFFF00 |
+
+Everything else (outline, glass, lights, tyres, rims, grille, chrome) in normal colours.
+
+## Asset prompts
+
+- **Body, per model (~20 bodies across eras, spec §15):** "A {era} {style} two-door drag car, {length} side
+  profile, {roofline}, {wheelbase}, body in magenta key colour, a stripe along the {where} in cyan key
+  colour, roof in yellow key colour, stock steel wheels." Start with the Vortek Stinger GT
+  (late-60s muscle fastback, long hood, short deck).
+- **Wheels (4 styles):** five-spoke, dish, mesh, drag star — "a single car wheel with tyre, side view,
+  {style}, rim in light grey #B8B8C0" (the rim is tinted in game).
+- **Wings:** lip spoiler, GT wing on two struts, tall drag wing.
+- **Hood scoops:** small scoop, cowl induction.
+- **Body kits:** widebody flares, drag-lite (lowered, no bumpers) — drawn as overlays on the stock body.
+- **Venue backgrounds (2–3 parallax layers each, day/dusk/night):** Harlan Dragway, Mill Road, Truck-stop
+  lot, Sundown Speedway, Dry Lake, Route 9 Overpass, Bayside Drag Park, Wangan Stretch, Container Yard,
+  Alpenfeld Airfield, Pass Road, Old Runway, Finals Raceway — "480×270 pixel-art background layer, wide,
+  {scene}, no cars, no people".
+
+## Import
+
+1. Save the Gemini picture as PNG.
+2. `godot --headless --path . -s tools/import_art.gd -- --in <picture.png> --out res://art/cars/<model_id>`
+   (finds the pixel grid, shrinks it to true pixels, removes the white background, snaps colours to the
+   48-colour master palette, writes `detail.png` + `body/stripe/roof.png` masks).
+3. Open the project in Godot once so the PNGs are imported (nearest filtering is the project default).
+4. Race: the car now draws from the art; paint, stripe and roof follow the STYLE tab.

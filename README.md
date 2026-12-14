@@ -11,4 +11,5 @@ A side-scrolling pixel-art drag racing game (Godot 4.8, GDScript): build and tun
 - Online play: see [docs/online.md](docs/online.md).
 - Tests (all headless): `powershell -NoProfile -File tools/run_tests.ps1`
 - Design: [docs/superpowers/specs](docs/superpowers/specs).
+- Art: placeholder cars until Gemini art is imported — see [docs/art/gemini-briefs.md](docs/art/gemini-briefs.md) (`tools/import_art.gd` cleans a picture into pixel layers).
 - Customisation: STYLE tab — paint zones, stripes, number, sponsor decals, wheels, wing, hood scoop, body kit, ride height, tint, exhaust; your driver's nickname and look. Friends see your car online; AI drivers have signature looks.

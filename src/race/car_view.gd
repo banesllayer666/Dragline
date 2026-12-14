@@ -26,6 +26,9 @@ var spinning := false
 var nos_on := false
 ## Times _draw ran (tests check drawing works headless).
 var draw_count := 0
+## Which body art to use, and whether the last draw used imported sprite layers.
+var model_id := "vortek_stinger_gt"
+var using_sprites := false
 var _smoke_t := 0.0
 
 
@@ -79,6 +82,11 @@ func silhouette() -> Array[Rect2]:
 
 func _draw() -> void:
 	draw_count += 1
+	var layers := ArtLibrary.car_layers(model_id)
+	using_sprites = not layers.is_empty()
+	if using_sprites:
+		_draw_sprites(layers)
+		return
 	var l := _look()
 	var base := paint()
 	var roof := l.colour("roof") if livery != null else base
@@ -181,3 +189,26 @@ func _draw_exhaust(l: Livery, body: Rect2) -> void:
 	if nos_on:
 		draw_rect(Rect2(body.position.x - 10, body.end.y - 5, 8, 3), C_NOS)
 		draw_rect(Rect2(body.position.x - 6, body.end.y - 6, 4, 5), Color.WHITE)
+
+
+## Imported art: paint masks tinted by the livery's zones, the detail layer on top, then effects.
+## The sprite's bottom-right corner sits on the origin (front bumper, ground).
+func _draw_sprites(layers: Dictionary) -> void:
+	var l := _look()
+	var detail: Texture2D = layers.detail
+	var at := Vector2(-detail.get_width(), -detail.get_height() - l.ride)
+	var zones := {"body": paint(), "stripe": l.colour("stripe_color") if livery != null else paint(),
+		"roof": l.colour("roof") if livery != null else paint()}
+	for z in zones:
+		if layers.has(z):
+			draw_texture(layers[z], at, zones[z])
+	draw_texture(detail, at)
+	if spinning:
+		for i in 3:
+			var off := fmod(_smoke_t * 40.0 + i * 7.0, 21.0)
+			draw_circle(Vector2(at.x + 20 - off, -6 - off * 0.4), 4 + off * 0.2, C_SMOKE)
+	if nos_on:
+		draw_rect(Rect2(at.x - 8, -14, 8, 3), C_NOS)
+	if label != "":
+		var fs := int(round(8.0 / maxf(scale.y, 0.01)))
+		draw_string(ThemeDB.fallback_font, Vector2(at.x, at.y - 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
