@@ -12,3 +12,4 @@ shift_error_rpm = 300.0
 parts = PackedStringArray("roots_blower", "high_flow_fuel", "drag_radial")
 boost_psi = 8.0
 skill = 2
+rank = 2

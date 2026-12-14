@@ -505,6 +505,8 @@ func start_night(kind: String, venue_id := "", opponent := "") -> String:
 		return "Career over"
 	if not ENTRY.has(kind):
 		return "Unknown event"
+	if not pending_raid.is_empty():
+		return "Deal with the police first"
 	if not night.is_empty():
 		return "You're already racing tonight"
 	if impounded():
@@ -557,6 +559,8 @@ func travel(region_id: String) -> String:
 		return "%s isn't open to you yet" % r.display_name
 	if world.region == region_id:
 		return "You're already in %s" % r.display_name
+	if not pending_raid.is_empty():
+		return "Deal with the police first"
 	if not night.is_empty():
 		return "You're racing tonight"
 	if not spend(300 * r.number, "Travel to " + r.display_name):

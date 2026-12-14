@@ -14,3 +14,4 @@ boost_psi = 20.0
 skill = 5
 region = "alpenfeld"
 personality = "Came over the pass for this"
+rank = 2

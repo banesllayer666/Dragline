@@ -14,3 +14,4 @@ boost_psi = 22.0
 skill = 5
 region = "alpenfeld"
 personality = "Says nothing, wins a lot"
+rank = 3

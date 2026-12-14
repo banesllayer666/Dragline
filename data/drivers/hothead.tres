@@ -12,3 +12,4 @@ nos_from_gear = 2
 parts = PackedStringArray("street_cam", "ported_heads", "perf_ignition", "t61_turbo", "high_flow_fuel", "drag_radial", "drag_shocks")
 boost_psi = 12.0
 skill = 3
+rank = 4

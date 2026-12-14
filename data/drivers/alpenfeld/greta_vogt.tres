@@ -14,3 +14,4 @@ boost_psi = 18.0
 skill = 4
 region = "alpenfeld"
 personality = "Cold-weather specialist"
+rank = 1

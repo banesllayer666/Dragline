@@ -14,3 +14,4 @@ boost_psi = 22.0
 skill = 5
 region = "alpenfeld"
 personality = "Runs the old-runway meets"
+rank = 4

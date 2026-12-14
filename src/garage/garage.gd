@@ -76,8 +76,7 @@ var _shop_box: VBoxContainer
 var _jobs_box: VBoxContainer
 var _jobs_result := ""
 var _career_label: Label
-## Selected venue on the RACE tab ("" = the first one available).
-var venue_id := ""
+
 var _venue_pick: OptionButton
 var _travel_pick: OptionButton
 var _raid_row: HBoxContainer
@@ -217,15 +216,15 @@ func venue_ids() -> Array:
 
 func current_venue() -> Venue:
 	var ids := venue_ids()
-	if not ids.has(venue_id) and not ids.is_empty():
-		venue_id = ids[0]
-	return WorldData.venue(venue_id)
+	if not ids.has(Session.venue_id) and not ids.is_empty():
+		Session.venue_id = ids[0]
+	return WorldData.venue(Session.venue_id)
 
 
 func select_venue(id: String) -> String:
 	if not venue_ids().has(id):
 		return _race_refused("That venue isn't in this region")
-	venue_id = id
+	Session.venue_id = id
 	race_message = ""
 	_refresh()
 	return ""
@@ -962,9 +961,12 @@ func race_lines() -> Array[String]:
 	if Session.tonight().wet:
 		lines.append("Raining: the strip is closed, street racing only")
 	if Session.career != null:
+		# Entries and prizes grow with the region (what start_night charges).
+		var m := Career.venue_mult(v.id if v != null else "")
 		var e := Career.ENTRY
-		lines.append("Test night $%d   Heads-up entry $%d (win $250)   Bracket entry $%d (win $1,500)" % [e.test, e.heads_up, e.bracket])
-		lines.append("Street 8-wide buy-in $%d (pot split 60/25/15%%)   One event per night" % e.wide)
+		lines.append("Test night %s   Heads-up entry %s (win %s)   Bracket entry %s (win %s)" % [_money(e.test * m),
+			_money(e.heads_up * m), _money(250 * m), _money(e.bracket * m), _money(1500 * m)])
+		lines.append("Street 8-wide buy-in %s (pot split 60/25/15%%)   One event per night" % _money(e.wide * m))
 	if race_message != "":
 		lines.append(race_message)
 	return lines
@@ -1343,6 +1345,10 @@ func rest() -> void:
 	var c := Session.career
 	if c == null or c.over:
 		return
+	if not c.pending_raid.is_empty():
+		race_message = "Deal with the police first (RACE tab)"
+		_refresh()
+		return
 	c.night = {}
 	c.end_day()
 	race_message = ""
@@ -1392,7 +1398,7 @@ func travel(region_id: String) -> String:
 		return "Career only"
 	var why := Session.career.travel(region_id)
 	if why == "":
-		venue_id = ""
+		Session.venue_id = ""
 		Session.save_build()
 	race_message = why
 	_refresh()
@@ -1453,3 +1459,7 @@ func raid_run() -> String:
 	Session.save_build()
 	_refresh()
 	return msg
+
+
+static func _money(n: float) -> String:
+	return Career.fmt_money(roundi(n))

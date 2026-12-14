@@ -12,3 +12,4 @@ shift_error_rpm = 50.0
 parts = PackedStringArray("forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "et_slick")
 boost_psi = 22.0
 skill = 5
+rank = 7

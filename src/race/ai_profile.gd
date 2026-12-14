@@ -22,6 +22,8 @@ const MODEL := "res://data/cars/models/vortek_stinger_gt.tres"
 ## Home region ("" = Harlan County, the first region) and a line about them.
 @export var region: String = ""
 @export var personality: String = ""
+## Strength order within the region (higher = stronger): ladders and the finals use it.
+@export var rank: int = 0
 
 
 func build() -> CarBuild:
@@ -52,9 +54,11 @@ static func all() -> Array[AiProfile]:
 
 ## A region's drivers, weakest first. Harlan County's are the original eight (all()).
 static func for_region(region_id: String) -> Array[AiProfile]:
-	if region_id == "" or region_id == "harlan":
-		return all()
 	var out: Array[AiProfile] = []
+	if region_id == "" or region_id == "harlan":
+		out = all()
+		out.sort_custom(func(a: AiProfile, b: AiProfile): return a.rank < b.rank or (a.rank == b.rank and a.id < b.id))
+		return out
 	var dir := DirAccess.open(ROOT.path_join(region_id))
 	if dir == null:
 		return out
@@ -64,7 +68,7 @@ static func for_region(region_id: String) -> Array[AiProfile]:
 			var p = load(ROOT.path_join(region_id).path_join(file))
 			if p is AiProfile:
 				out.append(p)
-	out.sort_custom(func(a: AiProfile, b: AiProfile): return a.skill < b.skill or (a.skill == b.skill and a.id < b.id))
+	out.sort_custom(func(a: AiProfile, b: AiProfile): return a.rank < b.rank or (a.rank == b.rank and a.id < b.id))
 	return out
 
 
@@ -77,8 +81,12 @@ static func finals_field() -> Array[AiProfile]:
 		if list.is_empty():
 			continue
 		out.append(list[-1])
-		rest.append_array(list.slice(0, list.size() - 1))
-	rest.sort_custom(func(a: AiProfile, b: AiProfile): return a.skill > b.skill or (a.skill == b.skill and a.id < b.id))
+		var others := list.slice(0, list.size() - 1)
+		others.reverse()
+		var merged: Array[AiProfile] = []
+		merged.append_array(others)
+		merged.append_array(rest)
+		rest = merged  # later regions first, strongest first within a region
 	for p in rest:
 		if out.size() < 7:
 			out.append(p)

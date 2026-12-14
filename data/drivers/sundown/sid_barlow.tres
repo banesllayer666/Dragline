@@ -13,3 +13,4 @@ boost_psi = 12.0
 skill = 3
 region = "sundown"
 personality = "Talks a big game"
+rank = 3
