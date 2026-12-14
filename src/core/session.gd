@@ -37,6 +37,18 @@ func ensure_loaded() -> void:
 	load_build()
 
 
+## Wear and maybe a new fault after one of the player's runs (only runs that left the line), then save.
+## Returns the new fault id or "".
+func after_run(run: DragRun, seed := -1) -> String:
+	if run == null or run.timeslip == null or not run.timeslip.has_left():
+		return ""
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed if seed >= 0 else Time.get_ticks_usec()
+	var id := FaultModel.after_run(build, run.data_log, rng)
+	save_build()
+	return id
+
+
 func reset_to_stock() -> void:
 	build = CarBuild.stock(model())
 

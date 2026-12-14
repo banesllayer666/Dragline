@@ -11,6 +11,10 @@ if (-not $godot) { $godot = [Environment]::GetEnvironmentVariable("GODOT", "User
 if (-not $godot) { $godot = (Get-Command godot -ErrorAction SilentlyContinue).Source }
 if (-not $godot) { Write-Error "Godot not found: set GODOT to the Godot console exe or put godot on PATH"; exit 2 }
 
+# Tests get their own user:// folder so they can never touch a player's real save or settings.
+$override = Join-Path $root "override.cfg"
+Set-Content -Path $override -Encoding ascii -Value "[application]`nconfig/use_custom_user_dir=true`nconfig/custom_user_dir_name=`"redline_garage_tests`"`n"
+try {
 # Import first so class_name scripts and resources are registered.
 & $godot --headless --path $root --import 2>&1 | Out-Null
 
@@ -19,6 +23,9 @@ if ($Select) { $gutArgs += "-gselect=$Select" }
 if ($Test) { $gutArgs += "-gunit_test_name=$Test" }
 $out = & $godot --headless --path $root -s addons/gut/gut_cmdln.gd @gutArgs 2>&1 | ForEach-Object { "$_" }
 $code = $LASTEXITCODE
+} finally {
+    Remove-Item -Path $override -ErrorAction SilentlyContinue
+}
 $out | Write-Output
 # GUT skips scripts that fail to parse and can still exit 0: treat any script error as a failure.
 if ($out -match "SCRIPT ERROR|Parse Error|Failed to load script|Could not find script matching") {

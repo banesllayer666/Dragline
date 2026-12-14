@@ -131,3 +131,22 @@ func test_hud_speed_follows_parachute_after_finish():
 	var finish_speed := run.car.speed_mps
 	await wait_physics_frames(60)
 	assert_lt(scene.hud.display_speed_mps, finish_speed - 3.0, "HUD speed slows under the chute")
+
+
+func test_finished_run_adds_wear_once():
+	Engine.time_scale = 8.0
+	Session.reset_to_stock()
+	var bot := NetBot.new()
+	scene.human_input_override = func(r: DragRun): return bot.input_for(r)
+	scene.start_new_run(5)
+	var run: DragRun = scene.run
+	var guard := 0
+	while run.phase != DragRun.Phase.FINISHED and guard < 8000:
+		await wait_physics_frames(1)
+		guard += 1
+	await wait_physics_frames(5)
+	assert_almost_eq(float(Session.build.wear.get("tyres", 0.0)), 4.5, 1.0, "one run of wear on street radials")
+	var after_one: float = Session.build.wear.tyres
+	await wait_physics_frames(20)
+	assert_eq(Session.build.wear.tyres, after_one, "applied once")
+	Session.reset_to_stock()

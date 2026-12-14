@@ -1,0 +1,69 @@
+class_name FaultModel
+extends RefCounted
+## After each of the player's runs: parts wear (by slot, run stress and quality), and worn or
+## cheap parts may develop one new hidden fault.
+
+## Wear per run in %, at stress 1 and quality 2.
+const SLOT_WEAR := {"tyres": 3.0, "clutch": 2.0, "nos": 1.0, "power_adder": 1.0, "gearbox": 0.8,
+	"differential": 0.8, "ignition": 0.8, "fuel_system": 0.8, "short_block": 0.6, "heads": 0.6,
+	"cams": 0.6, "intake": 0.3, "suspension_front": 0.3, "suspension_rear": 0.3, "wheelie_bars": 0.3}
+const QUALITY_FACTOR := {1: 1.5, 2: 1.0, 3: 0.7}
+const FAULT_RATE := 0.25
+## Street-quality parts can fail on any run, worn or not (hidden defects).
+const HIDDEN_DEFECT := 0.002
+const AT_MIN_M := 40.0
+const AT_MAX_M := 380.0
+
+
+static func quality_factor(quality: int) -> float:
+	return QUALITY_FACTOR.get(clampi(quality, 1, 3), 1.0)
+
+
+static func fault_chance(wear: float, quality: int) -> float:
+	var w := clampf(wear, 0.0, 100.0) / 100.0
+	return w * w * FAULT_RATE * quality_factor(quality) + (HIDDEN_DEFECT if quality <= 1 else 0.0)
+
+
+## 1 + NOS seconds/4 + seconds on the limiter × 2 + wheelspin seconds/2 + power over stock.
+static func stress(log: DataLog, spec: CarSpec, stock_hp: float) -> float:
+	var nos_n := 0
+	for v in log.nos:
+		if v:
+			nos_n += 1
+	var spin_n := 0
+	for v in log.wheelspin:
+		if v:
+			spin_n += 1
+	var lim_n := 0
+	for r in log.rpm:
+		if r >= spec.rev_limiter_rpm - 60.0:
+			lim_n += 1
+	var hz := DataLog.SAMPLE_HZ
+	var over := maxf(0.0, CarBuild.peak_hp(spec) / stock_hp - 1.0) if stock_hp > 0.0 else 0.0
+	return 1.0 + nos_n / hz / 4.0 + lim_n / hz * 2.0 + spin_n / hz / 2.0 + over
+
+
+## Adds this run's wear; may add one hidden fault. Returns the new fault's id or "".
+static func after_run(build: CarBuild, log: DataLog, rng: RandomNumberGenerator) -> String:
+	var spec := build.to_spec(false)
+	var s := stress(log, spec, CarBuild.peak_hp(build.model.base_spec))
+	for slot in Part.SLOTS:
+		if build.parts.has(slot):
+			var part: Part = build.parts[slot]
+			var w: float = SLOT_WEAR.get(slot, 0.3) * s * quality_factor(part.quality)
+			build.wear[slot] = minf(100.0, float(build.wear.get(slot, 0.0)) + w)
+	for slot in Part.SLOTS:
+		if not build.parts.has(slot):
+			continue
+		var options: Array[Fault] = []
+		for f in FaultCatalog.for_slot(slot):
+			if not build.has_fault(f.id):
+				options.append(f)
+		if options.is_empty():
+			continue
+		var part: Part = build.parts[slot]
+		if rng.randf() < fault_chance(float(build.wear.get(slot, 0.0)), part.quality):
+			var f: Fault = options[rng.randi_range(0, options.size() - 1)]
+			build.add_fault(f.id, snappedf(rng.randf_range(AT_MIN_M, AT_MAX_M), 1.0))
+			return f.id
+	return ""

@@ -102,6 +102,7 @@ func start_new_run(seed: int) -> void:
 	else:
 		race = null
 		human_lane = 0
+		spec = Session.build.to_spec()  # wear and faults change between passes
 		run = DragRun.new(spec, tree_type, seed)
 		_set_lane_views(1)
 	hud.run = run
@@ -320,6 +321,9 @@ func _step_event() -> void:
 func _on_human_finished() -> void:
 	_human_done = true
 	Session.last_log = run.data_log
+	Session.after_run(run)
+	if _online:
+		Net.send_car()  # a new fault changes the car for the next race
 
 
 func _show_race_results() -> void:
