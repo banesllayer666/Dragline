@@ -100,7 +100,7 @@ func test_perfect_launch_reaction_time():
 	var run := _new_run()
 	_full_run(run, 0.0)
 	gut.p("RT on green release: %.3f" % run.timeslip.reaction_time_s())
-	assert_between(run.timeslip.reaction_time_s(), 0.400, 0.950)
+	assert_between(run.timeslip.reaction_time_s(), 0.660, 0.710)
 	assert_false(run.timeslip.red_light())
 
 

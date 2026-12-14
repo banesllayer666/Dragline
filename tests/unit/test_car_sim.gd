@@ -38,7 +38,7 @@ func _bot_into_gear(c: CarSim, gear: int) -> void:
 
 func test_transbrake_revs_to_launch_rpm_without_moving():
 	_ticks(car, RunInput.make(1.0, true), 240)
-	assert_almost_eq(car.engine_rpm, 4500.0, 1.0)
+	assert_almost_eq(car.engine_rpm, spec.launch_rpm, 1.0)
 	assert_eq(car.speed_mps, 0.0)
 	assert_eq(car.distance_m, 0.0)
 
@@ -212,3 +212,21 @@ func test_up_and_down_same_tick_in_top_gear_ignored():
 	_ticks(car, RunInput.make(1.0, false), 40)
 	assert_eq(car.gear, 5)
 	assert_eq(car.shift_log.size(), shifts)
+
+
+## Pins the tuned starter car (Task 9). Change these numbers only on purpose, with the playtest log.
+func test_starter_car_tuning_pinned():
+	var r := BotDriver.run_quarter(car, BotDriver.new())
+	assert_almost_eq(r.et, 13.28, 0.05)
+	assert_almost_eq(r.sixty_ft, 2.25, 0.03)
+	assert_almost_eq(r.mph, 105.6, 0.5)
+	assert_false(r.spun, "the tuned launch hooks at full throttle")
+
+
+func test_high_launch_rpm_spins_and_is_slower():
+	var hot: CarSpec = spec.duplicate()
+	hot.launch_rpm = 4500.0
+	var r_hot := BotDriver.run_quarter(CarSim.new(hot), BotDriver.new())
+	var r := BotDriver.run_quarter(car, BotDriver.new())
+	assert_true(r_hot.spun)
+	assert_gt(r_hot.sixty_ft, r.sixty_ft + 0.1)
