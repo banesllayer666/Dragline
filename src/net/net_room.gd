@@ -1,7 +1,18 @@
 class_name NetRoom
 extends RefCounted
 ## One room on the friends server: its members and, once started, its event (heads-up, bracket
-## or 8-wide), run one race at a time.
+## or 8-wide), run one race at a time. Racers simulate their own cars and report results; the
+## server simulates the AI lanes (official), starts the shared tree, ranks, reports to the event.
+
+enum Phase { IDLE, STAGING, RUNNING, RESULTS }
+
+## AI lanes count as staged this long after the race was sent.
+const AI_READY_S := 3.0
+const ARM_TIMEOUT_S := MultiRace.ARM_TIMEOUT_S
+const STAGE_TIMEOUT_S := 60.0
+const RESULT_TIMEOUT_S := 40.0
+const NEXT_TIMEOUT_S := 20.0
+const STOCK_SPEC := "res://data/cars/vortek_stinger_gt.tres"
 
 var lobby: Lobby
 var id := 0
@@ -10,6 +21,22 @@ var format := "wide"
 var size := 2
 var members: Array[int] = []
 var started := false
+var event: RaceEvent = null
+var phase := Phase.IDLE
+## Increases with every race sent; messages about another race are ignored.
+var race_id := 0
+
+## Lanes of the current race: {"entrant", "peer" (0 = AI), "name", "spec", "profile"}.
+var _lanes: Array[Dictionary] = []
+var _label := ""
+var _seed := 0
+var _clock := 0.0
+var _ready := {}  ## lane -> true
+var _first_ready := -1.0
+var _tree_at := 0.0
+var _results_at := 0.0
+var _entries := {}  ## lane -> RaceRules entry
+var _next_votes := {}
 
 
 func _init(p_lobby: Lobby, p_id: int, p_host: int, p_format: String, p_size: int) -> void:
@@ -21,19 +48,280 @@ func _init(p_lobby: Lobby, p_id: int, p_host: int, p_format: String, p_size: int
 	members.append(p_host)
 
 
+## The event entrant index of `peer`, or -1.
+func entrant_of(peer: int) -> int:
+	if event == null:
+		return -1
+	for i in event.entrants.size():
+		if event.entrants[i].get("peer", 0) == peer:
+			return i
+	return -1
+
+
 func remove_member(peer: int) -> void:
 	members.erase(peer)
 	if host == peer and not members.is_empty():
 		host = members[0]
+	match phase:
+		Phase.STAGING:
+			_check_tree()
+		Phase.RUNNING:
+			var lane := _lane_of(peer)
+			if lane >= 0 and not _entries.has(lane):
+				_entries[lane] = _dnf(lane, "Disconnected")
+			_check_done()
+		Phase.RESULTS:
+			_check_votes()
 
 
+## Builds the event (members in join order, then AI drivers strongest first) and sends race one.
 func start() -> void:
 	started = true
+	var list := []
+	for peer in members:
+		var p: Dictionary = lobby.players[peer]
+		var spec: CarSpec = p.car if p.car != null else load(STOCK_SPEC)
+		list.append(RaceEvent.net_entrant(p.name, peer, spec))
+	var drivers := AiProfile.all()
+	drivers.reverse()
+	for prof in drivers:
+		if list.size() < size:
+			list.append(RaceEvent.ai_entrant(prof))
+	var event_seed := lobby.rng.randi_range(1, 999999)
+	if format == "wide":
+		event = RaceEvent.wide(list, event_seed)
+	else:
+		event = RaceEvent.bracket(list, event_seed)
+		if format == "heads_up":
+			event.format = "heads_up"
+	_next_race()
 
 
-func handle(_peer: int, _msg: Dictionary) -> void:
-	pass
+func handle(peer: int, msg: Dictionary) -> void:
+	var t: String = msg.t
+	if t == "next":
+		if phase == Phase.RESULTS:
+			_next_votes[peer] = true
+			_check_votes()
+		return
+	var rid = msg.get("race_id")
+	if not (rid is float or rid is int) or int(rid) != race_id:
+		return
+	var lane := _lane_of(peer)
+	if lane < 0:
+		return
+	match t:
+		"staged":
+			if phase == Phase.STAGING:
+				_ready[lane] = true
+				_first_ready = _clock if _first_ready < 0.0 else minf(_first_ready, _clock)
+				_check_tree()
+		"state":
+			if (phase == Phase.STAGING or phase == Phase.RUNNING) and msg.get("s") is Dictionary:
+				for m in members:
+					if m != peer:
+						lobby.send(m, {"t": "state", "race_id": race_id, "lane": lane, "s": msg.s})
+		"result":
+			if phase == Phase.RUNNING and not _entries.has(lane):
+				_entries[lane] = _entry_from(lane, msg)
+				_check_done()
 
 
-func tick(_dt: float) -> void:
-	pass
+func tick(dt: float) -> void:
+	if phase == Phase.IDLE:
+		return
+	_clock += dt
+	match phase:
+		Phase.STAGING:
+			_check_tree()
+		Phase.RUNNING:
+			if _clock >= _tree_at + RESULT_TIMEOUT_S:
+				for lane in _human_lanes():
+					if not _entries.has(lane):
+						_entries[lane] = _dnf(lane, "No result")
+				_check_done()
+		Phase.RESULTS:
+			if _clock >= _results_at + NEXT_TIMEOUT_S:
+				_next_race()
+
+
+func _next_race() -> void:
+	var r := event.pending_human_race()
+	if r.is_empty():
+		_finish_event("Final standings", [])
+		return
+	race_id += 1
+	_label = r.label
+	_seed = event.race_seed()
+	_lanes.clear()
+	_ready.clear()
+	_entries.clear()
+	_next_votes.clear()
+	_clock = 0.0
+	var lane_msgs := []
+	var has_ai := false
+	for i in r.entrants:
+		var e: Dictionary = event.entrants[i]
+		var peer: int = e.get("peer", 0) if e.is_human else 0
+		var prof: AiProfile = e.profile
+		has_ai = has_ai or peer == 0
+		var spec := event.entrant_spec(i)
+		_lanes.append({"entrant": i, "peer": peer, "name": e.name, "spec": spec, "profile": prof})
+		lane_msgs.append({"name": e.name, "peer": peer, "profile": prof.id if prof != null else "",
+			"car": NetProtocol.spec_to_dict(spec)})
+	_first_ready = AI_READY_S if has_ai else -1.0
+	phase = Phase.STAGING
+	for m in members:
+		lobby.send(m, {"t": "race", "race_id": race_id, "label": _label, "seed": _seed, "lanes": lane_msgs})
+	_check_tree()
+
+
+func _check_tree() -> void:
+	if phase != Phase.STAGING:
+		return
+	var all_ready := true
+	for lane in _human_lanes():
+		if members.has(_lanes[lane].peer) and not _ready.has(lane):
+			all_ready = false
+	var timed_out := (_first_ready >= 0.0 and _clock >= _first_ready + ARM_TIMEOUT_S) \
+		or _clock >= STAGE_TIMEOUT_S
+	if all_ready or timed_out:
+		_start_tree()
+
+
+func _start_tree() -> void:
+	var out := []
+	for lane in _human_lanes():
+		if not _ready.has(lane):
+			out.append(lane)
+			_entries[lane] = _dnf(lane, "Didn't stage" if members.has(_lanes[lane].peer) else "Disconnected")
+	var delay := lobby.rng.randf_range(DragRun.TREE_DELAY_MIN_S, DragRun.TREE_DELAY_MAX_S)
+	for m in members:
+		lobby.send(m, {"t": "tree", "race_id": race_id, "delay_s": delay, "out": out})
+	_simulate_ai_lanes()
+	phase = Phase.RUNNING
+	_tree_at = _clock
+	_check_done()
+
+
+func _simulate_ai_lanes() -> void:
+	var specs: Array[CarSpec] = []
+	var profiles: Array[AiProfile] = []
+	var lanes := []
+	for k in _lanes.size():
+		if _lanes[k].peer == 0:
+			specs.append(_lanes[k].spec)
+			profiles.append(_lanes[k].profile if _lanes[k].profile != null else AiProfile.get_profile("regular"))
+			lanes.append(k)
+	if lanes.is_empty():
+		return
+	var race := AiDriver.simulate(specs, profiles, _seed, ChristmasTree.TreeType.PRO, lanes)
+	for j in lanes.size():
+		var e := RaceRules.entry_for(race.lanes[j], lanes[j])
+		var slip := race.lanes[j].timeslip
+		if not e.dnf and not e.red_light:
+			e.et = slip.quarter_et_s()
+			e.mph = slip.quarter_mph()
+		if e.total_s == INF or e.red_light:
+			e.total_s = INF
+		_entries[lanes[j]] = e
+
+
+func _check_done() -> void:
+	if phase != Phase.RUNNING:
+		return
+	for k in _lanes.size():
+		if not _entries.has(k):
+			return
+	_finish_race()
+
+
+func _finish_race() -> void:
+	var ranked := RaceRules.rank_entries(_entries.values())
+	var order: Array[int] = []
+	var rows := []
+	for e in ranked:
+		order.append(int(_lanes[e.lane].entrant))
+		rows.append({"place": e.place, "name": _lanes[e.lane].name, "text": _row_text(e)})
+	event.report(order)
+	if not event.is_done() and not _any_human_alive():
+		event.pending_human_race()  # the rest are AI-only races: run them now
+	if event.is_done():
+		_finish_event(_label, rows)
+		return
+	phase = Phase.RESULTS
+	_results_at = _clock
+	_next_votes.clear()
+	for m in members:
+		var idx := entrant_of(m)
+		var status := "watch" if idx < 0 else ("next" if event.is_alive(idx) else "out")
+		lobby.send(m, {"t": "results", "race_id": race_id, "label": _label, "rows": rows,
+			"status": status, "champion": "", "standings": []})
+
+
+func _finish_event(label: String, rows: Array) -> void:
+	phase = Phase.IDLE
+	started = false
+	var champ: String = event.entrants[event.champion()].name if event.is_done() else ""
+	for m in members:
+		lobby.send(m, {"t": "results", "race_id": race_id, "label": label, "rows": rows,
+			"status": "done", "champion": champ, "standings": event.standings()})
+	lobby.broadcast_lobby()
+
+
+func _check_votes() -> void:
+	if phase != Phase.RESULTS:
+		return
+	for m in members:
+		if not _next_votes.has(m):
+			return
+	_next_race()
+
+
+func _any_human_alive() -> bool:
+	for i in event.entrants.size():
+		if event.entrants[i].is_human and event.is_alive(i):
+			return true
+	return false
+
+
+func _human_lanes() -> Array[int]:
+	var out: Array[int] = []
+	for k in _lanes.size():
+		if _lanes[k].peer != 0:
+			out.append(k)
+	return out
+
+
+func _lane_of(peer: int) -> int:
+	for k in _lanes.size():
+		if _lanes[k].peer == peer:
+			return k
+	return -1
+
+
+func _dnf(lane: int, reason: String) -> Dictionary:
+	return {"lane": lane, "total_s": INF, "red_light": false, "foul_s": 0.0, "dnf": true, "reason": reason}
+
+
+## A racer's reported result as a ranking entry; implausible numbers are a "Bad result".
+func _entry_from(lane: int, msg: Dictionary) -> Dictionary:
+	if NetProtocol.check_result(msg) != "":
+		return _dnf(lane, "Bad result")
+	if msg.dnf:
+		var why: String = msg.get("reason") if msg.get("reason") is String and msg.reason != "" else "Didn't finish"
+		return _dnf(lane, why.left(32))
+	if msg.red_light:
+		var foul = msg.get("foul_s")
+		var f := float(foul) if (foul is float or foul is int) and is_finite(float(foul)) else 0.0
+		return {"lane": lane, "total_s": INF, "red_light": true, "foul_s": maxf(0.0, f), "dnf": false, "reason": "Red light"}
+	return {"lane": lane, "total_s": float(msg.rt) + float(msg.et), "red_light": false, "foul_s": 0.0,
+		"dnf": false, "reason": "", "et": float(msg.et), "mph": float(msg.mph)}
+
+
+static func _row_text(e: Dictionary) -> String:
+	if e.dnf or e.red_light:
+		return e.reason
+	if e.has("et"):
+		return "%.3f  (ET %.3f @ %.1f)" % [e.total_s, e.et, e.mph]
+	return "%.3f" % e.total_s
