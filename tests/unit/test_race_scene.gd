@@ -107,3 +107,27 @@ func test_hud_shows_chosen_tree_before_arming():
 	Input.action_release("toggle_tree")
 	assert_eq(scene.run.tree_type, ChristmasTree.TreeType.FULL)
 	assert_eq(scene.hud.tree_label(), "FULL")
+
+
+func test_hud_speed_follows_parachute_after_finish():
+	var run: DragRun = scene.run
+	var bot := BotDriver.new()
+	# Drive the sim directly to just before the line, then let the scene finish the pass.
+	var guard := 0
+	while run.phase != DragRun.Phase.TREE and guard < 2000:
+		run.step(RunInput.make(1.0, run.phase == DragRun.Phase.STAGED), 1.0 / 120.0)
+		guard += 1
+	while run.time_s < run.tree.green_time_s():
+		run.step(RunInput.make(1.0, true), 1.0 / 120.0)
+	while run.front_m < 395.0 and guard < 9000:
+		run.step(bot.input_for(run.car), 1.0 / 120.0)
+		guard += 1
+	Input.action_press("throttle")
+	guard = 0
+	while run.phase != DragRun.Phase.FINISHED and guard < 600:
+		await wait_physics_frames(1)
+		guard += 1
+	assert_eq(run.phase, DragRun.Phase.FINISHED)
+	var finish_speed := run.car.speed_mps
+	await wait_physics_frames(60)
+	assert_lt(scene.hud.display_speed_mps, finish_speed - 3.0, "HUD speed slows under the chute")

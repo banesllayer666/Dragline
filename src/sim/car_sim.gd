@@ -14,6 +14,7 @@ const SPIN_GRIP_FACTOR := 0.8
 const WHEEL_EQUIV_MASS_KG := 150.0
 const HP_TO_W := 745.7
 const SHIFT_WINDOW_RPM := 250.0
+const TRACTION_SUBSTEPS := 4
 
 var spec: CarSpec
 var time_s := 0.0
@@ -87,9 +88,21 @@ func step(input: RunInput, dt: float) -> void:
 		engine_rpm = maxf(wheel_equiv_rpm, spec.idle_rpm)
 
 	var drive_f := drive_t / spec.tyre_radius_m
-	var rear_load := spec.mass_kg * G * spec.rear_weight_fraction \
-		+ spec.mass_kg * accel_mps2 * spec.cg_height_m / spec.wheelbase_m
-	var max_tr := spec.tyre_grip * maxf(rear_load, 0.0)
+	# Tyre/body integration is stiff at high grip: sub-step it so it stays stable.
+	var h := dt / TRACTION_SUBSTEPS
+	var spun := false
+	for i in TRACTION_SUBSTEPS:
+		_integrate_traction(drive_f, h)
+		spun = spun or wheelspin
+	wheelspin = spun
+
+
+func _integrate_traction(drive_f: float, h: float) -> void:
+	var weight := spec.mass_kg * G
+	# Weight transfer to the rear; it can never exceed the whole car (front wheels up).
+	var rear_load := clampf(weight * spec.rear_weight_fraction
+		+ spec.mass_kg * accel_mps2 * spec.cg_height_m / spec.wheelbase_m, 0.0, weight)
+	var max_tr := spec.tyre_grip * rear_load
 	var slip := wheel_speed_mps - speed_mps
 	var traction: float
 	if slip <= SLIP_PEAK_MPS:
@@ -100,14 +113,14 @@ func step(input: RunInput, dt: float) -> void:
 
 	var resist := 0.5 * AIR_DENSITY * spec.drag_area_m2 * speed_mps * speed_mps
 	if speed_mps > 0.0:
-		resist += spec.rolling_resistance * spec.mass_kg * G
+		resist += spec.rolling_resistance * weight
 	accel_mps2 = (traction - resist) / spec.mass_kg
-	speed_mps = maxf(0.0, speed_mps + accel_mps2 * dt)
-	wheel_speed_mps = maxf(0.0, wheel_speed_mps + (drive_f - traction) / WHEEL_EQUIV_MASS_KG * dt)
+	speed_mps = maxf(0.0, speed_mps + accel_mps2 * h)
+	wheel_speed_mps = maxf(0.0, wheel_speed_mps + (drive_f - traction) / WHEEL_EQUIV_MASS_KG * h)
 	if not is_shifting:
 		# Hard limiter: the engine can't spin the wheels past the limiter in this gear.
 		wheel_speed_mps = minf(wheel_speed_mps, _wheel_speed_at(spec.rev_limiter_rpm + 1.0, gear))
-	distance_m += speed_mps * dt
+	distance_m += speed_mps * h
 
 
 func _update_shifting(input: RunInput, dt: float) -> void:

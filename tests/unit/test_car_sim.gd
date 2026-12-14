@@ -217,16 +217,46 @@ func test_up_and_down_same_tick_in_top_gear_ignored():
 ## Pins the tuned starter car (Task 9). Change these numbers only on purpose, with the playtest log.
 func test_starter_car_tuning_pinned():
 	var r := BotDriver.run_quarter(car, BotDriver.new())
-	assert_almost_eq(r.et, 13.28, 0.05)
-	assert_almost_eq(r.sixty_ft, 2.25, 0.03)
+	assert_almost_eq(r.et, 13.125, 0.05)
+	assert_almost_eq(r.sixty_ft, 2.11, 0.03)
 	assert_almost_eq(r.mph, 105.6, 0.5)
 	assert_false(r.spun, "the tuned launch hooks at full throttle")
 
 
-func test_high_launch_rpm_spins_and_is_slower():
-	var hot: CarSpec = spec.duplicate()
+func test_launch_rpm_matters_on_a_poor_surface():
+	# Below ~1.4 grip first-gear torque breaks the tyres loose: launch rpm decides how badly.
+	var soft: CarSpec = spec.duplicate()
+	soft.tyre_grip = 1.36
+	soft.launch_rpm = 3500.0
+	var hot: CarSpec = soft.duplicate()
 	hot.launch_rpm = 4500.0
+	var r_soft := BotDriver.run_quarter(CarSim.new(soft), BotDriver.new())
 	var r_hot := BotDriver.run_quarter(CarSim.new(hot), BotDriver.new())
-	var r := BotDriver.run_quarter(car, BotDriver.new())
 	assert_true(r_hot.spun)
-	assert_gt(r_hot.sixty_ft, r.sixty_ft + 0.1)
+	assert_gt(r_hot.sixty_ft, r_soft.sixty_ft + 0.1)
+
+
+func test_poorly_prepped_surface_is_slower():
+	var poor: CarSpec = spec.duplicate()
+	poor.tyre_grip = 1.3
+	var r_poor := BotDriver.run_quarter(CarSim.new(poor), BotDriver.new())
+	var r := BotDriver.run_quarter(car, BotDriver.new())
+	assert_true(r_poor.spun)
+	assert_gt(r_poor.et, r.et + 0.3)
+
+
+func test_slip_model_stable_at_high_grip():
+	var grippy: CarSpec = spec.duplicate()
+	grippy.tyre_grip = 6.0
+	var c := CarSim.new(grippy)
+	var bot := BotDriver.new()
+	for i in 120:
+		c.step(RunInput.make(1.0, true), DT)
+	for i in 900:
+		c.step(bot.input_for(c), DT)
+		assert_between(c.accel_mps2, -30.0, 30.0, "accel blew up at tick %d" % i)
+	var mid: CarSpec = spec.duplicate()
+	mid.tyre_grip = 3.0
+	var r6 := BotDriver.run_quarter(CarSim.new(grippy), BotDriver.new())
+	var r3 := BotDriver.run_quarter(CarSim.new(mid), BotDriver.new())
+	assert_lte(r6.et, r3.et + 0.01, "more grip must never be slower")

@@ -89,6 +89,7 @@ func _update_views() -> void:
 	var wheel_speed := run.car.wheel_speed_mps
 	if run.phase == DragRun.Phase.FINISHED:
 		wheel_speed = _coast_speed
+	hud.display_speed_mps = _coast_speed if run.phase == DragRun.Phase.FINISHED else run.car.speed_mps
 	car_view.update_state(wheel_speed, run.car.wheelspin and run.phase == DragRun.Phase.RUNNING,
 		run.car.nos_active, DT, PX_PER_M)
 	camera.position = Vector2(x + CAMERA_LEAD_PX, 135.0)

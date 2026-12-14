@@ -15,6 +15,8 @@ const TACH_MAX_RPM := 7500.0
 const FONT_SIZE := 10
 
 var run: DragRun
+## Speed shown on the dash; the race scene sets it (it keeps slowing under the parachute).
+var display_speed_mps := 0.0
 
 
 func _draw() -> void:
@@ -62,7 +64,7 @@ func _draw_dash(font: Font) -> void:
 	_bulb(Vector2(244, 247), C_RED if car.shift_light_on() else C_DIM, 5)
 	var gear_txt := "-" if car.is_shifting else str(car.gear)
 	draw_string(font, Vector2(258, 256), "G %s" % gear_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, C_TEXT)
-	draw_string(font, Vector2(300, 256), "%3d MPH" % int(car.speed_mps * Timeslip.MPS_TO_MPH),
+	draw_string(font, Vector2(300, 256), "%3d MPH" % int(display_speed_mps * Timeslip.MPS_TO_MPH),
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 14, C_TEXT)
 	draw_string(font, Vector2(390, 250), "NOS", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, _nos_color())
 	var cap := maxf(car.spec.nos_capacity_s, 0.001)
