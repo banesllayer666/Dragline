@@ -14,9 +14,11 @@ const FOOTER_LINES := 2
 
 var _lines: Array[String] = []
 var _red := false
+var _portrait: DriverView = null
 
 
 func show_slip(run: DragRun) -> void:
+	_show_portrait()
 	var s := run.timeslip
 	_lines.clear()
 	_red = false
@@ -103,6 +105,7 @@ func _append_shifts(log: Array[Dictionary], reserved := 0) -> void:
 ## Results of a multi-car race (or final standings): title, finishing order, the human's slip, footer.
 func show_results(title: String, order_lines: Array[String], slip: Timeslip, footer: String,
 		notes: Array[Dictionary] = []) -> void:
+	_show_portrait()
 	_lines.clear()
 	_red = false
 	_lines.append(title.to_upper())
@@ -125,3 +128,13 @@ func _append_notes(events: Array[Dictionary]) -> void:
 	_lines.append("Notes:")
 	for e in events:
 		_lines.append(" " + str(e.text))
+
+
+## The driver's portrait in the slip's top-right corner.
+func _show_portrait() -> void:
+	if _portrait == null:
+		_portrait = DriverView.new()
+		_portrait.position = ORIGIN + Vector2(SIZE.x - 28, 4)
+		add_child(_portrait)
+	_portrait.look = Session.driver_look
+	_portrait.queue_redraw()

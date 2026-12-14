@@ -86,6 +86,8 @@ var _driver_pick: OptionButton
 var _style_box: VBoxContainer
 var _style_car: CarView
 var _style_driver: DriverView
+## Last STYLE tab answer ("" = done); shown on the tab.
+var style_message := ""
 
 
 func _ready() -> void:
@@ -103,17 +105,17 @@ func _ready() -> void:
 	_header.position = Vector2(70, 0)
 	add_child(_header)
 	var nav := VBoxContainer.new()
+	nav.name = "Nav"
 	nav.position = Vector2(4, 4)
 	nav.size = Vector2(60, 262)
+	nav.add_theme_constant_override("separation", 1)
 	add_child(nav)
 	for t in TABS:
-		var b := Button.new()
-		b.text = t.to_upper()
+		var b := _nav_button(t.to_upper())
 		b.pressed.connect(select_tab.bind(t))
 		nav.add_child(b)
 		b.visible = Session.career != null or not CAREER_TABS.has(t)
-	var menu := Button.new()
-	menu.text = "MENU"
+	var menu := _nav_button("MENU")
 	menu.pressed.connect(to_title)
 	nav.add_child(menu)
 	for b in nav.get_children():
@@ -1632,7 +1634,7 @@ func _refresh_drivers() -> void:
 
 ## Body-shop work in a career: field -> [cost $, hours]. Fields not listed are free.
 const LOOK_COSTS := {"body": [200, 2.0], "stripe_color": [200, 2.0], "roof": [200, 2.0], "stripe": [150, 1.0],
-	"wheel_style": [500, 1.0], "rim_color": [100, 0.5], "wing": [400, 2.0], "scoop": [300, 2.0], "kit": [800, 6.0],
+	"wheel_style": [500, 1.0], "rim_color": [500, 1.0], "wing": [400, 2.0], "scoop": [300, 2.0], "kit": [800, 6.0],
 	"tint": [100, 0.5], "exhaust": [250, 1.0], "ride": [0, 0.5]}
 
 
@@ -1701,6 +1703,8 @@ func style_lines() -> Array[String]:
 
 func _look_done() -> String:
 	Session.save_build()
+	if Net.state == Net.State.ONLINE:
+		Net.send_car()  # friends see the new look
 	_refresh()
 	return ""
 
@@ -1730,6 +1734,8 @@ func _refresh_style() -> void:
 	for ch in _style_box.get_children():
 		ch.queue_free()
 	_style_box.add_child(_label("\n".join(style_lines())))
+	if style_message != "":
+		_style_box.add_child(_label("! " + style_message))
 	var l := Session.livery.to_dict()
 	for f in Livery.COLOUR_FIELDS:
 		_style_box.add_child(_pick_row(f, Array(Livery.PALETTE), str(l[f])))
@@ -1743,12 +1749,12 @@ func _refresh_style() -> void:
 		var c := CheckBox.new()
 		c.text = s
 		c.button_pressed = Session.livery.sponsors.has(s)
-		c.toggled.connect(func(_on): set_look("sponsor", s))
+		c.toggled.connect(func(_on): style_pick("sponsor", s))
 		spons.add_child(c)
 	var nick_row := HBoxContainer.new()
 	_style_box.add_child(nick_row)
 	var nick := _edit(nick_row, "nickname", Session.driver_look.nickname, 100)
-	_button(nick_row, "Set nickname", func(): set_look("driver_nickname", nick.text))
+	_button(nick_row, "Set nickname", func(): style_pick("driver_nickname", nick.text))
 	var dl := Session.driver_look.to_dict()
 	_style_box.add_child(_pick_row("driver_skin", Array(DriverLook.SKINS), dl.skin))
 	_style_box.add_child(_pick_row("driver_hair_style", Array(DriverLook.HAIR_STYLES), dl.hair_style))
@@ -1762,13 +1768,52 @@ func _pick_row(field: String, options: Array, current: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_child(_label(field.trim_prefix("driver_").replace("_", " ")))
 	var pick := OptionButton.new()
+	pick.set_meta("look_field", field)
+	var swatches := field in Livery.COLOUR_FIELDS or field in ["driver_helmet", "driver_suit", "driver_skin", "driver_hair_color"]
 	for o in options:
 		pick.add_item(str(o).replace("_", " "))
 		pick.set_item_metadata(pick.item_count - 1, o)
+		if swatches:
+			pick.set_item_icon(pick.item_count - 1, _swatch(str(o)))
 		if str(o) == current:
 			pick.select(pick.item_count - 1)
 	pick.item_selected.connect(func(i):
 		var v = pick.get_item_metadata(i)
-		set_look(field, int(v) if field in ["number", "ride"] else v))
+		style_pick(field, int(v) if field in ["number", "ride"] else v))
 	row.add_child(pick)
 	return row
+
+
+## A compact tab button, so every tab fits down the 270 px screen.
+func _nav_button(text: String) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.add_theme_font_size_override("font_size", 7)
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = {"normal": Color("2a2a34"), "hover": Color("3a3a48"), "pressed": Color("50506a"),
+			"focus": Color("2a2a34"), "disabled": Color("202028")}[state]
+		if state == "focus":
+			sb.draw_center = false
+			sb.border_color = Color("c8a060")
+			sb.set_border_width_all(1)
+		sb.content_margin_top = 1
+		sb.content_margin_bottom = 1
+		sb.content_margin_left = 3
+		sb.content_margin_right = 3
+		b.add_theme_stylebox_override(state, sb)
+	return b
+
+
+## A STYLE tab choice: applies it, or shows why not (and the widgets snap back to the real look).
+func style_pick(field: String, value) -> String:
+	style_message = set_look(field, value)
+	_refresh()
+	return style_message
+
+
+## A 10×10 colour swatch for the colour pickers.
+static func _swatch(hex: String) -> ImageTexture:
+	var img := Image.create(10, 10, false, Image.FORMAT_RGBA8)
+	img.fill(Color(hex))
+	return ImageTexture.create_from_image(img)
