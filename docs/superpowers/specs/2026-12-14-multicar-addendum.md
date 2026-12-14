@@ -25,3 +25,15 @@
   - A car that doesn't finish (rolled through the beams, stopped) loses to any finisher.
   - 8-wide: finishers ranked by reaction + ET, then red-lighters ranked by foul size (smallest first), then non-finishers.
 - **AI-only pairs in a bracket** are simulated instantly (no need to watch); the player's own rounds are raced live.
+
+## Stage 4 — online friends (designer's calls)
+- **Transport:** WebSocket text frames carrying JSON, one TCP port (default 7777). Works over LAN, Tailscale or a tunnel. The server is the game itself run headless: `godot --headless --path . -s res://src/net/server_main.gd -- --port 7777 --key <group key>`.
+- **Host from the game:** any player can press *Host* in the FRIENDS tab to run the same server inside their game, so friends can play before baneserver hosting is decided.
+- **Joining:** name (1–16 characters, unique on the server) + shared group key + content/physics version (`NetProtocol.VERSION`); a wrong key or version is refused with a message.
+- **Rooms:** a player creates a room (heads-up, bracket or 8-wide; field size 2–8; heads-up is always 2), friends join, the host starts it. Empty slots are filled with AI drivers, strongest first, as offline. A room that has started can't be joined until its event is over.
+- **Races run one at a time** and everyone in the room sees every race: racers race, the others watch it live. AI-only bracket races are simulated instantly (as offline).
+- **Who simulates what:** each racer's car on their own PC; AI lanes on the server (official result) and on every client (display only, same seed). Remote cars are drawn from state snapshots sent 20 times a second.
+- **The shared tree:** the server starts the tree when every connected racer is staged, or 10 s after the first lane was ready (AI lanes count as ready 3 s after the race starts), or 60 s after the race was sent. Racers not staged then are out ("Didn't stage"). Each client runs the tree from when the message arrives, so reaction times are fair whatever the ping.
+- **Results:** each racer sends its own reaction time, ET, trap speed and red-light/foul; the server sanity-checks them (impossible numbers = "Bad result"), adds the AI lanes, ranks with the stage-3 rules and reports to the event. A racer who disconnects, or whose result hasn't arrived 40 s after the tree, didn't finish.
+- **Between races:** the next race starts when everyone still connected pressed *R* (next), or after 20 s.
+- **Not in this stage:** ghosts, ladder, bets and pink slips (they need the career and economy); chat.
