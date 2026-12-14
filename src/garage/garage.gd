@@ -251,7 +251,7 @@ func _go_race(ev: RaceEvent) -> void:
 ## Your car in an event, under your name or the contracted driver's you send.
 func _you() -> Dictionary:
 	var d := _sent_driver()
-	return RaceEvent.human_entrant(AiProfile.get_profile(d).display_name if d != "" else "You", Session.build)
+	return RaceEvent.human_entrant(AiProfile.get_profile(d).display_name if d != "" else Session.driver_look.nickname, Session.build)
 
 
 ## The contracted driver picked to race tonight ("" = you), if still on the team.
@@ -790,7 +790,8 @@ func _build_friends_panel() -> void:
 	var row := HBoxContainer.new()
 	box.add_child(row)
 	_addr_edit = _edit(row, "server:port", Net.settings.get("address", ""), 130)
-	_name_edit = _edit(row, "your name", Net.settings.get("name", ""), 90)
+	var nick := Session.driver_look.nickname if Session.driver_look.nickname != "You" else ""
+	_name_edit = _edit(row, "your name", Net.settings.get("name", "") if Net.settings.get("name", "") != "" else nick, 90)
 	_key_edit = _edit(row, "group key", Net.settings.get("key", ""), 90)
 	_key_edit.secret = true
 	var row2 := HBoxContainer.new()
@@ -1047,7 +1048,8 @@ func header_text() -> String:
 		return "Sandbox"
 	if c.over:
 		return "Career over"
-	return "Day %d %s   %s   %.1f h left   %s" % [c.day, c.weekday(), Career.fmt_money(c.money), c.hours_left,
+	var who := Session.driver_look.nickname + " - " if Session.driver_look.nickname != "You" else ""
+	return who + "Day %d %s   %s   %.1f h left   %s" % [c.day, c.weekday(), Career.fmt_money(c.money), c.hours_left,
 		c.difficulty.capitalize()]
 
 
