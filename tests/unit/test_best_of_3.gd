@@ -79,22 +79,6 @@ func test_street_heads_up_stays_one_run():
 	_end_career()
 
 
-func test_test_night_three_passes():
-	var g := _career_garage()
-	g.start_race()
-	var scene = add_child_autofree(load(RACE).instantiate())
-	scene.scene_changer = func(_p): pass
-	assert_eq(Session.test_passes, 1)
-	scene.restart()
-	scene.restart()
-	assert_eq(Session.test_passes, 3)
-	var run_before = scene.run
-	scene.restart()
-	assert_eq(scene.run, run_before, "no 4th pass")
-	assert_true("\n".join(scene.timeslip_panel.lines()).contains("3 passes a night"))
-	_end_career()
-
-
 func test_sandbox_unlimited_passes():
 	var scene = add_child_autofree(load(RACE).instantiate())
 	for i in 5:

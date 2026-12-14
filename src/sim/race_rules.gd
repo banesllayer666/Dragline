@@ -87,6 +87,7 @@ static func rank_dial_in(lanes: Array[DragRun], dials: Array, delays: Array) -> 
 		e.dial = float(dials[i])
 		e.at_line = float(delays[i]) + slip.reaction_time_s() + slip.et_s() if clean else INF
 		e.breakout = maxf(0.0, e.dial - slip.et_s()) if clean else 0.0
+		e.et = slip.et_s() if clean else -1.0
 		if clean:
 			e.total_s = e.at_line
 		if e.breakout > 0.0:

@@ -87,11 +87,10 @@ func is_event_mode() -> bool:
 func start_new_run(seed: int) -> void:
 	if not _online and not is_event_mode() and _career_test_night():
 		if Session.test_passes >= 3:
-			_wear_if_abandoned()
 			_results_shown = true
+			run = null
 			timeslip_panel.show_results("Test night", ["The strip is closed - 3 passes a night"] as Array[String], null, "G - garage")
 			return
-		Session.test_passes += 1
 	_human_done = false
 	_results_shown = false
 	timeslip_panel.visible = false
@@ -225,6 +224,7 @@ func _build_event_race(seed: int) -> void:
 			if ev.driver_id != "" and AiProfile.get_profile(ev.driver_id) != null:
 				_driver_ai = AiDriver.new(AiProfile.get_profile(ev.driver_id), seed * 8 + k)
 				_driver_ai.set_plan(ev.plan)
+				_driver_ai.nos_from = _driver_nos_from(ev.plan, _driver_ai.profile)
 		else:
 			specs.append(ev.race_spec(race_def.entrants[k]))
 			_ai_drivers[k] = AiDriver.new(e.profile, seed * 8 + k)
@@ -349,6 +349,7 @@ func _step_event() -> void:
 
 func _on_human_finished() -> void:
 	_human_done = true
+	_count_test_pass()
 	Session.last_log = run.data_log
 	Session.after_run(run)
 	if Net.state == Net.State.ONLINE:
@@ -363,7 +364,7 @@ func _show_race_results() -> void:
 	for r in race.results():
 		var entrant: int = race_def.entrants[r.lane]
 		order.append(entrant)
-		var what: String = "%.3f" % r.total_s if not (r.dnf or r.red_light) else r.reason
+		var what := result_text(r)
 		lines.append("%d. %s  %s" % [r.place, ev.entrants[entrant].name, what])
 	if run.disqualified_reason.begins_with("Broke"):
 		ev.human_broke = true
@@ -563,6 +564,7 @@ func _wear_if_abandoned() -> void:
 		return
 	if run.timeslip != null and run.timeslip.has_left():
 		_human_done = true
+		_count_test_pass()
 		Session.after_run(run)
 
 
@@ -594,6 +596,8 @@ func pit_set(field: String, value) -> String:
 		return "Pit stops are between runs"
 	if PLAN_FIELDS.has(field):
 		var key: String = PLAN_FIELDS[field]
+		if key == "nos_from" and (int(value) < -1 or int(value) > 4):
+			return "NOS from must be -1 (own call) to 4"
 		Session.event.plan[key] = int(value) if key == "nos_from" else bool(value)
 		return ""
 	if not PIT_FIELDS.has(field):
@@ -650,6 +654,25 @@ func pit_open() -> void:
 		s.focus_mode = Control.FOCUS_NONE
 		s.value_changed.connect(func(v): pit_set(f[0], v))
 		box.add_child(s)
+	if not t.nos_jets_hp.is_empty():
+		var j := SpinBox.new()
+		j.prefix = "NOS jet 1"
+		j.min_value = 0.0
+		j.max_value = 300.0
+		j.step = 5.0
+		j.value = t.nos_jets_hp[0]
+		j.focus_mode = Control.FOCUS_NONE
+		j.value_changed.connect(func(v): pit_set("nos_jet_1", v))
+		box.add_child(j)
+	var nf := OptionButton.new()
+	nf.focus_mode = Control.FOCUS_NONE
+	for o in [[-1, "NOS: own call"], [0, "NOS: never"], [1, "NOS from 1st"], [2, "NOS from 2nd"], [3, "NOS from 3rd"], [4, "NOS from 4th"]]:
+		nf.add_item(o[1])
+		nf.set_item_metadata(nf.item_count - 1, o[0])
+		if o[0] == int(Session.event.plan.nos_from):
+			nf.select(nf.item_count - 1)
+	nf.item_selected.connect(func(i): pit_set("plan_nos_from", nf.get_item_metadata(i)))
+	box.add_child(nf)
 	for p in [["plan_short_shift", "Short-shift"], ["plan_soft_launch", "Soft launch"]]:
 		var c := CheckBox.new()
 		c.text = p[1]
@@ -662,3 +685,43 @@ func pit_open() -> void:
 	done.focus_mode = Control.FOCUS_NONE
 	done.pressed.connect(func(): _pit_panel.queue_free(); _pit_panel = null)
 	box.add_child(done)
+
+
+## How a result reads on the results slip: the time, why it didn't count, or (dial-in) ET on the dial.
+static func result_text(r: Dictionary) -> String:
+	if r.get("dnf", false) or r.get("red_light", false):
+		return str(r.get("reason", ""))
+	if r.has("dial"):
+		var on := "ET %.3f on %.2f" % [float(r.et), float(r.dial)]
+		return (str(r.reason) + " " + on) if float(r.get("breakout", 0.0)) > 0.0 else on
+	return "%.3f" % float(r.total_s)
+
+
+## Fields the pit offers right now (NOS jet only with nitrous fitted).
+func pit_field_names() -> Array:
+	var out := []
+	for f in PIT_FIELDS:
+		if f != "nos_jet_1" or not Session.build.clamped_tune().nos_jets_hp.is_empty():
+			out.append(f)
+	out.append_array(PLAN_FIELDS.keys())
+	return out
+
+
+## A sent driver's NOS gear: the plan's, else their own habit, else (with nitrous fitted) the car's
+## own NOS setting — so "own call" never leaves your nitrous unused.
+func _driver_nos_from(plan: Dictionary, p: AiProfile) -> int:
+	var from := int(plan.get("nos_from", -1))
+	if from >= 0:
+		return from
+	if p.nos_from_gear > 0:
+		return p.nos_from_gear
+	var t := Session.build.clamped_tune()
+	if Session.build.parts.has("nos") and not t.nos_stage_from_gear.is_empty():
+		return maxi(1, t.nos_stage_from_gear[0])
+	return 0
+
+
+## A career test night counts passes that left the line (re-staging doesn't use one).
+func _count_test_pass() -> void:
+	if not is_event_mode() and _career_test_night() and run != null and run.timeslip != null and run.timeslip.has_left():
+		Session.test_passes += 1

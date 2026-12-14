@@ -45,18 +45,22 @@ func rank_of_player(r: String) -> int:
 	return ladder(r).find(PLAYER) + 1
 
 
-## Drivers the player may call out: one or two places above.
-func callout_targets(r: String) -> Array[String]:
+## Drivers the player may call out: the next one or two above (skipping `exclude`, e.g. their
+## own contracted drivers).
+func callout_targets(r: String, exclude: Array = []) -> Array[String]:
 	var out: Array[String] = []
-	var idx := rank_of_player(r) - 1
-	for i in range(maxi(0, idx - CALLOUT_REACH), maxi(0, idx)):
-		out.append(ladder(r)[i])
+	var i := rank_of_player(r) - 2
+	while i >= 0 and out.size() < CALLOUT_REACH:
+		var id: String = ladder(r)[i]
+		if not exclude.has(id):
+			out.push_front(id)
+		i -= 1
 	return out
 
 
 ## The player beat `driver_id` in a call-out: the player takes their place, they drop one.
-func apply_callout_win(r: String, driver_id: String) -> bool:
-	if not callout_targets(r).has(driver_id):
+func apply_callout_win(r: String, driver_id: String, exclude: Array = []) -> bool:
+	if not callout_targets(r, exclude).has(driver_id):
 		return false
 	var lad: Array = ladders[r]
 	lad.erase(PLAYER)

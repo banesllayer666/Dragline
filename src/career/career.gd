@@ -626,7 +626,7 @@ func _night_results(place: int) -> void:
 	elif night.kind == "bracket":
 		world.apply_bracket_win(v.region)
 	elif night.kind == "heads_up" and str(night.get("opponent", "")) != "":
-		world.apply_callout_win(v.region, night.opponent)
+		world.apply_callout_win(v.region, night.opponent, team_ids())
 
 
 # --- raids ----------------------------------------------------------------------
@@ -734,3 +734,8 @@ func driver_result(id: String, won: bool, broke: bool) -> void:
 ## Reputation from a night of any car you prepared: +3 a race won, +10 the event, −2 a breakage.
 func team_result(race_wins: int, event_won: bool, broke: bool) -> void:
 	reputation = clampi(reputation + 3 * race_wins + (10 if event_won else 0) - (2 if broke else 0), 0, 100)
+
+
+## Ids of the drivers under contract (they race for you, not against you).
+func team_ids() -> Array:
+	return contracts.map(func(ct): return ct.id)

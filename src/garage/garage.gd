@@ -160,9 +160,11 @@ func start_heads_up(profile_id: String) -> String:
 	var p := AiProfile.get_profile(profile_id)
 	if p == null:
 		return _race_refused("Unknown driver")
+	if Session.career != null and not Session.career.contract(p.id).is_empty():
+		return _race_refused("%s drives for you" % p.display_name)
 	var v := current_venue()
 	if Session.career != null and v.legal and v.region != "finals" \
-			and not Session.career.world.callout_targets(v.region).has(p.id):
+			and not Session.career.world.callout_targets(v.region, Session.career.team_ids()).has(p.id):
 		return _race_refused("Call out a driver one or two places above you")
 	if (v.legal and _rained_out()) or not _career_entry("heads_up", v, p.id):
 		return race_message
@@ -284,7 +286,7 @@ func _field() -> Array:
 			drivers.reverse()
 	drivers.reverse()
 	for p in drivers:
-		if field.size() < RaceEvent.MAX_ENTRANTS:
+		if field.size() < RaceEvent.MAX_ENTRANTS and (Session.career == null or Session.career.contract(p.id).is_empty()):
 			field.append(RaceEvent.ai_entrant(p))
 	return field
 
@@ -1002,7 +1004,7 @@ func race_lines() -> Array[String]:
 			lines.append("Grand Finals: win the bracket to be Number 1")
 		else:
 			var names: Array[String] = []
-			for id in w.callout_targets(w.region):
+			for id in w.callout_targets(w.region, Session.career.team_ids()):
 				names.append(AiProfile.get_profile(id).display_name)
 			lines.append("%s ladder: #%d of 9%s" % [reg.display_name, w.rank_of_player(w.region),
 				"  - call out: " + ", ".join(names) if not names.is_empty() else "  - you're #1"])
@@ -1015,6 +1017,7 @@ func race_lines() -> Array[String]:
 		lines.append("Test night %s   Heads-up entry %s (win %s)   Bracket entry %s (win %s)" % [_money(e.test * m),
 			_money(e.heads_up * m), _money(250 * m), _money(e.bracket * m), _money(1500 * m)])
 		lines.append("Street 8-wide buy-in %s (pot split 60/25/15%%)   One event per night" % _money(e.wide * m))
+		lines.append("Dial-in bracket entry %s (win %s)" % [_money(e.dial_in * m), _money(1000 * m)])
 	if race_message != "":
 		lines.append(race_message)
 	return lines
@@ -1461,8 +1464,8 @@ func _opponent_ids() -> Array:
 		return AiProfile.all().map(func(p): return p.id)
 	var w := Session.career.world
 	if v != null and v.legal and w.region != "finals":
-		return w.callout_targets(w.region)
-	return AiProfile.for_region(w.region).map(func(p): return p.id)
+		return w.callout_targets(w.region, Session.career.team_ids())
+	return AiProfile.for_region(w.region).map(func(p): return p.id).filter(func(id): return not Session.career.team_ids().has(id))
 
 
 func _refresh_race() -> void:
