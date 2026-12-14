@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="CarModel" format=3]
+
+[ext_resource type="Resource" path="res://data/cars/vortek_stinger_gt.tres" id="1_rs25k"]
+[ext_resource type="Script" path="res://src/garage/car_model.gd" id="2_147gj"]
+[ext_resource type="Script" path="res://src/garage/tune.gd" id="3_egp2t"]
+
+[sub_resource type="Resource" id="Resource_kryov"]
+script = ExtResource("3_egp2t")
+nos_jets_hp = PackedFloat32Array(75)
+nos_stage_from_gear = PackedInt32Array(1)
+gear_ratios = PackedFloat32Array()
+
+[resource]
+script = ExtResource("2_147gj")
+id = "vortek_stinger_gt"
+display_name = "Vortek Stinger GT"
+engine_family = "vortek_v8"
+base_spec = ExtResource("1_rs25k")
+stock_parts = {
+"cams": "stock_cams",
+"clutch": "stock_clutch",
+"differential": "stock_diff",
+"fuel_system": "stock_fuel",
+"gearbox": "stock_5spd",
+"heads": "stock_heads",
+"ignition": "stock_ignition",
+"intake": "stock_intake",
+"nos": "nos_single",
+"short_block": "stock_short_block",
+"suspension_front": "stock_front",
+"suspension_rear": "stock_rear",
+"tyres": "street_radial"
+}
+stock_tune = SubResource("Resource_kryov")

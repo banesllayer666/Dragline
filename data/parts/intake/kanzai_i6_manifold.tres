@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Part" format=3]
+
+[ext_resource type="Script" path="res://src/garage/part.gd" id="1_k1gy4"]
+
+[resource]
+script = ExtResource("1_k1gy4")
+id = "kanzai_i6_manifold"
+display_name = "Kanzai I6 manifold"
+slot = "intake"
+engine_families = PackedStringArray("kanzai_i6")
+effects = {
+"torque_mult": 1.04
+}
+price = 700
+install_hours = 3.0
+quality = 2
