@@ -29,6 +29,8 @@ var draw_count := 0
 ## Which body art to use, and whether the last draw used imported sprite layers.
 var model_id := "vortek_stinger_gt"
 var using_sprites := false
+## The last sprite draw put the livery number on the car.
+var drew_number := false
 var _smoke_t := 0.0
 
 
@@ -191,18 +193,40 @@ func _draw_exhaust(l: Livery, body: Rect2) -> void:
 		draw_rect(Rect2(body.position.x - 6, body.end.y - 6, 4, 5), Color.WHITE)
 
 
-## Imported art: paint masks tinted by the livery's zones, the detail layer on top, then effects.
-## The sprite's bottom-right corner sits on the origin (front bumper, ground).
+## Where the sprite art is drawn: its bottom-right corner on the origin (front bumper, ground).
+## (Ride height isn't applied: the art includes the wheels, which stay on the ground.)
+func sprite_rect() -> Rect2:
+	var layers := ArtLibrary.car_layers(model_id)
+	if layers.is_empty():
+		return Rect2()
+	var t: Texture2D = layers.detail
+	return Rect2(-t.get_width(), -t.get_height(), t.get_width(), t.get_height())
+
+
+## Imported art: paint masks tinted by the livery's zones, the detail layer, the number and
+## sponsor decals on top, then effects. Wheels, wing, scoop, kit, tint and exhaust need their own art
+## layers (art pass 9b); until then the art shows them as drawn.
 func _draw_sprites(layers: Dictionary) -> void:
 	var l := _look()
 	var detail: Texture2D = layers.detail
-	var at := Vector2(-detail.get_width(), -detail.get_height() - l.ride)
+	var rect := sprite_rect()
+	var at := rect.position
 	var zones := {"body": paint(), "stripe": l.colour("stripe_color") if livery != null else paint(),
 		"roof": l.colour("roof") if livery != null else paint()}
 	for z in zones:
 		if layers.has(z):
 			draw_texture(layers[z], at, zones[z])
 	draw_texture(detail, at)
+	drew_number = false
+	var font := ThemeDB.fallback_font
+	if livery != null and l.number >= 0:
+		var np := at + Vector2(rect.size.x * 0.42, rect.size.y * 0.72)
+		draw_string_outline(font, np, str(l.number), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, 2, C_OUTLINE)
+		draw_string(font, np, str(l.number), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, l.colour("number_color"))
+		drew_number = true
+	if livery != null and not l.sponsors.is_empty():
+		draw_string(font, at + Vector2(rect.size.x * 0.06, rect.size.y * 0.78), " ".join(l.sponsors).left(18),
+			HORIZONTAL_ALIGNMENT_LEFT, 40, 4, C_OUTLINE)
 	if spinning:
 		for i in 3:
 			var off := fmod(_smoke_t * 40.0 + i * 7.0, 21.0)

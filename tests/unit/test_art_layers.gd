@@ -37,15 +37,15 @@ func test_slice_into_masks_and_detail():
 	var layers := PixelPipeline.import_car(_gemini())
 	assert_eq(layers.keys(), ["detail", "body", "stripe", "roof"])
 	var body: Image = layers.body
-	assert_eq(body.get_size(), Vector2i(12, 6))
-	assert_eq(body.get_pixel(5, 4), Color.WHITE, "body mask")
-	assert_eq(body.get_pixel(5, 3).a, 0.0, "stripe pixel isn't body")
-	assert_eq(layers.stripe.get_pixel(5, 3), Color.WHITE)
-	assert_eq(layers.roof.get_pixel(6, 2), Color.WHITE)
+	assert_eq(body.get_size(), Vector2i(10, 4), "cropped to the car")
+	assert_eq(body.get_pixel(4, 2), Color.WHITE, "body mask")
+	assert_eq(body.get_pixel(4, 1).a, 0.0, "stripe pixel isn't body")
+	assert_eq(layers.stripe.get_pixel(4, 1), Color.WHITE)
+	assert_eq(layers.roof.get_pixel(5, 0), Color.WHITE)
 	var detail: Image = layers.detail
-	assert_eq(detail.get_pixel(5, 5), Color.BLACK, "outline kept in the detail layer")
-	assert_eq(detail.get_pixel(4, 2), Color("9cd3f0"), "window kept")
-	assert_eq(detail.get_pixel(5, 4).a, 0.0, "no key colours in the detail layer")
+	assert_eq(detail.get_pixel(4, 3), Color.BLACK, "outline kept in the detail layer")
+	assert_eq(detail.get_pixel(3, 0), Color("9cd3f0"), "window kept")
+	assert_eq(detail.get_pixel(4, 2).a, 0.0, "no key colours in the detail layer")
 	assert_eq(detail.get_pixel(0, 0).a, 0.0, "background gone")
 
 

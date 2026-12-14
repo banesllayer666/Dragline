@@ -25,7 +25,10 @@ player's livery:
 | Stripe / accent | pure cyan #00FFFF |
 | Roof / top panel | pure yellow #FFFF00 |
 
-Everything else (outline, glass, lights, tyres, rims, grille, chrome) in normal colours.
+Everything else (outline, glass, lights, tyres, rims, grille, chrome) in normal colours. **Don't use any other
+magenta, cyan or yellow anywhere** (headlights pale cream #FFF3C0, indicators orange #FFB020): every shade of
+those three hues is read as paint. Shading the key colours (lighter/darker magenta etc.) is fine — the
+shading is kept and the player's paint is tinted with it.
 
 ## Asset prompts
 
@@ -47,7 +50,9 @@ Everything else (outline, glass, lights, tyres, rims, grille, chrome) in normal 
 
 1. Save the Gemini picture as PNG.
 2. `godot --headless --path . -s tools/import_art.gd -- --in <picture.png> --out res://art/cars/<model_id>`
-   (finds the pixel grid, shrinks it to true pixels, removes the white background, snaps colours to the
-   48-colour master palette, writes `detail.png` + `body/stripe/roof.png` masks).
+   (finds the pixel pitch — fractional is fine, e.g. 9.3 — reads each art pixel at its centre, removes the
+   background, crops to the car, snaps colours to the 48-colour master palette, writes `detail.png` +
+   shaded `body/stripe/roof.png` masks). If it says "no pixel grid found", add `--scale N` (how many
+   picture pixels one art pixel is).
 3. Open the project in Godot once so the PNGs are imported (nearest filtering is the project default).
 4. Race: the car now draws from the art; paint, stripe and roof follow the STYLE tab.
