@@ -1,0 +1,397 @@
+extends Control
+## The garage: install parts, tune, dyno, read the last run's data log, then go racing.
+## UI is built in code for the 480×270 screen; all actions go through small public methods
+## (install_part_id, set_tune, select_tab, start_race) so they are testable headless.
+
+const RACE_SCENE := "res://src/race/race.tscn"
+const TABS: PackedStringArray = ["car", "parts", "tune", "dyno", "log"]
+const C_POWER := Color("ff9a3c")
+const C_TORQUE := Color("4ad0ff")
+const C_RPM := Color("ff6a6a")
+const C_SPEED := Color("7aff8a")
+const C_BOOST := Color("c08aff")
+
+## Scalar tune fields: [field, label, min, max, step]. Real limits come from clamped_tune().
+const SCALAR_FIELDS := [
+	["afr", "Air/fuel", 10.5, 15.0, 0.1],
+	["ignition_adv_deg", "Ignition adv", -6.0, 6.0, 1.0],
+	["boost_psi", "Boost psi", 0.0, 30.0, 0.5],
+	["final_drive", "Final drive", 2.5, 5.0, 0.01],
+	["launch_rpm", "Launch rpm", 1000.0, 9000.0, 100.0],
+	["rev_limiter_rpm", "Rev limiter", 4000.0, 9000.0, 100.0],
+	["shift_light_rpm", "Shift light", 3000.0, 9000.0, 100.0],
+	["tyre_pressure_psi", "Tyre psi (0=opt)", 0.0, 40.0, 0.5],
+	["ballast_kg", "Ballast kg", 0.0, 150.0, 5.0],
+	["front_shock", "Front shock", 0.0, 10.0, 1.0],
+	["rear_shock", "Rear shock", 0.0, 10.0, 1.0],
+]
+
+var tab := "car"
+## Replaced in tests; switches scenes in the game.
+var scene_changer: Callable = func(path: String): get_tree().change_scene_to_file(path)
+
+var _panels := {}
+var _summary: Label
+var _slot_select: OptionButton
+var _part_list: ItemList
+var _reason: Label
+var _installed: Label
+var _tune_box: VBoxContainer
+var _spins := {}
+var _dyno_graph: GraphView
+var _dyno_peaks: Label
+var _nos_check: CheckBox
+var _log_graph: GraphView
+var _log_label: Label
+var _last_dyno := {}
+var _refreshing := false
+
+
+func _ready() -> void:
+	Session.ensure_loaded()
+	size = Vector2(480, 270)
+	var th := Theme.new()
+	th.default_font_size = 8
+	theme = th
+	var bg := ColorRect.new()
+	bg.color = Color("181820")
+	bg.size = size
+	add_child(bg)
+	var nav := VBoxContainer.new()
+	nav.position = Vector2(4, 4)
+	nav.size = Vector2(60, 262)
+	add_child(nav)
+	for t in TABS:
+		var b := Button.new()
+		b.text = t.to_upper()
+		b.pressed.connect(select_tab.bind(t))
+		nav.add_child(b)
+	var race := Button.new()
+	race.text = "RACE >"
+	race.pressed.connect(start_race)
+	nav.add_child(race)
+	_build_car_panel()
+	_build_parts_panel()
+	_build_tune_panel()
+	_build_dyno_panel()
+	_build_log_panel()
+	select_tab("car")
+
+
+# --- public API ---------------------------------------------------------------
+
+func select_tab(name: String) -> void:
+	if not TABS.has(name):
+		return
+	tab = name
+	for t in _panels:
+		_panels[t].visible = t == name
+	_refresh()
+
+
+func start_race() -> void:
+	Session.save_build()
+	scene_changer.call(RACE_SCENE)
+
+
+func install_part_id(id: String) -> String:
+	var reason := Session.build.install(PartCatalog.get_part(id))
+	_after_change(reason)
+	return reason
+
+
+func remove_slot(slot: String) -> String:
+	var reason := Session.build.remove(slot)
+	_after_change(reason)
+	return reason
+
+
+## field is a Tune field, or "gear_N", "nos_jet_N", "nos_from_N" (N from 1).
+func set_tune(field: String, value) -> void:
+	var t: Tune = Session.build.tune
+	if field.begins_with("gear_"):
+		var r := Session.build.clamped_tune().gear_ratios
+		var i := int(field.trim_prefix("gear_")) - 1
+		if i >= 0 and i < r.size():
+			r[i] = float(value)
+		t.gear_ratios = r
+	elif field.begins_with("nos_jet_") or field.begins_with("nos_from_"):
+		var c := Session.build.clamped_tune()
+		var i := int(field.get_slice("_", 2)) - 1
+		if field.begins_with("nos_jet_") and i >= 0 and i < c.nos_jets_hp.size():
+			c.nos_jets_hp[i] = float(value)
+		elif i >= 0 and i < c.nos_stage_from_gear.size():
+			c.nos_stage_from_gear[i] = int(value)
+		t.nos_jets_hp = c.nos_jets_hp
+		t.nos_stage_from_gear = c.nos_stage_from_gear
+	elif t.get(field) is int:
+		t.set(field, int(value))
+	else:
+		t.set(field, float(value))
+	Session.build.apply_clamp()
+	_after_change("")
+
+
+func summary_lines() -> Array[String]:
+	var b := Session.build
+	var s := b.to_spec()
+	var d := Dyno.run(s)
+	var adder: Part = b.parts.get("power_adder")
+	var nos_total := 0.0
+	for j in b.tune.nos_jets_hp:
+		nos_total += j
+	return [
+		b.model.display_name,
+		"Power   %d hp @ %d rpm" % [roundi(d.peak_hp), int(d.peak_hp_rpm)],
+		"Torque  %d Nm @ %d rpm" % [roundi(d.peak_torque_nm), int(d.peak_torque_rpm)],
+		"Weight  %d kg  (%d%% rear)" % [roundi(s.mass_kg), roundi(s.rear_weight_fraction * 100.0)],
+		"Tyres   %s  grip %.2f" % [b.parts.tyres.display_name, s.tyre_grip],
+		"Adder   %s" % ("none" if adder == null else "%s  %.1f psi" % [adder.display_name, b.tune.boost_psi]),
+		"NOS     %s" % ("none" if not b.parts.has("nos") else "%d hp total" % roundi(nos_total)),
+		"Gearbox %s  FD %.2f" % [b.parts.gearbox.display_name, s.final_drive],
+		"Limiter %d  launch %d  shift %d" % [int(s.rev_limiter_rpm), int(s.launch_rpm), int(s.shift_light_rpm)],
+	]
+
+
+func dyno_result() -> Dictionary:
+	_last_dyno = Dyno.run(Session.build.to_spec(), _nos_check != null and _nos_check.button_pressed)
+	return _last_dyno
+
+
+func reason_text() -> String:
+	return _reason.text
+
+
+func spin_value(field: String) -> float:
+	return _spins[field].value if _spins.has(field) else NAN
+
+
+func dyno_graph() -> GraphView:
+	return _dyno_graph
+
+
+func log_graph() -> GraphView:
+	return _log_graph
+
+
+func log_message() -> String:
+	return _log_label.text
+
+
+# --- panels -------------------------------------------------------------------
+
+func _panel(name: String) -> Control:
+	var p := Panel.new()
+	p.position = Vector2(70, 4)
+	p.size = Vector2(406, 262)
+	add_child(p)
+	_panels[name] = p
+	return p
+
+
+func _build_car_panel() -> void:
+	var p := _panel("car")
+	_summary = Label.new()
+	_summary.position = Vector2(8, 6)
+	p.add_child(_summary)
+
+
+func _build_parts_panel() -> void:
+	var p := _panel("parts")
+	_slot_select = OptionButton.new()
+	_slot_select.position = Vector2(6, 6)
+	_slot_select.size = Vector2(150, 16)
+	for slot in Part.SLOTS:
+		_slot_select.add_item(slot.replace("_", " "))
+	_slot_select.item_selected.connect(func(_i): _refresh())
+	p.add_child(_slot_select)
+	_installed = Label.new()
+	_installed.position = Vector2(164, 8)
+	p.add_child(_installed)
+	_part_list = ItemList.new()
+	_part_list.position = Vector2(6, 28)
+	_part_list.size = Vector2(394, 196)
+	p.add_child(_part_list)
+	var install := Button.new()
+	install.text = "Install"
+	install.position = Vector2(6, 230)
+	install.pressed.connect(_install_selected)
+	p.add_child(install)
+	var remove := Button.new()
+	remove.text = "Remove"
+	remove.position = Vector2(60, 230)
+	remove.pressed.connect(func(): remove_slot(_current_slot()))
+	p.add_child(remove)
+	_reason = Label.new()
+	_reason.position = Vector2(120, 234)
+	_reason.add_theme_color_override("font_color", Color("ff7a7a"))
+	p.add_child(_reason)
+
+
+func _build_tune_panel() -> void:
+	var p := _panel("tune")
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(4, 4)
+	scroll.size = Vector2(398, 254)
+	p.add_child(scroll)
+	_tune_box = VBoxContainer.new()
+	scroll.add_child(_tune_box)
+	for f in SCALAR_FIELDS:
+		_add_spin(f[0], f[1], f[2], f[3], f[4])
+	for i in 5:
+		_add_spin("gear_%d" % (i + 1), "Gear %d ratio" % (i + 1), 0.5, 4.5, 0.01)
+	for i in 3:
+		_add_spin("nos_jet_%d" % (i + 1), "NOS stage %d hp" % (i + 1), 0.0, 150.0, 5.0)
+		_add_spin("nos_from_%d" % (i + 1), "  from gear", 1.0, 5.0, 1.0)
+
+
+func _add_spin(field: String, label: String, lo: float, hi: float, step: float) -> void:
+	var row := HBoxContainer.new()
+	var l := Label.new()
+	l.text = label
+	l.custom_minimum_size = Vector2(110, 0)
+	row.add_child(l)
+	var sb := SpinBox.new()
+	sb.min_value = lo
+	sb.max_value = hi
+	sb.step = step
+	sb.custom_minimum_size = Vector2(90, 0)
+	sb.value_changed.connect(func(v):
+		if not _refreshing:
+			set_tune(field, v))
+	row.add_child(sb)
+	_tune_box.add_child(row)
+	_spins[field] = sb
+
+
+func _build_dyno_panel() -> void:
+	var p := _panel("dyno")
+	_dyno_graph = GraphView.new()
+	_dyno_graph.position = Vector2(6, 6)
+	_dyno_graph.size = Vector2(394, 210)
+	p.add_child(_dyno_graph)
+	_dyno_peaks = Label.new()
+	_dyno_peaks.position = Vector2(6, 222)
+	p.add_child(_dyno_peaks)
+	_nos_check = CheckBox.new()
+	_nos_check.text = "with NOS"
+	_nos_check.position = Vector2(300, 220)
+	_nos_check.toggled.connect(func(_on): _refresh())
+	p.add_child(_nos_check)
+
+
+func _build_log_panel() -> void:
+	var p := _panel("log")
+	_log_graph = GraphView.new()
+	_log_graph.position = Vector2(6, 6)
+	_log_graph.size = Vector2(394, 230)
+	p.add_child(_log_graph)
+	_log_label = Label.new()
+	_log_label.position = Vector2(8, 240)
+	p.add_child(_log_label)
+
+
+# --- refresh ------------------------------------------------------------------
+
+func _current_slot() -> String:
+	return Part.SLOTS[maxi(_slot_select.selected, 0)]
+
+
+func _install_selected() -> void:
+	var sel := _part_list.get_selected_items()
+	if sel.is_empty():
+		return
+	install_part_id(_part_list.get_item_metadata(sel[0]))
+
+
+func _after_change(reason: String) -> void:
+	_reason.text = reason
+	if reason == "":
+		Session.save_build()
+	_refresh()
+
+
+func _refresh() -> void:
+	_refreshing = true
+	match tab:
+		"car":
+			_summary.text = "\n".join(summary_lines())
+		"parts":
+			_refresh_parts()
+		"tune":
+			_refresh_tune()
+		"dyno":
+			_refresh_dyno()
+		"log":
+			_refresh_log()
+	_refreshing = false
+
+
+func _refresh_parts() -> void:
+	var slot := _current_slot()
+	var current: Part = Session.build.parts.get(slot)
+	_installed.text = "Fitted: %s" % ("none" if current == null else current.display_name)
+	_part_list.clear()
+	for p in PartCatalog.for_slot(slot, Session.build.model.engine_family):
+		var mark := "* " if current != null and current.id == p.id else "  "
+		var i := _part_list.add_item("%s%s  $%d  %s  %dh%s" % [mark, p.display_name, p.price,
+			"★".repeat(p.quality), int(p.install_hours), "" if p.required_tool == "" else " [%s]" % p.required_tool])
+		_part_list.set_item_metadata(i, p.id)
+
+
+func _refresh_tune() -> void:
+	var t := Session.build.clamped_tune()
+	for f in SCALAR_FIELDS:
+		_spins[f[0]].set_value_no_signal(t.get(f[0]))
+	for i in 5:
+		var sb: SpinBox = _spins["gear_%d" % (i + 1)]
+		sb.get_parent().visible = i < t.gear_ratios.size()
+		if i < t.gear_ratios.size():
+			sb.set_value_no_signal(t.gear_ratios[i])
+	for i in 3:
+		var on := i < t.nos_jets_hp.size()
+		_spins["nos_jet_%d" % (i + 1)].get_parent().visible = on
+		_spins["nos_from_%d" % (i + 1)].get_parent().visible = on
+		if on:
+			_spins["nos_jet_%d" % (i + 1)].set_value_no_signal(t.nos_jets_hp[i])
+			_spins["nos_from_%d" % (i + 1)].set_value_no_signal(t.nos_stage_from_gear[i])
+
+
+func _refresh_dyno() -> void:
+	var d := dyno_result()
+	var series: Array[Dictionary] = [
+		{"x": d.rpm, "y": d.power_hp, "color": C_POWER, "label": "hp"},
+		{"x": d.rpm, "y": d.torque_nm, "color": C_TORQUE, "label": "Nm"},
+	]
+	_dyno_graph.set_series(series)
+	_dyno_peaks.text = "%d hp @ %d   %d Nm @ %d" % [roundi(d.peak_hp), int(d.peak_hp_rpm),
+		roundi(d.peak_torque_nm), int(d.peak_torque_rpm)]
+
+
+func _refresh_log() -> void:
+	var log: DataLog = Session.last_log
+	if log == null or log.size() < 2:
+		_log_graph.set_series([] as Array[Dictionary])
+		_log_label.text = "No run yet - go race!"
+		return
+	_log_label.text = ""
+	var series: Array[Dictionary] = [
+		{"x": log.t_s, "y": log.rpm, "color": C_RPM, "label": "rpm"},
+		{"x": log.t_s, "y": log.speed_mph, "color": C_SPEED, "label": "mph"},
+	]
+	var max_boost := 0.0
+	for v in log.boost_psi:
+		max_boost = maxf(max_boost, v)
+	if max_boost > 0.0:
+		series.append({"x": log.t_s, "y": log.boost_psi, "color": C_BOOST, "label": "psi"})
+	var markers := PackedFloat32Array()
+	for i in range(1, log.size()):
+		if log.gear[i] != log.gear[i - 1]:
+			markers.append(log.t_s[i])
+	var bands: Array[Dictionary] = []
+	for i in log.size() - 1:
+		if log.wheelspin[i]:
+			bands.append({"x0": log.t_s[i], "x1": log.t_s[i + 1], "color": Color(1, 0.6, 0.1, 0.25)})
+		if log.nos[i]:
+			bands.append({"x0": log.t_s[i], "x1": log.t_s[i + 1], "color": Color(0.3, 0.6, 1, 0.2)})
+	_log_graph.set_series(series, markers, bands)

@@ -2,7 +2,7 @@ extends Node2D
 ## Playable solo pass: reads the input map, steps the DragRun at 120 Hz, drives the views.
 
 const DT := 1.0 / 120.0
-const CAR_SPEC_PATH := "res://data/cars/vortek_stinger_gt.tres"
+const GARAGE_SCENE := "res://src/garage/garage.tscn"
 const PX_PER_M := 24.0
 const GROUND_Y := 214.0
 const CAMERA_LEAD_PX := 80.0
@@ -17,6 +17,8 @@ var car_view: CarView
 var camera: Camera2D
 var hud: Hud
 var timeslip_panel: TimeslipPanel
+## Replaced in tests; switches scenes in the game.
+var scene_changer: Callable = func(path: String): get_tree().change_scene_to_file(path)
 
 var _view_front_m := 0.0
 var _coast_speed := 0.0
@@ -24,7 +26,7 @@ var _coast_speed := 0.0
 
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(SKY_COLOR)
-	spec = load(CAR_SPEC_PATH)
+	spec = Session.build.to_spec()
 	track_view = TrackView.new()
 	track_view.px_per_m = PX_PER_M
 	track_view.ground_y = GROUND_Y
@@ -67,6 +69,9 @@ func _physics_process(_delta: float) -> void:
 			else ChristmasTree.TreeType.PRO
 		start_new_run(Time.get_ticks_usec())
 		return
+	if Input.is_action_just_pressed("garage"):
+		scene_changer.call(GARAGE_SCENE)
+		return
 	if Input.is_action_just_pressed("restart"):
 		start_new_run(Time.get_ticks_usec())
 		return
@@ -76,6 +81,8 @@ func _physics_process(_delta: float) -> void:
 		if not was_finished:
 			_coast_speed = run.car.speed_mps
 			timeslip_panel.show_slip(run)
+			Session.last_log = run.data_log
+			Session.last_slip_lines = timeslip_panel.lines().duplicate()
 		_coast_speed = maxf(0.0, _coast_speed - CHUTE_DECEL_MPS2 * DT)
 		_view_front_m += _coast_speed * DT
 	else:

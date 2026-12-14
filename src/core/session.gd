@@ -7,6 +7,8 @@ const DEFAULT_SAVE := "user://build.json"
 const MODEL_PATH := "res://data/cars/models/vortek_stinger_gt.tres"
 
 var save_path := DEFAULT_SAVE
+## True once the saved build has been read from disk (the garage does it on first open).
+var loaded_from_disk := false
 var build: CarBuild
 var last_log: DataLog = null
 var last_slip_lines: Array[String] = []
@@ -18,6 +20,14 @@ func _init() -> void:
 
 func model() -> CarModel:
 	return load(MODEL_PATH)
+
+
+## Loads the saved build the first time it is called; later calls keep the in-memory build.
+func ensure_loaded() -> void:
+	if loaded_from_disk:
+		return
+	loaded_from_disk = true
+	load_build()
 
 
 func reset_to_stock() -> void:

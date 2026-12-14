@@ -9,7 +9,7 @@ func test_long_shift_log_fits_on_the_slip():
 	var panel: TimeslipPanel = autofree(TimeslipPanel.new())
 	panel.show_slip(run)
 	assert_lte(panel.text_bottom_y(), TimeslipPanel.ORIGIN.y + TimeslipPanel.SIZE.y)
-	assert_true(panel.lines().has("R - run again   T - tree"))
+	assert_true(panel.lines().has("R - again  T - tree  G - garage"))
 	assert_true(panel.lines().any(func(l): return l.begins_with("+") and l.ends_with("more shifts")))
 
 

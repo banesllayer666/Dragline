@@ -39,7 +39,7 @@ func show_slip(run: DragRun) -> void:
 		_lines.append("")
 		_append_shifts(run.car.shift_log)
 	_lines.append("")
-	_lines.append("R - run again   T - tree")
+	_lines.append("R - again  T - tree  G - garage")
 	visible = true
 	queue_redraw()
 
