@@ -11,7 +11,7 @@ const FLOAT_FIELDS: PackedStringArray = ["mass_kg", "idle_rpm", "rev_limiter_rpm
 	"launch_rpm", "final_drive", "drivetrain_efficiency", "shift_time_s", "tyre_radius_m", "tyre_grip",
 	"rear_weight_fraction", "cg_height_m", "wheelbase_m", "drag_area_m2", "rolling_resistance", "nos_hp",
 	"nos_capacity_s", "nos_min_rpm", "clutch_lock_rpm_s", "weight_transfer_mult", "boost_psi", "spool_rpm",
-	"afr"]
+	"afr", "air_density"]
 const FLOAT_ARRAY_FIELDS: PackedStringArray = ["gear_ratios", "nos_hp_by_gear"]
 
 

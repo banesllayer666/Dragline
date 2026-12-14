@@ -4,7 +4,6 @@ extends RefCounted
 ## Step at a fixed dt (1/120 s). See the stage-1 plan for the model.
 
 const G := 9.81
-const AIR_DENSITY := 1.2
 const REV_UP_RPM_S := 9000.0
 const REV_DOWN_RPM_S := 6000.0
 const CLUTCH_SLIP_EPS_RPM := 30.0
@@ -131,7 +130,7 @@ func _integrate_traction(drive_f: float, h: float) -> void:
 		traction = max_tr * SPIN_GRIP_FACTOR
 	wheelspin = slip > SLIP_PEAK_MPS
 
-	var resist := 0.5 * AIR_DENSITY * spec.drag_area_m2 * speed_mps * speed_mps
+	var resist := 0.5 * spec.air_density * spec.drag_area_m2 * speed_mps * speed_mps
 	if speed_mps > 0.0:
 		resist += spec.rolling_resistance * weight
 	accel_mps2 = (traction - resist) / spec.mass_kg

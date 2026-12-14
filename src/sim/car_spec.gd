@@ -37,6 +37,8 @@ extends Resource
 ## Air/fuel ratio of the tune (shown in the data log; power effect is baked into the curve).
 @export var afr: float = 12.8
 @export var wheelie_bars: bool = false
+## Air density in kg/m³ (aero drag); Conditions.apply() changes it for the night.
+@export var air_density: float = 1.2
 
 const BOOST_EFFICIENCY := 0.7
 const ATMOSPHERE_PSI := 14.7
