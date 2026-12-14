@@ -26,6 +26,28 @@ const PARTS := [
 	["suspension_front", "stock_front", "Stock front", {}, 0, 0.0, "", 1, V8],
 	["suspension_rear", "stock_rear", "Stock rear", {}, 0, 0.0, "", 1, V8],
 	["tyres", "street_radial", "Street radials", {"tyre_grip": 1.45, "tyre_radius_m": 0.32, "tyre_opt_psi": 18.0}, 0, 0.0, "", 1, V8],
+	# Upgrades
+	["short_block", "forged_54", "Forged 5.4 stroker", {"torque_mult": 1.06, "mass_kg": 5.0, "rev_limiter_max": 7600.0}, 4200, 14.0, "engine_hoist", 2, V8],
+	["short_block", "stroker_58", "Brute 5.8 stroker", {"torque_mult": 1.14, "rpm_shift": -200.0, "mass_kg": 8.0, "rev_limiter_max": 7000.0}, 6900, 16.0, "engine_hoist", 3, V8],
+	["cams", "street_cam", "Street grind", {"torque_mult": 1.03, "rpm_shift": 300.0, "rev_limiter_max": 7300.0}, 450, 5.0, "", 2, V8],
+	["heads", "ported_heads", "Ported heads", {"torque_mult": 1.05, "rpm_shift": 200.0}, 1500, 8.0, "", 2, V8],
+	["heads", "race_heads", "Alloy race heads", {"torque_mult": 1.09, "rpm_shift": 400.0, "mass_kg": -6.0}, 3200, 9.0, "", 3, V8],
+	["intake", "long_runner", "Long-runner intake", {"torque_mult": 1.03, "rpm_shift": -100.0}, 600, 3.0, "", 2, V8],
+	["intake", "single_plane", "Single-plane intake", {"torque_mult": 1.05, "rpm_shift": 400.0}, 850, 3.0, "", 3, V8],
+	["fuel_system", "high_flow_fuel", "High-flow pump & injectors", {"fuel_support_hp": 550.0}, 800, 4.0, "lift", 2, V8],
+	["fuel_system", "race_fuel", "Race fuel system", {"fuel_support_hp": 900.0}, 2100, 6.0, "lift", 3, V8],
+	["ignition", "perf_ignition", "Performance ignition", {"torque_mult": 1.02}, 350, 2.0, "", 2, V8],
+	["power_adder", "roots_blower", "Brennwald roots blower", {"boost_max_psi": 8.0, "spool_rpm": 0.0, "mass_kg": 30.0, "drag_area_m2": 0.03}, 4500, 10.0, "engine_hoist", 2, V8],
+	["nos", "nos_triple", "Triple-stage nitrous", {"nos_stages": 3, "nos_max_jet_hp": 150.0, "nos_capacity_s": 15.0}, 2600, 5.0, "", 3, V8],
+	["gearbox", "close_ratio_5", "Close-ratio 5-speed", {"gear_ratios": [2.95, 1.94, 1.34, 1.0, 0.80], "shift_time_s": 0.18, "mass_kg": -3.0}, 2400, 8.0, "lift", 2, V8],
+	["differential", "spool_diff", "Spool rear end", {"final_drive_default": 3.73, "final_drive_min": 3.27, "final_drive_max": 4.56, "efficiency_add": 0.01}, 1600, 6.0, "lift", 3, V8],
+	["clutch", "twin_disc", "Twin-disc clutch", {"clutch_lock_rpm_s": 5500.0}, 1100, 5.0, "lift", 2, V8],
+	["suspension_front", "drag_struts", "Drag front struts", {"weight_transfer_add": 0.10}, 900, 4.0, "", 2, V8],
+	["suspension_rear", "drag_shocks", "Drag rear shocks", {"weight_transfer_add": 0.15}, 700, 3.0, "", 2, V8],
+	["suspension_rear", "ladder_bar", "Ladder-bar rear", {"weight_transfer_add": 0.25, "mass_kg": 10.0}, 2200, 10.0, "welder", 3, V8],
+	["wheelie_bars", "wheelie_bars", "Wheelie bars", {"wheelie_bars": true, "mass_kg": 6.0}, 500, 3.0, "welder", 2, V8],
+	["tyres", "drag_radial", "Drag radials", {"tyre_grip": 1.70, "tyre_radius_m": 0.325, "tyre_opt_psi": 20.0}, 900, 1.0, "", 2, V8],
+	["tyres", "et_slick", "ET slicks", {"tyre_grip": 2.0, "tyre_radius_m": 0.34, "tyre_opt_psi": 12.0}, 1300, 1.0, "", 3, V8],
 ]
 
 const STOCK_PARTS := {

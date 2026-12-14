@@ -171,7 +171,7 @@ func _apply_tune(s: CarSpec, fx: Dictionary, t: Tune) -> void:
 	var factor := afr_factor(t.afr) * ignition_factor(t.ignition_adv_deg)
 	_scale_curve(s, factor)
 	var fuel_hp := float(fx.get("fuel_support_hp", INF))
-	var peak := _peak_hp(s)
+	var peak := peak_hp(s)
 	if peak > fuel_hp:
 		_scale_curve(s, fuel_hp / peak)
 
@@ -219,7 +219,7 @@ static func _scale_curve(s: CarSpec, factor: float) -> void:
 	s.torque_curve = curve
 
 
-static func _peak_hp(s: CarSpec) -> float:
+static func peak_hp(s: CarSpec) -> float:
 	var peak := 0.0
 	var rpm := s.idle_rpm
 	while rpm <= s.rev_limiter_rpm + 1.0:
