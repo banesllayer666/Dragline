@@ -50,6 +50,8 @@ var tools: Array[String] = []
 ## Owned parts not on the car: {"part": id, "wear": 0..100, "fault": id or ""}.
 var inventory: Array[Dictionary] = []
 var rng := RandomNumberGenerator.new()
+## Region, unlocks, ranking ladders, street heat, impound.
+var world := WorldState.create()
 ## Tonight's weather (rolled each morning; the forecast for the night).
 var conditions := Conditions.standard()
 ## Today's used-parts market: {"part", "wear", "fault", "price"}.
@@ -158,6 +160,7 @@ func repay(amount: int) -> String:
 func end_day() -> void:
 	if over:
 		return
+	world.decay_heat()
 	if day % 7 == 0:
 		_pay_bills()
 	for j in jobs.duplicate():
@@ -173,7 +176,7 @@ func end_day() -> void:
 
 ## What a new morning brings: tonight's weather (then job and market offers).
 func _start_day() -> void:
-	conditions = Conditions.roll(rng)
+	conditions = Conditions.roll_for(rng, WorldData.region(world.region), WorldData.legal_venue(world.region))
 	roll_used_offers()
 	roll_jobs()
 
@@ -221,7 +224,7 @@ func _log(text: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
 		"over": over, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
-		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
+		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(), "world": world.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
 static func from_dict(d) -> Career:
@@ -269,6 +272,9 @@ static func from_dict(d) -> Career:
 			var job := _clean_job(j)
 			if not job.is_empty():
 				c.jobs.append(job)
+	var w := WorldState.from_dict(d.get("world"))
+	if w != null:
+		c.world = w
 	var cond := Conditions.from_dict(d.get("conditions"))
 	if cond != null:
 		c.conditions = cond
@@ -513,3 +519,21 @@ func finish_night(place: int, field: int) -> int:
 	night = {}
 	end_day()
 	return pay
+
+
+## Moves to an unlocked region: $300 × its number, and the day is spent on the road.
+func travel(region_id: String) -> String:
+	var r := WorldData.region(region_id)
+	if r == null:
+		return "No such region"
+	if not world.is_unlocked(region_id):
+		return "%s isn't open to you yet" % r.display_name
+	if world.region == region_id:
+		return "You're already in %s" % r.display_name
+	if not night.is_empty():
+		return "You're racing tonight"
+	if not spend(300 * r.number, "Travel to " + r.display_name):
+		return "Not enough money"
+	world.region = region_id
+	end_day()
+	return ""
