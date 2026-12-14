@@ -64,7 +64,12 @@ func step(input: RunInput, dt: float) -> void:
 
 	var ratio := _ratio(gear)
 	var wheel_equiv_rpm := _rpm_for(gear)
+	nos_active = input.nos and nos_remaining_s > 0.0 and thr >= 0.9 \
+		and engine_rpm >= spec.nos_min_rpm and not is_shifting
 	var nos_torque := 0.0
+	if nos_active:
+		nos_torque = spec.nos_hp * HP_TO_W / (engine_rpm * TAU / 60.0)
+		nos_remaining_s = maxf(0.0, nos_remaining_s - dt)
 	var eng_t := thr * spec.torque_at(engine_rpm) + nos_torque
 	if engine_rpm >= spec.rev_limiter_rpm:
 		eng_t = 0.0
