@@ -29,6 +29,10 @@ const REGION_MULT := {1: 1.0, 2: 1.5, 3: 2.0, 4: 3.0, 5: 5.0}
 ## Street heat added by a night there.
 const HEAT_ADD := {"heads_up": 20.0, "wide": 30.0}
 ## start_night() result when the police show up (the night is over; pay the fine or run).
+const MAX_CONTRACTS := 2
+const DRIVER_SHARE := 0.3
+const LOYALTY_START := 60
+const LOYALTY_QUIT := 20
 const RAIDED := "RAIDED"
 const RAID_FINE := 400
 const RAID_ESCAPE := 0.6
@@ -73,6 +77,9 @@ var next_job_id := 1
 var night := {}
 ## A raid waiting for the player's choice: {"venue"}.
 var pending_raid := {}
+## Contracted drivers: {"id", "loyalty"}; and the mechanic's reputation (0..100).
+var contracts: Array[Dictionary] = []
+var reputation := 0
 
 
 static func create(p_difficulty: String, seed: int) -> Career:
@@ -98,7 +105,7 @@ func loan_limit() -> int:
 
 ## What this week's bills will be: rent, utilities and the loan payment.
 func bills_due() -> int:
-	return RENT + UTILITIES + _loan_payment(loan + _interest(loan))
+	return RENT + UTILITIES + salaries() + _loan_payment(loan + _interest(loan))
 
 
 func can_afford(amount: int) -> bool:
@@ -197,6 +204,14 @@ func _pay_bills() -> void:
 	_log("Rent", -RENT)
 	money -= UTILITIES
 	_log("Utilities", -UTILITIES)
+	for ct in contracts.duplicate():
+		var p := AiProfile.get_profile(ct.id)
+		if ct.loyalty < LOYALTY_QUIT:
+			contracts.erase(ct)
+			_log("%s quit the team" % p.display_name, 0)
+			continue
+		money -= p.salary
+		_log("Salary: " + p.display_name, -p.salary)
 	if loan > 0:
 		var interest := _interest(loan)
 		loan += interest
@@ -235,7 +250,7 @@ func _log(text: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
 		"over": over, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
-		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(), "pending_raid": pending_raid.duplicate(), "world": world.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
+		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
 static func from_dict(d) -> Career:
@@ -288,6 +303,13 @@ static func from_dict(d) -> Career:
 				c.jobs.append(job)
 	if d.get("pending_raid") is Dictionary and d.pending_raid.get("venue") is String and WorldData.venue(d.pending_raid.venue) != null:
 		c.pending_raid = {"venue": d.pending_raid.venue}
+	if _num(d.get("reputation")):
+		c.reputation = clampi(int(d.reputation), 0, 100)
+	if d.get("contracts") is Array:
+		for ct in d.contracts:
+			if ct is Dictionary and ct.get("id") is String and AiProfile.get_profile(ct.id) != null and _num(ct.get("loyalty")) \
+					and c.contracts.size() < MAX_CONTRACTS:
+				c.contracts.append({"id": ct.id, "loyalty": clampi(int(ct.loyalty), 0, 100)})
 	var w := WorldState.from_dict(d.get("world"))
 	if w != null:
 		c.world = w
@@ -647,3 +669,60 @@ func _forced_charge(amount: int, text: String) -> void:
 		loan += -money
 		_log("Fine on credit", -money)
 		money = 0
+
+
+# --- contracted drivers -------------------------------------------------------
+
+func salaries() -> int:
+	var total := 0
+	for ct in contracts:
+		var p := AiProfile.get_profile(ct.id)
+		if p != null and ct.loyalty >= LOYALTY_QUIT:
+			total += p.salary
+	return total
+
+
+func contract(id: String) -> Dictionary:
+	for ct in contracts:
+		if ct.id == id:
+			return ct
+	return {}
+
+
+func hire(id: String) -> String:
+	var p := AiProfile.get_profile(id)
+	if p == null:
+		return "Unknown driver"
+	if not contract(id).is_empty():
+		return "Already on your team"
+	if not p.hireable:
+		return "%s isn't looking for a team" % p.display_name
+	if contracts.size() >= MAX_CONTRACTS:
+		return "Your team is full (%d drivers)" % MAX_CONTRACTS
+	if reputation < 10 * p.skill:
+		return "Needs reputation %d (you have %d)" % [10 * p.skill, reputation]
+	contracts.append({"id": id, "loyalty": LOYALTY_START})
+	_log("Signed %s (%s a week)" % [p.display_name, fmt_money(p.salary)], 0)
+	return ""
+
+
+func fire(id: String) -> String:
+	var ct := contract(id)
+	if ct.is_empty():
+		return "Not on your team"
+	contracts.erase(ct)
+	_log("Released " + AiProfile.get_profile(id).display_name, 0)
+	return ""
+
+
+## A contracted driver's night: wins please them, losses and breakages in your car don't.
+func driver_result(id: String, won: bool, broke: bool) -> void:
+	var ct := contract(id)
+	if ct.is_empty():
+		return
+	ct.loyalty = clampi(ct.loyalty + (8 if won else -4) - (10 if broke else 0), 0, 100)
+
+
+## Reputation from a night of any car you prepared: +3 a race won, +10 the event, −2 a breakage.
+func team_result(race_wins: int, event_won: bool, broke: bool) -> void:
+	reputation = clampi(reputation + 3 * race_wins + (10 if event_won else 0) - (2 if broke else 0), 0, 100)

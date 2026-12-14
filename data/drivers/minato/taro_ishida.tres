@@ -15,3 +15,5 @@ skill = 4
 region = "minato"
 personality = "Highway legend, hates strips"
 rank = 2
+hireable = true
+salary = 390

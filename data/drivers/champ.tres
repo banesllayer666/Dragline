@@ -13,3 +13,4 @@ parts = PackedStringArray("forged_54", "race_cam", "race_heads", "single_plane",
 boost_psi = 22.0
 skill = 5
 rank = 7
+salary = 450

@@ -15,3 +15,5 @@ skill = 5
 region = "alpenfeld"
 personality = "Runs the old-runway meets"
 rank = 4
+hireable = true
+salary = 450

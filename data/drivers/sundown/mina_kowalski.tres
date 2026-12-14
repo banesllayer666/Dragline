@@ -15,3 +15,5 @@ skill = 3
 region = "sundown"
 personality = "Engineer, never smiles at the tree"
 rank = 2
+hireable = true
+salary = 330

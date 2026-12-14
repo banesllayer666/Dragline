@@ -15,3 +15,5 @@ skill = 5
 region = "alpenfeld"
 personality = "Says nothing, wins a lot"
 rank = 3
+hireable = true
+salary = 450

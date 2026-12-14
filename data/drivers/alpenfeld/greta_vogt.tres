@@ -15,3 +15,5 @@ skill = 4
 region = "alpenfeld"
 personality = "Cold-weather specialist"
 rank = 1
+hireable = true
+salary = 390

@@ -14,3 +14,4 @@ parts = PackedStringArray("street_cam", "ported_heads", "perf_ignition", "t61_tu
 boost_psi = 12.0
 skill = 4
 rank = 6
+salary = 390

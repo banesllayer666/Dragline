@@ -13,3 +13,4 @@ nos_from_gear = 3
 parts = PackedStringArray("street_cam", "ported_heads", "long_runner", "perf_ignition", "drag_radial", "forged_54")
 skill = 4
 rank = 5
+salary = 390

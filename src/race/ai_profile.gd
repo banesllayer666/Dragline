@@ -24,6 +24,9 @@ const MODEL := "res://data/cars/models/vortek_stinger_gt.tres"
 @export var personality: String = ""
 ## Strength order within the region (higher = stronger): ladders and the finals use it.
 @export var rank: int = 0
+## Can be signed by a mechanic, and their weekly salary.
+@export var hireable: bool = false
+@export var salary: int = 0
 
 
 func build() -> CarBuild:

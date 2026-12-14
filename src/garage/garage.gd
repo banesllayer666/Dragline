@@ -6,8 +6,8 @@ extends Control
 const RACE_SCENE := "res://src/race/race.tscn"
 const TITLE_SCENE := "res://src/menu/title.tscn"
 ## Tabs that only exist in a career.
-const CAREER_TABS: PackedStringArray = ["career", "shop", "jobs"]
-const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "log", "race", "friends"]
+const CAREER_TABS: PackedStringArray = ["career", "shop", "jobs", "drivers"]
+const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "log", "race", "friends"]
 ## Diagnosis tests: kind -> [cost $, hours, label].
 const SERVICE_TESTS := {"inspect": [0, 0.5, "Inspect"], "compression": [40, 1.0, "Compression test"],
 	"multimeter": [20, 0.5, "Multimeter"], "scan": [60, 0.5, "Scan tool"], "dyno": [80, 1.0, "Dyno pull"]}
@@ -81,6 +81,7 @@ var _venue_pick: OptionButton
 var _travel_pick: OptionButton
 var _raid_row: HBoxContainer
 var _dial_spin: SpinBox
+var _drivers_box: VBoxContainer
 
 
 func _ready() -> void:
@@ -126,6 +127,7 @@ func _ready() -> void:
 	_build_shop_panel()
 	_build_jobs_panel()
 	_build_career_panel()
+	_build_drivers_panel()
 	select_tab("career" if Session.career != null else "car")
 
 
@@ -567,6 +569,8 @@ func _refresh() -> void:
 			_refresh_shop()
 		"jobs":
 			_refresh_jobs()
+		"drivers":
+			_refresh_drivers()
 		"career":
 			_career_label.text = "\n".join(career_lines())
 		"race":
@@ -1507,3 +1511,69 @@ func start_dial_in(dial: float) -> String:
 		ev.dials[i] = snappedf(AiDriver.typical_et(ev.entrants[i].profile, ev.race_spec(i), ev.finish_m) + 0.05, 0.01)
 	_go_race(ev)
 	return ""
+
+
+# --- drivers (contracts) --------------------------------------------------------
+
+func driver_lines() -> Array[String]:
+	var lines: Array[String] = []
+	var c := Session.career
+	if c == null:
+		lines.append("Career only: sign drivers to race your car.")
+		return lines
+	lines.append("Reputation %d / 100   Team %d / %d   Salaries %s a week" % [c.reputation, c.contracts.size(),
+		Career.MAX_CONTRACTS, Career.fmt_money(c.salaries())])
+	for ct in c.contracts:
+		var p := AiProfile.get_profile(ct.id)
+		lines.append("  TEAM  %s  %s  loyalty %d  (%s a week)" % [p.display_name, "*".repeat(p.skill), ct.loyalty,
+			Career.fmt_money(p.salary)])
+	lines.append("Looking for a team in %s:" % WorldData.region(c.world.region).display_name)
+	for p in AiProfile.for_region(c.world.region):
+		if p.hireable and c.contract(p.id).is_empty():
+			lines.append("  %s  %s  %s a week, needs reputation %d - %s" % [p.display_name, "*".repeat(p.skill),
+				Career.fmt_money(p.salary), 10 * p.skill, p.personality if p.personality != "" else "local racer"])
+	return lines
+
+
+func hire_driver(id: String) -> String:
+	return _career_action(Session.career.hire(id) if Session.career != null else "Career only")
+
+
+func fire_driver(id: String) -> String:
+	return _career_action(Session.career.fire(id) if Session.career != null else "Career only")
+
+
+func _career_action(why: String) -> String:
+	race_message = why
+	Session.save_build()
+	_refresh()
+	return why
+
+
+func _build_drivers_panel() -> void:
+	var p := _panel("drivers")
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(4, 4)
+	scroll.size = Vector2(398, 244)
+	p.add_child(scroll)
+	_drivers_box = VBoxContainer.new()
+	_drivers_box.custom_minimum_size = Vector2(384, 0)
+	scroll.add_child(_drivers_box)
+
+
+func _refresh_drivers() -> void:
+	for ch in _drivers_box.get_children():
+		ch.queue_free()
+	_drivers_box.add_child(_label("\n".join(driver_lines())))
+	var c := Session.career
+	if c == null:
+		return
+	var row := HBoxContainer.new()
+	_drivers_box.add_child(row)
+	for ct in c.contracts:
+		_button(row, "Release " + AiProfile.get_profile(ct.id).display_name, fire_driver.bind(ct.id))
+	for p in AiProfile.for_region(c.world.region):
+		if p.hireable and c.contract(p.id).is_empty():
+			_button(_drivers_box, "Sign " + p.display_name, hire_driver.bind(p.id))
+	if race_message != "":
+		_drivers_box.add_child(_label(race_message))

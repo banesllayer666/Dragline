@@ -15,3 +15,5 @@ skill = 3
 region = "minato"
 personality = "Builds her own wiring looms"
 rank = 1
+hireable = true
+salary = 330

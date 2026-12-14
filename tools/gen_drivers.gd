@@ -77,6 +77,8 @@ func _init() -> void:
 		p.boost_psi = d[7]
 		p.skill = d[8]
 		p.rank = DRIVERS.find(d)
+		p.hireable = p.rank < 5
+		p.salary = 150 + 60 * p.skill
 		if ResourceSaver.save(p, "res://data/drivers/%s.tres" % p.id) != OK:
 			failures += 1
 	for region in REGIONAL:
@@ -95,6 +97,8 @@ func _init() -> void:
 			p.personality = d[9]
 			p.region = region
 			p.rank = REGIONAL[region].find(d)
+			p.hireable = p.rank < 5
+			p.salary = 150 + 60 * p.skill
 			if ResourceSaver.save(p, "res://data/drivers/%s/%s.tres" % [region, p.id]) != OK:
 				failures += 1
 	print("gen_drivers: %d drivers, %d failures" % [DRIVERS.size(), failures])

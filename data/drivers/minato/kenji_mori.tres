@@ -15,3 +15,5 @@ boost_psi = 12.0
 skill = 3
 region = "minato"
 personality = "Delivers noodles by day"
+hireable = true
+salary = 330

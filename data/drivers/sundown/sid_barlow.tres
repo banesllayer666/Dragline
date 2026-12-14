@@ -14,3 +14,5 @@ skill = 3
 region = "sundown"
 personality = "Talks a big game"
 rank = 3
+hireable = true
+salary = 330

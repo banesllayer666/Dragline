@@ -12,3 +12,5 @@ parts = PackedStringArray("street_cam", "ported_heads", "long_runner", "perf_ign
 skill = 2
 region = "sundown"
 personality = "Runs a tyre shop, races for the shop sign"
+hireable = true
+salary = 270
