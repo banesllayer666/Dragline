@@ -27,6 +27,11 @@ static func human_entrant(name: String, build: CarBuild) -> Dictionary:
 	return {"name": name, "is_human": true, "profile": null, "build": build}
 
 
+## An online player: their car arrives as a snapshot, not a build.
+static func net_entrant(name: String, peer: int, spec: CarSpec) -> Dictionary:
+	return {"name": name, "is_human": true, "peer": peer, "spec": spec, "profile": null, "build": null}
+
+
 static func ai_entrant(p: AiProfile) -> Dictionary:
 	return {"name": p.display_name, "is_human": false, "profile": p, "build": p.build()}
 
@@ -123,25 +128,29 @@ func report(order: Array) -> void:
 func simulate_ai_only_race(race_def: Dictionary) -> Array[int]:
 	var idx: Array = race_def.entrants
 	var specs: Array[CarSpec] = []
-	var drivers: Array[AiDriver] = []
-	var race_seed := seed * 1000 + _races_run
+	var profiles: Array[AiProfile] = []
 	for k in idx.size():
 		var e: Dictionary = entrants[idx[k]]
-		specs.append(e.build.to_spec())
-		var p: AiProfile = e.profile if e.profile != null else AiProfile.get_profile("regular")
-		drivers.append(AiDriver.new(p, race_seed * 8 + k))
-	var race := MultiRace.new(specs, ChristmasTree.TreeType.PRO, race_seed)
-	var guard := 0
-	while not race.is_finished() and guard < 120 * 60:
-		var inputs: Array[RunInput] = []
-		for k in drivers.size():
-			inputs.append(drivers[k].input_for(race.lanes[k]))
-		race.step(inputs, DT)
-		guard += 1
+		specs.append(entrant_spec(idx[k]))
+		profiles.append(e.profile if e.profile != null else AiProfile.get_profile("regular"))
+	var race := AiDriver.simulate(specs, profiles, race_seed(), ChristmasTree.TreeType.PRO)
 	var order: Array[int] = []
 	for r in race.results():
 		order.append(int(idx[r.lane]))
 	return order
+
+
+## Seed of the next race (changes after every race run).
+func race_seed() -> int:
+	return seed * 1000 + _races_run
+
+
+## The car of entrant `i`: an online player's snapshot, or the build's spec.
+func entrant_spec(i: int) -> CarSpec:
+	var e: Dictionary = entrants[i]
+	if e.get("spec") != null:
+		return e.spec
+	return e.build.to_spec()
 
 
 ## Simulates AI-only races until a race with a human is next (returned) or the event ends ({}).

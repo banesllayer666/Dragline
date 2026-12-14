@@ -104,3 +104,45 @@ func test_entrant_counts_enforced():
 	assert_null(RaceEvent.bracket(_ai_field(1), 1))
 	assert_null(RaceEvent.bracket(_ai_field(9), 1))
 	assert_null(RaceEvent.wide(_ai_field(9), 1))
+
+
+func test_simulate_matches_event_ai_race():
+	var ev := RaceEvent.bracket([_ai(1), _ai(6)], 42)
+	var r := ev.next_race()
+	var expected := ev.simulate_ai_only_race(r)
+	var specs: Array[CarSpec] = [ev.entrant_spec(0), ev.entrant_spec(1)]
+	var profiles: Array[AiProfile] = [ev.entrants[0].profile, ev.entrants[1].profile]
+	var race := AiDriver.simulate(specs, profiles, ev.race_seed(), ChristmasTree.TreeType.PRO)
+	assert_true(race.is_finished())
+	var order: Array[int] = []
+	for res in race.results():
+		order.append(int(r.entrants[res.lane]))
+	assert_eq(order, expected)
+
+
+func test_net_entrant_spec_used():
+	var spec: CarSpec = load("res://data/cars/vortek_stinger_gt.tres")
+	var e := RaceEvent.net_entrant("Ana", 3, spec)
+	assert_true(e.is_human)
+	assert_eq(e.peer, 3)
+	var ev := RaceEvent.bracket([e, _ai(0)], 1)
+	assert_eq(ev.entrant_spec(0), spec)
+	assert_not_null(ev.entrant_spec(1))
+
+
+func test_bracket_of_net_entrants_runs_ai_pairs():
+	var spec: CarSpec = load("res://data/cars/vortek_stinger_gt.tres")
+	var ev := RaceEvent.bracket([RaceEvent.net_entrant("Ana", 1, spec), RaceEvent.net_entrant("Bo", 2, spec), _ai(0), _ai(1)], 5)
+	var r := ev.pending_human_race()
+	assert_false(r.is_empty())
+	var has_human := false
+	for i in r.entrants:
+		has_human = has_human or ev.entrants[i].is_human
+	assert_true(has_human)
+
+
+func test_race_seed_changes_per_race():
+	var ev := RaceEvent.bracket(_ai_field(4), 7)
+	var first := ev.race_seed()
+	ev.report(ev.simulate_ai_only_race(ev.next_race()))
+	assert_ne(ev.race_seed(), first)

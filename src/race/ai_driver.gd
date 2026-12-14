@@ -60,3 +60,21 @@ func rollout_time(spec: CarSpec) -> float:
 		t += 1.0 / 120.0
 	_rollout_s = t
 	return t
+
+
+## Runs AI drivers on `specs` (one lane each) on a shared tree until the race is over. Driver k is
+## seeded race_seed * 8 + k — online clients use the same seeds to show the same AI runs.
+static func simulate(specs: Array[CarSpec], profiles: Array[AiProfile], race_seed: int,
+		tree_type: ChristmasTree.TreeType) -> MultiRace:
+	var drivers: Array[AiDriver] = []
+	for k in specs.size():
+		drivers.append(AiDriver.new(profiles[k], race_seed * 8 + k))
+	var race := MultiRace.new(specs, tree_type, race_seed)
+	var guard := 0
+	while not race.is_finished() and guard < 120 * 60:
+		var inputs: Array[RunInput] = []
+		for k in drivers.size():
+			inputs.append(drivers[k].input_for(race.lanes[k]))
+		race.step(inputs, 1.0 / 120.0)
+		guard += 1
+	return race

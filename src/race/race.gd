@@ -87,7 +87,7 @@ func start_new_run(seed: int) -> void:
 		run = DragRun.new(spec, tree_type, seed)
 		_set_lane_views(1)
 	hud.run = run
-	hud.race = race
+	hud.lanes = race.lanes if race != null else ([] as Array[DragRun])
 	hud.human_lane = human_lane
 	_update_buttons()
 	_update_views()

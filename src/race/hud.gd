@@ -17,19 +17,19 @@ const FONT_SIZE := 10
 var run: DragRun
 ## Speed shown on the dash; the race scene sets it (it keeps slowing under the parachute).
 var display_speed_mps := 0.0
-## Set in event races: all lanes, and which one is the human.
-var race: MultiRace = null
+## Set in multi-car races: all lanes, and which one is the human (empty for a solo pass).
+var lanes: Array[DragRun] = []
 var human_lane := 0
 
 
 ## The human's place by distance covered (1 = leading), or 0 outside a multi-car race.
 func current_place() -> int:
-	if race == null:
+	if lanes.size() < 2:
 		return 0
-	var mine := race.lanes[human_lane].front_m
+	var mine := lanes[human_lane].front_m
 	var place := 1
-	for i in race.lanes.size():
-		if i != human_lane and race.lanes[i].front_m > mine:
+	for i in lanes.size():
+		if i != human_lane and lanes[i].front_m > mine:
 			place += 1
 	return place
 
@@ -40,8 +40,8 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	_draw_tree(font)
 	_draw_dash(font)
-	if race != null:
-		draw_string(font, Vector2(0, 54), "Position %d / %d" % [current_place(), race.lanes.size()],
+	if lanes.size() > 1:
+		draw_string(font, Vector2(0, 54), "Position %d / %d" % [current_place(), lanes.size()],
 			HORIZONTAL_ALIGNMENT_CENTER, 480, FONT_SIZE, C_TEXT)
 	var hint := _hint()
 	if hint != "":
@@ -111,7 +111,7 @@ func _hint() -> String:
 			return "Rev it... release TRANSBRAKE on green"
 		DragRun.Phase.FINISHED:
 			if run.disqualified_reason != "":
-				if race != null:
+				if lanes.size() > 1:
 					return run.disqualified_reason + "  -  waiting for the others"
 				return run.disqualified_reason + "  -  R to restart"
 	return ""
