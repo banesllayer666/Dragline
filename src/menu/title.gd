@@ -30,6 +30,10 @@ func _ready() -> void:
 	title.add_theme_font_size_override("font_size", 16)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(title)
+	var ver := Label.new()
+	ver.text = "version %s" % ProjectSettings.get_setting("application/config/version")
+	ver.position = Vector2(4, 256)
+	add_child(ver)
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(_status)

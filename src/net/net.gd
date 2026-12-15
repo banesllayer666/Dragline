@@ -83,6 +83,16 @@ func host(port: int, name: String, key: String) -> Error:
 	return OK
 
 
+## Runs the friends server without playing (baneserver).
+func run_dedicated(key: String, port: int) -> Error:
+	disconnect_from_server()
+	server = NetServer.new(Lobby.new(key, Hall.new(HALL_PATH)))
+	var err := server.listen(port)
+	if err != OK:
+		server = null
+	return err
+
+
 ## Connects the client only (a hosted server keeps running).
 func connect_client(address: String, name: String, key: String) -> void:
 	_close_client()

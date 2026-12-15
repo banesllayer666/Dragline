@@ -3,3 +3,4 @@
 export/
 .superpowers/
 override.cfg
+.env

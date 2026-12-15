@@ -1,5 +1,7 @@
 # Playing online with friends
 
+Friends only need the game: send them `export/RedlineGarage-<version>-windows.zip`. It isn't signed, so Windows may say "Windows protected your PC" the first time: **More info**, then **Run anyway**.
+
 Everyone needs **the same build** of the game (the server refuses other versions, so live races are fair), the **server address** and the **group key** you agreed on.
 
 ## Quick start: one of you hosts from the game
@@ -12,15 +14,17 @@ Your PC must accept incoming TCP connections on that port (Windows will ask to a
 
 ## Running the server on its own (e.g. baneserver)
 
-The server is the game itself, run headless — no window, no graphics:
+Build it with `powershell -NoProfile -File tools/build.ps1`. That makes the Windows game for your friends and one Linux file, `export/server/redline-garage-server.x86_64` (64-bit Intel/AMD). Run it on the server:
 
 ```
-godot --headless --path <game folder> -s res://src/net/server_main.gd -- --key <group key> --port 7777
+RG_KEY=<group key> ./redline-garage-server.x86_64 --headless -- --server --port 7777
 ```
 
-On Windows there is a helper: `powershell -NoProfile -File tools/run_server.ps1 -Key <group key> [-Port 7777]`.
+Or with Docker: put `RG_KEY=<group key>` in `server/.env` and run `docker compose -f server/compose.yml up -d --build` from the project folder. The ladder and stake results are kept in the `ladder` volume.
 
-It needs a Godot 4.8 binary for the server's OS and a copy of this project folder (same version as the players' builds). One TCP port; it speaks WebSocket, so it works on a LAN, over Tailscale, or behind a tunnel.
+From the project folder on Windows: `powershell -NoProfile -File tools/run_server.ps1 -Key <group key> [-Port 7777]`.
+
+One TCP port; it speaks WebSocket, so it works on a LAN, over Tailscale, or behind a tunnel. Everyone's game and the server must be the same version.
 
 **How friends reach baneserver is still open.** Recommended: Tailscale (everyone joins the same tailnet, connect to baneserver's Tailscale name — nothing exposed to the internet).
 

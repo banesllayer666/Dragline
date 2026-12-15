@@ -1,0 +1,15 @@
+# The friends server. Put the group key in a file called .env next to this one:  RG_KEY=our-secret-key
+services:
+  redline-garage:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    environment:
+      RG_KEY: ${RG_KEY:?set RG_KEY in server/.env}
+    ports:
+      - "7777:7777"
+    volumes:
+      - ladder:/home/redline/.local/share/godot  # the ladder and stake results
+volumes:
+  ladder:
