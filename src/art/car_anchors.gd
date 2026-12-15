@@ -79,7 +79,8 @@ static func _wheels(core: Dictionary, h: int) -> Array:
 	for b in blobs.slice(0, 2):
 		var rr: Rect2i = b.r
 		var c := Vector2(rr.position) + Vector2(rr.size) / 2.0
-		out.append(Vector3(c.x, c.y, maxf(rr.size.x, rr.size.y) / 2.0 + 1.0))
+		# Height, not width: the tyre merges sideways with arch and sill outlines.
+		out.append(Vector3(c.x, c.y, rr.size.y / 2.0 + 1.0))
 	out.sort_custom(func(a, b): return a.x < b.x)
 	return out
 

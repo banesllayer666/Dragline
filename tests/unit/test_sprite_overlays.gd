@@ -73,7 +73,10 @@ func test_stinger_art_anchors():
 	if wheels.size() == 2:
 		assert_lt(wheels[0].x, 40.0)
 		assert_gt(wheels[1].x, 70.0)
-	assert_gt((a.glass as Image).get_used_rect().size.x, 10)
+	var glass: Image = a.get("glass")
+	assert_not_null(glass)
+	if glass != null:
+		assert_gt(glass.get_used_rect().size.x, 10)
 
 
 func _view(l: Livery) -> CarView:
@@ -105,6 +108,62 @@ func test_every_style_option_shows_on_the_art():
 	v.queue_redraw()
 	await wait_process_frames(2)
 	for part in ["wheels", "wing:gt", "scoop:cowl", "kit:widebody", "tint:dark", "exhaust:zoomies"]:
+		assert_has(v.drew_parts, part)
+
+
+
+
+func test_stinger_wheels_sit_on_the_ground():
+	ArtLibrary.override_dir = ""
+	ArtLibrary.clear_cache()
+	var a := ArtLibrary.car_anchors("vortek_stinger_gt")
+	var h: int = (ArtLibrary.car_layers("vortek_stinger_gt").detail as Texture2D).get_height()
+	for wh in a.get("wheels", []):
+		assert_between(wh.y + wh.z, h - 1.0, h + 0.5, "tyre bottom on the ground line")
+		assert_between(wh.z, 7.5, 9.0)
+
+
+func test_drawn_wheels_are_on_the_ground_inside_the_sprite():
+	var v := _view(Livery.new())
+	var r := v.sprite_rect()
+	var wheels := v.sprite_wheels()
+	assert_eq(wheels.size(), 2)
+	for wh in wheels:
+		assert_between(wh.x, r.position.x, r.end.x)
+		assert_almost_eq(wh.y + wh.z, 0.0, 1.0)
+
+
+func test_wheels_still_drawn_when_the_art_hides_them():
+	var dir := "user://test_no_wheels"
+	DirAccess.make_dir_recursive_absolute(dir)
+	var img := Image.create(100, 30, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0.8, 0.8, 0.8))
+	img.save_png(dir.path_join("detail.png"))
+	ArtLibrary.override_dir = dir
+	ArtLibrary.clear_cache()
+	var v: CarView = add_child_autofree(CarView.new())
+	var l := Livery.new()
+	l.kit = "drag_lite"
+	v.livery = l
+	assert_eq(v.sprite_wheels().size(), 2)
+	v.queue_redraw()
+	await wait_process_frames(2)
+	assert_has(v.drew_parts, "wheels")
+	assert_has(v.drew_parts, "kit:drag_lite")
+	DirAccess.remove_absolute(dir.path_join("detail.png"))
+
+
+func test_other_option_values_show_on_the_art():
+	var l := Livery.new()
+	l.wing = "drag"
+	l.scoop = "small"
+	l.kit = "drag_lite"
+	l.exhaust = "side"
+	l.tint = "light"
+	var v := _view(l)
+	v.queue_redraw()
+	await wait_process_frames(2)
+	for part in ["wing:drag", "scoop:small", "kit:drag_lite", "exhaust:side", "tint:light"]:
 		assert_has(v.drew_parts, part)
 
 
