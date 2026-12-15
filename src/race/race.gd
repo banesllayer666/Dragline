@@ -468,6 +468,7 @@ func _update_views() -> void:
 	var mid_y := GROUND_Y - (lane_views.size() - 1) * lane_spacing(lane_views.size()) * 0.5
 	camera.position = Vector2(_view_front[h] * PX_PER_M + CAMERA_LEAD_PX, minf(135.0, mid_y - 40.0))
 	backdrop.scroll_x = camera.position.x
+	backdrop.ground_y = track_view.top_y() - 40.0 - camera.position.y + 135.0
 	hud.queue_redraw()
 
 

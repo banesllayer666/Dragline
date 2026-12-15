@@ -56,19 +56,46 @@ func test_unknown_venue_has_no_backdrop():
 	assert_null(ArtLibrary.backdrop("no_such_venue"))
 
 
-func test_view_covers_the_screen_and_tiles_mirrored():
+func _view(id: String) -> BackdropView:
 	var b: BackdropView = add_child_autofree(BackdropView.new())
-	b.venue_id = "harlan_dragway"
+	b.venue_id = id
+	return b
+
+
+## Godot flips a negative-width rect in place: it covers x .. x + |width|.
+func test_tiles_cover_the_screen_without_gaps_at_any_scroll():
+	var b := _view("harlan_dragway")
 	assert_true(b.has_art())
-	b.scroll_x = 2000.0  # 100 px into the first tile: two tiles on screen
+	for s in [0.0, 2000.0, 4908.0, 9736.0, 13000.0]:
+		b.scroll_x = s
+		var edge := 0.0
+		for t: Rect2 in b.tiles():
+			assert_lte(t.position.x, edge + 0.01, "no gap at scroll %s" % s)
+			assert_eq(t.position.x, roundf(t.position.x), "whole pixels")
+			edge = t.position.x + absf(t.size.x)
+		assert_gte(edge, 480.0, "covered to the right edge at scroll %s" % s)
+
+
+func test_every_other_tile_is_mirrored():
+	var b := _view("harlan_dragway")
+	b.scroll_x = 2000.0
 	var tiles := b.tiles()
-	assert_gt(tiles.size(), 1)
-	var covered := 0.0
-	for t in tiles:
-		covered += absf((t as Rect2).size.x)
-		assert_almost_eq((t as Rect2).end.y, 270.0, 0.5)
-	assert_gte(covered, 480.0)
-	assert_lt((tiles[1] as Rect2).size.x, 0.0, "every other tile mirrored so edges meet")
+	assert_gt((tiles[0] as Rect2).size.x, 0.0)
+	assert_lt((tiles[1] as Rect2).size.x, 0.0)
+
+
+## The picture's ground line meets the far edge of the track, however many lanes there are.
+func test_ground_line_follows_the_track_edge():
+	var b := _view("harlan_dragway")
+	for edge in [174.0, 134.0, 51.0]:
+		b.ground_y = edge
+		var t: Rect2 = b.tiles()[0]
+		assert_almost_eq(t.position.y + t.size.y * BackdropView.GROUND_AT, edge, 1.0)
+		assert_lte(t.position.y, 0.0, "no gap above the picture")
+
+
+func test_view_is_behind_the_track():
+	assert_lt(_view("harlan_dragway").layer, 0)
 
 
 func test_view_scrolls_slower_than_the_camera():
@@ -95,6 +122,8 @@ func test_race_shows_the_venue_backdrop():
 	await wait_physics_frames(5)
 	assert_not_null(scene.backdrop)
 	assert_eq(scene.backdrop.venue_id, "wangan")
+	assert_eq(scene.backdrop.scroll_x, scene.camera.position.x)
+	assert_almost_eq(scene.backdrop.ground_y, scene.track_view.top_y() - 40.0 - scene.camera.position.y + 135.0, 0.01)
 
 
 func test_sandbox_race_defaults_to_harlan():
