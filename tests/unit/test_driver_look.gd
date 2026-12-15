@@ -51,3 +51,13 @@ func test_portrait_draws_every_style():
 	for c in get_children():
 		if c is DriverView:
 			assert_gt(c.draw_count, 0)
+
+
+func test_a_new_career_starts_with_a_fresh_driver():
+	Session.driver_look.nickname = "Bane"
+	Session.start_career("normal", 1)
+	assert_eq(Session.driver_look.nickname, "You")
+	Session.career = null
+	Session.save_path = Session.DEFAULT_SAVE
+	if FileAccess.file_exists(Session.CAREER_SAVE):
+		DirAccess.remove_absolute(Session.CAREER_SAVE)

@@ -28,7 +28,7 @@ worn parts of random lines.
 
 ## Task 3 — keep the line
 - Session save/load (`lines`), career inventory items (`line`, cleaned), used offers, removal to storage, selling
-  (price × line), online build dict validation.
+  (price × line).
 - Tests: save round-trip; damaged line value → standard; removed part keeps its line in storage and refits with it.
 
 ## Task 4 — junkyard and shop UI
@@ -43,5 +43,5 @@ worn parts of random lines.
 1. Old save (no lines) loads and plays as before.
 2. A junkyard part with a hidden fault: fault found by the same diagnosis as other faults.
 3. Selling a junk part for more than it cost (must be impossible).
-4. Online friend with an old client or unknown line id.
+4. A save with an unknown line id or a line on an empty slot.
 5. Refitting the same part in a different line.

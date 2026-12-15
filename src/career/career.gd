@@ -21,6 +21,13 @@ const USED_PRICE_MIN := 0.45
 const USED_PRICE_MAX := 0.65
 const USED_FAULT_CHANCE := 0.25
 const SELL_RATE := 0.4
+const JUNK_OFFERS := 4
+## Junkyard prices, × the part's new price in its line.
+const JUNK_PRICE_MIN := 0.10
+const JUNK_PRICE_MAX := 0.35
+const JUNK_FAULT_CHANCE := 0.5
+## A junk part costs at least this × what a dealer would pay for it.
+const JUNK_OVER_RESALE := 1.15
 const SCRAP_VALUE := 20
 ## Entry fee per kind of night (test = track rental).
 const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300, "dial_in": 100}
@@ -69,6 +76,8 @@ var world := WorldState.create()
 var conditions := Conditions.standard()
 ## Today's used-parts market: {"part", "wear", "fault", "price"}.
 var used_offers: Array[Dictionary] = []
+## Junkyard parts today, same shape as used offers: any line, very worn, faults not told.
+var junk_offers: Array[Dictionary] = []
 ## Customer jobs: offers and the ones in your bay. {"id", "customer", "complaint", "fault", "pay",
 ## "due_day", "accepted", "diagnosed", "fixed"}.
 var jobs: Array[Dictionary] = []
@@ -197,6 +206,7 @@ func _start_day() -> void:
 	conditions = Conditions.roll_for(rng, WorldData.region(world.region), WorldData.legal_venue(world.region))
 	roll_used_offers()
 	roll_jobs()
+	roll_junk_offers()
 
 
 func _pay_bills() -> void:
@@ -250,7 +260,7 @@ func _log(text: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
 		"over": over, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
-		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
+		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
 static func from_dict(d) -> Career:
@@ -283,12 +293,8 @@ static func from_dict(d) -> Career:
 			var clean := clean_item(item)
 			if not clean.is_empty():
 				c.inventory.append(clean)
-	if d.get("used_offers") is Array:
-		for o in d.used_offers:
-			var item := clean_item(o)
-			if not item.is_empty() and _num(o.get("price")):
-				item.price = maxi(1, int(o.price))
-				c.used_offers.append(item)
+	c.used_offers = _clean_offers(d.get("used_offers"))
+	c.junk_offers = _clean_offers(d.get("junk_offers"))
 	if d.get("night") is Dictionary and ENTRY.has(d.night.get("kind")):
 		var n: Dictionary = d.night
 		c.night = {"kind": n.kind, "venue": n.get("venue") if n.get("venue") is String else "",
@@ -335,7 +341,26 @@ static func clean_item(item) -> Dictionary:
 		var f := FaultCatalog.get_fault(item.fault)
 		if f != null and f.slot == part.slot:
 			fault = f.id
-	return {"part": part.id, "wear": wear, "fault": fault}
+	return make_item(part.id, wear, fault, item.get("line"))
+
+
+## A part in storage or for sale; "line" is only there when it isn't the standard one.
+static func make_item(part_id: String, wear: float, fault: String, line = PartLine.STANDARD) -> Dictionary:
+	var item := {"part": part_id, "wear": wear, "fault": fault}
+	if PartLine.valid(line) and line != PartLine.STANDARD:
+		item["line"] = line
+	return item
+
+
+static func _clean_offers(list) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if list is Array:
+		for o in list:
+			var item := clean_item(o)
+			if not item.is_empty() and _num(o.get("price")):
+				item.price = maxi(1, int(o.price))
+				out.append(item)
+	return out
 
 
 static func _num(v) -> bool:
@@ -355,31 +380,58 @@ static func fmt_money(n: int) -> String:
 ## Four used parts for sale today: 45–65 % of the price, 30–70 % worn, a quarter with a hidden fault.
 func roll_used_offers() -> void:
 	used_offers.clear()
-	var pool: Array[Part] = []
-	var family: String = (load(STOCK_MODEL) as CarModel).engine_family
-	for p in PartCatalog.all():
-		if p.price > 0 and p.fits(family):
-			pool.append(p)
+	var pool := _market_parts()
 	if pool.is_empty():
 		return
 	for i in USED_OFFERS:
 		var p: Part = pool[rng.randi_range(0, pool.size() - 1)]
 		var price := roundi(p.price * rng.randf_range(USED_PRICE_MIN, USED_PRICE_MAX))
 		var wear := roundf(rng.randf_range(30.0, 70.0))
-		var faulty := rng.randf() < USED_FAULT_CHANCE
-		var options := FaultCatalog.for_slot(p.slot)
-		var fault := ""
-		if faulty and not options.is_empty():
-			fault = options[rng.randi_range(0, options.size() - 1)].id
+		var fault := _maybe_fault(p.slot, USED_FAULT_CHANCE)
 		used_offers.append({"part": p.id, "wear": wear, "fault": fault, "price": price})
 
 
-## What a dealer pays for an inventory part: 40 % of the price, less for wear; stock parts scrap.
+## Four junkyard parts today: any line, 50–90 % worn, half with a hidden fault, 10–35 % of the new price
+## (but always more than a dealer would pay, so junk can't be flipped for a profit).
+func roll_junk_offers() -> void:
+	junk_offers.clear()
+	var pool := _market_parts()
+	if pool.is_empty():
+		return
+	for i in JUNK_OFFERS:
+		var p: Part = pool[rng.randi_range(0, pool.size() - 1)]
+		var line: String = PartLine.ORDER[rng.randi_range(0, PartLine.ORDER.size() - 1)]
+		var item := make_item(p.id, roundf(rng.randf_range(50.0, 90.0)), _maybe_fault(p.slot, JUNK_FAULT_CHANCE), line)
+		var price := PartLine.price(p, line) * rng.randf_range(JUNK_PRICE_MIN, JUNK_PRICE_MAX)
+		item.price = ceili(maxf(price, sell_value(item) * JUNK_OVER_RESALE))
+		junk_offers.append(item)
+
+
+## Parts with a price that fit the career's cars.
+func _market_parts() -> Array[Part]:
+	var pool: Array[Part] = []
+	var family: String = (load(STOCK_MODEL) as CarModel).engine_family
+	for p in PartCatalog.all():
+		if p.price > 0 and p.fits(family):
+			pool.append(p)
+	return pool
+
+
+## A random fault of the slot with that chance, or "".
+func _maybe_fault(slot: String, chance: float) -> String:
+	var faulty := rng.randf() < chance
+	var options := FaultCatalog.for_slot(slot)
+	if not faulty or options.is_empty():
+		return ""
+	return options[rng.randi_range(0, options.size() - 1)].id
+
+
+## What a dealer pays for an inventory part: 40 % of the price (in its line), less for wear; stock parts scrap.
 static func sell_value(item: Dictionary) -> int:
 	var p := PartCatalog.get_part(item.part)
 	if p == null or p.price <= 0:
 		return SCRAP_VALUE
-	return roundi(p.price * SELL_RATE * (1.0 - clampf(float(item.wear), 0.0, 100.0) / 100.0))
+	return roundi(PartLine.price(p, item.get("line")) * SELL_RATE * (1.0 - clampf(float(item.wear), 0.0, 100.0) / 100.0))
 
 
 # --- customer jobs --------------------------------------------------------------

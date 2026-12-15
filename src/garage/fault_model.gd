@@ -1,6 +1,6 @@
 class_name FaultModel
 extends RefCounted
-## After each of the player's runs: parts wear (by slot, run stress and quality), and worn or
+## After each of the player's runs: parts wear (by slot, run stress, quality and line), and worn or
 ## cheap parts may develop one new hidden fault.
 
 ## Wear per run in %, at stress 1 and quality 2.
@@ -19,9 +19,9 @@ static func quality_factor(quality: int) -> float:
 	return QUALITY_FACTOR.get(clampi(quality, 1, 3), 1.0)
 
 
-static func fault_chance(wear: float, quality: int) -> float:
+static func fault_chance(wear: float, quality: int, line := PartLine.STANDARD) -> float:
 	var w := clampf(wear, 0.0, 100.0) / 100.0
-	return w * w * FAULT_RATE * quality_factor(quality) + (HIDDEN_DEFECT if quality <= 1 else 0.0)
+	return (w * w * FAULT_RATE * quality_factor(quality) + (HIDDEN_DEFECT if quality <= 1 else 0.0)) * float(PartLine.get_line(line).fault)
 
 
 ## 1 + NOS seconds/4 + seconds on the limiter × 2 + wheelspin seconds/2 + power over stock.
@@ -50,7 +50,7 @@ static func after_run(build: CarBuild, log: DataLog, rng: RandomNumberGenerator)
 	for slot in Part.SLOTS:
 		if build.parts.has(slot):
 			var part: Part = build.parts[slot]
-			var w: float = SLOT_WEAR.get(slot, 0.3) * s * quality_factor(part.quality)
+			var w: float = SLOT_WEAR.get(slot, 0.3) * s * quality_factor(part.quality) * float(PartLine.get_line(build.line_of(slot)).wear)
 			build.wear[slot] = minf(100.0, float(build.wear.get(slot, 0.0)) + w)
 	for slot in Part.SLOTS:
 		if not build.parts.has(slot):
@@ -62,7 +62,7 @@ static func after_run(build: CarBuild, log: DataLog, rng: RandomNumberGenerator)
 		if options.is_empty():
 			continue
 		var part: Part = build.parts[slot]
-		if rng.randf() < fault_chance(float(build.wear.get(slot, 0.0)), part.quality):
+		if rng.randf() < fault_chance(float(build.wear.get(slot, 0.0)), part.quality, build.line_of(slot)):
 			var f: Fault = options[rng.randi_range(0, options.size() - 1)]
 			build.add_fault(f.id, snappedf(rng.randf_range(AT_MIN_M, AT_MAX_M), 1.0))
 			return f.id

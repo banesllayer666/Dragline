@@ -114,9 +114,10 @@ func settle_career_night() -> Dictionary:
 	return {"kind": kind, "pay": pay}
 
 
-## A new career: fresh stock car, its own save file.
+## A new career: fresh stock car, paint and driver, its own save file.
 func start_career(difficulty: String, seed := -1) -> void:
 	livery = Livery.new()
+	driver_look = DriverLook.new()
 	venue_id = ""
 	driver_id = ""
 	career = Career.create(difficulty, seed if seed >= 0 else Time.get_ticks_usec())
@@ -199,6 +200,7 @@ func build_to_dict() -> Dictionary:
 	var d := {"version": SAVE_VERSION, "model": build.model.id, "parts": parts, "tune": build.tune.to_dict(),
 		"wear": build.wear.duplicate(), "faults": faults,
 		"workshop": {"money": workshop_money, "hours": workshop_hours}, "conditions": conditions.to_dict()}
+	d["lines"] = build.lines.duplicate()
 	d["livery"] = livery.to_dict()
 	d["driver"] = driver_look.to_dict()
 	if career != null:
@@ -276,6 +278,10 @@ func _parse(d) -> CarBuild:
 	for slot in Part.SLOTS:
 		if not b.parts.has(slot) and not CarBuild.OPTIONAL_SLOTS.has(slot):
 			return null
+	if d.get("lines") is Dictionary:
+		for slot in d.lines:
+			if b.parts.has(slot):
+				b.set_line(slot, d.lines[slot])
 	for field in Tune.FIELDS:
 		if not d.tune.has(field):
 			continue

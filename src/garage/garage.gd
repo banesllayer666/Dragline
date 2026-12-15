@@ -42,6 +42,12 @@ var _panels := {}
 var _summary: Label
 var _slot_select: OptionButton
 var _part_list: ItemList
+var _line_select: OptionButton
+var _line_hint: Label
+## Line new parts are bought (career SHOP) or fitted (sandbox PARTS) in.
+var shop_line := PartLine.STANDARD
+## Part last picked in the SHOP, kept while the list is rebuilt.
+var _shop_part := ""
 var _reason: Label
 var _installed: Label
 var _tune_box: VBoxContainer
@@ -301,9 +307,19 @@ func _seed() -> int:
 	return int(Time.get_ticks_usec() % 1000000)
 
 
+## Fits a part by its id: in a career the first one you own, in the sandbox a free one in the picked line.
 func install_part_id(id: String) -> String:
 	var reason := _career_fit(PartCatalog.get_part(id)) if Session.career != null \
-		else Session.build.install(PartCatalog.get_part(id))
+		else Session.build.install(PartCatalog.get_part(id), shop_line)
+	_after_change(reason)
+	return reason
+
+
+## Career: fits the part at `index` in storage (you may own several versions of one part).
+func fit_item(index: int) -> String:
+	var reason := "Career only"
+	if Session.career != null:
+		reason = _fit_stored(index)
 	_after_change(reason)
 	return reason
 
@@ -353,10 +369,10 @@ func summary_lines() -> Array[String]:
 		"Power   %d hp @ %d rpm" % [roundi(d.peak_hp), int(d.peak_hp_rpm)],
 		"Torque  %d Nm @ %d rpm" % [roundi(d.peak_torque_nm), int(d.peak_torque_rpm)],
 		"Weight  %d kg  (%d%% rear)" % [roundi(s.mass_kg), roundi(s.rear_weight_fraction * 100.0)],
-		"Tyres   %s  grip %.2f" % [b.parts.tyres.display_name, s.tyre_grip],
-		"Adder   %s" % ("none" if adder == null else "%s  %.1f psi" % [adder.display_name, b.tune.boost_psi]),
+		"Tyres   %s  grip %.2f" % [_fitted_name("tyres"), s.tyre_grip],
+		"Adder   %s" % ("none" if adder == null else "%s  %.1f psi" % [_fitted_name("power_adder"), b.tune.boost_psi]),
 		"NOS     %s" % ("none" if not b.parts.has("nos") else "%d hp total" % roundi(nos_total)),
-		"Gearbox %s  FD %.2f" % [b.parts.gearbox.display_name, s.final_drive],
+		"Gearbox %s  FD %.2f" % [_fitted_name("gearbox"), s.final_drive],
 		"Limiter %d  launch %d  shift %d" % [int(s.rev_limiter_rpm), int(s.launch_rpm), int(s.shift_light_rpm)],
 	] + ([] if Session.load_warning == "" else ["! %s" % Session.load_warning])
 
@@ -418,8 +434,13 @@ func _build_parts_panel() -> void:
 	p.add_child(_installed)
 	_part_list = ItemList.new()
 	_part_list.position = Vector2(6, 28)
-	_part_list.size = Vector2(394, 196)
+	_part_list.size = Vector2(394, 178)
 	p.add_child(_part_list)
+	_line_select = _line_picker(p)
+	_line_select.position = Vector2(6, 209)
+	_line_hint = Label.new()
+	_line_hint.position = Vector2(110, 211)
+	p.add_child(_line_hint)
 	var install := Button.new()
 	install.text = "Install"
 	install.position = Vector2(6, 230)
@@ -560,6 +581,23 @@ func _build_log_panel() -> void:
 	p.add_child(_log_label)
 
 
+## A list of the part lines; picking one sets shop_line.
+func _line_picker(parent: Control) -> OptionButton:
+	var pick := OptionButton.new()
+	for id in PartLine.ORDER:
+		pick.add_item(PartLine.LINES[id].name)
+	pick.select(PartLine.ORDER.find(shop_line))
+	pick.item_selected.connect(func(i): set_shop_line(PartLine.ORDER[i]))
+	parent.add_child(pick)
+	return pick
+
+
+func set_shop_line(id: String) -> void:
+	if PartLine.valid(id):
+		shop_line = id
+	_refresh()
+
+
 # --- refresh ------------------------------------------------------------------
 
 func _current_slot() -> String:
@@ -570,7 +608,11 @@ func _install_selected() -> void:
 	var sel := _part_list.get_selected_items()
 	if sel.is_empty():
 		return
-	install_part_id(_part_list.get_item_metadata(sel[0]))
+	var row: Dictionary = _part_list.get_item_metadata(sel[0])
+	if row.inv >= 0:
+		fit_item(row.inv)
+	else:
+		install_part_id(row.id)
 
 
 func _after_change(reason: String) -> void:
@@ -619,13 +661,49 @@ func _refresh() -> void:
 func _refresh_parts() -> void:
 	var slot := _current_slot()
 	var current: Part = Session.build.parts.get(slot)
-	_installed.text = "Fitted: %s" % ("none" if current == null else current.display_name)
+	_installed.text = "Fitted: %s" % ("none" if current == null else _fitted_name(slot))
 	_part_list.clear()
+	for row in part_rows(slot):
+		var i := _part_list.add_item(row.text)
+		_part_list.set_item_metadata(i, row)
+	_line_select.visible = Session.career == null
+	_line_select.select(PartLine.ORDER.find(shop_line))
+	_line_hint.text = "Line: " + PartLine.get_line(shop_line).blurb if Session.career == null else "Pick an OWNED part to fit it; buy more in the SHOP."
+
+
+## The PARTS list for a slot: in a career the parts you own first (each one, with its line and wear), then
+## the catalogue. {"text", "id", "inv": index in storage or -1}
+func part_rows(slot: String) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var line := shop_line
+	if Session.career != null:
+		line = PartLine.STANDARD
+		for i in Session.career.inventory.size():
+			var item: Dictionary = Session.career.inventory[i]
+			var own := PartCatalog.get_part(item.part)
+			if own != null and own.slot == slot and own.fits(Session.build.model.engine_family):
+				rows.append({"text": "OWNED %s  %d%% worn  %dh%s" % [_item_name(item), roundi(item.wear), int(own.install_hours),
+					_tool_note(own)], "id": own.id, "inv": i})
+	var current: Part = Session.build.parts.get(slot)
 	for p in PartCatalog.for_slot(slot, Session.build.model.engine_family):
 		var mark := "* " if current != null and current.id == p.id else "  "
-		var i := _part_list.add_item("%s%s  $%d  %s  %dh%s" % [mark, p.display_name, p.price,
-			"★".repeat(p.quality), int(p.install_hours), "" if p.required_tool == "" else " [%s]" % p.required_tool])
-		_part_list.set_item_metadata(i, p.id)
+		rows.append({"text": "%s%s  $%d  %s  %dh%s" % [mark, p.display_name, PartLine.price(p, line), "★".repeat(p.quality),
+			int(p.install_hours), _tool_note(p)], "id": p.id, "inv": -1})
+	return rows
+
+
+func _tool_note(p: Part) -> String:
+	return "" if p.required_tool == "" else " [%s]" % p.required_tool
+
+
+## A part in storage or for sale, with its line.
+func _item_name(item: Dictionary) -> String:
+	return PartLine.part_name(PartCatalog.get_part(item.part), item.get("line"))
+
+
+## The part fitted in `slot`, with its line.
+func _fitted_name(slot: String) -> String:
+	return PartLine.part_name(Session.build.parts[slot], Session.build.line_of(slot))
 
 
 func _refresh_tune() -> void:
@@ -915,16 +993,18 @@ func replace_part(slot: String) -> String:
 	var part: Part = Session.build.parts.get(slot)
 	if part == null:
 		return "Nothing fitted there"
-	var cost := part.price if part.price > 0 else STOCK_PART_COST
+	var line := Session.build.line_of(slot)
+	var cost := PartLine.scale_price(part.price if part.price > 0 else STOCK_PART_COST, line)
+	var title := PartLine.part_name(part, line)
 	var hours := maxf(0.5, part.install_hours)
 	var why := Session.can_work(hours, cost, true)
 	if why != "":
 		return why
 	Session.build.replace_part(slot)
-	Session.charge(cost, hours, "Replace " + part.display_name, true)
+	Session.charge(cost, hours, "Replace " + title, true)
 	if Net.state == Net.State.ONLINE:
 		Net.send_car()  # friends race the repaired car
-	var msg := "Replaced %s: $%d, %.1f h" % [part.display_name, cost, hours]
+	var msg := "Replaced %s: $%d, %.1f h" % [title, cost, hours]
 	_set_service_result([msg] as Array[String])
 	return msg
 
@@ -933,7 +1013,7 @@ func service_lines() -> Array[String]:
 	var lines: Array[String] = ["Wear:"]
 	for slot in Part.SLOTS:
 		if Session.build.parts.has(slot):
-			lines.append("  %-16s %-22s %d%%" % [slot, Session.build.parts[slot].display_name,
+			lines.append("  %-16s %-22s %d%%" % [slot, _fitted_name(slot),
 				roundi(float(Session.build.wear.get(slot, 0.0)))])
 	var known: Array[String] = []
 	for f in Session.build.faults:
@@ -1076,6 +1156,15 @@ func _career_fit(part: Part) -> String:
 			break
 	if idx < 0:
 		return "You don't own one - buy it in the SHOP"
+	return _fit_stored(idx)
+
+
+## Fits the part at `idx` in storage: needs its tool and the hours; the old part goes to storage.
+func _fit_stored(idx: int) -> String:
+	var c := Session.career
+	if idx < 0 or idx >= c.inventory.size():
+		return "You don't own that part"
+	var part := PartCatalog.get_part(c.inventory[idx].part)
 	if part.required_tool != "" and not c.has_tool(part.required_tool):
 		return "Needs a %s" % part.required_tool.replace("_", " ")
 	if not part.fits(Session.build.model.engine_family):
@@ -1087,7 +1176,7 @@ func _career_fit(part: Part) -> String:
 	var item: Dictionary = c.inventory[idx]
 	c.inventory.remove_at(idx)
 	_take_off(part.slot)
-	var reason := Session.build.install(part)
+	var reason := Session.build.install(part, item.get("line", PartLine.STANDARD))
 	if reason != "":
 		c.inventory.append(item)
 		return reason
@@ -1096,7 +1185,7 @@ func _career_fit(part: Part) -> String:
 		Session.build.wear[part.slot] = item.wear
 	if item.fault != "":
 		Session.build.add_fault(item.fault, snappedf(c.rng.randf_range(FaultModel.AT_MIN_M, FaultModel.AT_MAX_M), 1.0))
-	Session.charge(0, hours, "Fit " + part.display_name, true)
+	Session.charge(0, hours, "Fit " + _item_name(item), true)
 	return ""
 
 
@@ -1127,12 +1216,12 @@ func _take_off(slot: String) -> void:
 		if flt != null and flt.slot == slot:
 			fault = f.id
 			break
-	Session.career.inventory.append({"part": old.id, "wear": float(Session.build.wear.get(slot, 0.0)), "fault": fault})
+	Session.career.inventory.append(Career.make_item(old.id, float(Session.build.wear.get(slot, 0.0)), fault, Session.build.line_of(slot)))
 
 
 # --- shop (career) ------------------------------------------------------------
 
-func buy_new(id: String) -> String:
+func buy_new(id: String, line := PartLine.STANDARD) -> String:
 	if Session.career == null:
 		return "Career only"
 	var p := PartCatalog.get_part(id)
@@ -1140,27 +1229,34 @@ func buy_new(id: String) -> String:
 		return "Unknown part"
 	if not p.fits(Session.build.model.engine_family):
 		return "Doesn't fit the %s engine" % Session.build.model.engine_family
-	var price := p.price if p.price > 0 else STOCK_PART_COST
+	var price := PartLine.scale_price(p.price if p.price > 0 else STOCK_PART_COST, line)
 	var why := Session.can_work(0.0, price)
 	if why != "":
 		return why
-	Session.career.spend(price, "Bought " + p.display_name)
-	Session.career.inventory.append({"part": p.id, "wear": 0.0, "fault": ""})
+	Session.career.spend(price, "Bought " + PartLine.part_name(p, line))
+	Session.career.inventory.append(Career.make_item(p.id, 0.0, "", line))
 	return _shop_done()
 
 
 func buy_used(index: int) -> String:
+	return _buy_offer(Session.career.used_offers if Session.career != null else [], index, "used")
+
+
+func buy_junk(index: int) -> String:
+	return _buy_offer(Session.career.junk_offers if Session.career != null else [], index, "junkyard")
+
+
+func _buy_offer(offers: Array, index: int, kind: String) -> String:
 	if Session.career == null:
 		return "Career only"
-	var offers := Session.career.used_offers
 	if index < 0 or index >= offers.size():
 		return "No such offer"
 	var o: Dictionary = offers[index]
 	var why := Session.can_work(0.0, int(o.price))
 	if why != "":
 		return why
-	Session.career.spend(int(o.price), "Bought used " + PartCatalog.get_part(o.part).display_name)
-	Session.career.inventory.append({"part": o.part, "wear": o.wear, "fault": o.fault})
+	Session.career.spend(int(o.price), "Bought %s %s" % [kind, _item_name(o)])
+	Session.career.inventory.append(Career.make_item(o.part, o.wear, o.fault, o.get("line")))
 	offers.remove_at(index)
 	return _shop_done()
 
@@ -1187,7 +1283,7 @@ func sell(index: int) -> String:
 	if index < 0 or index >= inv.size():
 		return "Nothing to sell"
 	var item: Dictionary = inv[index]
-	Session.career.earn(Career.sell_value(item), "Sold " + PartCatalog.get_part(item.part).display_name)
+	Session.career.earn(Career.sell_value(item), "Sold " + _item_name(item))
 	inv.remove_at(index)
 	return _shop_done()
 
@@ -1229,20 +1325,32 @@ func _refresh_shop() -> void:
 	var c := Session.career
 	if c == null:
 		return
+	var line_row := HBoxContainer.new()
+	_shop_box.add_child(line_row)
+	_line_picker(line_row)
+	line_row.add_child(_label(PartLine.get_line(shop_line).blurb))
 	var new_row := HBoxContainer.new()
 	_shop_box.add_child(new_row)
 	var pick := OptionButton.new()
-	for part in PartCatalog.all():
-		if part.price > 0 and part.fits(Session.build.model.engine_family):
-			pick.add_item("%s %s" % [part.display_name, Career.fmt_money(part.price)])
-			pick.set_item_metadata(pick.item_count - 1, part.id)
+	var labels := shop_part_labels()
+	var parts := _shop_parts()
+	for i in parts.size():
+		pick.add_item(labels[i])
+		pick.set_item_metadata(i, parts[i].id)
+		if parts[i].id == _shop_part:
+			pick.select(i)
+	pick.item_selected.connect(func(i): _shop_part = pick.get_item_metadata(i))
 	new_row.add_child(pick)
-	_button(new_row, "Buy new", func(): buy_new(pick.get_item_metadata(maxi(pick.selected, 0))))
+	_button(new_row, "Buy new", func(): buy_new(pick.get_item_metadata(maxi(pick.selected, 0)), shop_line))
 	_shop_box.add_child(_label("Used today:"))
 	for i in c.used_offers.size():
 		var o: Dictionary = c.used_offers[i]
-		_button(_shop_box, "%s  %d%% worn  %s" % [PartCatalog.get_part(o.part).display_name, roundi(o.wear),
+		_button(_shop_box, "%s  %d%% worn  %s" % [_item_name(o), roundi(o.wear),
 			Career.fmt_money(o.price)], buy_used.bind(i))
+	_shop_box.add_child(_label("Junkyard today (as found - may hide a fault):"))
+	for i in c.junk_offers.size():
+		var o: Dictionary = c.junk_offers[i]
+		_button(_shop_box, "%s  %d%% worn  %s" % [_item_name(o), roundi(o.wear), Career.fmt_money(o.price)], buy_junk.bind(i))
 	var tools_row := HBoxContainer.new()
 	_shop_box.add_child(tools_row)
 	for t in Career.TOOLS:
@@ -1251,8 +1359,24 @@ func _refresh_shop() -> void:
 	_shop_box.add_child(_label("Storage (sell):"))
 	for i in c.inventory.size():
 		var item: Dictionary = c.inventory[i]
-		_button(_shop_box, "Sell %s  %d%% worn  %s" % [PartCatalog.get_part(item.part).display_name, roundi(item.wear),
+		_button(_shop_box, "Sell %s  %d%% worn  %s" % [_item_name(item), roundi(item.wear),
 			Career.fmt_money(Career.sell_value(item))], sell.bind(i))
+
+
+func _shop_parts() -> Array[Part]:
+	var out: Array[Part] = []
+	for part in PartCatalog.all():
+		if part.price > 0 and part.fits(Session.build.model.engine_family):
+			out.append(part)
+	return out
+
+
+## New parts with their price in the picked line.
+func shop_part_labels() -> Array[String]:
+	var out: Array[String] = []
+	for part in _shop_parts():
+		out.append("%s %s" % [part.display_name, Career.fmt_money(PartLine.price(part, shop_line))])
+	return out
 
 
 func _label(text: String) -> Label:

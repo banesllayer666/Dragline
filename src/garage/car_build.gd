@@ -7,6 +7,8 @@ const OPTIONAL_SLOTS: PackedStringArray = ["power_adder", "nos", "wheelie_bars"]
 
 var model: CarModel
 var parts: Dictionary = {}  ## slot -> Part
+## slot -> PartLine id, for parts that aren't the standard line.
+var lines: Dictionary = {}
 var tune: Tune
 ## Wear per fitted slot, 0..100 (missing = 0).
 var wear: Dictionary = {}
@@ -26,8 +28,13 @@ static func stock(m: CarModel) -> CarBuild:
 	return b
 
 
-## "" on success, otherwise why the part can't go on.
-func install(part: Part) -> String:
+## Which line the part in `slot` is (see PartLine).
+func line_of(slot: String) -> String:
+	return lines.get(slot, PartLine.STANDARD)
+
+
+## "" on success, otherwise why the part can't go on. The same part in another line is a new part.
+func install(part: Part, line := PartLine.STANDARD) -> String:
 	if part == null:
 		return "Unknown part"
 	if not Part.SLOTS.has(part.slot):
@@ -36,17 +43,30 @@ func install(part: Part) -> String:
 		return "Doesn't fit the %s engine" % model.engine_family
 	var old: Part = parts.get(part.slot)
 	parts[part.slot] = part
+	var same_line := line_of(part.slot) == (line if PartLine.valid(line) else PartLine.STANDARD)
+	set_line(part.slot, line)
 	if old == null or old.id != part.id:
 		_reset_tune_for(part.slot)
 		_renew(part.slot)
+	elif not same_line:
+		_renew(part.slot)
 	apply_clamp()
 	return ""
+
+
+## Marks the part in `slot` as that line; unknown lines are standard.
+func set_line(slot: String, line) -> void:
+	if PartLine.valid(line) and line != PartLine.STANDARD:
+		lines[slot] = line
+	else:
+		lines.erase(slot)
 
 
 func remove(slot: String) -> String:
 	if not OPTIONAL_SLOTS.has(slot):
 		return "%s can't be left empty" % slot
 	parts.erase(slot)
+	lines.erase(slot)
 	_reset_tune_for(slot)
 	_renew(slot)
 	apply_clamp()
@@ -136,6 +156,15 @@ static func ignition_factor(adv: float) -> float:
 
 
 ## Combined part effects: products, sums, minimums and per-slot values.
+const ENGINE_SLOTS: PackedStringArray = ["short_block", "cams", "heads", "intake", "fuel_system", "ignition", "power_adder"]
+const CHASSIS_SLOTS: PackedStringArray = ["clutch", "differential", "suspension_front", "suspension_rear", "wheelie_bars"]
+
+
+## The added performance of the line fitted in `slot` (0 when empty or standard).
+func line_perf(slot: String) -> float:
+	return float(PartLine.get_line(line_of(slot)).perf) if parts.has(slot) else 0.0
+
+
 func effects() -> Dictionary:
 	var fx := {"torque_mult": 1.0, "rpm_shift": 0.0, "mass_kg": 0.0, "drag_area_m2": 0.0,
 		"efficiency_add": 0.0, "weight_transfer_add": 0.0, "rev_limiter_max": INF}
@@ -154,6 +183,9 @@ func effects() -> Dictionary:
 					fx[k] = minf(fx[k], float(v))
 				_:
 					fx[k] = v
+	# Engine and chassis lines add half their figure per part, as there are many of them.
+	for slot in ENGINE_SLOTS:
+		fx.torque_mult *= 1.0 + line_perf(slot) * 0.5
 	return fx
 
 
@@ -188,9 +220,22 @@ func to_spec(with_faults := true) -> CarSpec:
 		s.nos_capacity_s = fx.nos_capacity_s
 	s.wheelie_bars = bool(fx.get("wheelie_bars", false))
 	_apply_tune(s, fx, clamped_tune())
+	_apply_lines(s)
 	if with_faults:
 		_apply_faults(s)
 	return s
+
+
+## What the fitted lines add outside the engine (engine lines are in effects()).
+func _apply_lines(s: CarSpec) -> void:
+	s.tyre_grip *= 1.0 + line_perf("tyres")
+	s.shift_time_s *= 1.0 - line_perf("gearbox")
+	var shot := 1.0 + line_perf("nos")
+	s.nos_hp *= shot
+	for i in s.nos_hp_by_gear.size():
+		s.nos_hp_by_gear[i] *= shot
+	for slot in CHASSIS_SLOTS:
+		s.weight_transfer_mult *= 1.0 + line_perf(slot) * 0.5
 
 
 func _apply_tune(s: CarSpec, fx: Dictionary, t: Tune) -> void:

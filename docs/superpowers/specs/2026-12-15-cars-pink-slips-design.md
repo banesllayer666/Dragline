@@ -22,7 +22,8 @@ pink slips and bets.
   Apex engine is about +7 %, not +15 %), NOS → shot power, tyres → grip, gearbox → shift time (2 % faster),
   clutch, differential, suspension, wheelie bars → weight transfer (half the figure).
 - Parts already fitted, in old saves, and stock parts are Standard. The line is kept with the part when it is
-  removed, stored, sold, refitted, saved and sent online.
+  removed, stored, sold, refitted and saved. Online races send the finished car figures, so lines count there
+  with no protocol change. Junk never costs less than 1.15 × its resale value, so it can't be flipped for profit.
 - **Junkyard** (career, rolled each morning, 4 offers): a random part in a random line, 50–90 % worn, 50 %
   chance of a hidden fault (found when diagnosed, like other faults), at 10–35 % of its new price.
 - The sandbox can fit any line free, as it can any part.
