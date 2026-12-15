@@ -54,8 +54,9 @@ Night scenes, generated at 1376×768 and read as 320 art pixels across (`--kind 
 `art/venues/<venue_id>/backdrop.png` and drawn behind the strip by `src/race/backdrop_view.gd`
 (scaled to fill the screen, 5 % parallax, every other tile mirrored so edges meet). Shipped: Harlan Dragway,
 Mill Road, Truck-stop lot, Sundown Speedway, Dry Lake, Route 9 Overpass, Bayside Drag Park, Wangan Stretch,
-Container Yard. Still to generate: Alpenfeld Airfield, Pass Road, Old Runway, Finals Raceway (those draw a
-plain night sky until then). Prompt shape: the style lines, then "The bottom quarter of the picture is plain
+Container Yard. Alpenfeld Airfield, Pass Road, Old Runway and Finals Raceway are drawn by `tools/draw_backdrops.gd`, and the
+Hauler, Kurz and Shiro by `tools/draw_cars.gd`, until a generated picture replaces them (import it over them;
+don't run the drawing scripts afterwards). Prompt shape: the style lines, then "The bottom quarter of the picture is plain
 dark ground with nothing on it", then the scene.
 
 ## Import

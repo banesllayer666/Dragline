@@ -47,10 +47,13 @@ static func self_test() -> Array[String]:
 			out.append("%s: found %d of %d" % c)
 	if FaultCatalog.for_slot("ignition").is_empty():
 		out.append("faults: none")
-	if ArtLibrary.car_layers("vortek_stinger_gt").size() < 4 or ArtLibrary.car_anchors("vortek_stinger_gt").get("wheels", []).size() != 2:
-		out.append("art: Stinger GT")
-	if ArtLibrary.backdrop("harlan_dragway") == null:
-		out.append("art: Harlan Dragway backdrop")
+	for m in CarCatalog.all():
+		if ArtLibrary.car_layers(m.id).size() < 4 or ArtLibrary.car_anchors(m.id).get("wheels", []).size() != 2:
+			out.append("art: " + m.display_name)
+	for r in WorldData.regions():
+		for v in WorldData.venues_in(r.id):
+			if ArtLibrary.backdrop(v.id) == null:
+				out.append("art: %s backdrop" % v.display_name)
 	return out
 
 

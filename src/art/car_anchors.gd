@@ -65,7 +65,7 @@ static func _wheels(core: Dictionary, h: int) -> Array:
 			var q: Vector2i = stack.pop_back()
 			n += 1
 			r = r.expand(q).expand(q + Vector2i.ONE)
-			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+			for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]:
 				var nb: Vector2i = q + d
 				if core.has(nb) and not seen.has(nb):
 					seen[nb] = true
