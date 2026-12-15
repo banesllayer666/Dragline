@@ -42,6 +42,34 @@ func test_finds_two_wheels_rear_first():
 		assert_between(wheels[0].z, 7.0, 10.0)
 
 
+## Low-profile tyres (two pixels of rubber round a big light rim), a black bumper touching the front one.
+func test_finds_wheels_with_thin_tyres():
+	var img := _car()
+	for cx in [25, 85]:
+		for y in 36:
+			for x in 110:
+				var d := Vector2(x - cx, y - 27).length()
+				if d <= 8.5:
+					img.set_pixel(x, y, HUB if d <= 6.3 else TYRE)
+	img.fill_rect(Rect2i(94, 19, 16, 6), TYRE)
+	var wheels: Array = CarAnchors.find(img).wheels
+	assert_eq(wheels.size(), 2)
+	if wheels.size() == 2:
+		assert_almost_eq(wheels[0].x, 25.5, 1.5)
+		assert_almost_eq(wheels[1].x, 85.5, 1.5)
+		for wh in wheels:
+			assert_almost_eq(wh.y, 27.5, 1.5)
+			assert_between(wh.z, 7.0, 9.5)
+
+
+func test_a_car_body_without_wheels_has_none():
+	var img := Image.create(110, 36, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	img.fill_rect(Rect2i(0, 10, 110, 26), PAINT)
+	img.fill_rect(Rect2i(0, 35, 110, 1), OUTLINE)
+	assert_eq((CarAnchors.find(img).wheels as Array).size(), 0)
+
+
 func test_finds_the_glass():
 	var a := CarAnchors.find(_car())
 	var glass: Image = a.glass

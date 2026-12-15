@@ -4,9 +4,11 @@ extends RefCounted
 ## options can be drawn over it: the wheels (big dark discs), the glass (light-blue pixels), the
 ## deck and hood tops (for wing and scoop) and the rocker line (for side pipes).
 
-const DARK_V := 0.22
+const DARK_V := 0.24  # up to the palette's 3a3a3a, the lighter tyre tone in generated art
 const DECK_AT := 0.08
 const HOOD_AT := 0.75
+## How dark a ring must be all the way round to count as a tyre.
+const RING_MIN := 0.85
 
 
 static func _dark(img: Image, x: int, y: int) -> bool:
@@ -41,6 +43,8 @@ static func find(img: Image) -> Dictionary:
 			if solid:
 				core[Vector2i(x, y)] = true
 	var wheels := _wheels(core, h)
+	if wheels.size() < 2:
+		wheels = _ring_wheels(img)
 	var mid := w / 2
 	if wheels.size() == 2:
 		mid = int((wheels[0].x + wheels[1].x) / 2.0)
@@ -83,6 +87,41 @@ static func _wheels(core: Dictionary, h: int) -> Array:
 		out.append(Vector3(c.x, c.y, rr.size.y / 2.0 + 1.0))
 	out.sort_custom(func(a, b): return a.x < b.x)
 	return out
+
+
+## Fallback for low-profile tyres, too thin for _wheels(): dark rings round a light rim that stand on the
+## picture's bottom edge. The two best that don't overlap, or [] when there aren't two.
+static func _ring_wheels(img: Image) -> Array:
+	var w := img.get_width()
+	var h := img.get_height()
+	var rings: Array = []
+	for r2 in range(10, int(h * 0.7) + 1):  # radius in half pixels
+		var r := r2 / 2.0
+		for x2 in range(r2, w * 2 - r2 + 1):
+			var c := Vector2(x2 / 2.0, h - r)
+			var rim := _dark_share(img, c, r * 0.45, 12)
+			if rim > 0.4:
+				continue
+			var tyre := (_dark_share(img, c, r - 0.75, 32) + _dark_share(img, c, r - 1.5, 32)) / 2.0
+			if tyre >= RING_MIN:
+				rings.append({"at": Vector3(c.x, c.y, r), "score": tyre - rim * 0.25})
+	rings.sort_custom(func(a, b): return a.score > b.score if a.score != b.score else a.at.z > b.at.z)
+	for i in rings.size():
+		var a: Vector3 = rings[0].at
+		var b: Vector3 = rings[i].at
+		if absf(a.x - b.x) > (a.z + b.z) * 1.5:
+			return [a, b] if a.x < b.x else [b, a]
+	return []
+
+
+## How much of the circle of radius `r` round `c` is dark (0..1), read at `n` points.
+static func _dark_share(img: Image, c: Vector2, r: float, n: int) -> float:
+	var hits := 0
+	for i in n:
+		var p := c + Vector2.from_angle(TAU * i / n) * r
+		if _dark(img, floori(p.x), floori(p.y)):
+			hits += 1
+	return float(hits) / n
 
 
 static func _top(img: Image, x: int) -> int:

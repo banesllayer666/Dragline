@@ -52,16 +52,25 @@ shading is kept and the player's paint is tinted with it.
 
 Night scenes, generated at 1376×768 and read as 320 art pixels across (`--kind backdrop`), stored in
 `art/venues/<venue_id>/backdrop.png` and drawn behind the strip by `src/race/backdrop_view.gd`
-(scaled to fill the screen, 5 % parallax, every other tile mirrored so edges meet). Shipped: Harlan Dragway,
-Mill Road, Truck-stop lot, Sundown Speedway, Dry Lake, Route 9 Overpass, Bayside Drag Park, Wangan Stretch,
-Container Yard. Alpenfeld Airfield, Pass Road, Old Runway and Finals Raceway are drawn by `tools/draw_backdrops.gd`, and the
-Hauler, Kurz and Shiro by `tools/draw_cars.gd`, until a generated picture replaces them (import it over them;
-don't run the drawing scripts afterwards). Prompt shape: the style lines, then "The bottom quarter of the picture is plain
+(scaled to fill the screen, 5 % parallax, every other tile mirrored so edges meet). All 13 venues are Gemini
+pictures; browser downloads are 2720×1530 JPEGs, which import the same way. `tools/draw_backdrops.gd` and
+`tools/draw_cars.gd` made the earlier stand-ins for the last four venues and three cars: don't run them, they
+would overwrite the Gemini art. Prompt shape: the style lines, then "The bottom quarter of the picture is plain
 dark ground with nothing on it", then the scene.
+
+## Car size (browser)
+
+The game draws car art 1:1, so the number of art pixels is the car's size: Hauler 128×44, Stinger GT 107×36,
+Kurz 94×35, Shiro 93×28. Gemini ignores most size requests; what worked on 2026-12-15:
+
+- Hydrogen + "each art pixel as a large flat square block of 12x12 screen pixels … only about N art pixels
+  long": 93–100 long (used for the Kurz and Shiro).
+- Neon with the same prompt: finer, 114–128 long (used for the Hauler). Asking it for a smaller car only
+  shrinks the picture, not the pixel count; "very low resolution, chunky" gave about 50.
 
 ## Import
 
-1. Save the Gemini picture as PNG.
+1. Save the Gemini picture (PNG, or the JPEG the browser downloads).
 2. `godot --headless --path . -s tools/import_art.gd -- --in <picture.png> --out res://art/cars/<model_id>`
    (finds the pixel pitch — fractional is fine, e.g. 9.3 — reads each art pixel at its centre, removes the
    background, crops to the car, snaps colours to the 48-colour master palette, writes `detail.png` +
@@ -75,7 +84,7 @@ dark ground with nothing on it", then the scene.
 
 The raw Gemini pictures are kept in `art_src/` (ignored by Godot) so a model can be re-imported.
 On imported art, the STYLE options are drawn by the game, placed from what it finds in the detail layer
-(`src/art/car_anchors.gd`): wheels (the two big dark discs; redrawn in the chosen style and rim colour, and
+(`src/art/car_anchors.gd`): wheels (the two big dark discs, or thin dark rings on the ground line; redrawn in the chosen style and rim colour, and
 they turn), window tint (the light-blue glass pixels), wing (rear deck top), scoop (hood top), side pipes
 (rocker line), zoomies (behind the front wheel), widebody flares and the drag-lite skirt. Ride height
 isn't applied to art. Keep the art's wheels as clear dark tyres with a light hub so they are found.

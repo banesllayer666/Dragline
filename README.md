@@ -13,5 +13,5 @@ A side-scrolling pixel-art drag racing game (Godot 4.8, GDScript): build and tun
 - Tests (all headless): `powershell -NoProfile -File tools/run_tests.ps1`
 - Build: `powershell -NoProfile -File tools/build.ps1` makes `export/RedlineGarage-<version>-windows.zip` for friends and the Linux friends server (needs Godot's export templates).
 - Design: [docs/superpowers/specs](docs/superpowers/specs).
-- Art: the Stinger GT and nine venues have Gemini art, the other cars and venues are drawn by script — see [docs/art/gemini-briefs.md](docs/art/gemini-briefs.md) (`tools/import_art.gd` cleans a picture into pixel layers).
+- Art: all four cars and all 13 venues have Gemini art — see [docs/art/gemini-briefs.md](docs/art/gemini-briefs.md) (`tools/import_art.gd` cleans a picture into pixel layers).
 - Customisation: STYLE tab — paint zones, stripes, number, sponsor decals, wheels, wing, hood scoop, body kit, ride height, tint, exhaust; your driver's nickname and look. Friends see your car online; AI drivers have signature looks.
