@@ -74,8 +74,9 @@ var _addr_edit: LineEdit
 var _name_edit: LineEdit
 var _key_edit: LineEdit
 var _friends_label: Label
-var _rooms_box: HBoxContainer
+var _rooms_box: HFlowContainer
 var _ladder_box: VBoxContainer
+var _friend_stake_pick: OptionButton
 ## A ghost was asked for: the race starts when it arrives.
 var _ghost_wanted := false
 var _format_select: OptionButton
@@ -876,9 +877,40 @@ func friends_disconnect() -> void:
 	_refresh()
 
 
-func create_room(format: String, room_size: int) -> void:
+## `stake` (heads-up only): "", "bet:<dollars>" or "pink".
+func create_room(format: String, room_size: int, stake := "") -> void:
+	var st := _friend_stake(stake)
+	if not st.is_empty():
+		var no := "Stakes are for heads-up rooms" if format != "heads_up" else Session.friend_stake_refusal(st)
+		if no != "":
+			Net.last_error = no
+			_refresh()
+			return
 	Net.send_car()
-	Net.send({"t": "create_room", "format": format, "size": room_size})
+	Net.send({"t": "create_room", "format": format, "size": room_size, "stake": st})
+
+
+static func _friend_stake(s: String) -> Dictionary:
+	if s == "pink":
+		return {"type": "pink"}
+	return {"type": "bet", "amount": s.get_slice(":", 1).to_int(), "odds": 1.0} if s.begins_with("bet:") else {}
+
+
+## Agrees to your room's stake with the car you drive.
+func accept_stake() -> void:
+	var st: Dictionary = Career.clean_stake(Net.my_room().get("stake"))
+	var no := Session.friend_stake_refusal(st) if not st.is_empty() else "Nothing at stake here"
+	Net.last_error = no
+	if no == "":
+		Net.send_car()
+		Net.send({"t": "accept_stake", "car": CarSave.to_dict(Session.build, Session.livery)})
+	else:
+		_refresh()
+
+
+func give_up_stake() -> void:
+	Net.stake_note = Session.give_up_friend_stake()
+	_after_change("")
 
 
 func join_room(id: int) -> void:
@@ -925,6 +957,11 @@ func friends_lines() -> Array[String]:
 			lines.append("Online as %s%s" % [Net.player_name(Net.my_id), "  (hosting)" if Net.is_hosting() else ""])
 	if Net.last_error != "":
 		lines.append("! " + Net.last_error)
+	if Session.career != null and not Session.career.friend_stake.is_empty():
+		var fs := Session.career.friend_stake
+		lines.append("At stake against %s: %s - connect to their server to settle it" % [fs.against, _deal_name(fs)])
+	if Net.stake_note != "":
+		lines.append(Net.stake_note)
 	if Net.state != Net.State.ONLINE:
 		return lines
 	var names: Array[String] = []
@@ -948,8 +985,20 @@ func _room_text(r: Dictionary) -> String:
 	var members: Array[String] = []
 	for m in r.members:
 		members.append(Net.player_name(int(m)))
+	var deal = r.get("stake", {})
+	var staked := ""
+	if deal is Dictionary and not deal.is_empty():
+		staked = "  FOR " + _deal_name(deal)
+		var offers = r.get("offers", {})
+		for m in offers if offers is Dictionary else {}:
+			var o: Dictionary = offers[m]
+			staked += "\n      %s brings: %s  %s  %s" % [Net.player_name(int(m)), o.get("model"), Career.fmt_money(int(o.get("value", 0))), o.get("class")]
 	return "#%d  %s %d/%d (%s)%s" % [int(r.id), fmt, r.members.size(), int(r.size), ", ".join(members),
-		"  racing" if r.started else ""]
+		"  racing" if r.started else ""] + staked
+
+
+static func _deal_name(deal: Dictionary) -> String:
+	return "pink slips" if deal.get("type") == "pink" else "a %s bet" % Career.fmt_money(int(deal.get("amount", 0)))
 
 
 func _process(_delta: float) -> void:
@@ -967,7 +1016,7 @@ func _process(_delta: float) -> void:
 			select_tab("race")  # says why not
 		return
 	if tab == "friends":
-		var sig := "%d|%s|%s|%s" % [Net.state, Net.last_error, str(Net.players), str(Net.rooms) + str(Net.ladder)]
+		var sig := "%d|%s|%s|%s" % [Net.state, Net.last_error, str(Net.players), str(Net.rooms) + str(Net.ladder) + Net.stake_note + str(Session.career.friend_stake if Session.career != null else {})]
 		if sig != _friends_sig:
 			_refresh()
 
@@ -1008,13 +1057,17 @@ func _build_friends_panel() -> void:
 	_size_spin.value = RaceEvent.MAX_ENTRANTS
 	_size_spin.prefix = "racers"
 	row3.add_child(_size_spin)
-	_button(row3, "Create room", func(): create_room(FORMATS[maxi(_format_select.selected, 0)][0], int(_size_spin.value)))
+	_friend_stake_pick = OptionButton.new()
+	for s in STAKES:
+		_friend_stake_pick.add_item(_stake_name(s))
+	row3.add_child(_friend_stake_pick)
+	_button(row3, "Create room", func(): create_room(FORMATS[maxi(_format_select.selected, 0)][0], int(_size_spin.value), STAKES[maxi(_friend_stake_pick.selected, 0)]))
 	_button(row3, "Leave", leave_room)
 	_button(row3, "Start", start_room)
 	var hint := Label.new()
 	hint.text = "Empty places are filled with AI drivers."
 	box.add_child(hint)
-	_rooms_box = HBoxContainer.new()
+	_rooms_box = HFlowContainer.new()
 	box.add_child(_rooms_box)
 	_ladder_box = VBoxContainer.new()
 	box.add_child(_ladder_box)
@@ -1045,16 +1098,21 @@ static func _port_of(address: String) -> int:
 
 
 func _refresh_friends() -> void:
-	_friends_sig = "%d|%s|%s|%s" % [Net.state, Net.last_error, str(Net.players), str(Net.rooms) + str(Net.ladder)]
+	_friends_sig = "%d|%s|%s|%s" % [Net.state, Net.last_error, str(Net.players), str(Net.rooms) + str(Net.ladder) + Net.stake_note + str(Session.career.friend_stake if Session.career != null else {})]
 	_friends_label.text = "\n".join(friends_lines())
 	for c in _rooms_box.get_children():
 		c.queue_free()
 	join_buttons.clear()
 	for ch in _ladder_box.get_children():
 		ch.queue_free()
+	if Session.career != null and not Session.career.friend_stake.is_empty():
+		_button(_rooms_box, "Give up the stake (counts as lost)", give_up_stake)
 	if Net.state != Net.State.ONLINE:
 		return
 	var mine := Net.my_room()
+	var deal = mine.get("stake", {})
+	if deal is Dictionary and not deal.is_empty() and not mine.get("offers", {}).has(str(Net.my_id)):
+		_button(_rooms_box, "Accept: your %s for %s" % [Session.build.model.display_name, _deal_name(deal)], accept_stake)
 	for r in Net.rooms:
 		if not mine.is_empty() and int(r.id) == int(mine.id):
 			continue

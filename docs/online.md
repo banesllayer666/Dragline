@@ -33,4 +33,10 @@ It needs a Godot 4.8 binary for the server's OS and a copy of this project folde
 - **R** during a race forfeits; after the results **R** says you're ready for the next race (it starts when everyone is, or after 20 s). **G** goes back to the garage — the next race brings you back.
 - Leaving or disconnecting loses the race in progress; the event carries on without you.
 
-Not yet: ghosts, the friends ladder, bets and pink slips (they come with the career and economy).
+## Ladder and ghosts
+
+Every complete quarter-mile you drive while connected counts for the **friends ladder** (your best per class: Street, Sport, Open by power to weight). Press a row in the FRIENDS tab to race that run as a ghost. Your own best runs are kept on your PC: RACE tab, **Race your best run**, also offline. The server keeps the ladder in `hall.json` in its user folder.
+
+## Bets and pink slips between friends
+
+Pick a stake next to **Create room** (heads-up only, both players in a career). Each of you sees the other's car and its value and presses **Accept**; then the host can start. Real career money and cars change hands. Leaving or losing the connection during the race loses; if you missed the result, connect to the same server again and it tells you. If the server crashed, the stake is called off. Until it is settled your car can't be changed, sold or raced.

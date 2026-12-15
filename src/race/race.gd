@@ -551,6 +551,8 @@ func _build_online_race(def: Dictionary) -> void:
 
 
 func _read_net_messages() -> void:
+	if Net.stake_note != "":
+		hud.watch_text = Net.stake_note
 	for m in Net.take_race_messages():
 		var rid := int(m.get("race_id", -1)) if (m.get("race_id") is float or m.get("race_id") is int) else -1
 		if m.t == "race":

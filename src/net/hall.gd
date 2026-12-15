@@ -6,10 +6,13 @@ extends RefCounted
 const TOP := 5
 ## An ET this much quicker than a steady AI driver's in the same car is not believed.
 const BEST_POSSIBLE := 0.9
+const KEEP_STAKES := 200
 
 var path := ""
 ## "class/name in lower case" -> Ghost
 var runs := {}
+## Bets and pink slips raced here: id -> {"type", "open"} then the result {"winner", "car"} or {"void"}.
+var stakes := {}
 
 
 func _init(p_path := "") -> void:
@@ -66,7 +69,7 @@ func _save() -> void:
 		return
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"runs": runs}))
+		f.store_string(JSON.stringify({"runs": runs, "stakes": stakes}))
 
 
 func _load() -> void:
@@ -80,3 +83,41 @@ func _load() -> void:
 		var g := Ghost.clean(json.data.runs[key])
 		if not g.is_empty():
 			runs[_key(g.name, Ghost.car_class(NetProtocol.spec_from_dict(g.car)))] = g
+
+	var st = json.data.get("stakes")
+	if st is Dictionary:
+		for id in st:
+			if st[id] is Dictionary:
+				stakes[id] = {"void": true} if st[id].get("open") == true else st[id]  # cut short by a restart
+
+
+# --- stakes ---------------------------------------------------------------------
+
+func open_stake(id: String, stake: Dictionary) -> void:
+	stakes[id] = {"type": stake.type, "open": true}
+	while stakes.size() > KEEP_STAKES:
+		stakes.erase(stakes.keys()[0])
+	_save()
+
+
+## `car`: the loser's car (CarSave data).
+func close_stake(id: String, winner: String, car: Dictionary) -> void:
+	if stakes.get(id, {}).get("open") == true:
+		stakes[id] = {"winner": winner, "car": car}
+		_save()
+
+
+func void_stake(id: String) -> void:
+	if stakes.get(id, {}).get("open") == true:
+		stakes[id] = {"void": true}
+		_save()
+
+
+## The message that settles a stake, {} while its race is still on; unknown stakes are void.
+func stake_result(id: String) -> Dictionary:
+	var st: Dictionary = stakes.get(id, {"void": true})
+	if st.get("open") == true:
+		return {}
+	var out := {"t": "stake_result", "id": id}
+	out.merge(st)
+	return out

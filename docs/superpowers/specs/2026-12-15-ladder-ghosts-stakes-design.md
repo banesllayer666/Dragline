@@ -5,7 +5,7 @@ Implements spec §14 and §14.1. The server stays the game itself run headless (
 ## Ladder (12a)
 - While connected, every complete quarter-mile you drive yourself (solo, career or friends race) is offered to the
   server, which keeps each player's best per **class**.
-- Class = (peak hp + NOS hp) per tonne: **Street** < 330, **Sport** < 500, **Open** above. The server works it out.
+- Class = (peak hp + NOS hp) per tonne: **Street** < 350 (every factory car), **Sport** < 500, **Open** above. The server works it out.
 - Sanity check, not anti-cheat: the car must be valid and the ET no more than 10 % quicker than a steady AI driver's in it.
 - Kept in `user://hall.json` on the server (the hosting player's PC or baneserver). The FRIENDS tab shows the top 5 a class.
 

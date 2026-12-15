@@ -27,6 +27,10 @@ var phase := Phase.IDLE
 var race_id := 0
 ## Tonight's weather for this event (rolled at start; legal formats dry, 8-wide on the street).
 var conditions: Conditions = null
+## What the race is for ({} = nothing), the car each member staked, and the running stake's id.
+var stake := {}
+var offers := {}
+var stake_id := ""
 
 ## Lanes of the current race: {"entrant", "peer" (0 = AI), "name", "spec", "profile"}.
 var _lanes: Array[Dictionary] = []
@@ -82,6 +86,8 @@ func remove_member(peer: int) -> void:
 ## Builds the event (members in join order, then AI drivers strongest first) and sends race one.
 func start() -> void:
 	started = true
+	if not stake.is_empty():
+		_open_stake()
 	var list := []
 	for peer in members:
 		var p: Dictionary = lobby.players[peer]
@@ -284,6 +290,8 @@ func _finish_race() -> void:
 func _finish_event(label: String, rows: Array) -> void:
 	phase = Phase.IDLE
 	started = false
+	if not stake.is_empty():
+		_close_stake()
 	var champ: String = event.entrants[event.champion()].name if event.is_done() else ""
 	for m in members:
 		lobby.send(m, {"t": "results", "race_id": race_id, "label": label, "rows": rows,
@@ -347,3 +355,36 @@ static func _row_text(e: Dictionary) -> String:
 	if e.has("et"):
 		return "%.3f  (ET %.3f @ %.1f)" % [e.total_s, e.et, e.mph]
 	return "%.3f" % e.total_s
+
+
+# --- stakes ---------------------------------------------------------------------
+
+## What the lobby shows of the staked cars: peer -> {"model", "value", "class"}.
+func offers_shown() -> Dictionary:
+	var out := {}
+	for peer in offers:
+		var b := CarSave.parse(offers[peer])
+		out[str(peer)] = {"model": b.model.display_name, "value": Career.car_value(b), "class": Ghost.car_class(b.to_spec())}
+	return out
+
+
+func _open_stake() -> void:
+	stake_id = "%d-%d" % [int(Time.get_unix_time_from_system()), lobby.rng.randi()]
+	lobby.hall.open_stake(stake_id, stake)
+	for m in members:
+		var other: int = members[1] if m == members[0] else members[0]
+		lobby.send(m, {"t": "stake_on", "id": stake_id, "type": stake.type, "amount": stake.get("amount", 0),
+			"against": lobby.players[other].name})
+
+
+## The winner is decided: the result is stored first, so someone who dropped out can ask for it later.
+func _close_stake() -> void:
+	if event.is_done() and not members.is_empty():  # both gone: called off
+		var won: Dictionary = event.entrants[event.champion()]
+		var loser: Dictionary = event.entrants[1 - event.champion()]
+		lobby.hall.close_stake(stake_id, won.name, offers.get(loser.peer, {}))
+	else:
+		lobby.hall.void_stake(stake_id)
+	for m in members:
+		lobby.send(m, lobby.hall.stake_result(stake_id))
+	offers.clear()  # the next race needs a new deal

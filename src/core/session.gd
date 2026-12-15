@@ -81,6 +81,8 @@ func can_work(hours: float, money := 0, spanning := false) -> String:
 		return ""
 	if career.over:
 		return "Career over"
+	if not career.friend_stake.is_empty():
+		return "Your car is at stake against %s" % career.friend_stake.against
 	if (spanning and hours > 0.0 and career.hours_left <= 0.0) or (not spanning and hours > career.hours_left + 1e-6):
 		return "Not enough hours left today"
 	if money > career.money:
@@ -142,12 +144,82 @@ func _drive(car: Dictionary) -> void:
 	livery = Livery.from_dict(car.get("livery"))
 
 
+# --- stakes against friends -------------------------------------------------------
+
+## Why you can't race a friend for this stake, or "".
+func friend_stake_refusal(stake: Dictionary) -> String:
+	if career == null or career.over:
+		return "Stakes are for careers - load yours first"
+	if not career.night.is_empty() or not career.pending_raid.is_empty():
+		return "Finish tonight's business first"
+	if not career.friend_stake.is_empty():
+		return "Your car is already at stake against %s" % career.friend_stake.against
+	if stake.get("type") == "bet":
+		return "" if career.can_afford(int(stake.amount)) else "Not enough money for that bet"
+	if career.cars.is_empty() and career.difficulty != "hardcore":
+		return "You need a second car, and a free place for theirs (buy a bay in the SHOP)"
+	return "" if career.has_free_bay() else "No free garage place for their car"
+
+
+## The server started a race for a stake: bet money is put aside, and it is saved at once so closing the game
+## can't undo it.
+func begin_friend_stake(msg: Dictionary, me: String) -> void:
+	if career == null or not career.friend_stake.is_empty() or not (msg.get("id") is String) or not ["bet", "pink"].has(msg.get("type")):
+		return
+	var amount := maxi(0, int(msg.get("amount", 0))) if msg.type == "bet" else 0
+	career.friend_stake = {"id": msg.id, "type": msg.type, "amount": amount, "me": me, "against": str(msg.get("against", "?"))}
+	if amount > 0:
+		career.spend(amount, "Bet against %s" % career.friend_stake.against)
+	save_build()
+
+
+## The server's word on a stake. Returns what to tell the player ("" = not ours, or settled before).
+func settle_friend_stake(msg: Dictionary) -> String:
+	if career == null or career.friend_stake.is_empty() or msg.get("id") != career.friend_stake.id:
+		return ""
+	var st := career.friend_stake
+	career.friend_stake = {}
+	var note := ""
+	if msg.get("void") == true:
+		if st.amount > 0:
+			career.earn(st.amount, "Bet called off")
+		note = "The race against %s was called off - everyone keeps theirs" % st.against
+	elif str(msg.get("winner")).to_lower() == st.me.to_lower():
+		note = "You won the bet against %s: %s" % [st.against, Career.fmt_money(st.amount)]
+		if st.type == "bet":
+			career.earn(st.amount * 2, "Won the bet against " + st.against)
+		else:
+			var car := Career.clean_car(msg.get("car"))
+			if not car.is_empty():
+				career.cars.append(car)
+			note = "You won %s's car" % st.against
+	elif st.type == "bet":
+		note = "You lost the bet against %s" % st.against
+	else:
+		var lost := build.model.display_name
+		var next := career.lose_car(null, lost, st.against)
+		if not next.is_empty():
+			_drive(next)
+		note = "You lost the %s to %s" % [lost, st.against]
+	save_build()
+	return note
+
+
+## The server never answers: the stake counts as lost.
+func give_up_friend_stake() -> String:
+	if career == null or career.friend_stake.is_empty():
+		return ""
+	return settle_friend_stake({"id": career.friend_stake.id, "winner": ""})
+
+
 ## Why cars can't be swapped or traded now, or "".
 func _garage_closed() -> String:
 	if career == null:
 		return "Career only"
 	if career.over:
 		return "Career over"
+	if not career.friend_stake.is_empty():
+		return "Your car is at stake against %s" % career.friend_stake.against
 	if not career.night.is_empty():
 		return "Your car is entered in tonight's race"
 	return ""

@@ -53,6 +53,12 @@ func handle(peer: int, msg: Dictionary) -> void:
 				broadcast_lobby()
 		"start_room":
 			_start_room(peer)
+		"accept_stake":
+			_accept_stake(peer, msg)
+		"stake_status":
+			var r := hall.stake_result(str(msg.get("id")))
+			if not r.is_empty():
+				send(peer, r)
 		"post_run":
 			_post_run(peer, msg)
 		"get_ghost":
@@ -92,7 +98,7 @@ func broadcast_lobby() -> void:
 	for id in rooms:
 		var r: NetRoom = rooms[id]
 		rlist.append({"id": id, "host": r.host, "format": r.format, "size": r.size,
-			"members": r.members.duplicate(), "started": r.started})
+			"members": r.members.duplicate(), "started": r.started, "stake": r.stake, "offers": r.offers_shown()})
 	for p in players:
 		send(p, {"t": "lobby", "players": plist, "rooms": rlist})
 
@@ -131,6 +137,12 @@ func _set_car(peer: int, msg: Dictionary) -> void:
 	if spec == null:
 		send(peer, {"t": "error", "msg": "Car data not valid"})
 		return
+	var room := room_of(peer)
+	var old: CarSpec = players[peer].car
+	if room != null and not room.started and room.offers.has(peer) \
+			and (old == null or NetProtocol.spec_to_dict(old) != NetProtocol.spec_to_dict(spec)):
+		room.offers.erase(peer)  # another car: the deal has to be agreed again
+		broadcast_lobby()
 	players[peer].car = spec
 	players[peer].look = Livery.from_dict(msg.get("look")).to_dict()
 
@@ -156,6 +168,8 @@ func _create_room(peer: int, msg: Dictionary) -> void:
 	if players[peer].room != 0:
 		_leave_room(peer)
 	var room := NetRoom.new(self, _next_room, peer, format, 2 if format == "heads_up" else clampi(int(size), 2, RaceEvent.MAX_ENTRANTS))
+	if format == "heads_up":
+		room.stake = Career.clean_stake(msg.get("stake"))
 	rooms[room.id] = room
 	_next_room += 1
 	players[peer].room = room.id
@@ -189,6 +203,7 @@ func _leave_room(peer: int) -> void:
 		return
 	room.remove_member(peer)
 	if room.members.is_empty():
+		hall.void_stake(room.stake_id)  # nobody left to finish it
 		rooms.erase(room.id)
 
 
@@ -201,5 +216,21 @@ func _start_room(peer: int) -> void:
 		return
 	if room.started:
 		return
+	if not room.stake.is_empty() and (room.members.size() != 2 or room.offers.size() != 2):
+		send(peer, {"t": "error", "msg": "Both of you must accept the stake first"})
+		return
 	room.start()
+	broadcast_lobby()
+
+
+## A member agrees to the room's stake with the car they bring.
+func _accept_stake(peer: int, msg: Dictionary) -> void:
+	var room := room_of(peer)
+	if room == null or room.started or room.stake.is_empty():
+		return
+	var car := Career.clean_car(msg.get("car"))
+	if car.is_empty():
+		send(peer, {"t": "error", "msg": "Car data not valid"})
+		return
+	room.offers[peer] = car
 	broadcast_lobby()

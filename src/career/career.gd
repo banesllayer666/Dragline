@@ -123,6 +123,9 @@ var sponsor_wait := {}
 var staff: Array[String] = []
 ## A qualified place in the main event: {"region", "until" (day), "et", "order" (driver ids, "player")}, or {}.
 var meet := {}
+## A bet or pink slip running against a friend: {"id", "type", "amount", "me", "against"}, or {}. The server knows
+## how it ended.
+var friend_stake := {}
 ## What qualifying brought, for the end-of-night message.
 var meet_note := ""
 ## Customer jobs: offers and the ones in your bay. {"id", "customer", "complaint", "fault", "pay",
@@ -315,7 +318,7 @@ func _log(text: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
-		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "meet": meet.duplicate(true), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
+		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
 static func from_dict(d) -> Career:
@@ -375,6 +378,9 @@ static func from_dict(d) -> Career:
 			if SPONSOR_DEALS.has(str(s)) and _num(d.sponsor_wait[s]):
 				c.sponsor_wait[str(s)] = int(d.sponsor_wait[s])
 	c.meet = _clean_meet(d.get("meet"))
+	var fs = d.get("friend_stake")
+	if fs is Dictionary and fs.get("id") is String and ["bet", "pink"].has(fs.get("type")) and _num(fs.get("amount")):
+		c.friend_stake = {"id": fs.id, "type": fs.type, "amount": maxi(0, int(fs.amount)), "me": str(fs.get("me")), "against": str(fs.get("against"))}
 	if d.get("pink_wait") is Dictionary:
 		for id in d.pink_wait:
 			if AiProfile.get_profile(str(id)) != null and _num(d.pink_wait[id]):
@@ -384,7 +390,7 @@ static func from_dict(d) -> Career:
 		c.night = {"kind": n.kind, "venue": n.get("venue") if n.get("venue") is String else "",
 			"opponent": n.get("opponent") if n.get("opponent") is String else "",
 			"mult": clampf(float(n.mult), 1.0, 5.0) if _num(n.get("mult")) else 1.0}
-		var st := _clean_stake(n.get("stake"))
+		var st := clean_stake(n.get("stake"))
 		if not st.is_empty():
 			c.night["stake"] = st
 		if _num(n.get("best_et")) and float(n.best_et) > 0.0:
@@ -668,6 +674,8 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 		return "Career over"
 	if not ENTRY.has(kind):
 		return "Unknown event"
+	if not friend_stake.is_empty():
+		return "Your car is at stake against %s" % friend_stake.against
 	if not pending_raid.is_empty():
 		return "Deal with the police first"
 	if not night.is_empty():
@@ -675,7 +683,7 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 	if impounded():
 		return "Your car is impounded until the end of day %d" % world.impound_until
 	var mult := venue_mult(venue_id)
-	var st := _clean_stake(stake)
+	var st := clean_stake(stake)
 	if st.get("type") == "bet" and not can_afford(roundi(ENTRY[kind] * mult) + int(st.amount)):
 		return "Not enough money for that bet"
 	var fee := roundi(ENTRY[kind] * mult)
@@ -1008,7 +1016,7 @@ func stake_refusal(stake: Dictionary, venue_id: String, rival: AiProfile, mine: 
 	return ""
 
 
-static func _clean_stake(st) -> Dictionary:
+static func clean_stake(st) -> Dictionary:
 	if not (st is Dictionary):
 		return {}
 	if st.get("type") == "pink":
@@ -1028,8 +1036,8 @@ func take_rival_car(rival: AiProfile) -> void:
 
 
 ## The next stored car after losing the one you drove, or {} (a hardcore career without one is over).
-func lose_car(to: AiProfile, model_name: String) -> Dictionary:
-	_log("Lost the %s to %s" % [model_name, to.display_name if to != null else "a rival"], 0)
+func lose_car(to: AiProfile, model_name: String, friend := "a rival") -> Dictionary:
+	_log("Lost the %s to %s" % [model_name, to.display_name if to != null else friend], 0)
 	if not cars.is_empty():
 		return cars.pop_front()
 	if difficulty == "hardcore":

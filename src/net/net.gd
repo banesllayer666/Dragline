@@ -23,6 +23,8 @@ var pending_race := {}
 var ladder := {}
 ## A ghost that was asked for, until the garage takes it.
 var ghost := {}
+## How the last stake against a friend ended, for the screens.
+var stake_note := ""
 ## Your own best run per class, kept on this PC (works offline).
 var own_best := Hall.new()
 ## Test seam: when valid, outgoing messages go here instead of the socket.
@@ -139,6 +141,12 @@ func post_run(run: DragRun) -> void:
 		send({"t": "post_run", "run": g})
 
 
+## A race for a stake whose end we missed: ask the server how it went.
+func ask_about_stake() -> void:
+	if state == State.ONLINE and Session.career != null and not Session.career.friend_stake.is_empty():
+		send({"t": "stake_status", "id": Session.career.friend_stake.id})
+
+
 func receive(msg: Dictionary) -> void:
 	match msg.get("t"):
 		"welcome":
@@ -146,10 +154,19 @@ func receive(msg: Dictionary) -> void:
 			state = State.ONLINE
 			last_error = ""
 			send_car()
+			ask_about_stake()
 		"lobby":
 			if msg.get("players") is Array and msg.get("rooms") is Array:
 				players = msg.players
 				rooms = msg.rooms
+		"stake_on":
+			stake_note = ""
+			Session.begin_friend_stake(msg, str(settings.get("name", "")))
+		"stake_result":
+			var note := Session.settle_friend_stake(msg)
+			if note != "":
+				stake_note = note
+				send_car()  # it may be another car now
 		"ladder":
 			if msg.get("classes") is Dictionary:
 				ladder = msg.classes
