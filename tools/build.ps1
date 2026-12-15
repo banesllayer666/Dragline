@@ -24,6 +24,11 @@ foreach ($p in @(@("Windows", $exe), @("Linux server", $bin))) {
 $t = Start-Process -FilePath $exe -ArgumentList "--headless", "--", "--selftest" -PassThru -Wait -WindowStyle Hidden
 if ($t.ExitCode -ne 0) { Write-Output "build: self-test FAILED ($($t.ExitCode))"; exit 1 }
 $zip = Join-Path $root "export\RedlineGarage-$version-windows.zip"
-Compress-Archive -Path $exe -DestinationPath $zip -Force
+# A virus scanner may hold the new exe for a while: try for up to a minute.
+Remove-Item $zip -ErrorAction SilentlyContinue
+for ($i = 0; $i -lt 30 -and -not (Test-Path $zip); $i++) {
+    try { Compress-Archive -Path $exe -DestinationPath $zip -ErrorAction Stop } catch { Remove-Item $zip -ErrorAction SilentlyContinue; Start-Sleep 2 }
+}
+if (-not (Test-Path $zip)) { Write-Output "build: could not zip $exe (in use?)"; exit 1 }
 Write-Output "build: OK  $zip  ($([math]::Round((Get-Item $zip).Length / 1MB)) MB)"
 Write-Output "build: OK  $bin"
