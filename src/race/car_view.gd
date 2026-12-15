@@ -14,6 +14,8 @@ const TINTS := {"clear": Color("9cd3f0"), "light": Color("5f8aa8"), "dark": Colo
 const WHEEL_R := 9.0
 const FRONT_WHEEL_X := -22.0
 const REAR_WHEEL_X := -86.0
+## Roof position and size per model while it has no art (others: the fastback's).
+const CABINS := {"vortek_hauler": Rect2(-62, -38, 32, 14), "brennwald_kurz": Rect2(-98, -36, 66, 12), "kanzai_shiro": Rect2(-80, -33, 46, 9)}
 
 ## Paint when there is no livery (AI lanes without a look); highlight and shadow come from it.
 var body_color := Color("c8282d")
@@ -79,6 +81,8 @@ func silhouette() -> Array[Rect2]:
 			out.append(Rect2(-32, -27, 10, 3))
 		"cowl":
 			out.append(Rect2(-44, -29, 24, 5))
+	if CABINS.has(model_id):
+		out[1] = CABINS[model_id]
 	for i in out.size():
 		out[i].position += lift
 	return out

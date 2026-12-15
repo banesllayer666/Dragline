@@ -1,0 +1,79 @@
+class_name CarSave
+extends RefCounted
+## One car as saved data: model, parts and their lines, tune, wear, faults and paint. Used for the car
+## being driven, the cars stored in a career's garage and cars for sale.
+
+
+static func to_dict(build: CarBuild, livery: Livery) -> Dictionary:
+	var parts := {}
+	for slot in build.parts:
+		parts[slot] = build.parts[slot].id
+	var faults := []
+	for f in build.faults:
+		faults.append({"id": f.id, "diagnosed": f.diagnosed, "at_m": f.at_m})
+	return {"model": build.model.id, "parts": parts, "lines": build.lines.duplicate(), "tune": build.tune.to_dict(),
+		"wear": build.wear.duplicate(), "faults": faults, "livery": livery.to_dict()}
+
+
+## The car in `d`, or null if its model, parts or tune can't be used.
+static func parse(d) -> CarBuild:
+	if not (d is Dictionary):
+		return null
+	var m := CarCatalog.get_model(d.get("model"))
+	if m == null or not (d.get("parts") is Dictionary) or not (d.get("tune") is Dictionary):
+		return null
+	var b := CarBuild.new()
+	b.model = m
+	b.tune = Tune.new()
+	for slot in d.parts:
+		var part := PartCatalog.get_part(str(d.parts[slot]))
+		if part == null or part.slot != slot or not part.fits(m.engine_family):
+			return null
+		b.parts[slot] = part
+	for slot in Part.SLOTS:
+		if not b.parts.has(slot) and not CarBuild.OPTIONAL_SLOTS.has(slot):
+			return null
+	if d.get("lines") is Dictionary:
+		for slot in d.lines:
+			if b.parts.has(slot):
+				b.set_line(slot, d.lines[slot])
+	for field in Tune.FIELDS:
+		if not d.tune.has(field):
+			continue
+		var v = d.tune[field]
+		var current = b.tune.get(field)
+		if current is PackedFloat32Array or current is PackedInt32Array:
+			if not (v is Array):
+				return null
+			b.tune.set(field, PackedFloat32Array(v) if current is PackedFloat32Array else PackedInt32Array(v))
+		elif current is int:
+			if not (v is float or v is int):
+				return null
+			b.tune.set(field, int(v))
+		elif current is float:
+			if not (v is float or v is int):
+				return null
+			b.tune.set(field, float(v))
+	_parse_wear_and_faults(b, d)
+	b.apply_clamp()
+	return b
+
+
+## Wear clamped to 0..100 for fitted slots; faults kept only if known (where clamped to the strip).
+static func _parse_wear_and_faults(b: CarBuild, d: Dictionary) -> void:
+	var w = d.get("wear")
+	if w is Dictionary:
+		for slot in w:
+			var v = w[slot]
+			if b.parts.has(slot) and (v is float or v is int) and is_finite(float(v)):
+				b.wear[slot] = clampf(float(v), 0.0, 100.0)
+	var fl = d.get("faults")
+	if not (fl is Array):
+		return
+	for f in fl:
+		if not (f is Dictionary) or not (f.get("id") is String) or FaultCatalog.get_fault(f.id) == null:
+			continue
+		var at = f.get("at_m")
+		var at_m := clampf(float(at), 0.0, Timeslip.QUARTER_M) if (at is float or at is int) and is_finite(float(at)) else Timeslip.QUARTER_M * 0.5
+		b.add_fault(f.id, at_m)
+		b.faults[-1].diagnosed = f.get("diagnosed") is bool and f.diagnosed

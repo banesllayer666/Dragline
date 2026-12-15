@@ -4,6 +4,8 @@ extends Resource
 
 @export var id: String = ""
 @export var display_name: String = ""
+## What a new-looking one is worth (the base of every car price).
+@export var price: int = 0
 @export var engine_family: String = ""
 @export var base_spec: CarSpec
 ## slot -> part id. Optional slots (power_adder, nos, wheelie_bars) may be absent.

@@ -14,7 +14,7 @@ const LOAN_INTEREST := 0.02
 const LOAN_PAYMENT := 0.10
 const LOAN_MIN_PAYMENT := 50
 const WEEKDAYS: PackedStringArray = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-const TOOLS := {"lift": 2500, "welder": 1500, "engine_hoist": 1000, "dyno": 5000}
+const TOOLS := {"lift": 2500, "welder": 1500, "engine_hoist": 1000, "dyno": 5000, "bay_3": 3000, "bay_4": 3000}
 const LEDGER_KEEP := 200
 const USED_OFFERS := 4
 const USED_PRICE_MIN := 0.45
@@ -28,6 +28,18 @@ const JUNK_PRICE_MAX := 0.35
 const JUNK_FAULT_CHANCE := 0.5
 ## A junk part costs at least this × what a dealer would pay for it.
 const JUNK_OVER_RESALE := 1.15
+
+## Cars: garage places at the start, dealer rates, and what the market rolls each morning.
+const BAYS := 2
+const CAR_SELL_RATE := 0.6
+const CAR_BUY_MAX := 1.2
+const CAR_OFFERS := {"classified": 2, "junkyard": 2}
+const CLASSIFIED_FAULT_CHANCE := 0.3
+const BET_MIN := 100
+const BET_MAX := 2000
+## A rival risks their car only against one worth at least this share of it.
+const PINK_MIN_VALUE := 0.5
+const PINK_WAIT_DAYS := 14
 const SCRAP_VALUE := 20
 ## Entry fee per kind of night (test = track rental).
 const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300, "dial_in": 100}
@@ -78,6 +90,12 @@ var conditions := Conditions.standard()
 var used_offers: Array[Dictionary] = []
 ## Junkyard parts today, same shape as used offers: any line, very worn, faults not told.
 var junk_offers: Array[Dictionary] = []
+## Your cars in the garage besides the one you drive (CarSave data).
+var cars: Array[Dictionary] = []
+## Cars for sale today: {"kind": "classified"|"junkyard", "price", "car" (CarSave data)}.
+var car_offers: Array[Dictionary] = []
+## Rivals who lost a car to you -> first day they race for pinks again.
+var pink_wait := {}
 ## Customer jobs: offers and the ones in your bay. {"id", "customer", "complaint", "fault", "pay",
 ## "due_day", "accepted", "diagnosed", "fixed"}.
 var jobs: Array[Dictionary] = []
@@ -207,6 +225,7 @@ func _start_day() -> void:
 	roll_used_offers()
 	roll_jobs()
 	roll_junk_offers()
+	roll_car_offers()
 
 
 func _pay_bills() -> void:
@@ -260,7 +279,7 @@ func _log(text: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
 		"over": over, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
-		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
+		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
 static func from_dict(d) -> Career:
@@ -295,11 +314,27 @@ static func from_dict(d) -> Career:
 				c.inventory.append(clean)
 	c.used_offers = _clean_offers(d.get("used_offers"))
 	c.junk_offers = _clean_offers(d.get("junk_offers"))
+	if d.get("cars") is Array:
+		for car in d.cars:
+			var clean := clean_car(car)
+			if not clean.is_empty():
+				c.cars.append(clean)
+	if d.get("car_offers") is Array:
+		for o in d.car_offers:
+			if o is Dictionary and CAR_OFFERS.has(o.get("kind")) and _num(o.get("price")) and not clean_car(o.get("car")).is_empty():
+				c.car_offers.append({"kind": o.kind, "price": maxi(1, int(o.price)), "car": clean_car(o.car)})
+	if d.get("pink_wait") is Dictionary:
+		for id in d.pink_wait:
+			if AiProfile.get_profile(str(id)) != null and _num(d.pink_wait[id]):
+				c.pink_wait[str(id)] = int(d.pink_wait[id])
 	if d.get("night") is Dictionary and ENTRY.has(d.night.get("kind")):
 		var n: Dictionary = d.night
 		c.night = {"kind": n.kind, "venue": n.get("venue") if n.get("venue") is String else "",
 			"opponent": n.get("opponent") if n.get("opponent") is String else "",
 			"mult": clampf(float(n.mult), 1.0, 5.0) if _num(n.get("mult")) else 1.0}
+		var st := _clean_stake(n.get("stake"))
+		if not st.is_empty():
+			c.night["stake"] = st
 	if _num(d.get("next_job_id")):
 		c.next_job_id = maxi(1, int(d.next_job_id))
 	if d.get("jobs") is Array:
@@ -573,8 +608,8 @@ static func _clean_job(j) -> Dictionary:
 
 ## Pays tonight's entry for `kind` ("test", "heads_up", "bracket", "wide"); "" or why not.
 ## `venue_id` (scales entry and prizes by its region) and `opponent` (a call-out) are remembered for
-## the settlement.
-func start_night(kind: String, venue_id := "", opponent := "") -> String:
+## the settlement. `stake`: {} or {"type": "bet", "amount", "odds"} or {"type": "pink"} (check stake_refusal first).
+func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> String:
 	if over:
 		return "Career over"
 	if not ENTRY.has(kind):
@@ -586,6 +621,9 @@ func start_night(kind: String, venue_id := "", opponent := "") -> String:
 	if impounded():
 		return "Your car is impounded until the end of day %d" % world.impound_until
 	var mult := venue_mult(venue_id)
+	var st := _clean_stake(stake)
+	if st.get("type") == "bet" and not can_afford(roundi(ENTRY[kind] * mult) + int(st.amount)):
+		return "Not enough money for that bet"
 	if not spend(roundi(ENTRY[kind] * mult), "%s entry" % kind.replace("_", "-").capitalize()):
 		return "Not enough money"
 	night = {"kind": kind, "venue": venue_id, "opponent": opponent, "mult": mult}
@@ -594,6 +632,11 @@ func start_night(kind: String, venue_id := "", opponent := "") -> String:
 		pending_raid = {"venue": v.id}
 		_log("Police raid at " + v.display_name, 0)
 		return RAIDED
+	# Nothing is staked when the police end the night before the race.
+	if not st.is_empty():
+		night["stake"] = st
+		if st.type == "bet":
+			spend(int(st.amount), "Bet on tonight's race")
 	return ""
 
 
@@ -629,6 +672,9 @@ func finish_night(place: int, field: int, race_wins := 0, broke := false, driver
 			money -= share
 			_log("%s's share" % AiProfile.get_profile(driver_id).display_name, -share)
 	earn(pay, "Prize money (%s, P%d)" % [night.kind.replace("_", "-"), place])
+	var st: Dictionary = night.get("stake", {})
+	if st.get("type") == "bet" and place == 1:
+		earn(roundi(int(st.amount) * (1.0 + float(st.odds))), "Won the bet")
 	night = {}
 	end_day()
 	return pay
@@ -791,3 +837,131 @@ func team_result(race_wins: int, event_won: bool, broke: bool) -> void:
 ## Ids of the drivers under contract (they race for you, not against you).
 func team_ids() -> Array:
 	return contracts.map(func(ct): return ct.id)
+
+
+# --- cars ---------------------------------------------------------------------
+
+## Places in the garage, the car you drive included.
+func bays() -> int:
+	return BAYS + int(has_tool("bay_3")) + int(has_tool("bay_4"))
+
+
+func has_free_bay() -> bool:
+	return cars.size() + 1 < bays()
+
+
+## What a car is worth: its model's price by condition (wear and known faults), plus its upgrades.
+static func car_value(b: CarBuild) -> int:
+	var wear := 0.0
+	var extras := 0
+	for slot in b.parts:
+		var w := float(b.wear.get(slot, 0.0))
+		wear += w / b.parts.size()
+		if b.parts[slot].price > 0 and b.model.stock_parts.get(slot) != b.parts[slot].id:
+			extras += sell_value(make_item(b.parts[slot].id, w, "", b.line_of(slot)))
+	var known := b.faults.filter(func(f): return f.diagnosed).size()
+	var condition := maxf(0.1, 0.35 + 0.65 * (1.0 - wear / 100.0) - 0.05 * known)
+	return roundi(b.model.price * condition) + extras
+
+
+static func car_sell_price(b: CarBuild) -> int:
+	return roundi(car_value(b) * CAR_SELL_RATE)
+
+
+## A stored or offered car with everything invalid cleaned out, or {} if it can't be used.
+static func clean_car(d) -> Dictionary:
+	var b := CarSave.parse(d)
+	return CarSave.to_dict(b, Livery.from_dict(d.get("livery"))) if b != null else {}
+
+
+## Today's cars for sale: running used cars, and junkyard wrecks with heavy wear and hidden faults.
+func roll_car_offers() -> void:
+	car_offers.clear()
+	for kind in CAR_OFFERS:
+		for i in CAR_OFFERS[kind]:
+			var models := CarCatalog.all()
+			var b := CarBuild.stock(models[rng.randi_range(0, models.size() - 1)])
+			if kind == "junkyard":
+				if rng.randf() < 0.5:
+					_random_upgrade(b)
+				_roll_condition(b, 55.0, 90.0, rng.randi_range(1, 3))
+			else:
+				_roll_condition(b, 10.0, 45.0, 1 if rng.randf() < CLASSIFIED_FAULT_CHANCE else 0)
+			var price := ceili(car_value(b) * rng.randf_range(1.0, CAR_BUY_MAX))
+			car_offers.append({"kind": kind, "price": price, "car": CarSave.to_dict(b, Livery.random_for(rng.randi()))})
+
+
+func _random_upgrade(b: CarBuild) -> void:
+	var pool := _market_parts()
+	if not pool.is_empty():
+		b.install(pool[rng.randi_range(0, pool.size() - 1)], PartLine.ORDER[rng.randi_range(0, PartLine.ORDER.size() - 1)])
+
+
+## Wears every part somewhere in the range and hides up to `faults` faults.
+func _roll_condition(b: CarBuild, low: float, high: float, faults: int) -> void:
+	for slot in b.parts:
+		b.wear[slot] = roundf(rng.randf_range(low, high))
+	var slots: Array = b.parts.keys()
+	for i in faults:
+		var id := _maybe_fault(slots[rng.randi_range(0, slots.size() - 1)], 1.0)
+		if id != "":
+			b.add_fault(id, snappedf(rng.randf_range(FaultModel.AT_MIN_M, FaultModel.AT_MAX_M), 1.0))
+
+
+# --- street stakes --------------------------------------------------------------
+
+## What a bet pays per dollar: even money between equal cars, up to double against a quicker one,
+## half against a slower one (one more per second).
+static func bet_odds(my_et: float, rival_et: float) -> float:
+	return snappedf(clampf(1.0 + my_et - rival_et, 0.5, 2.0), 0.05)
+
+
+## "" when `rival` takes this stake against your car `mine` at the venue, else why not.
+func stake_refusal(stake: Dictionary, venue_id: String, rival: AiProfile, mine: CarBuild) -> String:
+	if stake.is_empty():
+		return ""
+	var v := WorldData.venue(venue_id)
+	if v == null or v.legal:
+		return "Bets and pink slips are for the street"
+	if stake.get("type") == "bet":
+		if int(stake.get("amount", 0)) < BET_MIN or int(stake.get("amount", 0)) > BET_MAX:
+			return "Bets go from %s to %s" % [fmt_money(BET_MIN), fmt_money(BET_MAX)]
+		return ""
+	if cars.is_empty() and difficulty != "hardcore":
+		return "You need a second car to race for pinks"
+	if not has_free_bay():
+		return "No free garage place for their car"
+	if int(pink_wait.get(rival.id, 0)) > day:
+		return "%s won't race for pinks before day %d" % [rival.display_name, pink_wait[rival.id]]
+	if car_value(mine) < car_value(rival.build()) * PINK_MIN_VALUE:
+		return "%s laughs: your car isn't worth enough" % rival.display_name
+	return ""
+
+
+static func _clean_stake(st) -> Dictionary:
+	if not (st is Dictionary):
+		return {}
+	if st.get("type") == "pink":
+		return {"type": "pink"}
+	if st.get("type") == "bet" and _num(st.get("amount")) and _num(st.get("odds")):
+		return {"type": "bet", "amount": clampi(int(st.amount), BET_MIN, BET_MAX), "odds": clampf(float(st.odds), 0.5, 2.0)}
+	return {}
+
+
+## The car a beaten rival hands over: their build and paint, a little worn.
+func take_rival_car(rival: AiProfile) -> void:
+	var b := rival.build()
+	_roll_condition(b, 5.0, 30.0, 0)
+	cars.append(CarSave.to_dict(b, rival.look()))
+	pink_wait[rival.id] = day + PINK_WAIT_DAYS
+	_log("Won %s's %s" % [rival.display_name, b.model.display_name], 0)
+
+
+## The next stored car after losing the one you drove, or {} (a hardcore career without one is over).
+func lose_car(to: AiProfile, model_name: String) -> Dictionary:
+	_log("Lost the %s to %s" % [model_name, to.display_name if to != null else "a rival"], 0)
+	if not cars.is_empty():
+		return cars.pop_front()
+	if difficulty == "hardcore":
+		over = true
+	return {}

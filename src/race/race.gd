@@ -253,6 +253,7 @@ func _set_lane_views(n: int) -> void:
 		v.body_color = LANE_COLORS[display_order(i) % LANE_COLORS.size()]
 		v.scale = Vector2.ONE * (1.0 if n <= 2 else 0.5)
 		v.label = names[i]
+		v.model_id = CarCatalog.id_for_name(_lane_car_name(i))
 		if net_race != null and i < net_race.looks.size():
 			v.livery = Livery.from_dict(net_race.looks[i])
 		if race != null and net_race == null and is_event_mode():
@@ -267,6 +268,16 @@ func _set_lane_views(n: int) -> void:
 	car_view = lane_views[clampi(human_lane, 0, n - 1)]
 	if human_lane >= 0 and (net_race == null or net_race.my_lane >= 0):
 		car_view.livery = Session.livery
+
+
+## The display name of the car in lane `i` (it travels with the car, online too).
+func _lane_car_name(i: int) -> String:
+	var runs: Array[DragRun] = [run] as Array[DragRun]
+	if net_race != null:
+		runs = net_race.lanes
+	elif race != null:
+		runs = race.lanes
+	return runs[i].car.spec.display_name if i < runs.size() and runs[i] != null and runs[i].car != null else ""
 
 
 func _lane_names(n: int) -> Array[String]:

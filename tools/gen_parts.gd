@@ -59,6 +59,22 @@ const STOCK_PARTS := {
 }
 
 
+# Car models: id, name, price, stock final drive in the tune (0 = the differential's default), and how the
+# factory spec differs from the Stinger GT's. All take the Vortek V8 parts (everyone swaps in the small-block).
+const CARS := [
+	{"id": "vortek_stinger_gt", "name": "Vortek Stinger GT", "price": 6500, "final_drive": 0.0, "spec": {}},
+	{"id": "vortek_hauler", "name": "Vortek Hauler", "price": 3500, "final_drive": 0.0, "spec": {
+		"mass_kg": 1750.0, "torque": [1000, 340, 2000, 430, 3000, 470, 4000, 460, 5000, 405, 6000, 330, 6800, 265, 7000, 245],
+		"drag_area_m2": 0.95, "rear_weight_fraction": 0.43, "cg_height_m": 0.6, "wheelbase_m": 3.0}},
+	{"id": "brennwald_kurz", "name": "Brennwald Kurz", "price": 5000, "final_drive": 4.1, "spec": {
+		"mass_kg": 1060.0, "torque": [1000, 165, 2000, 220, 3000, 265, 4000, 290, 5000, 292, 6000, 275, 6800, 245, 7000, 235],
+		"drag_area_m2": 0.62, "rear_weight_fraction": 0.45, "cg_height_m": 0.5, "wheelbase_m": 2.4}},
+	{"id": "kanzai_shiro", "name": "Kanzai Shiro", "price": 8000, "final_drive": 0.0, "launch_rpm": 4200.0, "spec": {
+		"mass_kg": 1250.0, "torque": [1000, 200, 2000, 265, 3000, 325, 4000, 370, 5000, 392, 6000, 385, 6800, 360, 7000, 350],
+		"drag_area_m2": 0.58, "rear_weight_fraction": 0.5, "cg_height_m": 0.48, "wheelbase_m": 2.55}},
+]
+
+
 func _init() -> void:
 	var failures := 0
 	for row in PARTS:
@@ -77,18 +93,44 @@ func _init() -> void:
 		DirAccess.make_dir_recursive_absolute(dir)
 		if ResourceSaver.save(p, "%s/%s.tres" % [dir, p.id]) != OK:
 			failures += 1
+	for row in CARS:
+		failures += _write_car(row)
+	print("gen_parts: %d parts, %d cars, %d failures" % [PARTS.size(), CARS.size(), failures])
+	quit(1 if failures > 0 else 0)
+
+
+## The factory spec (the Stinger GT's is hand-written and the base of the others) and the model. Returns failures.
+func _write_car(row: Dictionary) -> int:
+	var failures := 0
+	var spec_path := "res://data/cars/%s.tres" % row.id
+	if not row.spec.is_empty():
+		var s: CarSpec = load("res://data/cars/vortek_stinger_gt.tres").duplicate(true)
+		s.display_name = row.name
+		for k in row.spec:
+			if k == "torque":
+				var curve := PackedVector2Array()
+				for i in range(0, row.spec.torque.size(), 2):
+					curve.append(Vector2(row.spec.torque[i], row.spec.torque[i + 1]))
+				s.torque_curve = curve
+			else:
+				s.set(k, row.spec[k])
+		if ResourceSaver.save(s, spec_path) != OK:
+			failures += 1
 	var model := CarModel.new()
-	model.id = "vortek_stinger_gt"
-	model.display_name = "Vortek Stinger GT"
+	model.id = row.id
+	model.display_name = row.name
+	model.price = row.price
 	model.engine_family = "vortek_v8"
-	model.base_spec = load("res://data/cars/vortek_stinger_gt.tres")
+	model.base_spec = ResourceLoader.load(spec_path, "", ResourceLoader.CACHE_MODE_REPLACE)
 	model.stock_parts = STOCK_PARTS
 	var t := Tune.new()
 	t.nos_jets_hp = PackedFloat32Array([75.0])
 	t.nos_stage_from_gear = PackedInt32Array([1])
+	t.final_drive = row.final_drive
+	if row.has("launch_rpm"):
+		t.launch_rpm = row.launch_rpm
 	model.stock_tune = t
 	DirAccess.make_dir_recursive_absolute("res://data/cars/models")
-	if ResourceSaver.save(model, "res://data/cars/models/vortek_stinger_gt.tres") != OK:
+	if ResourceSaver.save(model, "res://data/cars/models/%s.tres" % row.id) != OK:
 		failures += 1
-	print("gen_parts: %d parts, %d failures" % [PARTS.size(), failures])
-	quit(1 if failures > 0 else 0)
+	return failures

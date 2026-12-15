@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_7irn7"]
+
+[resource]
+script = ExtResource("1_7irn7")
+display_name = "Kanzai Shiro"
+mass_kg = 1250.0
+torque_curve = PackedVector2Array(1000, 200, 2000, 265, 3000, 325, 4000, 370, 5000, 392, 6000, 385, 6800, 360, 7000, 350)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+rear_weight_fraction = 0.5
+cg_height_m = 0.48
+wheelbase_m = 2.55
+drag_area_m2 = 0.58
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

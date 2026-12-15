@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_x26jv"]
+
+[resource]
+script = ExtResource("1_x26jv")
+display_name = "Vortek Hauler"
+mass_kg = 1750.0
+torque_curve = PackedVector2Array(1000, 340, 2000, 430, 3000, 470, 4000, 460, 5000, 405, 6000, 330, 6800, 265, 7000, 245)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+rear_weight_fraction = 0.43
+cg_height_m = 0.6
+wheelbase_m = 3.0
+drag_area_m2 = 0.95
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

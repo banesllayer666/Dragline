@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Session": the player's car build and last run, shared by the garage and race scenes.
 ## The build is saved as versioned JSON; anything invalid on load falls back to the stock build.
 
-const SAVE_VERSION := 3
+const SAVE_VERSION := 4
 const CAREER_SAVE := "user://career.json"
 const DEFAULT_SAVE := "user://build.json"
 const MODEL_PATH := "res://data/cars/models/vortek_stinger_gt.tres"
@@ -108,10 +108,92 @@ func settle_career_night() -> Dictionary:
 	var wins := event.human_race_wins if event != null else 0
 	var broke := event.human_broke if event != null else false
 	var drv := event.driver_id if event != null else ""
+	var pink: bool = career.night.get("stake", {}).get("type") == "pink"
+	var rival := AiProfile.get_profile(str(career.night.get("opponent", "")))
 	var pay := career.finish_night(place, field, wins, broke, drv)
 	last_night_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else "no prize money"]
+	if pink:
+		last_night_message += _settle_pink(place == 1, rival)
 	save_build()
 	return {"kind": kind, "pay": pay}
+
+
+## The car changes hands after a pink-slip race. Returns what to tell the player.
+func _settle_pink(won: bool, rival: AiProfile) -> String:
+	if won and rival != null:
+		career.take_rival_car(rival)
+		return " - %s's car is yours" % rival.display_name
+	if won:
+		return ""
+	var lost := build.model.display_name
+	var next := career.lose_car(rival, lost)
+	if next.is_empty():
+		return " - you lost the %s%s" % [lost, ", your last car" if career.over else ""]
+	_drive(next)
+	return " - you lost the %s" % lost
+
+
+func _drive(car: Dictionary) -> void:
+	build = CarSave.parse(car)
+	livery = Livery.from_dict(car.get("livery"))
+
+
+## Why cars can't be swapped or traded now, or "".
+func _garage_closed() -> String:
+	if career == null:
+		return "Career only"
+	if career.over:
+		return "Career over"
+	if not career.night.is_empty():
+		return "Your car is entered in tonight's race"
+	return ""
+
+
+## Swaps the car you drive with stored car `i`.
+func drive_car(i: int) -> String:
+	var why := _garage_closed()
+	if why == "" and (i < 0 or i >= career.cars.size()):
+		why = "No such car"
+	if why != "":
+		return why
+	var next: Dictionary = career.cars[i]
+	career.cars[i] = CarSave.to_dict(build, livery)
+	_drive(next)
+	save_build()
+	return ""
+
+
+## Sells stored car `i` (the one you drive can't be sold).
+func sell_car(i: int) -> String:
+	var why := _garage_closed()
+	if why == "" and (i < 0 or i >= career.cars.size()):
+		why = "No such car"
+	if why != "":
+		return why
+	var b := CarSave.parse(career.cars[i])
+	career.cars.remove_at(i)
+	career.earn(Career.car_sell_price(b), "Sold the " + b.model.display_name)
+	save_build()
+	return ""
+
+
+## Buys today's car offer `i` into a free garage place.
+func buy_car(i: int) -> String:
+	var why := _garage_closed()
+	if why == "" and (i < 0 or i >= career.car_offers.size()):
+		why = "No such offer"
+	if why == "" and not career.has_free_bay():
+		why = "No free garage place - sell a car or buy a bay in the SHOP"
+	if why == "":
+		why = can_work(0.0, int(career.car_offers[i].price))
+	if why != "":
+		return why
+	var o: Dictionary = career.car_offers[i]
+	career.car_offers.remove_at(i)
+	career.spend(int(o.price), "Bought a %s (%s)" % [CarCatalog.get_model(o.car.model).display_name, o.kind])
+	career.cars.append(o.car)
+	save_build()
+	return ""
 
 
 ## A new career: fresh stock car, paint and driver, its own save file.
@@ -191,17 +273,10 @@ func reset_to_stock() -> void:
 
 
 func build_to_dict() -> Dictionary:
-	var parts := {}
-	for slot in build.parts:
-		parts[slot] = build.parts[slot].id
-	var faults := []
-	for f in build.faults:
-		faults.append({"id": f.id, "diagnosed": f.diagnosed, "at_m": f.at_m})
-	var d := {"version": SAVE_VERSION, "model": build.model.id, "parts": parts, "tune": build.tune.to_dict(),
-		"wear": build.wear.duplicate(), "faults": faults,
-		"workshop": {"money": workshop_money, "hours": workshop_hours}, "conditions": conditions.to_dict()}
-	d["lines"] = build.lines.duplicate()
-	d["livery"] = livery.to_dict()
+	var d := CarSave.to_dict(build, livery)
+	d["version"] = SAVE_VERSION
+	d["workshop"] = {"money": workshop_money, "hours": workshop_hours}
+	d["conditions"] = conditions.to_dict()
 	d["driver"] = driver_look.to_dict()
 	if career != null:
 		d["career"] = career.to_dict()
@@ -257,68 +332,12 @@ func load_build(path := "") -> bool:
 	return false
 
 
+## The car in a save of a version this build knows, or null.
 func _parse(d) -> CarBuild:
 	if not (d is Dictionary):
 		return null
 	var version = d.get("version")
-	# Version 1 had no wear, faults or workshop totals; it loads with none.
+	# Version 1 had no wear, faults or workshop totals; version 3 no stored cars; they load with none.
 	if not (version is float or version is int) or int(version) < 1 or int(version) > SAVE_VERSION:
 		return null
-	var m := model()
-	if not (d.get("model") is String) or d.get("model") != m.id or not (d.get("parts") is Dictionary) or not (d.get("tune") is Dictionary):
-		return null
-	var b := CarBuild.new()
-	b.model = m
-	b.tune = Tune.new()
-	for slot in d.parts:
-		var part := PartCatalog.get_part(str(d.parts[slot]))
-		if part == null or part.slot != slot or not part.fits(m.engine_family):
-			return null
-		b.parts[slot] = part
-	for slot in Part.SLOTS:
-		if not b.parts.has(slot) and not CarBuild.OPTIONAL_SLOTS.has(slot):
-			return null
-	if d.get("lines") is Dictionary:
-		for slot in d.lines:
-			if b.parts.has(slot):
-				b.set_line(slot, d.lines[slot])
-	for field in Tune.FIELDS:
-		if not d.tune.has(field):
-			continue
-		var v = d.tune[field]
-		var current = b.tune.get(field)
-		if current is PackedFloat32Array or current is PackedInt32Array:
-			if not (v is Array):
-				return null
-			b.tune.set(field, PackedFloat32Array(v) if current is PackedFloat32Array else PackedInt32Array(v))
-		elif current is int:
-			if not (v is float or v is int):
-				return null
-			b.tune.set(field, int(v))
-		elif current is float:
-			if not (v is float or v is int):
-				return null
-			b.tune.set(field, float(v))
-	_parse_wear_and_faults(b, d)
-	b.apply_clamp()
-	return b
-
-
-## Wear clamped to 0..100 for fitted slots; faults kept only if known (where clamped to the strip).
-func _parse_wear_and_faults(b: CarBuild, d: Dictionary) -> void:
-	var w = d.get("wear")
-	if w is Dictionary:
-		for slot in w:
-			var v = w[slot]
-			if b.parts.has(slot) and (v is float or v is int) and is_finite(float(v)):
-				b.wear[slot] = clampf(float(v), 0.0, 100.0)
-	var fl = d.get("faults")
-	if not (fl is Array):
-		return
-	for f in fl:
-		if not (f is Dictionary) or not (f.get("id") is String) or FaultCatalog.get_fault(f.id) == null:
-			continue
-		var at = f.get("at_m")
-		var at_m := clampf(float(at), 0.0, Timeslip.QUARTER_M) if (at is float or at is int) and is_finite(float(at)) else Timeslip.QUARTER_M * 0.5
-		b.add_fault(f.id, at_m)
-		b.faults[-1].diagnosed = f.get("diagnosed") is bool and f.diagnosed
+	return CarSave.parse(d)

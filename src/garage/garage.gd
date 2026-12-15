@@ -12,6 +12,7 @@ const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "serv
 const SERVICE_TESTS := {"inspect": [0, 0.5, "Inspect"], "compression": [40, 1.0, "Compression test"],
 	"multimeter": [20, 0.5, "Multimeter"], "scan": [60, 0.5, "Scan tool"], "dyno": [80, 1.0, "Dyno pull"]}
 const STOCK_PART_COST := 150
+const STAKES: PackedStringArray = ["", "bet:100", "bet:250", "bet:500", "bet:1000", "bet:2000", "pink"]
 const FORMATS := [["heads_up", "Heads-up"], ["bracket", "Bracket"], ["wide", "8-wide"]]
 const C_POWER := Color("ff9a3c")
 const C_TORQUE := Color("4ad0ff")
@@ -40,6 +41,13 @@ var scene_changer: Callable = func(path: String): get_tree().change_scene_to_fil
 
 var _panels := {}
 var _summary: Label
+var _cars_box: VBoxContainer
+## Why the last car swap, sale or purchase was refused ("" = it worked).
+var cars_message := ""
+var _stake_pick: OptionButton
+var _odds_label: Label
+## Tonight's stake on the street: "", "bet:<dollars>" or "pink".
+var stake_pick := ""
 var _slot_select: OptionButton
 var _part_list: ItemList
 var _line_select: OptionButton
@@ -178,7 +186,12 @@ func start_heads_up(profile_id: String) -> String:
 	if Session.career != null and v.legal and v.region != "finals" \
 			and not Session.career.world.callout_targets(v.region, Session.career.team_ids()).has(p.id):
 		return _race_refused("Call out a driver one or two places above you")
-	if (v.legal and _rained_out()) or not _career_entry("heads_up", v, p.id):
+	var stake := _stake_against(p) if Session.career != null and not v.legal else {}
+	if not stake.is_empty():
+		var no := Session.career.stake_refusal(stake, v.id, p, Session.build)
+		if no != "":
+			return _race_refused(no)
+	if (v.legal and _rained_out()) or not _career_entry("heads_up", v, p.id, stake):
 		return race_message
 	# A call-out at a career strip is a best-of-3 series (the night's three runs).
 	var callout := Session.career != null and v.legal and v.region != "finals"
@@ -415,9 +428,17 @@ func _panel(name: String) -> Control:
 
 func _build_car_panel() -> void:
 	var p := _panel("car")
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(4, 4)
+	scroll.size = Vector2(398, 250)
+	p.add_child(scroll)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(384, 0)
+	scroll.add_child(box)
 	_summary = Label.new()
-	_summary.position = Vector2(8, 6)
-	p.add_child(_summary)
+	box.add_child(_summary)
+	_cars_box = VBoxContainer.new()
+	box.add_child(_cars_box)
 
 
 func _build_parts_panel() -> void:
@@ -531,10 +552,18 @@ func _build_race_panel() -> void:
 	box.add_child(row)
 	_opponent = OptionButton.new()
 	row.add_child(_opponent)
+	_opponent.item_selected.connect(func(_i): _refresh_odds())
+	_stake_pick = OptionButton.new()
+	for s in STAKES:
+		_stake_pick.add_item(_stake_name(s))
+	_stake_pick.item_selected.connect(func(i): set_stake(STAKES[i]))
+	row.add_child(_stake_pick)
 	var hu := Button.new()
 	hu.text = "Heads-up"
 	hu.pressed.connect(func(): start_heads_up(_opponent.get_item_metadata(maxi(_opponent.selected, 0)) if _opponent.item_count > 0 else ""))
 	row.add_child(hu)
+	_odds_label = Label.new()
+	row.add_child(_odds_label)
 	var br := Button.new()
 	br.text = "Bracket - you + 7 drivers"
 	br.pressed.connect(start_bracket)
@@ -631,6 +660,7 @@ func _refresh() -> void:
 	match tab:
 		"car":
 			_summary.text = "\n".join(summary_lines())
+			_refresh_cars()
 		"parts":
 			_refresh_parts()
 		"tune":
@@ -1475,10 +1505,10 @@ func _refresh_jobs() -> void:
 # --- career race nights ---------------------------------------------------------
 
 ## In a career, pays tonight's entry; false (with race_message set) if it can't be paid.
-func _career_entry(kind: String, v: Venue = null, opponent := "") -> bool:
+func _career_entry(kind: String, v: Venue = null, opponent := "", stake := {}) -> bool:
 	if Session.career == null:
 		return true
-	var why := Session.career.start_night(kind, v.id if v != null else "", opponent)
+	var why := Session.career.start_night(kind, v.id if v != null else "", opponent, stake)
 	if why == Career.RAIDED:
 		Session.save_build()
 		why = "Police! The night is over before it started"
@@ -1621,12 +1651,17 @@ func _refresh_race() -> void:
 		_venue_pick.set_item_metadata(_venue_pick.item_count - 1, id)
 		if id == current_venue().id:
 			_venue_pick.select(_venue_pick.item_count - 1)
+	var chosen: String = _opponent.get_item_metadata(_opponent.selected) if _opponent.selected >= 0 else ""
 	_opponent.clear()
 	for id in _opponent_ids():
 		var prof := AiProfile.get_profile(id)
 		if prof != null:
 			_opponent.add_item("%s  %s" % [prof.display_name, "*".repeat(prof.skill)])
 			_opponent.set_item_metadata(_opponent.item_count - 1, prof.id)
+			if prof.id == chosen:
+				_opponent.select(_opponent.item_count - 1)
+	_stake_pick.visible = Session.career != null and current_venue() != null and not current_venue().legal
+	_refresh_odds()
 	_travel_pick.clear()
 	_travel_pick.visible = Session.career != null
 	if Session.career != null:
@@ -1851,6 +1886,7 @@ func _build_style_panel() -> void:
 
 
 func _refresh_style() -> void:
+	_style_car.model_id = Session.build.model.id
 	_style_car.livery = Session.livery
 	_style_car.queue_redraw()
 	_style_driver.look = Session.driver_look
@@ -1941,3 +1977,114 @@ static func _swatch(hex: String) -> ImageTexture:
 	var img := Image.create(10, 10, false, Image.FORMAT_RGBA8)
 	img.fill(Color(hex))
 	return ImageTexture.create_from_image(img)
+
+
+# --- street stakes --------------------------------------------------------------
+
+func set_stake(s: String) -> void:
+	stake_pick = s if STAKES.has(s) else ""
+	_stake_pick.select(STAKES.find(stake_pick))
+	_refresh_odds()
+
+
+static func _stake_name(s: String) -> String:
+	if s == "":
+		return "No stake"
+	return "Pink slips" if s == "pink" else "Bet " + Career.fmt_money(s.get_slice(":", 1).to_int())
+
+
+## The picked stake as the career takes it, with tonight's odds against `p`.
+func _stake_against(p: AiProfile) -> Dictionary:
+	if stake_pick == "pink":
+		return {"type": "pink"}
+	if stake_pick.begins_with("bet:"):
+		return {"type": "bet", "amount": stake_pick.get_slice(":", 1).to_int(), "odds": odds_against(p)}
+	return {}
+
+
+## What a bet pays against `p` tonight, from what both cars should run.
+func odds_against(p: AiProfile) -> float:
+	var v := current_venue()
+	var theirs := Session.tonight().street().apply(p.build().to_spec())
+	return Career.bet_odds(predicted_et(), AiDriver.typical_et(p, theirs, v.finish_m if v != null else Timeslip.QUARTER_M))
+
+
+func _refresh_odds() -> void:
+	_odds_label.text = ""
+	if not _stake_pick.visible or stake_pick == "" or _opponent.selected < 0:
+		return
+	var p := AiProfile.get_profile(_opponent.get_item_metadata(_opponent.selected))
+	if p == null:
+		return
+	if stake_pick == "pink":
+		_odds_label.text = "their car: " + Career.fmt_money(Career.car_value(p.build()))
+	else:
+		_odds_label.text = "win pays x%.2f" % odds_against(p)
+
+
+# --- your cars ------------------------------------------------------------------
+
+func drive_car(i: int) -> String:
+	return _cars_done(Session.drive_car(i))
+
+
+func sell_car(i: int) -> String:
+	return _cars_done(Session.sell_car(i))
+
+
+func buy_car(i: int) -> String:
+	return _cars_done(Session.buy_car(i))
+
+
+## Sandbox: any model, free, as it leaves the factory.
+func pick_model(id: String) -> String:
+	var m := CarCatalog.get_model(id)
+	if Session.career != null or m == null:
+		return _cars_done("Sandbox only" if m != null else "No such car")
+	Session.build = CarBuild.stock(m)
+	return _cars_done("")
+
+
+func _cars_done(why: String) -> String:
+	cars_message = why
+	_after_change(why)
+	return why
+
+
+## A car for the list: "Kanzai Shiro  34 % worn  2 upgrades  known faults: 1".
+func car_line(d: Dictionary) -> String:
+	var b := CarSave.parse(d)
+	if b == null:
+		return "?"
+	var wear := 0.0
+	var extras := 0
+	for slot in b.parts:
+		wear += float(b.wear.get(slot, 0.0)) / b.parts.size()
+		extras += int(b.model.stock_parts.get(slot) != b.parts[slot].id)
+	var known := b.faults.filter(func(f): return f.diagnosed).size()
+	return "%s  %d%% worn%s%s" % [b.model.display_name, roundi(wear), "  %d upgrades" % extras if extras > 0 else "",
+		"  %d known faults" % known if known > 0 else ""]
+
+
+func _refresh_cars() -> void:
+	for ch in _cars_box.get_children():
+		ch.queue_free()
+	if cars_message != "":
+		_cars_box.add_child(_label("! " + cars_message))
+	var c := Session.career
+	if c == null:
+		_cars_box.add_child(_label("Sandbox - start from another car (stock parts):"))
+		for m in CarCatalog.all():
+			_button(_cars_box, m.display_name, pick_model.bind(m.id)).disabled = m.id == Session.build.model.id
+		return
+	_cars_box.add_child(_label("Worth %s.  Garage: %d of %d places" % [Career.fmt_money(Career.car_value(Session.build)), c.cars.size() + 1, c.bays()]))
+	for i in c.cars.size():
+		var row := HBoxContainer.new()
+		_cars_box.add_child(row)
+		row.add_child(_label(car_line(c.cars[i])))
+		_button(row, "Drive", drive_car.bind(i))
+		_button(row, "Sell " + Career.fmt_money(Career.car_sell_price(CarSave.parse(c.cars[i]))), sell_car.bind(i))
+	_cars_box.add_child(_label("Cars for sale today (may hide faults):"))
+	for i in c.car_offers.size():
+		var o: Dictionary = c.car_offers[i]
+		_button(_cars_box, "%s: %s  %s" % [o.kind.capitalize(), car_line(o.car), Career.fmt_money(o.price)], buy_car.bind(i))
