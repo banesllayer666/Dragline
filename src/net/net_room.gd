@@ -421,9 +421,9 @@ func _call_off() -> void:
 	lobby.broadcast_lobby()
 
 
-## Entrant who won the stake, or -1 when nobody did: both gone, or both broke down.
+## Entrant who won the stake, or -1 when nobody did: both quit, or both broke down.
 func _stake_winner() -> int:
-	if not event.is_done() or members.is_empty():
+	if not event.is_done():
 		return -1
 	var by_entrant := {}
 	for lane in _entries:

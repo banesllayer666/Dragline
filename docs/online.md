@@ -39,7 +39,7 @@ One TCP port; it speaks WebSocket, so it works on a LAN, over Tailscale, or behi
 
 ## Ladder and ghosts
 
-Every complete quarter-mile you drive while connected counts for the **friends ladder** (your best per class: Street, Sport, Open by power to weight). Press a row in the FRIENDS tab to race that run as a ghost. Your own best runs are kept on your PC: RACE tab, **Race your best run**, also offline. The server keeps the ladder in `hall.json` in its user folder.
+Every complete quarter-mile you drive while connected counts for the **friends ladder** (your best per class: Street, Sport, Open by power to weight). Press a row in the FRIENDS tab to race that run as a ghost. Your own best runs are kept on your PC: RACE tab, **Race your best run**, also offline. The server keeps the ladder in its user folder (`hall_server.json`, or `hall.json` when someone hosts from their game).
 
 ## Bets and pink slips between friends
 

@@ -8,6 +8,7 @@ const DEFAULT_SETTINGS_PATH := "user://net.json"
 const RACE_MESSAGES: PackedStringArray = ["race", "tree", "state", "results"]
 const MAX_QUEUE := 4000
 const HALL_PATH := "user://hall.json"
+const DEDICATED_HALL_PATH := "user://hall_server.json"
 const OWN_BEST_PATH := "user://ghosts.json"
 
 var state := State.OFFLINE
@@ -96,7 +97,7 @@ func host(port: int, name: String, key: String) -> Error:
 ## Runs the friends server without playing (baneserver).
 func run_dedicated(key: String, port: int) -> Error:
 	disconnect_from_server()
-	server = NetServer.new(Lobby.new(key, Hall.new(HALL_PATH)))
+	server = NetServer.new(Lobby.new(key, Hall.new(DEDICATED_HALL_PATH)))
 	var err := server.listen(port)
 	if err != OK:
 		server = null

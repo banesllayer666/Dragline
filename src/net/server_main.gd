@@ -23,7 +23,7 @@ func _initialize() -> void:
 		quit(2)
 		return
 	Engine.max_fps = 120
-	server = NetServer.new(Lobby.new(key, Hall.new("user://hall.json")))
+	server = NetServer.new(Lobby.new(key, Hall.new("user://hall_server.json")))
 	var err := server.listen(port)
 	if err != OK:
 		printerr("Can't listen on port %d (error %d)" % [port, err])

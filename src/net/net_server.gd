@@ -9,6 +9,8 @@ const INBOUND_BUFFER := 1 << 16
 const REFUSE_CLOSE_DELAY_MS := 250
 ## A connection that hasn't finished the WebSocket handshake in this time is dropped.
 const HANDSHAKE_TIMEOUT_S := 5.0
+## Silent connections (a pulled cable) are found this often, so the player can come back under their name.
+const HEARTBEAT_S := 5.0
 
 var lobby: Lobby
 var _tcp := TCPServer.new()
@@ -45,6 +47,7 @@ func poll(dt: float) -> void:
 	while _tcp.is_connection_available():
 		var ws := WebSocketPeer.new()
 		ws.inbound_buffer_size = INBOUND_BUFFER
+		ws.heartbeat_interval = HEARTBEAT_S
 		if ws.accept_stream(_tcp.take_connection()) == OK:
 			_peers[_next_id] = ws
 			_opened_ms[_next_id] = Time.get_ticks_msec()
