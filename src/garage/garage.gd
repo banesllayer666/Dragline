@@ -575,10 +575,14 @@ func _build_dyno_panel() -> void:
 
 func _build_race_panel() -> void:
 	var p := _panel("race")
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(4, 4)
+	scroll.size = Vector2(398, 254)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	p.add_child(scroll)
 	var box := VBoxContainer.new()
-	box.position = Vector2(8, 8)
-	box.size = Vector2(300, 240)
-	p.add_child(box)
+	box.custom_minimum_size = Vector2(384, 0)
+	scroll.add_child(box)
 	var where := HBoxContainer.new()
 	box.add_child(where)
 	_venue_pick = OptionButton.new()
@@ -646,6 +650,7 @@ func _build_race_panel() -> void:
 	_button(raid_row, "Run for it", raid_run)
 	_raid_row = raid_row
 	_race_info = Label.new()
+	_race_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_race_info)
 
 
@@ -1056,6 +1061,7 @@ func _build_friends_panel() -> void:
 	_button(row2, "Host here", func(): friends_host(_port_of(_addr_edit.text), _name_edit.text, _key_edit.text))
 	_button(row2, "Disconnect", friends_disconnect)
 	_friends_label = Label.new()
+	_friends_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_friends_label)
 	var row3 := HBoxContainer.new()
 	box.add_child(row3)
@@ -1140,8 +1146,9 @@ func _refresh_friends() -> void:
 		for i in rows.size():
 			var r = rows[i]
 			if r is Dictionary and NetProtocol.is_number(r.get("et")) and NetProtocol.is_number(r.get("mph")):
-				_button(_ladder_box, "%s #%d  %s  %.3f s @ %.1f  %s" % [c, i + 1, r.get("name"), r.et, r.mph, r.get("car")],
+				var row_button := _button(_ladder_box, "%s #%d  %s  %.3f s @ %.1f  %s" % [c, i + 1, r.get("name"), r.et, r.mph, r.get("car")],
 					ask_ghost.bind(str(r.get("name")), c))
+				row_button.clip_text = true  # a very long name must not widen the tab
 
 
 # --- service (wear, diagnosis, replacement) -----------------------------------
@@ -1206,7 +1213,7 @@ func service_lines() -> Array[String]:
 	var lines: Array[String] = ["Wear:"]
 	for slot in Part.SLOTS:
 		if Session.build.parts.has(slot):
-			lines.append("  %-16s %-22s %d%%" % [slot, _fitted_name(slot),
+			lines.append("  %s: %s  %d%%" % [slot, _fitted_name(slot),
 				roundi(float(Session.build.wear.get(slot, 0.0)))])
 	var known: Array[String] = []
 	for f in Session.build.faults:
@@ -1223,9 +1230,7 @@ func service_lines() -> Array[String]:
 
 func _build_service_panel() -> void:
 	var p := _panel("service")
-	_service_label = Label.new()
-	_service_label.position = Vector2(6, 4)
-	p.add_child(_service_label)
+	_service_label = _scrolled_label(p, Rect2(4, 4, 262, 204))
 	var col := VBoxContainer.new()
 	col.position = Vector2(270, 4)
 	col.size = Vector2(130, 200)
@@ -1238,11 +1243,21 @@ func _build_service_panel() -> void:
 		_service_slot.add_item(slot)
 	col.add_child(_service_slot)
 	_button(col, "Replace part", func(): replace_part(_service_slot.get_item_text(maxi(_service_slot.selected, 0))))
-	_service_result = Label.new()
-	_service_result.position = Vector2(6, 214)
-	_service_result.size = Vector2(394, 44)
-	_service_result.autowrap_mode = TextServer.AUTOWRAP_WORD
-	p.add_child(_service_result)
+	_service_result = _scrolled_label(p, Rect2(4, 212, 398, 44))
+
+
+## Text of any length in a fixed place: it wraps at the side and scrolls down.
+func _scrolled_label(parent: Control, r: Rect2) -> Label:
+	var scroll := ScrollContainer.new()
+	scroll.position = r.position
+	scroll.size = r.size
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(scroll)
+	var l := Label.new()
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(r.size.x - 14, 0)
+	scroll.add_child(l)
+	return l
 
 
 func _set_service_result(lines: Array[String]) -> void:
@@ -2111,7 +2126,9 @@ func _refresh_style() -> void:
 	_style_driver.queue_redraw()
 	for ch in _style_box.get_children():
 		ch.queue_free()
-	_style_box.add_child(_label("\n".join(style_lines())))
+	var look_label := _label("\n".join(style_lines()))
+	look_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_style_box.add_child(look_label)
 	if style_message != "":
 		_style_box.add_child(_label("! " + style_message))
 	var l := Session.livery.to_dict()
@@ -2121,7 +2138,7 @@ func _refresh_style() -> void:
 		_style_box.add_child(_pick_row(f, Livery.OPTIONS[f], str(l[f])))
 	_style_box.add_child(_pick_row("number", ["-1"] + range(100).map(func(i): return str(i)), str(l.number)))
 	_style_box.add_child(_pick_row("ride", ["-2", "-1", "0", "1", "2"], str(l.ride)))
-	var spons := HBoxContainer.new()
+	var spons := HFlowContainer.new()
 	_style_box.add_child(spons)
 	for s in Livery.SPONSORS:
 		var c := CheckBox.new()
