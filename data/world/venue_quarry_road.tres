@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Venue" format=3]
+
+[ext_resource type="Script" path="res://src/world/venue.gd" id="1_3lla1"]
+
+[resource]
+script = ExtResource("1_3lla1")
+id = "quarry_road"
+display_name = "Quarry Road"
+region = "harlan"
+legal = false
+finish_m = 201.168
+order = 3

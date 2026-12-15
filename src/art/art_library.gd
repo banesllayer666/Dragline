@@ -84,3 +84,27 @@ static func backdrop(venue_id: String) -> Texture2D:
 	if not _cache.has(key):
 		_cache[key] = _texture(key)
 	return _cache[key]
+
+
+const UI_ROOT := "res://art/ui"
+
+
+## A menu picture (res://art/ui/<name>.png), or null without art.
+static func ui(name: String) -> Texture2D:
+	return _cached(UI_ROOT.path_join(name + ".png"))
+
+
+## A part's picture (res://art/parts/<part id>.png), or null.
+static func part(part_id: String) -> Texture2D:
+	return _cached("res://art/parts".path_join(part_id + ".png"))
+
+
+## A driver's portrait (res://art/drivers/<driver id>.png), or null.
+static func portrait(driver_id: String) -> Texture2D:
+	return _cached("res://art/drivers".path_join(driver_id + ".png"))
+
+
+static func _cached(path: String) -> Texture2D:
+	if not _cache.has(path):
+		_cache[path] = _texture(path)
+	return _cache[path]

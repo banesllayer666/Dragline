@@ -12,3 +12,4 @@ shift_error_rpm = 400.0
 parts = PackedStringArray()
 hireable = true
 salary = 210
+car = "vortek_stinger_gt"

@@ -17,3 +17,4 @@ personality = "Never misses a shift"
 rank = 3
 hireable = true
 salary = 390
+car = "kanzai_gale"

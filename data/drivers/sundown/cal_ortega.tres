@@ -14,3 +14,4 @@ region = "sundown"
 personality = "Runs a tyre shop, races for the shop sign"
 hireable = true
 salary = 270
+car = "vortek_bullnose"

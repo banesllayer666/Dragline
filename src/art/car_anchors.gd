@@ -9,6 +9,8 @@ const DECK_AT := 0.08
 const HOOD_AT := 0.75
 ## How dark a ring must be all the way round to count as a tyre.
 const RING_MIN := 0.85
+## A wheel found ending at most this far above the picture's bottom edge is grown to stand on it.
+const WHEEL_GAP_MAX := 4.0
 
 
 static func _dark(img: Image, x: int, y: int) -> bool:
@@ -45,6 +47,10 @@ static func find(img: Image) -> Dictionary:
 	var wheels := _wheels(core, h)
 	if wheels.size() < 2:
 		wheels = _ring_wheels(img)
+	for i in wheels.size():  # a tyre with a lighter outer edge reads small: it still reaches the ground
+		var gap: float = h - wheels[i].y - wheels[i].z
+		if gap > 1.0 and gap <= WHEEL_GAP_MAX:
+			wheels[i].z += gap
 	var mid := w / 2
 	if wheels.size() == 2:
 		mid = int((wheels[0].x + wheels[1].x) / 2.0)

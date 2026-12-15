@@ -17,3 +17,4 @@ personality = "Cold-weather specialist"
 rank = 1
 hireable = true
 salary = 390
+car = "delorme_puce"

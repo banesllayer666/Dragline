@@ -7,4 +7,4 @@ script = ExtResource("1_ylnka")
 id = "alpenfeld_airfield"
 display_name = "Alpenfeld Airfield"
 region = "alpenfeld"
-order = 9
+order = 15

@@ -10,10 +10,14 @@ func test_five_regions_in_order():
 
 func test_venues_match_the_table():
 	var expect := {
-		"harlan": [["harlan_dragway", true, Timeslip.QUARTER_M], ["mill_road", false, Timeslip.EIGHTH_M], ["truck_stop", false, Timeslip.EIGHTH_M]],
-		"sundown": [["sundown_speedway", true, Timeslip.QUARTER_M], ["dry_lake", false, Timeslip.QUARTER_M], ["route9", false, Timeslip.EIGHTH_M]],
-		"minato": [["bayside", true, Timeslip.QUARTER_M], ["wangan", false, Timeslip.QUARTER_M], ["container_yard", false, Timeslip.EIGHTH_M]],
-		"alpenfeld": [["alpenfeld_airfield", true, Timeslip.QUARTER_M], ["pass_road", false, Timeslip.EIGHTH_M], ["old_runway", false, Timeslip.QUARTER_M]],
+		"harlan": [["harlan_dragway", true, Timeslip.QUARTER_M], ["mill_road", false, Timeslip.EIGHTH_M], ["truck_stop", false, Timeslip.EIGHTH_M],
+			["quarry_road", false, Timeslip.EIGHTH_M], ["county_fair", false, Timeslip.EIGHTH_M]],
+		"sundown": [["sundown_speedway", true, Timeslip.QUARTER_M], ["dry_lake", false, Timeslip.QUARTER_M], ["route9", false, Timeslip.EIGHTH_M],
+			["ghost_town", false, Timeslip.EIGHTH_M], ["canyon_dam", false, Timeslip.QUARTER_M]],
+		"minato": [["bayside", true, Timeslip.QUARTER_M], ["wangan", false, Timeslip.QUARTER_M], ["container_yard", false, Timeslip.EIGHTH_M],
+			["neon_row", false, Timeslip.EIGHTH_M], ["harbour_bridge", false, Timeslip.QUARTER_M]],
+		"alpenfeld": [["alpenfeld_airfield", true, Timeslip.QUARTER_M], ["pass_road", false, Timeslip.EIGHTH_M], ["old_runway", false, Timeslip.QUARTER_M],
+			["gallery_road", false, Timeslip.QUARTER_M], ["ski_village", false, Timeslip.EIGHTH_M]],
 		"finals": [["finals_raceway", true, Timeslip.QUARTER_M]],
 	}
 	for rid in expect:

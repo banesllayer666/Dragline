@@ -14,28 +14,32 @@ var _confirm := ""
 
 func _ready() -> void:
 	size = Vector2(480, 270)
-	var th := Theme.new()
-	th.default_font_size = 8
-	theme = th
+	theme = PixelSkin.theme()
 	var bg := ColorRect.new()
 	bg.color = Color("181820")
 	bg.size = size
 	add_child(bg)
+	var scene := ArtLibrary.ui("title")
+	if scene != null:
+		var pic := TextureRect.new()
+		pic.texture = scene
+		pic.size = size
+		add_child(pic)
+		move_child(pic, 1)
 	var box := VBoxContainer.new()
-	box.position = Vector2(160, 40)
-	box.size = Vector2(160, 200)
+	box.position = Vector2(16, 62)
+	box.size = Vector2(150, 180)
 	add_child(box)
-	var title := Label.new()
-	title.text = "REDLINE GARAGE"
-	title.add_theme_font_size_override("font_size", 16)
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	box.add_child(title)
+	var logo := TitleLogo.new()
+	logo.position = Vector2(16, 14)
+	add_child(logo)
 	var ver := Label.new()
 	ver.text = "version %s" % ProjectSettings.get_setting("application/config/version")
 	ver.position = Vector2(4, 256)
 	add_child(ver)
 	_status = Label.new()
-	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_status.custom_minimum_size = Vector2(150, 24)
 	box.add_child(_status)
 	for b in [["continue", "Continue career", continue_career],
 			["normal", "New career - Normal", func(): new_career("normal")],

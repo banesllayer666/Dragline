@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_3abhc"]
+
+[resource]
+script = ExtResource("1_3abhc")
+display_name = "Brennwald Heck"
+mass_kg = 1300.0
+torque_curve = PackedVector2Array(1000, 245, 2000, 333, 3000, 407, 4000, 461, 5000, 490, 6000, 480, 6800, 451, 7000, 436)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+rear_weight_fraction = 0.6
+cg_height_m = 0.47
+wheelbase_m = 2.35
+drag_area_m2 = 0.6
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

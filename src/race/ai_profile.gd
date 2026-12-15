@@ -27,6 +27,9 @@ const MODEL := "res://data/cars/models/vortek_stinger_gt.tres"
 ## Can be signed by a mechanic, and their weekly salary.
 @export var hireable: bool = false
 @export var salary: int = 0
+## The car they turn up in (a model id; "" = Stinger GT). It is what you see and win: their race pace stays
+## the tuned Stinger's, so the ladders keep their balance.
+@export var car: String = ""
 ## Optional hand-made livery (Livery.to_dict()); empty = generated from the id.
 @export var livery: Dictionary = {}
 
@@ -36,8 +39,21 @@ func look() -> Livery:
 	return Livery.from_dict(livery) if not livery.is_empty() else Livery.random_for(id.hash())
 
 
+func car_id() -> String:
+	return car if CarCatalog.get_model(car) != null else "vortek_stinger_gt"
+
+
 func build() -> CarBuild:
-	var b := CarBuild.stock(load(MODEL))
+	return _built(load(MODEL))
+
+
+## The car they hand over when they lose it: the model they drive, with their parts.
+func own_car() -> CarBuild:
+	return _built(CarCatalog.get_model(car_id()))
+
+
+func _built(model: CarModel) -> CarBuild:
+	var b := CarBuild.stock(model)
 	for pid in parts:
 		var p := PartCatalog.get_part(pid)
 		if p != null:

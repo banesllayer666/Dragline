@@ -17,3 +17,4 @@ personality = "Builds her own wiring looms"
 rank = 1
 hireable = true
 salary = 330
+car = "kanzai_kite"

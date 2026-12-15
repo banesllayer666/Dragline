@@ -17,3 +17,4 @@ personality = "Says nothing, wins a lot"
 rank = 3
 hireable = true
 salary = 450
+car = "brennwald_stark"

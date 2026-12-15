@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_10vkx"]
+
+[resource]
+script = ExtResource("1_10vkx")
+display_name = "Vortek Spectre"
+mass_kg = 1420.0
+torque_curve = PackedVector2Array(1000, 719, 2000, 916, 3000, 1079, 4000, 1160, 5000, 1137, 6000, 1032, 6800, 905, 7000, 858)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+rear_weight_fraction = 0.6
+cg_height_m = 0.41
+wheelbase_m = 2.71
+drag_area_m2 = 0.6
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

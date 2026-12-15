@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_3xc7s"]
+
+[resource]
+script = ExtResource("1_3xc7s")
+display_name = "Vortek Bullnose"
+mass_kg = 1480.0
+torque_curve = PackedVector2Array(1000, 311, 2000, 391, 3000, 420, 4000, 407, 5000, 353, 6000, 286, 6800, 227, 7000, 210)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+rear_weight_fraction = 0.46
+cg_height_m = 0.62
+wheelbase_m = 2.9
+drag_area_m2 = 0.98
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

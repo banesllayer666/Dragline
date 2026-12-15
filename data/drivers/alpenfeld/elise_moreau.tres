@@ -17,3 +17,4 @@ personality = "Runs the old-runway meets"
 rank = 4
 hireable = true
 salary = 450
+car = "brennwald_kolibri"

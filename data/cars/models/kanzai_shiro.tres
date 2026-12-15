@@ -15,6 +15,7 @@ launch_rpm = 4200.0
 script = ExtResource("2_em7fp")
 id = "kanzai_shiro"
 display_name = "Kanzai Shiro"
+category = "Sports"
 price = 8000
 engine_family = "vortek_v8"
 base_spec = ExtResource("1_pp4al")

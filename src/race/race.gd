@@ -67,6 +67,7 @@ func _ready() -> void:
 	track_view.ground_y = GROUND_Y
 	backdrop = BackdropView.new()
 	backdrop.venue_id = Session.venue_id if Session.venue_id != "" else "harlan_dragway"
+	track_view.venue_id = backdrop.venue_id
 	add_child(backdrop)
 	add_child(track_view)
 	camera = Camera2D.new()
@@ -231,6 +232,7 @@ func _notification(what: int) -> void:
 func _build_buttons(ui: CanvasLayer) -> void:
 	var box := HBoxContainer.new()
 	box.position = Vector2(300, 4)
+	box.theme = PixelSkin.theme()
 	ui.add_child(box)
 	for b_spec in [["restart", "R restart", restart], ["tree", "T tree", toggle_tree], ["pit", "Pit", pit_open], ["garage", "G garage", go_to_garage]]:
 		var b := Button.new()
@@ -287,10 +289,13 @@ func _set_lane_views(n: int) -> void:
 		v.model_id = CarCatalog.id_for_name(_lane_car_name(i))
 		if net_race != null and i < net_race.looks.size():
 			v.livery = Livery.from_dict(net_race.looks[i])
+			if net_race.rival_cars[i] != "":
+				v.model_id = net_race.rival_cars[i]
 		if race != null and net_race == null and is_event_mode():
 			var e: Dictionary = Session.event.entrants[race_def.entrants[i]]
 			if not e.is_human and e.profile != null:
 				v.livery = e.profile.look()
+				v.model_id = e.profile.car_id()
 		if _ghost_run != null and race == null and net_race == null and i == 1:
 			v.livery = Livery.from_dict(Session.ghost.look)
 			v.modulate.a = 0.6
@@ -710,9 +715,7 @@ func pit_open() -> void:
 		_pit_panel.queue_free()
 	_pit_panel = PanelContainer.new()
 	_pit_panel.position = Vector2(8, 30)
-	var th := Theme.new()
-	th.default_font_size = 8
-	_pit_panel.theme = th
+	_pit_panel.theme = PixelSkin.theme()
 	_ui.add_child(_pit_panel)
 	var rows := VBoxContainer.new()
 	_pit_panel.add_child(rows)

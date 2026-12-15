@@ -40,8 +40,11 @@ var tab := "car"
 var scene_changer: Callable = func(path: String): get_tree().change_scene_to_file(path)
 
 var _panels := {}
+## tab -> its button.
+var _nav := {}
 var _summary: Label
 var _cars_box: VBoxContainer
+var _car_pic: TextureRect
 ## Why the last car swap, sale or purchase was refused ("" = it worked).
 var cars_message := ""
 var _stake_pick: OptionButton
@@ -113,13 +116,19 @@ func _ready() -> void:
 	Session.ensure_loaded()
 	_settle_career_night()
 	size = Vector2(480, 270)
-	var th := Theme.new()
-	th.default_font_size = 8
-	theme = th
+	theme = PixelSkin.theme()
 	var bg := ColorRect.new()
 	bg.color = Color("181820")
 	bg.size = size
 	add_child(bg)
+	var room := ArtLibrary.ui("workshop")
+	if room != null:
+		var pic := TextureRect.new()
+		pic.texture = room
+		pic.size = size
+		pic.modulate = Color(0.62, 0.62, 0.7)
+		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(pic)
 	_header = Label.new()
 	_header.position = Vector2(70, 0)
 	add_child(_header)
@@ -131,10 +140,13 @@ func _ready() -> void:
 	add_child(nav)
 	for t in TABS:
 		var b := _nav_button("TEAM" if t == "drivers" else t.to_upper())
+		b.icon = Icons.get_icon(t)
 		b.pressed.connect(select_tab.bind(t))
+		_nav[t] = b
 		nav.add_child(b)
 		b.visible = Session.career != null or not CAREER_TABS.has(t)
 	var menu := _nav_button("MENU")
+	menu.icon = Icons.get_icon("menu")
 	menu.pressed.connect(to_title)
 	nav.add_child(menu)
 	for b in nav.get_children():
@@ -165,6 +177,9 @@ func select_tab(name: String) -> void:
 	tab = name
 	for t in _panels:
 		_panels[t].visible = t == name
+	for t in _nav:
+		_nav[t].add_theme_stylebox_override("normal", PixelSkin.button_box("hover_pressed" if t == name else "normal"))
+		_nav[t].add_theme_color_override("font_color", PixelSkin.C_ACCENT if t == name else PixelSkin.C_TEXT)
 	_refresh()
 
 
@@ -478,6 +493,8 @@ func _build_car_panel() -> void:
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(384, 0)
 	scroll.add_child(box)
+	_car_pic = _picture(null)
+	box.add_child(_car_pic)
 	_summary = Label.new()
 	box.add_child(_summary)
 	_cars_box = VBoxContainer.new()
@@ -2184,19 +2201,8 @@ func _nav_button(text: String) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.add_theme_font_size_override("font_size", 7)
-	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
-		var sb := StyleBoxFlat.new()
-		sb.bg_color = {"normal": Color("2a2a34"), "hover": Color("3a3a48"), "pressed": Color("50506a"),
-			"focus": Color("2a2a34"), "disabled": Color("202028")}[state]
-		if state == "focus":
-			sb.draw_center = false
-			sb.border_color = Color("c8a060")
-			sb.set_border_width_all(1)
-		sb.content_margin_top = 1
-		sb.content_margin_bottom = 1
-		sb.content_margin_left = 3
-		sb.content_margin_right = 3
-		b.add_theme_stylebox_override(state, sb)
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_constant_override("h_separation", 3)
 	return b
 
 
@@ -2277,7 +2283,7 @@ func _refresh_odds() -> void:
 	if p == null:
 		return
 	if stake_pick == "pink":
-		_odds_label.text = "their car: " + Career.fmt_money(Career.car_value(p.build()))
+		_odds_label.text = "their car: " + Career.fmt_money(Career.car_value(p.own_car()))
 	else:
 		_odds_label.text = "win pays x%.2f" % odds_against(p)
 
@@ -2326,7 +2332,28 @@ func car_line(d: Dictionary) -> String:
 		"  %d known faults" % known if known > 0 else ""]
 
 
+## A car line with its name on a line of its own (beside the picture there is little width left).
+static func _two_lines(line: String) -> String:
+	var at := line.find("  ")
+	return line if at < 0 else line.left(at) + "\n" + line.substr(at + 2)
+
+
+## A saved car's picture in its paint.
+func _car_picture(d: Dictionary) -> TextureRect:
+	return _picture(CarThumb.texture(str(d.get("model", "")), Livery.from_dict(d.get("livery"))))
+
+
+## A picture at its own size (pixel art is never stretched).
+func _picture(tex: Texture2D) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = tex
+	t.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return t
+
+
 func _refresh_cars() -> void:
+	_car_pic.texture = CarThumb.texture(Session.build.model.id, Session.livery)
 	for ch in _cars_box.get_children():
 		ch.queue_free()
 	if cars_message != "":
@@ -2334,17 +2361,29 @@ func _refresh_cars() -> void:
 	var c := Session.career
 	if c == null:
 		_cars_box.add_child(_label("Sandbox - start from another car (stock parts):"))
-		for m in CarCatalog.all():
-			_button(_cars_box, m.display_name, pick_model.bind(m.id)).disabled = m.id == Session.build.model.id
+		for kind in CarCatalog.CATEGORIES:
+			_cars_box.add_child(_label(kind))
+			var flow := HFlowContainer.new()
+			_cars_box.add_child(flow)
+			for m in CarCatalog.in_category(kind):
+				var b := _button(flow, m.display_name, pick_model.bind(m.id))
+				b.icon = CarThumb.texture(m.id)
+				b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+				b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+				b.disabled = m.id == Session.build.model.id
 		return
 	_cars_box.add_child(_label("Worth %s.  Garage: %d of %d places" % [Career.fmt_money(Career.car_value(Session.build)), c.cars.size() + 1, c.bays()]))
 	for i in c.cars.size():
 		var row := HBoxContainer.new()
 		_cars_box.add_child(row)
-		row.add_child(_label(car_line(c.cars[i])))
+		row.add_child(_car_picture(c.cars[i]))
+		row.add_child(_label(_two_lines(car_line(c.cars[i]))))
 		_button(row, "Drive", drive_car.bind(i))
 		_button(row, "Sell " + Career.fmt_money(Career.car_sell_price(CarSave.parse(c.cars[i]))), sell_car.bind(i))
 	_cars_box.add_child(_label("Cars for sale today (may hide faults):"))
 	for i in c.car_offers.size():
 		var o: Dictionary = c.car_offers[i]
-		_button(_cars_box, "%s: %s  %s" % [o.kind.capitalize(), car_line(o.car), Career.fmt_money(o.price)], buy_car.bind(i))
+		var row := HBoxContainer.new()
+		_cars_box.add_child(row)
+		row.add_child(_car_picture(o.car))
+		_button(row, "%s: %s\n%s" % [o.kind.capitalize(), _two_lines(car_line(o.car)), Career.fmt_money(o.price)], buy_car.bind(i))

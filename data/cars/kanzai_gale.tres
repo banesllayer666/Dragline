@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_wvxbh"]
+
+[resource]
+script = ExtResource("1_wvxbh")
+display_name = "Kanzai Gale"
+mass_kg = 1350.0
+torque_curve = PackedVector2Array(1000, 176, 2000, 273, 3000, 387, 4000, 440, 5000, 440, 6000, 418, 6800, 378, 7000, 361)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+rear_weight_fraction = 0.5
+wheelbase_m = 2.55
+drag_area_m2 = 0.68
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

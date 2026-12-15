@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Venue" format=3]
+
+[ext_resource type="Script" path="res://src/world/venue.gd" id="1_x4qir"]
+
+[resource]
+script = ExtResource("1_x4qir")
+id = "ski_village"
+display_name = "Ski Village"
+region = "alpenfeld"
+legal = false
+finish_m = 201.168
+order = 19

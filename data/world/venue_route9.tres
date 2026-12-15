@@ -9,4 +9,4 @@ display_name = "Route 9 Overpass"
 region = "sundown"
 legal = false
 finish_m = 201.168
-order = 5
+order = 7

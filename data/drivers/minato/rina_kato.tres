@@ -16,3 +16,4 @@ region = "minato"
 personality = "Container-yard queen"
 rank = 5
 salary = 450
+car = "ashdown_wisp"

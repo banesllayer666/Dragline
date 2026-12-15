@@ -17,3 +17,4 @@ personality = "Came over the pass for this"
 rank = 2
 hireable = true
 salary = 450
+car = "ashdown_falconer"

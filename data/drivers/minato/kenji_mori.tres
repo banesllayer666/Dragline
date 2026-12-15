@@ -17,3 +17,4 @@ region = "minato"
 personality = "Delivers noodles by day"
 hireable = true
 salary = 330
+car = "kanzai_pixel"

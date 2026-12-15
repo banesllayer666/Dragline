@@ -16,3 +16,4 @@ personality = "Talks a big game"
 rank = 3
 hireable = true
 salary = 330
+car = "vortek_hauler"

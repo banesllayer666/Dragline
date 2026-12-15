@@ -7,4 +7,4 @@ script = ExtResource("1_d0dnh")
 id = "sundown_speedway"
 display_name = "Sundown Speedway"
 region = "sundown"
-order = 3
+order = 5

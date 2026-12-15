@@ -14,6 +14,7 @@ gear_ratios = PackedFloat32Array()
 script = ExtResource("2_147gj")
 id = "vortek_stinger_gt"
 display_name = "Vortek Stinger GT"
+category = "Muscle"
 price = 6500
 engine_family = "vortek_v8"
 base_spec = ExtResource("1_rs25k")

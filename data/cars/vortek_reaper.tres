@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_qxdrv"]
+
+[resource]
+script = ExtResource("1_qxdrv")
+display_name = "Vortek Reaper"
+mass_kg = 1150.0
+torque_curve = PackedVector2Array(1000, 651, 2000, 830, 3000, 977, 4000, 1050, 5000, 1029, 6000, 935, 6800, 819, 7000, 777)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+rear_weight_fraction = 0.56
+cg_height_m = 0.46
+wheelbase_m = 2.9
+drag_area_m2 = 0.62
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

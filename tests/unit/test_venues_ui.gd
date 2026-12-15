@@ -43,7 +43,7 @@ func _human_wins(ev: RaceEvent) -> void:
 
 func test_venues_of_the_region():
 	var g := _garage()
-	assert_eq(g.venue_ids(), ["harlan_dragway", "mill_road", "truck_stop"])
+	assert_eq(g.venue_ids(), ["harlan_dragway", "mill_road", "truck_stop", "quarry_road", "county_fair"])
 	assert_eq(g.current_venue().id, "harlan_dragway")
 	assert_eq(g.select_venue("mill_road"), "")
 	assert_ne(g.select_venue("wangan"), "", "not in this region")
@@ -133,6 +133,6 @@ func test_race_lines_show_ladder():
 func test_sandbox_keeps_free_choice():
 	Session.enter_sandbox()
 	var g := _garage()
-	assert_eq(g.venue_ids().size(), 13)
+	assert_eq(g.venue_ids().size(), 21)
 	assert_eq(g.start_wide(), "")
 	assert_eq(changed_to, [RACE] as Array[String])

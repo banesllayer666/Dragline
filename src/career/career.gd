@@ -59,6 +59,8 @@ const MAX_DAY_HOURS := 18.0  ## with everyone hired
 const MEET_FIELD := 8
 const MEET_DAYS := 7
 const SCRAP_VALUE := 20
+## Cars up to this price are equally common on the market; dearer ones are rarer in proportion.
+const MARKET_COMMON_PRICE := 9000.0
 ## Entry fee per kind of night (test = track rental).
 const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300, "dial_in": 100, "qualifying": 300, "main_event": 0}
 ## Entry fees and prize money grow with the region.
@@ -957,8 +959,7 @@ func roll_car_offers() -> void:
 	car_offers.clear()
 	for kind in CAR_OFFERS:
 		for i in CAR_OFFERS[kind]:
-			var models := CarCatalog.all()
-			var b := CarBuild.stock(models[rng.randi_range(0, models.size() - 1)])
+			var b := CarBuild.stock(_market_model())
 			if kind == "junkyard":
 				if rng.randf() < 0.5:
 					_random_upgrade(b)
@@ -967,6 +968,20 @@ func roll_car_offers() -> void:
 				_roll_condition(b, 10.0, 45.0, 1 if rng.randf() < CLASSIFIED_FAULT_CHANCE else 0)
 			var price := ceili(car_value(b) * rng.randf_range(1.0, CAR_BUY_MAX))
 			car_offers.append({"kind": kind, "price": price, "car": CarSave.to_dict(b, Livery.random_for(rng.randi()))})
+
+
+## A model for the market: cheap cars come up often, supercars rarely.
+func _market_model() -> CarModel:
+	var models := CarCatalog.all()
+	var total := 0.0
+	for m in models:
+		total += 1.0 / maxf(m.price, MARKET_COMMON_PRICE)
+	var at := rng.randf() * total
+	for m in models:
+		at -= 1.0 / maxf(m.price, MARKET_COMMON_PRICE)
+		if at <= 0.0:
+			return m
+	return models[0]
 
 
 func _random_upgrade(b: CarBuild) -> void:
@@ -1011,7 +1026,7 @@ func stake_refusal(stake: Dictionary, venue_id: String, rival: AiProfile, mine: 
 		return "No free garage place for their car"
 	if int(pink_wait.get(rival.id, 0)) > day:
 		return "%s won't race for pinks before day %d" % [rival.display_name, pink_wait[rival.id]]
-	if car_value(mine) < car_value(rival.build()) * PINK_MIN_VALUE:
+	if car_value(mine) < car_value(rival.own_car()) * PINK_MIN_VALUE:
 		return "%s laughs: your car isn't worth enough" % rival.display_name
 	return ""
 
@@ -1028,7 +1043,7 @@ static func clean_stake(st) -> Dictionary:
 
 ## The car a beaten rival hands over: their build and paint, a little worn.
 func take_rival_car(rival: AiProfile) -> void:
-	var b := rival.build()
+	var b := rival.own_car()
 	_roll_condition(b, 5.0, 30.0, 0)
 	cars.append(CarSave.to_dict(b, rival.look()))
 	pink_wait[rival.id] = day + PINK_WAIT_DAYS

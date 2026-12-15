@@ -15,6 +15,7 @@ final_drive = 4.1
 script = ExtResource("2_3fp8q")
 id = "brennwald_kurz"
 display_name = "Brennwald Kurz"
+category = "Hot hatch"
 price = 5000
 engine_family = "vortek_v8"
 base_spec = ExtResource("1_doje8")

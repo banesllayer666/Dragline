@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="CarModel" format=3]
+
+[ext_resource type="Resource" path="res://data/cars/vortek_reaper.tres" id="1_kr1s2"]
+[ext_resource type="Script" path="res://src/garage/car_model.gd" id="2_myftw"]
+[ext_resource type="Script" path="res://src/garage/tune.gd" id="3_486hm"]
+
+[sub_resource type="Resource" id="Resource_mtk0l"]
+script = ExtResource("3_486hm")
+nos_jets_hp = PackedFloat32Array(75)
+nos_stage_from_gear = PackedInt32Array(1)
+gear_ratios = PackedFloat32Array()
+launch_rpm = 2500.0
+
+[resource]
+script = ExtResource("2_myftw")
+id = "vortek_reaper"
+display_name = "Vortek Reaper"
+category = "Track"
+price = 88000
+engine_family = "vortek_v8"
+base_spec = ExtResource("1_kr1s2")
+stock_parts = {
+"cams": "stock_cams",
+"clutch": "twin_disc",
+"differential": "stock_diff",
+"fuel_system": "race_fuel",
+"gearbox": "drag_4spd",
+"heads": "stock_heads",
+"ignition": "stock_ignition",
+"intake": "stock_intake",
+"nos": "nos_single",
+"short_block": "stock_short_block",
+"suspension_front": "drag_struts",
+"suspension_rear": "ladder_bar",
+"tyres": "et_slick"
+}
+stock_tune = SubResource("Resource_mtk0l")

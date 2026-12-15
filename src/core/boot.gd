@@ -3,10 +3,10 @@ extends Node
 ##   --selftest                          checks the game's content is all there, then quits
 ##   --server --key <key> [--port 7777]  runs the friends server (key also from RG_KEY)
 
-const CARS := 4
+const CARS := 35
 const PARTS := 40
 const DRIVERS := 32
-const VENUES := 13
+const VENUES := 21
 
 
 func _ready() -> void:

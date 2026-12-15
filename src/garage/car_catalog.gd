@@ -4,6 +4,9 @@ extends RefCounted
 
 const ROOT := "res://data/cars/models"
 
+## Every CarModel.category, in the order the lists show them.
+const CATEGORIES: PackedStringArray = ["Classic", "Muscle", "Truck", "Hot hatch", "Sports", "Modern", "Track", "Supercar", "Hypercar"]
+
 static var _models: Array[CarModel] = []
 
 
@@ -17,6 +20,15 @@ static func all() -> Array[CarModel]:
 					_models.append(m)
 		_models.sort_custom(func(a: CarModel, b: CarModel): return a.price < b.price)
 	return _models
+
+
+## The models of one category, cheapest first.
+static func in_category(category: String) -> Array[CarModel]:
+	var out: Array[CarModel] = []
+	for m in all():
+		if m.category == category:
+			out.append(m)
+	return out
 
 
 ## The model with that id, or null.

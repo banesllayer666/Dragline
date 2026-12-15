@@ -21,6 +21,8 @@ const PITCH_STEP := 0.05
 const PITCH_FIT := 0.08
 ## A picture this big that shows no pixel grid is refused rather than imported as junk.
 const MIN_GRIDLESS_SIZE := 300
+## About how many lines each way are read to find the grid.
+const RUN_LINES := 300
 ## Paint-zone key hues (0..1): body magenta, stripe cyan, roof yellow — any shade of them.
 const KEYS := {"body": Color(1, 0, 1), "stripe": Color(0, 1, 1), "roof": Color(1, 1, 0)}
 const KEY_HUE_TOLERANCE := 0.035
@@ -58,7 +60,9 @@ static func _runs(img: Image) -> Dictionary:
 	var cy: Array[int] = []
 	var w := img.get_width()
 	var h := img.get_height()
-	for y in h:
+	# Neighbouring lines of a big picture say the same thing: reading some of them is enough.
+	var step := maxi(1, mini(w, h) / RUN_LINES)
+	for y in range(0, h, step):
 		var start := 0
 		for x in range(1, w + 1):
 			if x == w or not _same(img.get_pixel(x - 1, y), img.get_pixel(x, y)):
@@ -69,7 +73,7 @@ static func _runs(img: Image) -> Dictionary:
 					if x - start >= 3:
 						runs.append(x - start)
 				start = x
-	for x in w:
+	for x in range(0, w, step):
 		var start := 0
 		for y in range(1, h + 1):
 			if y == h or not _same(img.get_pixel(x, y - 1), img.get_pixel(x, y)):

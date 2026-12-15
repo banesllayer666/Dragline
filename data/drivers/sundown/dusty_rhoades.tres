@@ -16,3 +16,4 @@ personality = "Blower whine you hear a mile off"
 rank = 1
 hireable = true
 salary = 270
+car = "vortek_regent"

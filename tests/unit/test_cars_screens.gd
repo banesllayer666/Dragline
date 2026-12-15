@@ -126,8 +126,8 @@ func test_each_lane_draws_its_own_model():
 
 func test_models_without_art_have_their_own_shape():
 	var roofs := {}
-	for m in CarCatalog.all():
+	for id in ["vortek_hauler", "brennwald_kurz", "vortek_stinger_gt", "kanzai_shiro"]:
 		var v: CarView = add_child_autofree(CarView.new())
-		v.model_id = m.id
+		v.model_id = id
 		roofs[str(v.silhouette()[1])] = true
 	assert_eq(roofs.size(), 4)

@@ -7,4 +7,4 @@ script = ExtResource("1_gel1x")
 id = "bayside"
 display_name = "Bayside Drag Park"
 region = "minato"
-order = 6
+order = 10

@@ -16,3 +16,4 @@ region = "alpenfeld"
 personality = "Airfield mechanic"
 hireable = true
 salary = 390
+car = "brennwald_kurz"

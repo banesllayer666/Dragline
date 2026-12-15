@@ -25,8 +25,7 @@ func _car(model_id: String) -> Dictionary:
 	return CarSave.to_dict(CarBuild.stock(CarCatalog.get_model(model_id)), Livery.random_for(9))
 
 
-func test_four_models_with_their_own_pace():
-	assert_eq(CarCatalog.all().size(), 4)
+func test_the_first_four_models_have_their_own_pace():
 	assert_null(CarCatalog.get_model("nope"))
 	var ets: Array[float] = []
 	for id in ["vortek_hauler", "brennwald_kurz", "vortek_stinger_gt", "kanzai_shiro"]:

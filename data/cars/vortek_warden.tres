@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_5b12m"]
+
+[resource]
+script = ExtResource("1_5b12m")
+display_name = "Vortek Warden"
+mass_kg = 1580.0
+torque_curve = PackedVector2Array(1000, 360, 2000, 458, 3000, 539, 4000, 580, 5000, 568, 6000, 516, 6800, 452, 7000, 429)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+cg_height_m = 0.52
+wheelbase_m = 2.75
+drag_area_m2 = 0.74
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

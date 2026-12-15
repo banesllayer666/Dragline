@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="CarModel" format=3]
+
+[ext_resource type="Resource" path="res://data/cars/vortek_kestrel.tres" id="1_2rh2o"]
+[ext_resource type="Script" path="res://src/garage/car_model.gd" id="2_qvoss"]
+[ext_resource type="Script" path="res://src/garage/tune.gd" id="3_f2fwe"]
+
+[sub_resource type="Resource" id="Resource_t64ye"]
+script = ExtResource("3_f2fwe")
+nos_jets_hp = PackedFloat32Array(75)
+nos_stage_from_gear = PackedInt32Array(1)
+gear_ratios = PackedFloat32Array()
+launch_rpm = 6000.0
+
+[resource]
+script = ExtResource("2_qvoss")
+id = "vortek_kestrel"
+display_name = "Vortek Kestrel"
+category = "Classic"
+price = 11000
+engine_family = "vortek_v8"
+base_spec = ExtResource("1_2rh2o")
+stock_parts = {
+"cams": "stock_cams",
+"clutch": "stock_clutch",
+"differential": "stock_diff",
+"fuel_system": "high_flow_fuel",
+"gearbox": "close_ratio_5",
+"heads": "stock_heads",
+"ignition": "stock_ignition",
+"intake": "stock_intake",
+"nos": "nos_single",
+"short_block": "stock_short_block",
+"suspension_front": "stock_front",
+"suspension_rear": "stock_rear",
+"tyres": "drag_radial"
+}
+stock_tune = SubResource("Resource_t64ye")

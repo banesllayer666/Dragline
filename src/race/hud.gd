@@ -2,8 +2,6 @@ class_name Hud
 extends Node2D
 ## Staging bulbs, tree, tach with shift light, gear, speed, NOS bottle, hints. 480×270 screen.
 
-const C_PANEL := Color(0, 0, 0, 0.55)
-const C_DIM := Color("3a3a3a")
 const C_AMBER := Color("ffb020")
 const C_GREEN := Color("3cff6a")
 const C_RED := Color("ff3030")
@@ -13,6 +11,7 @@ const C_TACH := Color("4ad0ff")
 const C_REDLINE := Color("ff4040")
 const TACH_MAX_RPM := 7500.0
 const FONT_SIZE := 10
+const TACH_SEGMENTS := 44
 
 var run: DragRun
 ## Speed shown on the dash; the race scene sets it (it keeps slowing under the parachute).
@@ -49,6 +48,8 @@ func _draw() -> void:
 		draw_string(font, Vector2(0, 66), watch_text, HORIZONTAL_ALIGNMENT_CENTER, 480, FONT_SIZE, C_TEXT)
 	var hint := _hint()
 	if hint != "":
+		var w := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x + 16.0
+		draw_rect(Rect2(240 - w / 2.0, 11, w, 15), Color(0.05, 0.05, 0.08, 0.72))
 		draw_string(font, Vector2(0, 22), hint, HORIZONTAL_ALIGNMENT_CENTER, 480, FONT_SIZE, C_TEXT)
 	if run.car.shift_log.size() > 0:
 		var last: Dictionary = run.car.shift_log[-1]
@@ -57,52 +58,75 @@ func _draw() -> void:
 				HORIZONTAL_ALIGNMENT_CENTER, 480, FONT_SIZE, _quality_color(last.quality))
 
 
+## The starting lights on their pole: a steel box with hooded lamps, two a row as on a real one.
 func _draw_tree(font: Font) -> void:
-	draw_rect(Rect2(6, 6, 28, 116), C_PANEL)
+	_plate(Rect2(5, 5, 30, 118), Color("1a1c26"))
 	var lit: Array[String] = []
 	if run.tree != null:
 		lit = run.tree.lit_lights(run.time_s)
-	_bulb(Vector2(20, 16), C_STAGE if run.pre_stage_lit() else C_DIM, 4)
-	_bulb(Vector2(20, 28), C_STAGE if run.stage_lit() else C_DIM, 4)
-	for i in 3:
-		var name := "amber%d" % (i + 1)
-		_bulb(Vector2(20, 44 + i * 14), C_AMBER if lit.has(name) else C_DIM, 5)
-	_bulb(Vector2(20, 90), C_GREEN if lit.has("green") else C_DIM, 5)
-	var red := run.timeslip != null and run.timeslip.red_light()
-	_bulb(Vector2(20, 106), C_RED if red else C_DIM, 5)
-	draw_string(font, Vector2(6, 132), tree_label(), HORIZONTAL_ALIGNMENT_CENTER, 28, 8, C_TEXT)
+	for x in [14, 26]:
+		_lamp(Vector2(x, 15), C_STAGE, run.pre_stage_lit(), 3.0)
+		_lamp(Vector2(x, 27), C_STAGE, run.stage_lit(), 3.0)
+		for i in 3:
+			_lamp(Vector2(x, 43 + i * 15), C_AMBER, lit.has("amber%d" % (i + 1)), 4.0)
+		_lamp(Vector2(x, 89), C_GREEN, lit.has("green"), 4.0)
+		_lamp(Vector2(x, 106), C_RED, run.timeslip != null and run.timeslip.red_light(), 4.0)
+	draw_rect(Rect2(9, 34, 22, 1), Color("3a4056"))
+	_plate(Rect2(5, 124, 30, 11), Color("1a1c26"))
+	draw_string(font, Vector2(6, 132), tree_label(), HORIZONTAL_ALIGNMENT_CENTER, 28, 8, PixelSkin.C_ACCENT)
 
 
+## A lamp with a hood over it; lit ones glow.
+func _lamp(c: Vector2, color: Color, on: bool, r: float) -> void:
+	if on:
+		draw_circle(c, r + 3.0, Color(color, 0.22))
+	draw_circle(c, r + 1.0, Color("0c0c14"))
+	draw_circle(c, r, color if on else color.darkened(0.78))
+	draw_rect(Rect2(c.x - 1, c.y - r * 0.5 - 1, 2, 1), Color(1, 1, 1, 0.85) if on else Color(1, 1, 1, 0.12))
+	draw_rect(Rect2(c.x - r - 1, c.y - r - 2, r * 2 + 2, 1), Color("4a5068"))
+
+
+## A steel plate with a light top edge, as on the menus (PixelSkin).
+func _plate(r: Rect2, face: Color) -> void:
+	draw_rect(r, Color("0c0c14"))
+	draw_rect(r.grow(-1), face)
+	draw_rect(Rect2(r.position + Vector2.ONE, Vector2(r.size.x - 2, 1)), face.lightened(0.2))
+	draw_rect(Rect2(r.position.x + 1, r.end.y - 2, r.size.x - 2, 1), face.darkened(0.4))
+
+
+## The dashboard: a segmented rev counter, shift lamp, gear window, speed, and the NOS bottle.
 func _draw_dash(font: Font) -> void:
 	var car := run.car
-	draw_rect(Rect2(6, 236, 468, 30), C_PANEL)
-	var w := 220.0
-	draw_rect(Rect2(12, 242, w, 10), C_DIM)
-	var fill := clampf(car.engine_rpm / TACH_MAX_RPM, 0.0, 1.0) * w
-	draw_rect(Rect2(12, 242, fill, 10), C_REDLINE if car.engine_rpm >= car.spec.shift_light_rpm else C_TACH)
-	var red_x := 12 + car.spec.shift_light_rpm / TACH_MAX_RPM * w
-	draw_rect(Rect2(red_x, 240, 1, 14), C_REDLINE)
-	draw_string(font, Vector2(12, 263), "%5d RPM" % int(car.engine_rpm), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_TEXT)
-	_bulb(Vector2(244, 247), C_RED if car.shift_light_on() else C_DIM, 5)
-	var gear_txt := "-" if car.is_shifting else str(car.gear)
-	draw_string(font, Vector2(258, 256), "G %s" % gear_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, C_TEXT)
-	draw_string(font, Vector2(300, 256), "%3d MPH" % int(display_speed_mps * Timeslip.MPS_TO_MPH),
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 14, C_TEXT)
-	draw_string(font, Vector2(390, 250), "NOS", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, _nos_color())
+	_plate(Rect2(5, 234, 470, 33), Color("1a1c26"))
+	_plate(Rect2(10, 238, 226, 15), Color("0e1018"))
+	var red_at := car.spec.shift_light_rpm / TACH_MAX_RPM
+	var now := clampf(car.engine_rpm / TACH_MAX_RPM, 0.0, 1.0)
+	for i in TACH_SEGMENTS:
+		var at := (i + 0.5) / TACH_SEGMENTS
+		var c := C_REDLINE if at >= red_at else (C_AMBER if at >= red_at - 0.1 else C_TACH)
+		draw_rect(Rect2(13 + i * 5, 241, 4, 9), c if at <= now else c.darkened(0.8))
+	for k in range(0, 5):
+		draw_string(font, Vector2(9 + k * 1000.0 / TACH_MAX_RPM * 220.0, 263), str(k), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, PixelSkin.C_DIM)
+	draw_string(font, Vector2(150, 263), "%5d RPM" % int(car.engine_rpm), HORIZONTAL_ALIGNMENT_RIGHT, 84, 8, C_TEXT)
+	_lamp(Vector2(247, 248), C_RED, car.shift_light_on(), 6.0)
+	_plate(Rect2(260, 238, 22, 25), Color("0e1018"))
+	draw_string(font, Vector2(260, 257), "-" if car.is_shifting else str(car.gear), HORIZONTAL_ALIGNMENT_CENTER, 22, 16, PixelSkin.C_ACCENT)
+	_plate(Rect2(287, 238, 88, 25), Color("0e1018"))
+	draw_string(font, Vector2(290, 257), str(int(display_speed_mps * Timeslip.MPS_TO_MPH)), HORIZONTAL_ALIGNMENT_RIGHT, 48, 16, C_TEXT)
+	draw_string(font, Vector2(342, 257), "MPH", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, PixelSkin.C_DIM)
 	var cap := maxf(car.spec.nos_capacity_s, 0.001)
-	draw_rect(Rect2(412, 244, 56, 6), C_DIM)
-	draw_rect(Rect2(412, 244, 56 * car.nos_remaining_s / cap, 6), _nos_color())
+	draw_string(font, Vector2(382, 247), "NOS", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, _nos_color())
+	draw_rect(Rect2(402, 239, 62, 9), Color("0c0c14"))  # the bottle, lying down
+	draw_rect(Rect2(464, 241, 4, 5), Color("8a8f9e"))
+	draw_rect(Rect2(403, 240, 60, 7), Color("141a28"))
+	draw_rect(Rect2(403, 240, 60 * car.nos_remaining_s / cap, 7), _nos_color())
+	draw_rect(Rect2(403, 241, 60 * car.nos_remaining_s / cap, 1), Color(1, 1, 1, 0.35))
 	if car.wheelspin and run.phase == DragRun.Phase.RUNNING:
-		draw_string(font, Vector2(390, 262), "SPIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_AMBER)
+		draw_string(font, Vector2(382, 262), "SPIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_AMBER)
 
 
 func _nos_color() -> Color:
 	return Color("5ab4ff") if run.car.nos_active else Color("2a6a9a")
-
-
-func _bulb(c: Vector2, color: Color, r: float) -> void:
-	draw_circle(c, r + 1, Color.BLACK)
-	draw_circle(c, r, color)
 
 
 func _hint() -> String:

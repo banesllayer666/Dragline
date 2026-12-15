@@ -15,3 +15,4 @@ skill = 2
 rank = 2
 hireable = true
 salary = 270
+car = "vortek_hopper"

@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_yfch7"]
+
+[resource]
+script = ExtResource("1_yfch7")
+display_name = "Ashdown Wisp"
+mass_kg = 640.0
+torque_curve = PackedVector2Array(1000, 118, 2000, 160, 3000, 195, 4000, 221, 5000, 235, 6000, 230, 6800, 216, 7000, 209)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+rear_weight_fraction = 0.58
+cg_height_m = 0.42
+wheelbase_m = 2.3
+drag_area_m2 = 0.6
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

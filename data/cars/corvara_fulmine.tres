@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_o2uve"]
+
+[resource]
+script = ExtResource("1_o2uve")
+display_name = "Corvara Fulmine"
+mass_kg = 1430.0
+torque_curve = PackedVector2Array(1000, 440, 2000, 598, 3000, 730, 4000, 827, 5000, 880, 6000, 862, 6800, 810, 7000, 783)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+rear_weight_fraction = 0.58
+cg_height_m = 0.42
+drag_area_m2 = 0.64
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

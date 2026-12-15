@@ -18,3 +18,4 @@ personality = "Loves the button"
 rank = 4
 hireable = true
 salary = 330
+car = "vortek_hopper"

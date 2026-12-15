@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_hkcsa"]
+
+[resource]
+script = ExtResource("1_hkcsa")
+display_name = "Vortek Hopper"
+mass_kg = 1290.0
+torque_curve = PackedVector2Array(1000, 239, 2000, 304, 3000, 358, 4000, 385, 5000, 377, 6000, 343, 6800, 300, 7000, 285)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+rear_weight_fraction = 0.5
+cg_height_m = 0.66
+wheelbase_m = 2.75
+drag_area_m2 = 0.92
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

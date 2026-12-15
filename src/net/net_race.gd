@@ -15,6 +15,8 @@ var lanes: Array[DragRun] = []
 var names: Array[String] = []
 ## Each lane's look (Livery dicts, cleaned).
 var looks: Array[Dictionary] = []
+## The model each computer driver turns up in ("" for a person: their car's name says it).
+var rival_cars: Array[String] = []
 ## Lane of this player, or -1 when watching.
 var my_lane := -1
 var tree: ChristmasTree = null
@@ -52,9 +54,11 @@ func _init(def: Dictionary, my_peer: int) -> void:
 		spec = conditions.apply(spec)
 		var peer := int(l.get("peer", 0)) if (l.get("peer") is float or l.get("peer") is int) else 0
 		var run: DragRun
+		var rival_car := ""
 		if peer == 0:
 			run = DragRun.new(spec, ChristmasTree.TreeType.PRO, seed * 31 + k)
 			var p := AiProfile.get_profile(str(l.get("profile", "")))
+			rival_car = p.car_id() if p != null else ""
 			_drivers[k] = AiDriver.new(p if p != null else AiProfile.get_profile("regular"), seed * 8 + k)
 		elif peer == my_peer:
 			run = DragRun.new(spec, ChristmasTree.TreeType.PRO, seed * 31 + k)
@@ -64,6 +68,7 @@ func _init(def: Dictionary, my_peer: int) -> void:
 		run.auto_arm = false
 		lanes.append(run)
 		names.append(str(l.get("name", "?")))
+		rival_cars.append(rival_car)
 		looks.append(Livery.from_dict(l.get("look")).to_dict())
 
 

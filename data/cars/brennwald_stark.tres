@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_0dqo4"]
+
+[resource]
+script = ExtResource("1_0dqo4")
+display_name = "Brennwald Stark"
+mass_kg = 1200.0
+torque_curve = PackedVector2Array(1000, 188, 2000, 256, 3000, 312, 4000, 353, 5000, 376, 6000, 368, 6800, 346, 7000, 335)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+wheelbase_m = 2.56
+drag_area_m2 = 0.66
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

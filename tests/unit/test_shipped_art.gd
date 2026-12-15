@@ -43,7 +43,7 @@ func test_every_venue_has_a_backdrop():
 		for v in WorldData.venues_in(r.id):
 			n += 1
 			assert_not_null(ArtLibrary.backdrop(v.id), v.id)
-	assert_eq(n, 13)
+	assert_eq(n, 21)
 
 
 func test_race_car_draws_the_stinger_art_by_default():

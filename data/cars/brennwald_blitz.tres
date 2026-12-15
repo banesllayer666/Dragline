@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_g2ifp"]
+
+[resource]
+script = ExtResource("1_g2ifp")
+display_name = "Brennwald Blitz"
+mass_kg = 1290.0
+torque_curve = PackedVector2Array(1000, 430, 2000, 585, 3000, 714, 4000, 808, 5000, 860, 6000, 843, 6800, 791, 7000, 765)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+rear_weight_fraction = 0.62
+cg_height_m = 0.42
+wheelbase_m = 2.46
+drag_area_m2 = 0.68
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

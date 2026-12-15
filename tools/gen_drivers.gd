@@ -79,6 +79,7 @@ func _init() -> void:
 		p.rank = DRIVERS.find(d)
 		p.hireable = p.rank < 5
 		p.salary = 150 + 60 * p.skill
+		p.car = _car_now("res://data/drivers/%s.tres" % p.id)
 		if ResourceSaver.save(p, "res://data/drivers/%s.tres" % p.id) != OK:
 			failures += 1
 	for region in REGIONAL:
@@ -99,7 +100,14 @@ func _init() -> void:
 			p.rank = REGIONAL[region].find(d)
 			p.hireable = p.rank < 5
 			p.salary = 150 + 60 * p.skill
+			p.car = _car_now("res://data/drivers/%s/%s.tres" % [region, p.id])
 			if ResourceSaver.save(p, "res://data/drivers/%s/%s.tres" % [region, p.id]) != OK:
 				failures += 1
 	print("gen_drivers: %d drivers, %d failures" % [DRIVERS.size(), failures])
 	quit(1 if failures > 0 else 0)
+
+
+## The car a driver already has (set by hand in their file): writing them again keeps it.
+func _car_now(path: String) -> String:
+	var old := load(path) as AiProfile if ResourceLoader.exists(path) else null
+	return old.car if old != null else ""

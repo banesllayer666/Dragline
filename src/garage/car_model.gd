@@ -4,6 +4,8 @@ extends Resource
 
 @export var id: String = ""
 @export var display_name: String = ""
+## Kind of car, for lists: "Classic", "Muscle", "Hot hatch", "Sports", "Modern", "Truck", "Track", "Supercar", "Hypercar".
+@export var category: String = ""
 ## What a new-looking one is worth (the base of every car price).
 @export var price: int = 0
 @export var engine_family: String = ""
