@@ -54,6 +54,7 @@ const MAX_DEALS := 2
 const SPONSOR_WAIT_DAYS := 14
 ## Garage staff: hours added a day, weekly wage, reputation to hire.
 const STAFF := {"apprentice": {"hours": 3.0, "wage": 300, "rep": 0}, "mechanic": {"hours": 5.0, "wage": 650, "rep": 20}}
+const MAX_DAY_HOURS := 18.0  ## with everyone hired
 ## Two-night meets: cars in the bracket, and how long a qualified place is kept when it rains.
 const MEET_FIELD := 8
 const MEET_DAYS := 7
@@ -333,7 +334,7 @@ static func from_dict(d) -> Career:
 		for s in d.staff:
 			if s is String and STAFF.has(s) and not c.staff.has(s):
 				c.staff.append(s)
-	c.hours_left = clampf(float(d.hours_left), 0.0, c.day_hours())
+	c.hours_left = clampf(float(d.hours_left), 0.0, MAX_DAY_HOURS)
 	c.loan = maxi(0, int(d.loan))
 	if _num(d.get("carry_hours")):
 		c.carry_hours = maxf(0.0, float(d.carry_hours))
@@ -1070,7 +1071,9 @@ func fire_staff(kind: String) -> String:
 	if not staff.has(kind):
 		return "They don't work here"
 	staff.erase(kind)
-	_log("Let go: " + kind, 0)
+	# The days worked since the last payday, so a week's help is never free.
+	var days := (day - 1) % 7 + 1
+	_forced_charge(roundi(STAFF[kind].wage * days / 7.0), "Let the %s go (%d days' wages)" % [kind, days])
 	return ""
 
 
@@ -1105,6 +1108,7 @@ func drop_sponsor(sponsor: String) -> String:
 		return "%s don't sponsor you" % sponsor
 	deals.erase(dl)
 	reputation = maxi(0, reputation - 2)
+	sponsor_wait[sponsor] = day + SPONSOR_WAIT_DAYS
 	_log("Dropped " + sponsor, 0)
 	return ""
 
@@ -1165,10 +1169,9 @@ func _finish_qualifying() -> void:
 		meet_note = "no time set - you didn't qualify"
 		return
 	var runs := [{"id": "player", "et": et}]
-	for p in AiProfile.for_region(v.region):
-		if contract(p.id).is_empty():
-			var spec := conditions.apply(p.build().to_spec())
-			runs.append({"id": p.id, "et": AiDriver.typical_et(p, spec, v.finish_m) + rng.randf_range(0.0, 0.05)})
+	for p in _meet_rivals(v.region):
+		var spec := conditions.apply(p.build().to_spec())
+		runs.append({"id": p.id, "et": AiDriver.typical_et(p, spec, v.finish_m) + rng.randf_range(0.0, 0.05)})
 	runs.sort_custom(func(a, b): return a.et < b.et)
 	var order := runs.map(func(r): return r.id)
 	var place := order.find("player") + 1
@@ -1179,6 +1182,22 @@ func _finish_qualifying() -> void:
 	meet = {"region": v.region, "until": day + MEET_DAYS, "et": et, "order": order.slice(0, MEET_FIELD)}
 	meet_note = "Qualified #%d with %.3f s - main event next dry night" % [place, et]
 	_log("Qualified #%d (%.3f s)" % [place, et], 0)
+
+
+## Who turns up to qualify: the region's drivers not on your team, and guests from elsewhere so there are
+## always at least eight cars to beat.
+func _meet_rivals(region_id: String) -> Array[AiProfile]:
+	var out: Array[AiProfile] = []
+	for p in AiProfile.for_region(region_id):
+		if contract(p.id).is_empty():
+			out.append(p)
+	for r in WorldData.regions():
+		if r.id == region_id or r.id == "finals":
+			continue
+		for p in AiProfile.for_region(r.id):
+			if out.size() < MEET_FIELD and contract(p.id).is_empty() and not out.has(p):
+				out.append(p)
+	return out
 
 
 static func _clean_meet(m) -> Dictionary:

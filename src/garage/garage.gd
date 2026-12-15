@@ -244,6 +244,8 @@ func start_main_event() -> String:
 		return race_message
 	var field: Array = []
 	for id in Session.career.meet.order:
+		if not Session.career.contract(id).is_empty():
+			continue  # signed for you since: not a rival any more
 		field.append(_you() if id == "player" else RaceEvent.ai_entrant(AiProfile.get_profile(id)))
 	if not _career_entry("main_event", v):
 		return race_message
@@ -1197,7 +1199,10 @@ func next_night(seed := -1) -> void:
 
 
 func race_lines() -> Array[String]:
-	var lines: Array[String] = ["Tonight: " + Session.tonight().summary()]
+	var lines: Array[String] = []
+	if race_message != "":
+		lines.append("! " + race_message)  # first, so it is always on screen
+	lines.append("Tonight: " + Session.tonight().summary())
 	var v := current_venue()
 	if v != null:
 		lines.append("At %s (%s, %s)" % [v.display_name, "1/8 mile" if v.finish_m < Timeslip.QUARTER_M else "1/4 mile",
@@ -1227,8 +1232,7 @@ func race_lines() -> Array[String]:
 			_money(e.heads_up * m), _money(250 * m), _money(e.bracket * m), _money(1500 * m)])
 		lines.append("Street 8-wide buy-in %s (pot split 60/25/15%%)   One event per night" % _money(e.wide * m))
 		lines.append("Dial-in bracket entry %s (win %s)" % [_money(e.dial_in * m), _money(1000 * m)])
-	if race_message != "":
-		lines.append(race_message)
+		lines.append("Meet: Friday qualifying %s, then the main event (win %s, 2nd %s)" % [_money(e.qualifying * m), _money(3500 * m), _money(1600 * m)])
 	return lines
 
 
@@ -1901,6 +1905,8 @@ func _build_drivers_panel() -> void:
 func _refresh_drivers() -> void:
 	for ch in _drivers_box.get_children():
 		ch.queue_free()
+	if race_message != "" and Session.career != null:
+		_drivers_box.add_child(_label("! " + race_message))
 	_drivers_box.add_child(_label("\n".join(driver_lines())))
 	var c := Session.career
 	if c == null:
@@ -1928,8 +1934,6 @@ func _refresh_drivers() -> void:
 		else:
 			_button(_drivers_box, "Sign %s: %s a week for %d wins, reputation %d" % [s, Career.fmt_money(terms.pay), terms.wins, terms.rep],
 				sign_sponsor.bind(s))
-	if race_message != "":
-		_drivers_box.add_child(_label(race_message))
 
 
 # --- style (customisation) --------------------------------------------------------

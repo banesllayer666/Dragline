@@ -26,7 +26,7 @@ func after_each():
 
 
 ## A complete pass by an AI driver in `spec`.
-func _pass(spec: CarSpec, driver := "veteran", seed := 1) -> DragRun:
+func _ai_pass(spec: CarSpec, driver := "veteran", seed := 1) -> DragRun:
 	var run := DragRun.new(spec, ChristmasTree.TreeType.PRO, seed)
 	var d := AiDriver.new(AiProfile.get_profile(driver), seed)
 	var guard := 0
@@ -37,7 +37,7 @@ func _pass(spec: CarSpec, driver := "veteran", seed := 1) -> DragRun:
 
 
 func _entry(et_offset := 0.0) -> Dictionary:
-	var e := Ghost.from_run(_pass(load(STOCK)), Livery.random_for(3))
+	var e := Ghost.from_run(_ai_pass(load(STOCK)), Livery.random_for(3))
 	e.et = float(e.et) + et_offset
 	return e
 
@@ -52,10 +52,10 @@ func test_classes_by_power_to_weight():
 
 
 func test_a_run_becomes_a_ghost_and_survives_the_wire():
-	var run := _pass(load(STOCK))
+	var run := _ai_pass(load(STOCK))
 	var e := Ghost.from_run(run, Livery.random_for(3))
 	assert_almost_eq(float(e.et), run.timeslip.et_s(), 0.0001)
-	var back := Ghost.clean(NetProtocol.decode(NetProtocol.encode(e)))
+	var back := Ghost.clean(_wire(e))
 	assert_false(back.is_empty())
 	assert_almost_eq(float(back.et), float(e.et), 0.001)
 	assert_eq(back.look, Livery.random_for(3).to_dict())
@@ -242,7 +242,7 @@ func test_friends_tab_shows_the_ladder_and_starts_a_ghost_race():
 	found[0].pressed.emit()
 	var e := _entry()
 	e.name = "Ana"
-	Net.receive({"t": "ghost", "run": NetProtocol.decode(NetProtocol.encode(e))})
+	Net.receive({"t": "ghost", "run": _wire(e)})
 	await wait_process_frames(2)
 	assert_eq(went.size(), 1)
 	assert_eq(Session.ghost.name, "Ana")
@@ -254,3 +254,8 @@ func test_other_races_have_no_ghost():
 	g.scene_changer = func(_p): pass
 	g.start_race()
 	assert_true(Session.ghost.is_empty())
+
+
+## A ghost through JSON and back, as on a real connection.
+func _wire(e: Dictionary) -> Dictionary:
+	return NetProtocol.decode(NetProtocol.encode({"t": "ghost", "run": e})).run

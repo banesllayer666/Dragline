@@ -121,8 +121,11 @@ func start_new_run(seed: int) -> void:
 		human_lane = 0
 		spec = Session.tonight().apply(Session.build.to_spec())  # tonight; wear and faults change between passes
 		run = DragRun.new(spec, tree_type, seed)
+		_driver_ai = null
+		if _driver_qualifies():
+			_driver_ai = AiDriver.new(AiProfile.get_profile(Session.driver_id), seed)
 		_ghost_run = null
-		if not Session.ghost.is_empty():
+		if _driver_ai == null and not Session.ghost.is_empty():
 			var theirs := NetProtocol.spec_from_dict(Session.ghost.car)
 			_ghost_run = GhostRun.new(theirs if theirs != null else spec, Session.ghost)
 		_set_lane_views(1 if _ghost_run == null else 2)
@@ -134,6 +137,8 @@ func start_new_run(seed: int) -> void:
 	hud.human_lane = human_lane
 	hud.watch_text = "Watching %s - pit calls between runs" % AiProfile.get_profile(Session.event.driver_id).display_name \
 		if _driver_ai != null and is_event_mode() and race != null else ""
+	if _driver_ai != null and race == null and net_race == null:
+		hud.watch_text = "%s is qualifying your car" % _driver_ai.profile.display_name
 	_update_buttons()
 	_update_views()
 
@@ -371,7 +376,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _human_input() -> RunInput:
-	if _driver_ai != null and is_event_mode():
+	if _driver_ai != null and (is_event_mode() or _driver_qualifies()):
 		return _driver_ai.input_for(run)
 	if human_input_override.is_valid():
 		return human_input_override.call(run)
@@ -789,9 +794,16 @@ func _driver_nos_from(plan: Dictionary, p: AiProfile) -> int:
 	return 0
 
 
+## The contracted driver you send also drives the qualifying passes.
+func _driver_qualifies() -> bool:
+	var c := Session.career
+	return c != null and net_race == null and not is_event_mode() and c.night.get("kind") == "qualifying" \
+		and not c.contract(Session.driver_id).is_empty()
+
+
 ## A career test night counts passes that left the line (re-staging doesn't use one).
 func _count_test_pass() -> void:
-	if not is_event_mode() and _career_test_night() and run != null and run.timeslip != null and run.timeslip.has_left():
+	if net_race == null and not is_event_mode() and _career_test_night() and run != null and run.timeslip != null and run.timeslip.has_left():
 		Session.test_passes += 1
 		if run.timeslip.is_complete():
 			Session.career.qualify_pass(run.timeslip.et_s())
