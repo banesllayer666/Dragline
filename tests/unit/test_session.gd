@@ -52,9 +52,6 @@ func test_load_rejects_bad_files():
 	var unknown := _stock_dict()
 	unknown.parts.intake = "no_such_part"
 	cases.append(JSON.stringify(unknown))
-	var wrong_family := _stock_dict()
-	wrong_family.parts.intake = "kanzai_i6_manifold"
-	cases.append(JSON.stringify(wrong_family))
 	var wrong_slot := _stock_dict()
 	wrong_slot.parts.intake = "t61_turbo"
 	cases.append(JSON.stringify(wrong_slot))
@@ -89,3 +86,15 @@ func test_save_path_default_is_used():
 	assert_true(Session.load_build())
 	assert_eq(Session.build.parts["intake"].id, "long_runner")
 	Session.save_path = old
+
+
+## A part from another engine family (saves from before families existed) becomes the car's own nearest one.
+func test_load_converts_another_familys_part():
+	var d := _stock_dict()
+	d.parts.intake = "kanzai_i6_manifold"
+	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	f.store_string(JSON.stringify(d))
+	f.close()
+	assert_true(Session.load_build(PATH))
+	assert_true(Session.build.parts.intake.fits_car(Session.build.model))
+	assert_gt(Session.build.parts.intake.price, 0)
