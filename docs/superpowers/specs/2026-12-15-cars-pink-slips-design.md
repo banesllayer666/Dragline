@@ -19,7 +19,8 @@ pink slips and bets.
   | kessler | Kessler Pro | x2.2 | +2 % | x0.6 | x0.5 |
 
 - **Performance** acts where the slot acts: engine slots and power adder → torque (half the figure, so a full
-  Apex engine is about +7 %, not +15 %), NOS → shot power, tyres → grip, gearbox → shift time (2 % faster),
+  Apex engine is about +7 %, not +15 %) and the fuel system's line also moves how
+  much power it can feed, NOS → shot power, tyres → grip, gearbox → shift time (2 % faster),
   clutch, differential, suspension, wheelie bars → weight transfer (half the figure).
 - Parts already fitted, in old saves, and stock parts are Standard. The line is kept with the part when it is
   removed, stored, sold, refitted and saved. Online races send the finished car figures, so lines count there

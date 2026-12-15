@@ -15,7 +15,7 @@ func _rng(seed: int) -> RandomNumberGenerator:
 
 
 func test_tests_use_their_own_user_folder():
-	assert_true(OS.get_user_data_dir().ends_with("redline_garage_tests"), OS.get_user_data_dir())
+	assert_true(OS.get_user_data_dir().get_file().begins_with("redline_garage_tests"), OS.get_user_data_dir())
 
 
 func test_wear_added_by_slot_and_quality():
