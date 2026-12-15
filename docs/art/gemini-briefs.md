@@ -48,6 +48,16 @@ shading is kept and the player's paint is tinted with it.
   Alpenfeld Airfield, Pass Road, Old Runway, Finals Raceway — "480×270 pixel-art background layer, wide,
   {scene}, no cars, no people".
 
+## Venue backdrops (shipped)
+
+Night scenes, generated at 1376×768 and read as 320 art pixels across (`--kind backdrop`), stored in
+`art/venues/<venue_id>/backdrop.png` and drawn behind the strip by `src/race/backdrop_view.gd`
+(scaled to fill the screen, 5 % parallax, every other tile mirrored so edges meet). Shipped: Harlan Dragway,
+Mill Road, Truck-stop lot, Sundown Speedway, Dry Lake, Route 9 Overpass, Bayside Drag Park, Wangan Stretch,
+Container Yard. Still to generate: Alpenfeld Airfield, Pass Road, Old Runway, Finals Raceway (those draw a
+plain night sky until then). Prompt shape: the style lines, then "The bottom quarter of the picture is plain
+dark ground with nothing on it", then the scene.
+
 ## Import
 
 1. Save the Gemini picture as PNG.
@@ -58,6 +68,7 @@ shading is kept and the player's paint is tinted with it.
    picture pixels one art pixel is).
 3. Open the project in Godot once so the PNGs are imported (nearest filtering is the project default).
 4. Race: the car now draws from the art; paint, stripe and roof follow the STYLE tab.
+   Backdrops: `godot --headless --path . -s tools/import_art.gd -- --kind backdrop --in <picture.png> --out res://art/venues/<venue_id>`
 
 ## What the game draws over the art
 

@@ -24,6 +24,8 @@ var human_lane := 0
 var tree_type := ChristmasTree.TreeType.PRO
 var spec: CarSpec
 var track_view: TrackView
+## The venue's night scene behind the strip.
+var backdrop: BackdropView
 var car_view: CarView
 var lane_views: Array[CarView] = []
 var camera: Camera2D
@@ -61,6 +63,9 @@ func _ready() -> void:
 	track_view = TrackView.new()
 	track_view.px_per_m = PX_PER_M
 	track_view.ground_y = GROUND_Y
+	backdrop = BackdropView.new()
+	backdrop.venue_id = Session.venue_id if Session.venue_id != "" else "harlan_dragway"
+	add_child(backdrop)
 	add_child(track_view)
 	camera = Camera2D.new()
 	add_child(camera)
@@ -462,6 +467,7 @@ func _update_views() -> void:
 	hud.display_speed_mps = _coast[h] if lanes[h].phase == DragRun.Phase.FINISHED else lanes[h].car.speed_mps
 	var mid_y := GROUND_Y - (lane_views.size() - 1) * lane_spacing(lane_views.size()) * 0.5
 	camera.position = Vector2(_view_front[h] * PX_PER_M + CAMERA_LEAD_PX, minf(135.0, mid_y - 40.0))
+	backdrop.scroll_x = camera.position.x
 	hud.queue_redraw()
 
 

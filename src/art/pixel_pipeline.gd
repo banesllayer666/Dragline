@@ -333,3 +333,30 @@ static func import_to_dir(in_path: String, out_dir: String, scale := 0.0) -> Err
 		if err != OK:
 			return err
 	return OK
+
+
+## Backdrops are this many art pixels wide (480×270 screen at 1.5×).
+const BACKDROP_W := 320
+
+
+## A venue picture → one pixel per art pixel. Night skies with dither and glow defeat grid
+## detection, so without `scale` the picture is read as BACKDROP_W art pixels across.
+static func import_backdrop(img: Image, scale := 0.0) -> Image:
+	if scale > 0.0:
+		return to_pixels(img, scale)
+	return sample(img, img.get_width() / float(BACKDROP_W))
+
+
+## Reads a venue picture and writes `backdrop.png` into `out_dir`.
+static func import_backdrop_to_dir(in_path: String, out_dir: String, scale := 0.0) -> Error:
+	var img := Image.load_from_file(in_path) if FileAccess.file_exists(in_path) else null
+	if img == null:
+		return ERR_FILE_NOT_FOUND
+	img.convert(Image.FORMAT_RGBA8)
+	var px := import_backdrop(img, scale)
+	if px == null:
+		return ERR_INVALID_DATA
+	var err := DirAccess.make_dir_recursive_absolute(out_dir)
+	if err != OK and not DirAccess.dir_exists_absolute(out_dir):
+		return err
+	return px.save_png(out_dir.path_join("backdrop.png"))

@@ -2,6 +2,7 @@ extends SceneTree
 ## Cleans a generated car picture into pixel layers (detail + body/stripe/roof masks).
 ##   godot --headless --path . -s tools/import_art.gd -- --in <picture.png> --out res://art/cars/<model> [--scale 9.3]
 ## Without --scale the pixel pitch is detected; a picture with no readable grid is refused.
+## Venue backdrops: add --kind backdrop and --out res://art/venues/<venue_id> (read as 320 art pixels across).
 
 
 func _initialize() -> void:
@@ -25,6 +26,11 @@ func _initialize() -> void:
 		quit(2)
 		return
 	var scale := float(opts.get("--scale", "0"))
+	if opts.get("--kind", "car") == "backdrop":
+		var berr := PixelPipeline.import_backdrop_to_dir(src, dst, scale)
+		print("import_art: backdrop %s -> %s (%s)" % [src, dst, error_string(berr)])
+		quit(0 if berr == OK else 1)
+		return
 	var img := Image.load_from_file(src) if FileAccess.file_exists(src) else null
 	if img != null:
 		print("import_art: %dx%d picture, pixel pitch %s" % [img.get_width(), img.get_height(),
