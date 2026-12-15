@@ -110,8 +110,10 @@ func settle_career_night() -> Dictionary:
 	var drv := event.driver_id if event != null else ""
 	var pink: bool = career.night.get("stake", {}).get("type") == "pink"
 	var rival := AiProfile.get_profile(str(career.night.get("opponent", "")))
-	var pay := career.finish_night(place, field, wins, broke, drv)
+	var pay := career.finish_night(place, field, wins, broke, drv, livery.sponsors)
 	last_night_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else "no prize money"]
+	if kind == "qualifying":
+		last_night_message = "Night over: " + career.meet_note
 	if pink:
 		last_night_message += _settle_pink(place == 1, rival)
 	save_build()

@@ -40,9 +40,26 @@ const BET_MAX := 2000
 ## A rival risks their car only against one worth at least this share of it.
 const PINK_MIN_VALUE := 0.5
 const PINK_WAIT_DAYS := 14
+
+## Sponsor -> reputation to sign, weekly pay, race wins a week with their decal on the car.
+const SPONSOR_DEALS := {
+	"Night Owl Energy": {"rep": 5, "pay": 120, "wins": 1},
+	"Redline Garage": {"rep": 10, "pay": 150, "wins": 1},
+	"Stinger Fuel": {"rep": 20, "pay": 250, "wins": 2},
+	"Vortex Oil": {"rep": 30, "pay": 350, "wins": 2},
+	"Brennwald Bearings": {"rep": 45, "pay": 500, "wins": 3},
+	"Kanzai Tyres": {"rep": 60, "pay": 700, "wins": 4},
+}
+const MAX_DEALS := 2
+const SPONSOR_WAIT_DAYS := 14
+## Garage staff: hours added a day, weekly wage, reputation to hire.
+const STAFF := {"apprentice": {"hours": 3.0, "wage": 300, "rep": 0}, "mechanic": {"hours": 5.0, "wage": 650, "rep": 20}}
+## Two-night meets: cars in the bracket, and how long a qualified place is kept when it rains.
+const MEET_FIELD := 8
+const MEET_DAYS := 7
 const SCRAP_VALUE := 20
 ## Entry fee per kind of night (test = track rental).
-const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300, "dial_in": 100}
+const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300, "dial_in": 100, "qualifying": 300, "main_event": 0}
 ## Entry fees and prize money grow with the region.
 const REGION_MULT := {1: 1.0, 2: 1.5, 3: 2.0, 4: 3.0, 5: 5.0}
 ## Street heat added by a night there.
@@ -98,6 +115,15 @@ var cars: Array[Dictionary] = []
 var car_offers: Array[Dictionary] = []
 ## Rivals who lost a car to you -> first day they race for pinks again.
 var pink_wait := {}
+## Sponsors signed: {"name", "wins" this week, "misses" in a row, "fresh" until the first payday}.
+var deals: Array[Dictionary] = []
+## Sponsors who left -> first day they sign again.
+var sponsor_wait := {}
+var staff: Array[String] = []
+## A qualified place in the main event: {"region", "until" (day), "et", "order" (driver ids, "player")}, or {}.
+var meet := {}
+## What qualifying brought, for the end-of-night message.
+var meet_note := ""
 ## Customer jobs: offers and the ones in your bay. {"id", "customer", "complaint", "fault", "pay",
 ## "due_day", "accepted", "diagnosed", "fixed"}.
 var jobs: Array[Dictionary] = []
@@ -134,7 +160,7 @@ func loan_limit() -> int:
 
 ## What this week's bills will be: rent, utilities and the loan payment.
 func bills_due() -> int:
-	return RENT + UTILITIES + salaries() + _loan_payment(loan + _interest(loan))
+	return RENT + UTILITIES + salaries() + wages() + _loan_payment(loan + _interest(loan))
 
 
 func can_afford(amount: int) -> bool:
@@ -215,9 +241,12 @@ func end_day() -> void:
 			jobs.erase(j)
 			_log("Job lost: %s's car went elsewhere" % j.customer, 0)
 	day += 1
-	var busy := minf(carry_hours, HOURS_PER_DAY)
+	if not meet.is_empty() and day > int(meet.until):
+		meet = {}
+		_log("Main event missed - your place is gone", 0)
+	var busy := minf(carry_hours, day_hours())
 	carry_hours -= busy
-	hours_left = HOURS_PER_DAY - busy
+	hours_left = day_hours() - busy
 	_start_day()
 
 
@@ -235,6 +264,10 @@ func _pay_bills() -> void:
 	_log("Rent", -RENT)
 	money -= UTILITIES
 	_log("Utilities", -UTILITIES)
+	for s in staff:
+		money -= STAFF[s].wage
+		_log("Wages: " + s, -STAFF[s].wage)
+	_sponsors_pay()
 	for ct in contracts.duplicate():
 		var p := AiProfile.get_profile(ct.id)
 		if ct.loyalty < LOYALTY_QUIT:
@@ -281,7 +314,7 @@ func _log(text: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
-		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
+		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "meet": meet.duplicate(true), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
 static func from_dict(d) -> Career:
@@ -296,7 +329,11 @@ static func from_dict(d) -> Career:
 	c.difficulty = d.difficulty
 	c.money = int(d.money)
 	c.day = maxi(1, int(d.day))
-	c.hours_left = clampf(float(d.hours_left), 0.0, HOURS_PER_DAY)
+	if d.get("staff") is Array:
+		for s in d.staff:
+			if s is String and STAFF.has(s) and not c.staff.has(s):
+				c.staff.append(s)
+	c.hours_left = clampf(float(d.hours_left), 0.0, c.day_hours())
 	c.loan = maxi(0, int(d.loan))
 	if _num(d.get("carry_hours")):
 		c.carry_hours = maxf(0.0, float(d.carry_hours))
@@ -327,6 +364,16 @@ static func from_dict(d) -> Career:
 		for o in d.car_offers:
 			if o is Dictionary and CAR_OFFERS.has(o.get("kind")) and _num(o.get("price")) and not clean_car(o.get("car")).is_empty():
 				c.car_offers.append({"kind": o.kind, "price": maxi(1, int(o.price)), "car": clean_car(o.car)})
+	if d.get("deals") is Array:
+		for dl in d.deals:
+			if dl is Dictionary and dl.get("name") is String and SPONSOR_DEALS.has(dl.name) and c.deal(dl.name).is_empty() and c.deals.size() < MAX_DEALS:
+				c.deals.append({"name": dl.name, "wins": maxi(0, int(dl.wins)) if _num(dl.get("wins")) else 0,
+					"misses": clampi(int(dl.misses), 0, 1) if _num(dl.get("misses")) else 0, "fresh": dl.get("fresh") is bool and dl.fresh})
+	if d.get("sponsor_wait") is Dictionary:
+		for s in d.sponsor_wait:
+			if SPONSOR_DEALS.has(str(s)) and _num(d.sponsor_wait[s]):
+				c.sponsor_wait[str(s)] = int(d.sponsor_wait[s])
+	c.meet = _clean_meet(d.get("meet"))
 	if d.get("pink_wait") is Dictionary:
 		for id in d.pink_wait:
 			if AiProfile.get_profile(str(id)) != null and _num(d.pink_wait[id]):
@@ -339,6 +386,8 @@ static func from_dict(d) -> Career:
 		var st := _clean_stake(n.get("stake"))
 		if not st.is_empty():
 			c.night["stake"] = st
+		if _num(n.get("best_et")) and float(n.best_et) > 0.0:
+			c.night["best_et"] = float(n.best_et)
 	if _num(d.get("next_job_id")):
 		c.next_job_id = maxi(1, int(d.next_job_id))
 	if d.get("jobs") is Array:
@@ -628,9 +677,12 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 	var st := _clean_stake(stake)
 	if st.get("type") == "bet" and not can_afford(roundi(ENTRY[kind] * mult) + int(st.amount)):
 		return "Not enough money for that bet"
-	if not spend(roundi(ENTRY[kind] * mult), "%s entry" % kind.replace("_", "-").capitalize()):
+	var fee := roundi(ENTRY[kind] * mult)
+	if fee > 0 and not spend(fee, "%s entry" % kind.replace("_", "-").capitalize()):
 		return "Not enough money"
 	night = {"kind": kind, "venue": venue_id, "opponent": opponent, "mult": mult}
+	if kind == "main_event":
+		meet = {}  # one go at it
 	var v := WorldData.venue(venue_id)
 	if v != null and not v.legal and HEAT_ADD.has(kind) and rng.randf() < world.heat_at(v.id) / 200.0:
 		pending_raid = {"venue": v.id}
@@ -653,6 +705,8 @@ static func payout(kind: String, place: int, field: int) -> int:
 			return 250 if place == 1 else 0
 		"bracket":
 			return [0, 1500, 700, 300, 300][place] if place <= 4 else 0
+		"main_event":
+			return [0, 3500, 1600, 700, 700][place] if place <= 4 else 0
 		"dial_in":
 			return [0, 1000, 500, 200, 200][place] if place <= 4 else 0
 		"wide":
@@ -662,20 +716,27 @@ static func payout(kind: String, place: int, field: int) -> int:
 
 
 ## Ends tonight's race night: prize money by the result, then the day ends. Returns what was paid.
-func finish_night(place: int, field: int, race_wins := 0, broke := false, driver_id := "") -> int:
+## `decals`: the sponsors on the car that raced.
+func finish_night(place: int, field: int, race_wins := 0, broke := false, driver_id := "", decals: Array = []) -> int:
 	if night.is_empty():
 		return 0
 	var pay := roundi(payout(night.kind, place, field) * float(night.get("mult", 1.0)))
 	_night_results(place)
-	if night.kind != "test":
+	if night.kind == "qualifying":
+		_finish_qualifying()
+	elif night.kind != "test":
 		team_result(race_wins, place == 1, broke)
+		for dl in deals:
+			if decals.has(dl.name):
+				dl.wins += race_wins
 	if driver_id != "" and not contract(driver_id).is_empty():
 		driver_result(driver_id, place == 1, broke)
 		if pay > 0:
 			var share := roundi(pay * DRIVER_SHARE)
 			money -= share
 			_log("%s's share" % AiProfile.get_profile(driver_id).display_name, -share)
-	earn(pay, "Prize money (%s, P%d)" % [night.kind.replace("_", "-"), place])
+	if night.kind != "qualifying":
+		earn(pay, "Prize money (%s, P%d)" % [night.kind.replace("_", "-"), place])
 	var st: Dictionary = night.get("stake", {})
 	if st.get("type") == "bet" and place == 1:
 		earn(roundi(int(st.amount) * (1.0 + float(st.odds))), "Won the bet")
@@ -725,7 +786,7 @@ func _night_results(place: int) -> void:
 	if v.region == "finals" and night.kind == "bracket":
 		world.won = true
 		_log("Won the Grand Finals - Number 1!", 0)
-	elif night.kind == "bracket":
+	elif night.kind == "bracket" or night.kind == "main_event":
 		world.apply_bracket_win(v.region)
 	elif night.kind == "heads_up" and str(night.get("opponent", "")) != "":
 		world.apply_callout_win(v.region, night.opponent, team_ids())
@@ -974,3 +1035,161 @@ func lose_car(to: AiProfile, model_name: String) -> Dictionary:
 		over = true
 		over_why = "car"
 	return {}
+
+
+# --- staff ----------------------------------------------------------------------
+
+## Garage hours in a day with the staff you have.
+func day_hours() -> float:
+	var h := HOURS_PER_DAY
+	for s in staff:
+		h += STAFF[s].hours
+	return h
+
+
+func wages() -> int:
+	var total := 0
+	for s in staff:
+		total += STAFF[s].wage
+	return total
+
+
+func hire_staff(kind: String) -> String:
+	if not STAFF.has(kind):
+		return "No such job"
+	if staff.has(kind):
+		return "You already have one"
+	if reputation < STAFF[kind].rep:
+		return "Needs reputation %d (you have %d)" % [STAFF[kind].rep, reputation]
+	staff.append(kind)
+	_log("Hired: " + kind, 0)
+	return ""
+
+
+func fire_staff(kind: String) -> String:
+	if not staff.has(kind):
+		return "They don't work here"
+	staff.erase(kind)
+	_log("Let go: " + kind, 0)
+	return ""
+
+
+# --- sponsors -------------------------------------------------------------------
+
+func deal(sponsor: String) -> Dictionary:
+	for dl in deals:
+		if dl.name == sponsor:
+			return dl
+	return {}
+
+
+func sign_sponsor(sponsor: String) -> String:
+	if not SPONSOR_DEALS.has(sponsor):
+		return "No such sponsor"
+	if not deal(sponsor).is_empty():
+		return "%s already sponsor you" % sponsor
+	if deals.size() >= MAX_DEALS:
+		return "You have two sponsors already"
+	if int(sponsor_wait.get(sponsor, 0)) > day:
+		return "%s won't talk to you before day %d" % [sponsor, sponsor_wait[sponsor]]
+	if reputation < SPONSOR_DEALS[sponsor].rep:
+		return "%s want reputation %d (you have %d)" % [sponsor, SPONSOR_DEALS[sponsor].rep, reputation]
+	deals.append({"name": sponsor, "wins": 0, "misses": 0, "fresh": true})
+	_log("Signed with " + sponsor, 0)
+	return ""
+
+
+func drop_sponsor(sponsor: String) -> String:
+	var dl := deal(sponsor)
+	if dl.is_empty():
+		return "%s don't sponsor you" % sponsor
+	deals.erase(dl)
+	reputation = maxi(0, reputation - 2)
+	_log("Dropped " + sponsor, 0)
+	return ""
+
+
+## Payday: sponsors whose weekly wins were met pay; two missed weeks in a row and they leave.
+func _sponsors_pay() -> void:
+	for dl in deals.duplicate():
+		var terms: Dictionary = SPONSOR_DEALS[dl.name]
+		if dl.wins >= terms.wins:
+			money += terms.pay
+			_log("Sponsor: " + dl.name, terms.pay)
+			dl.misses = 0
+		elif not dl.fresh:
+			dl.misses += 1
+			_log("%s: %d of %d wins - no pay" % [dl.name, dl.wins, terms.wins], 0)
+		dl.fresh = false
+		dl.wins = 0
+		if dl.misses >= 2:
+			deals.erase(dl)
+			reputation = maxi(0, reputation - 5)
+			sponsor_wait[dl.name] = day + SPONSOR_WAIT_DAYS
+			_log(dl.name + " left you", 0)
+
+
+# --- two-night meets --------------------------------------------------------------
+
+## Why you can't run qualifying now, or "" (Fridays at a region's strip).
+func qualifying_refusal(venue_id: String) -> String:
+	var v := WorldData.venue(venue_id)
+	if v == null or not v.legal or v.region == "finals":
+		return "Meets run at the region's strip"
+	if weekday() != "Fri":
+		return "Qualifying is on Friday nights"
+	return ""
+
+
+func main_event_refusal(venue_id: String) -> String:
+	var v := WorldData.venue(venue_id)
+	if meet.is_empty():
+		return "Qualify first (Friday night at the strip)"
+	if v == null or not v.legal or v.region != meet.region:
+		return "Your place is at the %s strip" % WorldData.region(meet.region).display_name
+	return ""
+
+
+## A timed qualifying pass; the best one counts.
+func qualify_pass(et: float) -> void:
+	if night.get("kind") == "qualifying" and et > 0.0:
+		night["best_et"] = minf(et, float(night.get("best_et", INF)))
+
+
+## Ranks your best pass among the region's drivers; the best eight go through.
+func _finish_qualifying() -> void:
+	var et := float(night.get("best_et", INF))
+	var v := WorldData.venue(str(night.venue))
+	meet = {}
+	if et == INF or v == null:
+		meet_note = "no time set - you didn't qualify"
+		return
+	var runs := [{"id": "player", "et": et}]
+	for p in AiProfile.for_region(v.region):
+		if contract(p.id).is_empty():
+			var spec := conditions.apply(p.build().to_spec())
+			runs.append({"id": p.id, "et": AiDriver.typical_et(p, spec, v.finish_m) + rng.randf_range(0.0, 0.05)})
+	runs.sort_custom(func(a, b): return a.et < b.et)
+	var order := runs.map(func(r): return r.id)
+	var place := order.find("player") + 1
+	if place > MEET_FIELD:
+		meet_note = "%.3f s was too slow to qualify" % et
+		_log("Didn't qualify (%.3f s)" % et, 0)
+		return
+	meet = {"region": v.region, "until": day + MEET_DAYS, "et": et, "order": order.slice(0, MEET_FIELD)}
+	meet_note = "Qualified #%d with %.3f s - main event next dry night" % [place, et]
+	_log("Qualified #%d (%.3f s)" % [place, et], 0)
+
+
+static func _clean_meet(m) -> Dictionary:
+	if not (m is Dictionary) or not _num(m.get("until")) or not _num(m.get("et")) or not (m.get("order") is Array) \
+			or not (m.get("region") is String) or WorldData.region(m.region) == null:
+		return {}
+	var order := []
+	for id in m.order:
+		if not (id is String) or order.has(id) or (id != "player" and AiProfile.get_profile(id) == null):
+			return {}
+		order.append(id)
+	if not order.has("player") or order.size() < 2 or order.size() > MEET_FIELD:
+		return {}
+	return {"region": m.region, "until": int(m.until), "et": float(m.et), "order": order}

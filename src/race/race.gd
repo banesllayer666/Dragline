@@ -94,7 +94,7 @@ func start_new_run(seed: int) -> void:
 		if Session.test_passes >= 3:
 			_results_shown = true
 			run = null
-			timeslip_panel.show_results("Test night", ["The strip is closed - 3 passes a night"] as Array[String], null, "G - garage")
+			timeslip_panel.show_results("Qualifying" if Session.career.night.get("kind") == "qualifying" else "Test night", ["The strip is closed - 3 passes a night"] as Array[String], null, "G - garage")
 			return
 	_human_done = false
 	_results_shown = false
@@ -623,7 +623,7 @@ func _settle_if_career(ev: RaceEvent) -> void:
 
 
 func _career_test_night() -> bool:
-	return Session.career != null and str(Session.career.night.get("kind", "")) == "test"
+	return Session.career != null and ["test", "qualifying"].has(str(Session.career.night.get("kind", "")))
 
 
 # --- pit stop (between runs of an event) ----------------------------------------
@@ -772,3 +772,5 @@ func _driver_nos_from(plan: Dictionary, p: AiProfile) -> int:
 func _count_test_pass() -> void:
 	if not is_event_mode() and _career_test_night() and run != null and run.timeslip != null and run.timeslip.has_left():
 		Session.test_passes += 1
+		if run.timeslip.is_complete():
+			Session.career.qualify_pass(run.timeslip.et_s())

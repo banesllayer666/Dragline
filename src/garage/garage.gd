@@ -125,7 +125,7 @@ func _ready() -> void:
 	nav.add_theme_constant_override("separation", 1)
 	add_child(nav)
 	for t in TABS:
-		var b := _nav_button(t.to_upper())
+		var b := _nav_button("TEAM" if t == "drivers" else t.to_upper())
 		b.pressed.connect(select_tab.bind(t))
 		nav.add_child(b)
 		b.visible = Session.career != null or not CAREER_TABS.has(t)
@@ -211,6 +211,40 @@ func start_bracket() -> String:
 	if _rained_out() or not _career_entry("bracket", v):
 		return race_message
 	_go_race(_at_venue(RaceEvent.bracket(_field(), _seed()), v))
+	return ""
+
+
+## Friday at the region's strip: three timed passes for a place in the main event.
+func start_qualifying() -> String:
+	if Session.career == null:
+		return _race_refused("Career only")
+	var v := current_venue()
+	var no := Session.career.qualifying_refusal(v.id)
+	if no != "":
+		return _race_refused(no)
+	if _rained_out() or not _career_entry("qualifying", v):
+		return race_message
+	Session.test_passes = 0
+	_go_race(null)
+	return ""
+
+
+## The meet's bracket, seeded by qualifying, on the first dry night after it.
+func start_main_event() -> String:
+	if Session.career == null:
+		return _race_refused("Career only")
+	var v := current_venue()
+	var no := Session.career.main_event_refusal(v.id)
+	if no != "":
+		return _race_refused(no)
+	if _rained_out():
+		return race_message
+	var field: Array = []
+	for id in Session.career.meet.order:
+		field.append(_you() if id == "player" else RaceEvent.ai_entrant(AiProfile.get_profile(id)))
+	if not _career_entry("main_event", v):
+		return race_message
+	_go_race(_at_venue(RaceEvent.bracket(field, _seed()), v))
 	return ""
 
 
@@ -565,9 +599,13 @@ func _build_race_panel() -> void:
 	_odds_label = Label.new()
 	row.add_child(_odds_label)
 	var br := Button.new()
-	br.text = "Bracket - you + 7 drivers"
+	br.text = "Bracket - 8 cars"
 	br.pressed.connect(start_bracket)
-	box.add_child(br)
+	var meet_row := HBoxContainer.new()
+	box.add_child(meet_row)
+	meet_row.add_child(br)
+	_button(meet_row, "Qualifying (Fri)", start_qualifying)
+	_button(meet_row, "Main event", start_main_event)
 	var dial_row := HBoxContainer.new()
 	box.add_child(dial_row)
 	_driver_pick = OptionButton.new()
@@ -1555,14 +1593,19 @@ func career_lines() -> Array[String]:
 		return lines
 	lines.append("Day %d %s   %s   %.1f h left today%s" % [c.day, c.weekday(), Career.fmt_money(c.money), c.hours_left,
 		"  (+%.1f h of work carried over)" % c.carry_hours if c.carry_hours > 0.0 else ""])
-	lines.append("Bills in %d days: %s (rent, utilities%s)" % [c.days_to_bills(), Career.fmt_money(c.bills_due()),
-		", loan payment" if c.loan > 0 else ""])
+	lines.append("Bills in %d days: %s (rent, utilities%s%s)" % [c.days_to_bills(), Career.fmt_money(c.bills_due()),
+		", wages" if c.wages() + c.salaries() > 0 else "", ", loan payment" if c.loan > 0 else ""])
 	lines.append("Loan: %s of %s   (2%% a week, 10%% repaid with the bills)" % [Career.fmt_money(c.loan),
 		Career.fmt_money(c.loan_limit())])
 	lines.append("Tonight: " + c.conditions.summary() + ("   racing: " + c.night.kind if not c.night.is_empty() else ""))
 	lines.append("%s mode%s" % [c.difficulty.capitalize(), "  - losing everything ends the career" if c.difficulty == "hardcore" else ""])
+	for dl in c.deals:
+		lines.append("Sponsor %s: %d of %d wins this week for %s" % [dl.name, dl.wins, Career.SPONSOR_DEALS[dl.name].wins,
+			Career.fmt_money(Career.SPONSOR_DEALS[dl.name].pay)])
+	if not c.meet.is_empty():
+		lines.append("Main event: qualified #%d (%.3f s) - race it by day %d" % [c.meet.order.find("player") + 1, c.meet.et, c.meet.until])
 	lines.append("Recent money:")
-	for e in c.ledger.slice(maxi(0, c.ledger.size() - 8)):
+	for e in c.ledger.slice(maxi(0, c.ledger.size() - (8 - c.deals.size()))):
 		lines.append("  day %d  %-34s %s" % [e.day, e.text, Career.fmt_money(e.amount)])
 	return lines
 
@@ -1765,6 +1808,31 @@ func fire_driver(id: String) -> String:
 	return _career_action(Session.career.fire(id) if Session.career != null else "Career only")
 
 
+func hire_staff(kind: String) -> String:
+	return _career_action(Session.career.hire_staff(kind) if Session.career != null else "Career only")
+
+
+func fire_staff(kind: String) -> String:
+	return _career_action(Session.career.fire_staff(kind) if Session.career != null else "Career only")
+
+
+## Signs a sponsor; their decal goes on the car you drive, free.
+func sign_sponsor(sponsor: String) -> String:
+	if Session.career == null:
+		return _career_action("Career only")
+	var on_car: Array[String] = Session.livery.sponsors
+	if not on_car.has(sponsor) and on_car.size() >= Livery.MAX_SPONSORS:
+		return _career_action("No room for their decal - take one off in STYLE")
+	var why := Session.career.sign_sponsor(sponsor)
+	if why == "" and not on_car.has(sponsor):
+		on_car.append(sponsor)
+	return _career_action(why)
+
+
+func drop_sponsor(sponsor: String) -> String:
+	return _career_action(Session.career.drop_sponsor(sponsor) if Session.career != null else "Career only")
+
+
 func _career_action(why: String) -> String:
 	race_message = why
 	Session.save_build()
@@ -1797,6 +1865,22 @@ func _refresh_drivers() -> void:
 	for p in AiProfile.for_region(c.world.region):
 		if p.hireable and c.contract(p.id).is_empty():
 			_button(_drivers_box, "Sign " + p.display_name, hire_driver.bind(p.id))
+	_drivers_box.add_child(_label("Garage staff (%d h a day now):" % int(c.day_hours())))
+	for kind in Career.STAFF:
+		var job: Dictionary = Career.STAFF[kind]
+		if c.staff.has(kind):
+			_button(_drivers_box, "Let the %s go" % kind, fire_staff.bind(kind))
+		else:
+			_button(_drivers_box, "Hire an %s: +%d h a day, %s a week" % [kind, int(job.hours), Career.fmt_money(job.wage)] if kind == "apprentice"
+				else "Hire a %s: +%d h a day, %s a week, reputation %d" % [kind, int(job.hours), Career.fmt_money(job.wage), job.rep], hire_staff.bind(kind))
+	_drivers_box.add_child(_label("Sponsors (%d of %d) - wins count with their decal on the car:" % [c.deals.size(), Career.MAX_DEALS]))
+	for s in Career.SPONSOR_DEALS:
+		var terms: Dictionary = Career.SPONSOR_DEALS[s]
+		if not c.deal(s).is_empty():
+			_button(_drivers_box, "Drop %s (%d of %d wins this week)" % [s, c.deal(s).wins, terms.wins], drop_sponsor.bind(s))
+		else:
+			_button(_drivers_box, "Sign %s: %s a week for %d wins, reputation %d" % [s, Career.fmt_money(terms.pay), terms.wins, terms.rep],
+				sign_sponsor.bind(s))
 	if race_message != "":
 		_drivers_box.add_child(_label(race_message))
 
@@ -2029,11 +2113,21 @@ func my_best_et() -> float:
 	return best
 
 
+## The last odds worked out and what for (two cars' runs are simulated: too slow for every refresh).
+var _odds_key := 0
+var _odds := 1.0
+
+
 ## What a bet pays against `p` tonight, from what both cars should run.
 func odds_against(p: AiProfile) -> float:
 	var v := current_venue()
+	var key := hash([p.id, v.id if v != null else "", _sent_driver(), CarSave.to_dict(Session.build, Session.livery), Session.tonight().to_dict()])
+	if key == _odds_key:
+		return _odds
 	var theirs := Session.tonight().street().apply(p.build().to_spec())
-	return Career.bet_odds(my_best_et(), AiDriver.typical_et(p, theirs, v.finish_m if v != null else Timeslip.QUARTER_M))
+	_odds_key = key
+	_odds = Career.bet_odds(my_best_et(), AiDriver.typical_et(p, theirs, v.finish_m if v != null else Timeslip.QUARTER_M))
+	return _odds
 
 
 func _refresh_odds() -> void:
