@@ -8,6 +8,7 @@ id = "street_cam"
 display_name = "Street grind"
 slot = "cams"
 engine_families = PackedStringArray("vortek_v8")
+chassis = PackedStringArray()
 effects = {
 "rev_limiter_max": 7300.0,
 "rpm_shift": 300.0,

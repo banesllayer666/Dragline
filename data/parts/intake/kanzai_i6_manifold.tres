@@ -8,9 +8,11 @@ id = "kanzai_i6_manifold"
 display_name = "Kanzai I6 manifold"
 slot = "intake"
 engine_families = PackedStringArray("kanzai_i6")
+chassis = PackedStringArray()
 effects = {
+"rpm_shift": 131.25,
 "torque_mult": 1.04
 }
-price = 700
+price = 750
 install_hours = 3.0
 quality = 2

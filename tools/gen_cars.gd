@@ -85,22 +85,47 @@ func _initialize() -> void:
 		m.display_name = c[1]
 		m.category = c[2]
 		m.price = c[3]
-		m.engine_family = stock.engine_family
+		m.engine_family = _family(c[0])
+		m.chassis = "live_axle" if c[2] in ["Classic", "Muscle", "Truck"] or c[0] == "vortek_reaper" else "independent"
 		m.base_spec = load(spec_path)
 		m.stock_parts = stock.stock_parts.duplicate()
 		m.stock_parts.merge(FIT[c[11]], true)
+		_own_parts(m)
 		m.stock_tune = stock.stock_tune.duplicate()
 		m.stock_tune.launch_rpm = _best_launch(m)
 		ResourceSaver.save(m, "res://data/cars/models/%s.tres" % c[0])
 	for id in OLDER:
 		var m: CarModel = load("res://data/cars/models/%s.tres" % id)
 		m.category = OLDER[id]
+		m.engine_family = _family(id)
+		m.chassis = "live_axle" if OLDER[id] in ["Muscle", "Truck"] else "independent"
+		m.stock_parts = m.stock_parts.duplicate()
+		_own_parts(m)
 		ResourceSaver.save(m, "res://data/cars/models/%s.tres" % id)
 	for m in CarCatalog.all():
 		var r := _quarter(m)
 		print("%-18s %-10s $%6d  ET %5.2f  60' %.2f  %.0f mph  launch %d" % [m.display_name, m.category, m.price, r.et, r.sixty_ft,
 			r.mph, int(m.stock_tune.launch_rpm)])
 	quit()
+
+
+## Whose engine it has: Vorteks the V8, Kanzais their straight-six, the mid-engined exotics a V12, other Europeans a six.
+func _family(id: String) -> String:
+	if id in ["corvara_fulmine", "corvara_tempesta", "corvara_zenit", "brennwald_rakete", "nordvik_skoll", "ashdown_paragon"]:
+		return "exotic_v12"
+	if id.begins_with("vortek_"):
+		return "vortek_v8"
+	return "kanzai_i6" if id.begins_with("kanzai_") else "euro_six"
+
+
+## The car's own family's engine parts, and the rear suspension kit that fits its axle.
+func _own_parts(m: CarModel) -> void:
+	if m.engine_family != "vortek_v8":
+		var prefix: String = {"kanzai_i6": "k6", "euro_six": "e6", "exotic_v12": "v12"}[m.engine_family]
+		for slot in ["short_block", "cams", "heads", "intake"]:
+			m.stock_parts[slot] = "%s_%s" % [prefix, slot]
+	if m.stock_parts.suspension_rear == "ladder_bar" and m.chassis == "independent":
+		m.stock_parts.suspension_rear = "drag_irs"
 
 
 func _quarter(m: CarModel) -> Dictionary:

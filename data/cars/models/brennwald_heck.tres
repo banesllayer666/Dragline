@@ -17,19 +17,20 @@ id = "brennwald_heck"
 display_name = "Brennwald Heck"
 category = "Sports"
 price = 18000
-engine_family = "vortek_v8"
+engine_family = "euro_six"
+chassis = "independent"
 base_spec = ExtResource("1_0ofvu")
 stock_parts = {
-"cams": "stock_cams",
+"cams": "e6_cams",
 "clutch": "stock_clutch",
 "differential": "stock_diff",
 "fuel_system": "high_flow_fuel",
 "gearbox": "close_ratio_5",
-"heads": "stock_heads",
+"heads": "e6_heads",
 "ignition": "stock_ignition",
-"intake": "stock_intake",
+"intake": "e6_intake",
 "nos": "nos_single",
-"short_block": "stock_short_block",
+"short_block": "e6_short_block",
 "suspension_front": "stock_front",
 "suspension_rear": "stock_rear",
 "tyres": "drag_radial"

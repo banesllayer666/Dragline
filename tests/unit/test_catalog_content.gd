@@ -46,9 +46,10 @@ func _run_clean(spec: CarSpec, label: String) -> Dictionary:
 
 func test_catalog_complete():
 	var all := PartCatalog.all()
-	assert_eq(all.size(), 40)
-	for slot in Part.SLOTS:
-		assert_gt(PartCatalog.for_slot(slot, "vortek_v8").size(), 0, "slot %s has parts" % slot)
+	assert_eq(all.size(), Boot.PARTS)
+	for m in CarCatalog.all():
+		for slot in Part.SLOTS:
+			assert_gte(PartCatalog.for_car(slot, m).size(), 5, "%s: choices for %s" % [m.id, slot])
 	for p in all:
 		assert_true(p.resource_path.ends_with("/%s/%s.tres" % [p.slot, p.id]), p.resource_path)
 
@@ -91,9 +92,9 @@ func test_grippier_tyres_pay_off_with_power():
 
 func test_every_part_and_extreme_build_runs_clean():
 	for p in PartCatalog.all():
-		if not p.fits("vortek_v8"):
-			continue
-		_run_clean(_with(_stock(), p.id).to_spec(), p.id)
+		var car := CarCatalog.all().filter(func(m): return p.fits_car(m))
+		assert_false(car.is_empty(), p.id + " fits something")
+		_run_clean(_with(CarBuild.stock(car[0]), p.id).to_spec(), p.id)
 	var b := _stock()
 	for id in EXTREME:
 		_with(b, id)

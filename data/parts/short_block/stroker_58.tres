@@ -8,6 +8,7 @@ id = "stroker_58"
 display_name = "Brute 5.8 stroker"
 slot = "short_block"
 engine_families = PackedStringArray("vortek_v8")
+chassis = PackedStringArray()
 effects = {
 "mass_kg": 8.0,
 "rev_limiter_max": 7000.0,

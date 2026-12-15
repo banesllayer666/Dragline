@@ -55,7 +55,7 @@ func own_car() -> CarBuild:
 func _built(model: CarModel) -> CarBuild:
 	var b := CarBuild.stock(model)
 	for pid in parts:
-		var p := PartCatalog.get_part(pid)
+		var p := PartCatalog.equivalent(PartCatalog.get_part(pid), model)
 		if p != null:
 			b.install(p)
 	b.tune.boost_psi = boost_psi

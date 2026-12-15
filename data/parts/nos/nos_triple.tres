@@ -7,7 +7,8 @@ script = ExtResource("1_7xuu2")
 id = "nos_triple"
 display_name = "Triple-stage nitrous"
 slot = "nos"
-engine_families = PackedStringArray("vortek_v8")
+engine_families = PackedStringArray()
+chassis = PackedStringArray()
 effects = {
 "nos_capacity_s": 15.0,
 "nos_max_jet_hp": 150.0,

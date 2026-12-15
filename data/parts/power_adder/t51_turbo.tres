@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="Part" format=3]
+
+[ext_resource type="Script" path="res://src/garage/part.gd" id="1_x8imo"]
+
+[resource]
+script = ExtResource("1_x8imo")
+id = "t51_turbo"
+display_name = "Spoolfast T51 turbo"
+slot = "power_adder"
+engine_families = PackedStringArray()
+chassis = PackedStringArray()
+effects = {
+"boost_max_psi": 8.0,
+"mass_kg": 16.0,
+"spool_rpm": 3000.0
+}
+price = 2600
+install_hours = 11.0
+required_tool = "lift"
+weight_kg = 16.0

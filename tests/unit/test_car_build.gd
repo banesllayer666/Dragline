@@ -55,7 +55,7 @@ func test_install_and_remove_turbo():
 func test_install_refuses_incompatible():
 	var p := PartCatalog.get_part("kanzai_i6_manifold")
 	assert_not_null(p)
-	assert_eq(build.install(p), "Doesn't fit the vortek_v8 engine")
+	assert_eq(build.install(p), "Made for the Kanzai straight-six - the Vortek Stinger GT has a Vortek V8")
 	assert_eq(build.parts["intake"].id, "stock_intake")
 
 

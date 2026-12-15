@@ -17,21 +17,22 @@ id = "nordvik_skoll"
 display_name = "Nordvik Skoll"
 category = "Hypercar"
 price = 140000
-engine_family = "vortek_v8"
+engine_family = "exotic_v12"
+chassis = "independent"
 base_spec = ExtResource("1_nfavn")
 stock_parts = {
-"cams": "stock_cams",
+"cams": "v12_cams",
 "clutch": "twin_disc",
 "differential": "stock_diff",
 "fuel_system": "race_fuel",
 "gearbox": "drag_4spd",
-"heads": "stock_heads",
+"heads": "v12_heads",
 "ignition": "stock_ignition",
-"intake": "stock_intake",
+"intake": "v12_intake",
 "nos": "nos_single",
-"short_block": "stock_short_block",
+"short_block": "v12_short_block",
 "suspension_front": "drag_struts",
-"suspension_rear": "ladder_bar",
+"suspension_rear": "drag_irs",
 "tyres": "et_slick"
 }
 stock_tune = SubResource("Resource_4pwjg")

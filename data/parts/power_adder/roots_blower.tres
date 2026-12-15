@@ -7,7 +7,8 @@ script = ExtResource("1_r1p8x")
 id = "roots_blower"
 display_name = "Brennwald roots blower"
 slot = "power_adder"
-engine_families = PackedStringArray("vortek_v8")
+engine_families = PackedStringArray()
+chassis = PackedStringArray()
 effects = {
 "boost_max_psi": 8.0,
 "drag_area_m2": 0.03,

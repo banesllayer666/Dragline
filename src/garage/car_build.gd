@@ -39,8 +39,8 @@ func install(part: Part, line := PartLine.STANDARD) -> String:
 		return "Unknown part"
 	if not Part.SLOTS.has(part.slot):
 		return "Unknown slot %s" % part.slot
-	if not part.fits(model.engine_family):
-		return "Doesn't fit the %s engine" % model.engine_family
+	if not part.fits_car(model):
+		return part.misfit(model)
 	var old: Part = parts.get(part.slot)
 	parts[part.slot] = part
 	var same_line := line_of(part.slot) == (line if PartLine.valid(line) else PartLine.STANDARD)

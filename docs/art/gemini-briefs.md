@@ -52,21 +52,36 @@ shading is kept and the player's paint is tinted with it.
 
 Night scenes, generated at 1376×768 and read as 320 art pixels across (`--kind backdrop`), stored in
 `art/venues/<venue_id>/backdrop.png` and drawn behind the strip by `src/race/backdrop_view.gd`
-(scaled to fill the screen, 5 % parallax, every other tile mirrored so edges meet). All 13 venues are Gemini
+(scaled to fill the screen, 5 % parallax, every other tile mirrored so edges meet). All 21 venues are Gemini
 pictures; browser downloads are 2720×1530 JPEGs, which import the same way. `tools/draw_backdrops.gd` and
-`tools/draw_cars.gd` made the earlier stand-ins for the last four venues and three cars: don't run them, they
+`tools/draw_cars.gd` made the earlier stand-ins for four venues and three cars: don't run them, they
 would overwrite the Gemini art. Prompt shape: the style lines, then "The bottom quarter of the picture is plain
 dark ground with nothing on it", then the scene.
 
 ## Car size (browser)
 
-The game draws car art 1:1, so the number of art pixels is the car's size: Hauler 128×44, Stinger GT 107×36,
-Kurz 94×35, Shiro 93×28. Gemini ignores most size requests; what worked on 2026-12-15:
+The game draws car art 1:1, so the number of art pixels is the car's size: about 80 (Ashdown Wisp) to 140
+(Vortek Regent) long; the Stinger GT is 107×36. Gemini ignores most size requests. What works:
 
-- Hydrogen + "each art pixel as a large flat square block of 12x12 screen pixels … only about N art pixels
-  long": 93–100 long (used for the Kurz and Shiro).
-- Neon with the same prompt: finer, 114–128 long (used for the Hauler). Asking it for a smaller car only
-  shrinks the picture, not the pixel count; "very low resolution, chunky" gave about 50.
+- The Hydrogen model with "each art pixel as a large flat square block of 12x12 screen pixels … only about N art
+  pixels long" gives a grid of 17 or 21 picture pixels. Length = share of the picture width × 128 (pitch 21) or
+  × 160 (pitch 17), so "the car takes up 85% of the picture width" steers it.
+- Neon draws finer (114–128 long). Asking for a smaller car only shrinks the picture; "chunky" gives about 50.
+- Vague refusals ("I'm having a hard time…") are usually passing errors: send the same prompt again, and run at
+  most two chats at a time.
+
+## Sheets (parts, portraits, tools, sponsor badges)
+
+Eight pictures a sheet, 4 × 2 on white, kept in `art_src/sheets/`. `tools/import_sheets.gd` cuts them and names
+each one (its tables say which cell is which part or driver; "*rrggbb" is another finish of the same picture), and
+also makes the title and workshop pictures. Listing the things as "top row first: …; top row second: …" with
+"draw exactly these 8 things in exactly this order" is what makes Gemini keep to the list.
+
+## Looking at screens without a window
+
+`powershell -NoProfile -File tools/preview.ps1 race wangan kanzai_raijin kanzai_gale C:/tmp/race.png` (also
+`garage <tab> <out.png> [career]` and `title <out.png>`) draws a screen to a picture with the game's own drawing
+code, in its own save folder.
 
 ## Import
 

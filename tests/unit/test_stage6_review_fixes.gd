@@ -105,5 +105,5 @@ func test_market_only_offers_parts_that_fit():
 			assert_true(PartCatalog.get_part(o.part).fits("vortek_v8"), o.part)
 		c.end_day()
 	var g := _garage()
-	assert_eq(g.buy_new("kanzai_i6_manifold"), "Doesn't fit the vortek_v8 engine")
+	assert_eq(g.buy_new("kanzai_i6_manifold"), "Made for the Kanzai straight-six - the Vortek Stinger GT has a Vortek V8")
 	assert_eq(Session.career.money, 4000)

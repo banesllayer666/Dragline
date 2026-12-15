@@ -8,6 +8,7 @@ id = "forged_54"
 display_name = "Forged 5.4 stroker"
 slot = "short_block"
 engine_families = PackedStringArray("vortek_v8")
+chassis = PackedStringArray()
 effects = {
 "mass_kg": 5.0,
 "rev_limiter_max": 7600.0,

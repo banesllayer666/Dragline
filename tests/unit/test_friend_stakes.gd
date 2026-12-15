@@ -263,9 +263,14 @@ func test_friends_tab_creates_accepts_and_gives_up():
 	assert_true(g._rooms_box.find_children("*", "Button", true, false).any(func(b): return b.text.begins_with("Give up")))
 
 
-func test_every_factory_car_is_street():
+## Classes go by power for weight: everyday cars race in Street, factory supercars never do.
+func test_factory_cars_race_in_the_right_class():
 	for m in CarCatalog.all():
-		assert_eq(Ghost.car_class(CarBuild.stock(m).to_spec()), "Street", m.id)
+		var c := Ghost.car_class(CarBuild.stock(m).to_spec())
+		if m.price <= 10000:
+			assert_eq(c, "Street", m.id)
+		if m.category in ["Supercar", "Hypercar"]:
+			assert_eq(c, "Open", m.id)
 
 
 func test_race_screen_tells_how_the_stake_ended():

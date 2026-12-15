@@ -7,7 +7,8 @@ script = ExtResource("1_rgpbp")
 id = "high_flow_fuel"
 display_name = "High-flow pump & injectors"
 slot = "fuel_system"
-engine_families = PackedStringArray("vortek_v8")
+engine_families = PackedStringArray()
+chassis = PackedStringArray()
 effects = {
 "fuel_support_hp": 550.0
 }

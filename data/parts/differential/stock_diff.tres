@@ -7,7 +7,8 @@ script = ExtResource("1_f02lo")
 id = "stock_diff"
 display_name = "Stock diff"
 slot = "differential"
-engine_families = PackedStringArray("vortek_v8")
+engine_families = PackedStringArray()
+chassis = PackedStringArray()
 effects = {
 "final_drive_default": 3.73,
 "final_drive_max": 4.1,

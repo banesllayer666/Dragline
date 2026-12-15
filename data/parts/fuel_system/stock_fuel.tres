@@ -7,7 +7,8 @@ script = ExtResource("1_pxlvb")
 id = "stock_fuel"
 display_name = "Stock fuel"
 slot = "fuel_system"
-engine_families = PackedStringArray("vortek_v8")
+engine_families = PackedStringArray()
+chassis = PackedStringArray()
 effects = {
 "fuel_support_hp": 380.0
 }

@@ -7,7 +7,8 @@ script = ExtResource("1_dodsg")
 id = "close_ratio_5"
 display_name = "Close-ratio 5-speed"
 slot = "gearbox"
-engine_families = PackedStringArray("vortek_v8")
+engine_families = PackedStringArray()
+chassis = PackedStringArray()
 effects = {
 "gear_ratios": [2.95, 1.94, 1.34, 1.0, 0.8],
 "mass_kg": -3.0,

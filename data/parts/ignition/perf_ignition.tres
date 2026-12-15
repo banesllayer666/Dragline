@@ -7,7 +7,8 @@ script = ExtResource("1_y214x")
 id = "perf_ignition"
 display_name = "Performance ignition"
 slot = "ignition"
-engine_families = PackedStringArray("vortek_v8")
+engine_families = PackedStringArray()
+chassis = PackedStringArray()
 effects = {
 "torque_mult": 1.02
 }

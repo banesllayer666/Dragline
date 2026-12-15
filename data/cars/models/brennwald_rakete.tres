@@ -17,19 +17,20 @@ id = "brennwald_rakete"
 display_name = "Brennwald Rakete"
 category = "Supercar"
 price = 56000
-engine_family = "vortek_v8"
+engine_family = "exotic_v12"
+chassis = "independent"
 base_spec = ExtResource("1_levte")
 stock_parts = {
-"cams": "stock_cams",
+"cams": "v12_cams",
 "clutch": "twin_disc",
 "differential": "stock_diff",
 "fuel_system": "race_fuel",
 "gearbox": "close_ratio_5",
-"heads": "stock_heads",
+"heads": "v12_heads",
 "ignition": "stock_ignition",
-"intake": "stock_intake",
+"intake": "v12_intake",
 "nos": "nos_single",
-"short_block": "stock_short_block",
+"short_block": "v12_short_block",
 "suspension_front": "stock_front",
 "suspension_rear": "drag_shocks",
 "tyres": "drag_radial"

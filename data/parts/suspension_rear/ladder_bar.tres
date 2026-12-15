@@ -7,7 +7,8 @@ script = ExtResource("1_lr7hf")
 id = "ladder_bar"
 display_name = "Ladder-bar rear"
 slot = "suspension_rear"
-engine_families = PackedStringArray("vortek_v8")
+engine_families = PackedStringArray()
+chassis = PackedStringArray("live_axle")
 effects = {
 "mass_kg": 10.0,
 "weight_transfer_add": 0.25

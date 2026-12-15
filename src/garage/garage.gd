@@ -49,6 +49,10 @@ var _car_pic: TextureRect
 var cars_message := ""
 var _stake_pick: OptionButton
 var _odds_label: Label
+var _venue_pic: TextureRect
+var _rival_face: TextureRect
+var _rival_car: TextureRect
+var _rival_text: Label
 ## Tonight's stake on the street: "", "bet:<dollars>" or "pink".
 var stake_pick := ""
 var _slot_select: OptionButton
@@ -600,6 +604,8 @@ func _build_race_panel() -> void:
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(384, 0)
 	scroll.add_child(box)
+	_venue_pic = _picture(null)
+	box.add_child(_venue_pic)
 	var where := HBoxContainer.new()
 	box.add_child(where)
 	_venue_pick = OptionButton.new()
@@ -631,6 +637,14 @@ func _build_race_panel() -> void:
 	row.add_child(hu)
 	_odds_label = Label.new()
 	row.add_child(_odds_label)
+	var rival := HBoxContainer.new()
+	box.add_child(rival)
+	_rival_face = _picture(null)
+	rival.add_child(_rival_face)
+	_rival_car = _picture(null)
+	rival.add_child(_rival_car)
+	_rival_text = Label.new()
+	rival.add_child(_rival_text)
 	var br := Button.new()
 	br.text = "Bracket - 8 cars"
 	br.pressed.connect(start_bracket)
@@ -769,7 +783,7 @@ func _refresh_parts() -> void:
 	var chosen: Dictionary = _part_list.get_item_metadata(sel[0]) if not sel.is_empty() else {}
 	_part_list.clear()
 	for row in part_rows(slot):
-		var i := _part_list.add_item(row.text)
+		var i := _part_list.add_item(row.text, ArtLibrary.part(row.id))
 		_part_list.set_item_metadata(i, row)
 		if row.id == chosen.get("id") and row.inv == chosen.get("inv"):
 			_part_list.select(i)
@@ -788,11 +802,11 @@ func part_rows(slot: String) -> Array[Dictionary]:
 		for i in Session.career.inventory.size():
 			var item: Dictionary = Session.career.inventory[i]
 			var own := PartCatalog.get_part(item.part)
-			if own != null and own.slot == slot and own.fits(Session.build.model.engine_family):
+			if own != null and own.slot == slot and own.fits_car(Session.build.model):
 				rows.append({"text": "OWNED %s  %d%% worn  %dh%s" % [_item_name(item), roundi(item.wear), int(own.install_hours),
 					_tool_note(own)], "id": own.id, "inv": i})
 	var current: Part = Session.build.parts.get(slot)
-	for p in PartCatalog.for_slot(slot, Session.build.model.engine_family):
+	for p in PartCatalog.for_car(slot, Session.build.model):
 		var mark := "* " if current != null and current.id == p.id else "  "
 		rows.append({"text": "%s%s  $%d  %s  %dh%s" % [mark, p.display_name, PartLine.price(p, line), "★".repeat(p.quality),
 			int(p.install_hours), _tool_note(p)], "id": p.id, "inv": -1})
@@ -1393,8 +1407,8 @@ func _fit_stored(idx: int) -> String:
 	var part := PartCatalog.get_part(c.inventory[idx].part)
 	if part.required_tool != "" and not c.has_tool(part.required_tool):
 		return "Needs a %s" % part.required_tool.replace("_", " ")
-	if not part.fits(Session.build.model.engine_family):
-		return "Doesn't fit the %s engine" % Session.build.model.engine_family
+	if not part.fits_car(Session.build.model):
+		return part.misfit(Session.build.model)
 	var hours := maxf(0.5, part.install_hours)
 	var why := Session.can_work(hours, 0, true)
 	if why != "":
@@ -1454,8 +1468,8 @@ func buy_new(id: String, line := PartLine.STANDARD) -> String:
 	var p := PartCatalog.get_part(id)
 	if p == null:
 		return "Unknown part"
-	if not p.fits(Session.build.model.engine_family):
-		return "Doesn't fit the %s engine" % Session.build.model.engine_family
+	if not p.fits_car(Session.build.model):
+		return p.misfit(Session.build.model)
 	var price := PartLine.scale_price(p.price if p.price > 0 else STOCK_PART_COST, line)
 	var why := Session.can_work(0.0, price)
 	if why != "":
@@ -1573,6 +1587,9 @@ func _refresh_shop() -> void:
 	pick.set_meta("focus_key", "part")
 	var buy := _button(new_row, "Buy new", func(): buy_new(pick.get_item_metadata(maxi(pick.selected, 0)), shop_line))
 	buy.set_meta("focus_key", "buy")
+	var shown := _picture(ArtLibrary.part(str(pick.get_item_metadata(maxi(pick.selected, 0))))) if pick.item_count > 0 else _picture(null)
+	new_row.add_child(shown)
+	pick.item_selected.connect(func(i): shown.texture = ArtLibrary.part(pick.get_item_metadata(i)))
 	for key in [line_row.get_child(0), pick, buy]:
 		if key.get_meta("focus_key") == focus_key:
 			key.grab_focus()  # the list was rebuilt under the player's cursor
@@ -1580,27 +1597,28 @@ func _refresh_shop() -> void:
 	for i in c.used_offers.size():
 		var o: Dictionary = c.used_offers[i]
 		_button(_shop_box, "%s  %d%% worn  %s" % [_item_name(o), roundi(o.wear),
-			Career.fmt_money(o.price)], buy_used.bind(i))
+			Career.fmt_money(o.price)], buy_used.bind(i)).icon = ArtLibrary.part(o.part)
 	_shop_box.add_child(_label("Junkyard today (as found - may hide a fault):"))
 	for i in c.junk_offers.size():
 		var o: Dictionary = c.junk_offers[i]
-		_button(_shop_box, "%s  %d%% worn  %s" % [_item_name(o), roundi(o.wear), Career.fmt_money(o.price)], buy_junk.bind(i))
+		_button(_shop_box, "%s  %d%% worn  %s" % [_item_name(o), roundi(o.wear), Career.fmt_money(o.price)], buy_junk.bind(i)).icon = ArtLibrary.part(o.part)
 	var tools_row := HFlowContainer.new()
 	_shop_box.add_child(tools_row)
 	for t in Career.TOOLS:
 		var b := _button(tools_row, "%s %s" % [t.replace("_", " "), Career.fmt_money(Career.TOOLS[t])], buy_tool.bind(t))
+		b.icon = ArtLibrary.ui("tools/" + t)
 		b.disabled = c.has_tool(t)
 	_shop_box.add_child(_label("Storage (sell):"))
 	for i in c.inventory.size():
 		var item: Dictionary = c.inventory[i]
 		_button(_shop_box, "Sell %s  %d%% worn  %s" % [_item_name(item), roundi(item.wear),
-			Career.fmt_money(Career.sell_value(item))], sell.bind(i))
+			Career.fmt_money(Career.sell_value(item))], sell.bind(i)).icon = ArtLibrary.part(item.part)
 
 
 func _shop_parts() -> Array[Part]:
 	var out: Array[Part] = []
 	for part in PartCatalog.all():
-		if part.price > 0 and part.fits(Session.build.model.engine_family):
+		if part.price > 0 and part.fits_car(Session.build.model):
 			out.append(part)
 	return out
 
@@ -1854,6 +1872,7 @@ func _refresh_race() -> void:
 				_driver_pick.select(_driver_pick.item_count - 1)
 	_raid_row.visible = Session.career != null and not Session.career.pending_raid.is_empty()
 	_race_info.text = "\n".join(race_lines())
+	_venue_pic.texture = _venue_strip(current_venue().id) if current_venue() != null else null
 	_venue_pick.clear()
 	for id in venue_ids():
 		_venue_pick.add_item(WorldData.venue(id).display_name)
@@ -2014,13 +2033,15 @@ func _refresh_drivers() -> void:
 	var c := Session.career
 	if c == null:
 		return
-	var row := HBoxContainer.new()
+	var row := HFlowContainer.new()
 	_drivers_box.add_child(row)
 	for ct in c.contracts:
-		_button(row, "Release " + AiProfile.get_profile(ct.id).display_name, fire_driver.bind(ct.id))
+		_button(row, "Release " + AiProfile.get_profile(ct.id).display_name, fire_driver.bind(ct.id)).icon = ArtLibrary.portrait(ct.id)
+	var free := HFlowContainer.new()
+	_drivers_box.add_child(free)
 	for p in AiProfile.for_region(c.world.region):
 		if p.hireable and c.contract(p.id).is_empty():
-			_button(_drivers_box, "Sign " + p.display_name, hire_driver.bind(p.id))
+			_button(free, "Sign\n" + p.display_name.replace(" ", "\n"), hire_driver.bind(p.id)).icon = ArtLibrary.portrait(p.id)
 	_drivers_box.add_child(_label("Garage staff (%d h a day now):" % int(c.day_hours())))
 	for kind in Career.STAFF:
 		var job: Dictionary = Career.STAFF[kind]
@@ -2033,10 +2054,15 @@ func _refresh_drivers() -> void:
 	for s in Career.SPONSOR_DEALS:
 		var terms: Dictionary = Career.SPONSOR_DEALS[s]
 		if not c.deal(s).is_empty():
-			_button(_drivers_box, "Drop %s (%d of %d wins this week)" % [s, c.deal(s).wins, terms.wins], drop_sponsor.bind(s))
+			_button(_drivers_box, "Drop %s (%d of %d wins this week)" % [s, c.deal(s).wins, terms.wins], drop_sponsor.bind(s)).icon = _badge(s)
 		else:
 			_button(_drivers_box, "Sign %s: %s a week for %d wins, reputation %d" % [s, Career.fmt_money(terms.pay), terms.wins, terms.rep],
-				sign_sponsor.bind(s))
+				sign_sponsor.bind(s)).icon = _badge(s)
+
+
+## A sponsor's badge: "Vortex Oil" is art/sponsors/vortex_oil.png.
+static func _badge(sponsor: String) -> Texture2D:
+	return ArtLibrary.sponsor(sponsor)
 
 
 # --- style (customisation) --------------------------------------------------------
@@ -2160,6 +2186,7 @@ func _refresh_style() -> void:
 	for s in Livery.SPONSORS:
 		var c := CheckBox.new()
 		c.text = s
+		c.icon = _badge(s)
 		c.button_pressed = Session.livery.sponsors.has(s)
 		c.toggled.connect(func(_on): style_pick("sponsor", s))
 		spons.add_child(c)
@@ -2275,7 +2302,27 @@ func odds_against(p: AiProfile) -> float:
 	return _odds
 
 
+## The picked rival: face, car in its paint, and a line about them.
+func _refresh_rival() -> void:
+	var p := AiProfile.get_profile(_opponent.get_item_metadata(_opponent.selected)) if _opponent.selected >= 0 else null
+	_rival_face.texture = ArtLibrary.portrait(p.id) if p != null else null
+	_rival_car.texture = CarThumb.texture(p.car_id(), p.look()) if p != null else null
+	_rival_text.text = "%s\n%s\n%s" % [p.display_name, CarCatalog.get_model(p.car_id()).display_name, p.personality] if p != null else ""
+
+
+## A strip of the venue's backdrop (the part above the road), at its own size.
+static func _venue_strip(venue_id: String) -> Texture2D:
+	var tex := ArtLibrary.backdrop(venue_id)
+	if tex == null:
+		return null
+	var a := AtlasTexture.new()
+	a.atlas = tex
+	a.region = Rect2(0, 62, tex.get_width(), 74)
+	return a
+
+
 func _refresh_odds() -> void:
+	_refresh_rival()
 	_odds_label.text = ""
 	if not _stake_pick.visible or stake_pick == "" or _opponent.selected < 0:
 		return

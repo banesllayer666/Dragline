@@ -65,8 +65,8 @@ func test_install_from_garage_changes_summary_and_saves():
 
 func test_refused_install_shows_reason():
 	_open_garage()
-	assert_eq(garage.install_part_id("kanzai_i6_manifold"), "Doesn't fit the vortek_v8 engine")
-	assert_eq(garage.reason_text(), "Doesn't fit the vortek_v8 engine")
+	assert_eq(garage.install_part_id("kanzai_i6_manifold"), "Made for the Kanzai straight-six - the Vortek Stinger GT has a Vortek V8")
+	assert_eq(garage.reason_text(), "Made for the Kanzai straight-six - the Vortek Stinger GT has a Vortek V8")
 	assert_eq(garage.remove_slot("gearbox"), "gearbox can't be left empty")
 
 

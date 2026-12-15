@@ -161,6 +161,8 @@ func _control(cv: Canvas, c: Control) -> void:
 		cv.d_string(c.get_theme_font("font"), r.position + Vector2(4, r.size.y / 2.0 + 3), c.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c.get_theme_color("font_color"))
 	elif c is ItemList:
 		cv.style(c.get_theme_stylebox("panel"), r)
+		var old := cv.clip
+		cv.clip = cv.clip.intersection(Rect2i(r))
 		for i in c.item_count:
 			var ir: Rect2 = c.get_item_rect(i)
 			var fs := c.get_theme_font_size("font_size")
@@ -169,6 +171,7 @@ func _control(cv: Canvas, c: Control) -> void:
 				cv.d_texture(c.get_item_icon(i), (r.position + Vector2(x, ir.position.y + (ir.size.y - c.get_item_icon(i).get_height()) / 2.0)).floor())
 				x += c.get_item_icon(i).get_width() + 4
 			cv.d_string(c.get_theme_font("font"), r.position + Vector2(x, ir.get_center().y + 3), c.get_item_text(i), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, c.get_theme_color("font_color"))
+		cv.clip = old
 	elif c is Label:
 		var fs := c.get_theme_font_size("font_size")
 		var font := c.get_theme_font("font")

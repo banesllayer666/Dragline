@@ -18,6 +18,7 @@ display_name = "Vortek Spectre"
 category = "Supercar"
 price = 72000
 engine_family = "vortek_v8"
+chassis = "independent"
 base_spec = ExtResource("1_pd4oy")
 stock_parts = {
 "cams": "stock_cams",

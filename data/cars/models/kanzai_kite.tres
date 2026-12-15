@@ -17,19 +17,20 @@ id = "kanzai_kite"
 display_name = "Kanzai Kite"
 category = "Sports"
 price = 4000
-engine_family = "vortek_v8"
+engine_family = "kanzai_i6"
+chassis = "independent"
 base_spec = ExtResource("1_wsfya")
 stock_parts = {
-"cams": "stock_cams",
+"cams": "k6_cams",
 "clutch": "stock_clutch",
 "differential": "stock_diff",
 "fuel_system": "stock_fuel",
 "gearbox": "stock_5spd",
-"heads": "stock_heads",
+"heads": "k6_heads",
 "ignition": "stock_ignition",
-"intake": "stock_intake",
+"intake": "k6_intake",
 "nos": "nos_single",
-"short_block": "stock_short_block",
+"short_block": "k6_short_block",
 "suspension_front": "stock_front",
 "suspension_rear": "stock_rear",
 "tyres": "street_radial"

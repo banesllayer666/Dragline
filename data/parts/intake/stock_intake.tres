@@ -8,3 +8,4 @@ id = "stock_intake"
 display_name = "Stock intake"
 slot = "intake"
 engine_families = PackedStringArray("vortek_v8")
+chassis = PackedStringArray()

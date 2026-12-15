@@ -7,4 +7,5 @@ script = ExtResource("1_b8p5c")
 id = "stock_front"
 display_name = "Stock front"
 slot = "suspension_front"
-engine_families = PackedStringArray("vortek_v8")
+engine_families = PackedStringArray()
+chassis = PackedStringArray()

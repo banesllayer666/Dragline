@@ -364,3 +364,74 @@ static func import_backdrop_to_dir(in_path: String, out_dir: String, scale := 0.
 	if err != OK and not DirAccess.dir_exists_absolute(out_dir):
 		return err
 	return px.save_png(out_dir.path_join("backdrop.png"))
+
+
+## White areas this big inside a picture are gaps you see through (between spokes and bars), not paint.
+const SHEET_HOLE_MIN := 7
+
+
+## A sheet of separate pictures on a white background, `cols` × `rows` → one cropped pixel picture per cell,
+## row by row (an empty cell gives an empty image), or [] when the sheet shows no pixel grid. Colours stay as
+## drawn (portraits and bare metal suffer on the car palette). `holes`: also clear white gaps inside the pictures.
+static func import_sheet(img: Image, cols := 4, rows := 2, scale := 0.0, holes := false) -> Array[Image]:
+	var out: Array[Image] = []
+	var px := to_pixels(img, scale)
+	if px == null:
+		return out
+	_clear_white(px, holes)
+	for row in rows:
+		for col in cols:
+			var x0 := px.get_width() * col / cols
+			var y0 := px.get_height() * row / rows
+			var cell := px.get_region(Rect2i(x0, y0, px.get_width() * (col + 1) / cols - x0, px.get_height() * (row + 1) / rows - y0))
+			var used := cell.get_used_rect()
+			out.append(cell.get_region(used) if used.size != Vector2i.ZERO else Image.new())
+	return out
+
+
+## Clears the white that touches the picture's edge, and with `holes` every other white area of some size.
+## Colours are evened out a little (compression noise).
+static func _clear_white(px: Image, holes: bool) -> void:
+	var w := px.get_width()
+	var h := px.get_height()
+	var seen := {}
+	for y in h:
+		for x in w:
+			var at := Vector2i(x, y)
+			if seen.has(at):
+				continue
+			var c := px.get_pixelv(at)
+			if not _paper(c):
+				px.set_pixelv(at, Color(snappedf(c.r, 1.0 / 31.0), snappedf(c.g, 1.0 / 31.0), snappedf(c.b, 1.0 / 31.0)))
+				continue
+			var area: Array[Vector2i] = [at]
+			seen[at] = true
+			var edge := false
+			var k := 0
+			while k < area.size():
+				var q := area[k]
+				k += 1
+				edge = edge or q.x == 0 or q.y == 0 or q.x == w - 1 or q.y == h - 1
+				for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]:
+					var n: Vector2i = q + d
+					if n.x >= 0 and n.y >= 0 and n.x < w and n.y < h and not seen.has(n) and _paper(px.get_pixelv(n)):
+						seen[n] = true
+						area.append(n)
+			if edge or (holes and area.size() >= SHEET_HOLE_MIN):
+				for q in area:
+					px.set_pixelv(q, Color(0, 0, 0, 0))
+
+
+static func _paper(c: Color) -> bool:
+	return c.a > 0.5 and c.v > 0.965 and c.s < 0.03
+
+
+## The picture with its colours multiplied by `c` (outlines stay dark): another finish of the same thing.
+static func tinted(img: Image, c: Color) -> Image:
+	var out := img.duplicate() as Image
+	for y in out.get_height():
+		for x in out.get_width():
+			var p := out.get_pixel(x, y)
+			if p.a > 0.5:
+				out.set_pixel(x, y, Color(p.r * c.r, p.g * c.g, p.b * c.b, p.a))
+	return out

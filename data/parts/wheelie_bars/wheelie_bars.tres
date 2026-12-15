@@ -7,7 +7,8 @@ script = ExtResource("1_e7rcl")
 id = "wheelie_bars"
 display_name = "Wheelie bars"
 slot = "wheelie_bars"
-engine_families = PackedStringArray("vortek_v8")
+engine_families = PackedStringArray()
+chassis = PackedStringArray()
 effects = {
 "mass_kg": 6.0,
 "wheelie_bars": true

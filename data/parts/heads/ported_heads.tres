@@ -8,6 +8,7 @@ id = "ported_heads"
 display_name = "Ported heads"
 slot = "heads"
 engine_families = PackedStringArray("vortek_v8")
+chassis = PackedStringArray()
 effects = {
 "rpm_shift": 200.0,
 "torque_mult": 1.05

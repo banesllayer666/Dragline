@@ -32,6 +32,25 @@ static func for_slot(slot: String, engine_family: String) -> Array[Part]:
 	return out
 
 
+## Everything for a slot that goes on that car, cheapest first.
+static func for_car(slot: String, model: CarModel) -> Array[Part]:
+	return for_slot(slot, model.engine_family).filter(func(p: Part): return p.fits_car(model))
+
+
+## `part` if it goes on that car, else the car's own part nearest to it in the same slot (by how far up the
+## range it is): old saves and rivals' shopping lists were written when everything fitted everything.
+static func equivalent(part: Part, model: CarModel) -> Part:
+	if part == null or part.fits_car(model):
+		return part
+	var theirs := all().filter(func(p: Part): return p.slot == part.slot and p.engine_families == part.engine_families and p.chassis == part.chassis)
+	theirs.sort_custom(func(a: Part, b: Part): return a.price < b.price)
+	var mine := for_car(part.slot, model)
+	if mine.is_empty():
+		return null
+	var at := float(theirs.find(part)) / maxi(1, theirs.size() - 1)
+	return mine[roundi(at * (mine.size() - 1))]
+
+
 static func _ensure_loaded() -> void:
 	if _loaded:
 		return

@@ -8,6 +8,7 @@ id = "race_heads"
 display_name = "Alloy race heads"
 slot = "heads"
 engine_families = PackedStringArray("vortek_v8")
+chassis = PackedStringArray()
 effects = {
 "mass_kg": -6.0,
 "rpm_shift": 400.0,

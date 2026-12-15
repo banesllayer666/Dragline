@@ -303,8 +303,8 @@ func start_career(difficulty: String, seed := -1) -> void:
 	driver_look = DriverLook.new()
 	venue_id = ""
 	driver_id = ""
-	career = Career.create(difficulty, seed if seed >= 0 else Time.get_ticks_usec())
 	reset_to_stock()
+	career = Career.create(difficulty, seed if seed >= 0 else Time.get_ticks_usec())
 	workshop_money = 0
 	workshop_hours = 0.0
 	event = null

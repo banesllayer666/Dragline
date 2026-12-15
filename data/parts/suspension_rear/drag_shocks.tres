@@ -7,7 +7,8 @@ script = ExtResource("1_jsd6n")
 id = "drag_shocks"
 display_name = "Drag rear shocks"
 slot = "suspension_rear"
-engine_families = PackedStringArray("vortek_v8")
+engine_families = PackedStringArray()
+chassis = PackedStringArray()
 effects = {
 "weight_transfer_add": 0.15
 }

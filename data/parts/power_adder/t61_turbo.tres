@@ -7,7 +7,8 @@ script = ExtResource("1_awamb")
 id = "t61_turbo"
 display_name = "Spoolfast T61 turbo"
 slot = "power_adder"
-engine_families = PackedStringArray("vortek_v8")
+engine_families = PackedStringArray()
+chassis = PackedStringArray()
 effects = {
 "boost_max_psi": 12.0,
 "mass_kg": 20.0,

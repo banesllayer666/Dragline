@@ -27,9 +27,9 @@ static func parse(d) -> CarBuild:
 	b.tune = Tune.new()
 	for slot in d.parts:
 		var part := PartCatalog.get_part(str(d.parts[slot]))
-		if part == null or part.slot != slot or not part.fits(m.engine_family):
+		if part == null or part.slot != slot:
 			return null
-		b.parts[slot] = part
+		b.parts[slot] = PartCatalog.equivalent(part, m)
 	for slot in Part.SLOTS:
 		if not b.parts.has(slot) and not CarBuild.OPTIONAL_SLOTS.has(slot):
 			return null

@@ -18,6 +18,8 @@ const EFFECT_KEYS: PackedStringArray = ["torque_mult", "rpm_shift", "rev_limiter
 @export var slot: String = ""
 ## Engine families this fits; empty = fits every car.
 @export var engine_families: PackedStringArray = PackedStringArray()
+## Rear suspensions this bolts to ("live_axle", "independent"); empty = every car.
+@export var chassis: PackedStringArray = PackedStringArray()
 @export var effects: Dictionary = {}
 @export var price: int = 0
 @export var install_hours: float = 0.0
@@ -38,3 +40,17 @@ func invalid_effect_keys() -> PackedStringArray:
 
 func fits(engine_family: String) -> bool:
 	return engine_families.is_empty() or engine_families.has(engine_family)
+
+
+## Whether it goes on that car: its engine family and its rear suspension.
+func fits_car(model: CarModel) -> bool:
+	return fits(model.engine_family) and (chassis.is_empty() or chassis.has(model.chassis))
+
+
+## Why it doesn't go on that car ("" = it does).
+func misfit(model: CarModel) -> String:
+	if not fits(model.engine_family):
+		return "Made for the %s - the %s has a %s" % [CarModel.family_name(engine_families[0]), model.display_name, CarModel.family_name(model.engine_family)]
+	if not fits_car(model):
+		return "Needs %s - the %s hasn't one" % ["a live rear axle" if chassis[0] == "live_axle" else "independent rear suspension", model.display_name]
+	return ""

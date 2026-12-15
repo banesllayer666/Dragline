@@ -7,7 +7,8 @@ script = ExtResource("1_eyb3q")
 id = "drag_4spd"
 display_name = "Dog-box 4-speed"
 slot = "gearbox"
-engine_families = PackedStringArray("vortek_v8")
+engine_families = PackedStringArray()
+chassis = PackedStringArray()
 effects = {
 "gear_ratios": [2.6, 1.75, 1.29, 1.0],
 "mass_kg": -8.0,

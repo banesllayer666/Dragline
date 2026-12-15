@@ -504,12 +504,20 @@ func roll_junk_offers() -> void:
 		junk_offers.append(item)
 
 
-## Parts with a price that fit the career's cars.
+## Parts with a price that go on one of the career's cars (the one being driven or a stored one).
 func _market_parts() -> Array[Part]:
+	var models: Array[CarModel] = [Session.build.model if Session.build != null else load(STOCK_MODEL) as CarModel]
+	for d in cars:
+		var m := CarCatalog.get_model(d.get("model"))
+		if m != null:
+			models.append(m)
+	return _parts_for(models)
+
+
+static func _parts_for(models: Array[CarModel]) -> Array[Part]:
 	var pool: Array[Part] = []
-	var family: String = (load(STOCK_MODEL) as CarModel).engine_family
 	for p in PartCatalog.all():
-		if p.price > 0 and p.fits(family):
+		if p.price > 0 and models.any(func(m: CarModel): return p.fits_car(m)):
 			pool.append(p)
 	return pool
 
@@ -985,7 +993,7 @@ func _market_model() -> CarModel:
 
 
 func _random_upgrade(b: CarBuild) -> void:
-	var pool := _market_parts()
+	var pool := _parts_for([b.model] as Array[CarModel])
 	if not pool.is_empty():
 		b.install(pool[rng.randi_range(0, pool.size() - 1)], PartLine.ORDER[rng.randi_range(0, PartLine.ORDER.size() - 1)])
 

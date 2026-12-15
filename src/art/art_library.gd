@@ -99,6 +99,11 @@ static func part(part_id: String) -> Texture2D:
 	return _cached("res://art/parts".path_join(part_id + ".png"))
 
 
+## A sponsor's badge, by its name ("Vortex Oil" → res://art/sponsors/vortex_oil.png), or null.
+static func sponsor(name: String) -> Texture2D:
+	return _cached("res://art/sponsors".path_join(name.to_lower().replace(" ", "_") + ".png"))
+
+
 ## A driver's portrait (res://art/drivers/<driver id>.png), or null.
 static func portrait(driver_id: String) -> Texture2D:
 	return _cached("res://art/drivers".path_join(driver_id + ".png"))

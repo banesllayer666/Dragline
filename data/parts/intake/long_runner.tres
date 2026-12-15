@@ -8,6 +8,7 @@ id = "long_runner"
 display_name = "Long-runner intake"
 slot = "intake"
 engine_families = PackedStringArray("vortek_v8")
+chassis = PackedStringArray()
 effects = {
 "rpm_shift": -100.0,
 "torque_mult": 1.03

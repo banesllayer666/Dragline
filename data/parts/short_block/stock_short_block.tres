@@ -8,6 +8,7 @@ id = "stock_short_block"
 display_name = "Vortek 5.0 block"
 slot = "short_block"
 engine_families = PackedStringArray("vortek_v8")
+chassis = PackedStringArray()
 effects = {
 "rev_limiter_max": 7200.0
 }

@@ -7,7 +7,8 @@ script = ExtResource("1_iv5e5")
 id = "street_radial"
 display_name = "Street radials"
 slot = "tyres"
-engine_families = PackedStringArray("vortek_v8")
+engine_families = PackedStringArray()
+chassis = PackedStringArray()
 effects = {
 "tyre_grip": 1.45,
 "tyre_opt_psi": 18.0,
