@@ -307,7 +307,7 @@ func _seed() -> int:
 	return int(Time.get_ticks_usec() % 1000000)
 
 
-## Fits a part by its id: in a career the first one you own, in the sandbox a free one in the picked line.
+## Fits a part by its id: in a career the least worn one you own, in the sandbox a free one in the picked line.
 func install_part_id(id: String) -> String:
 	var reason := _career_fit(PartCatalog.get_part(id)) if Session.career != null \
 		else Session.build.install(PartCatalog.get_part(id), shop_line)
@@ -361,9 +361,7 @@ func summary_lines() -> Array[String]:
 	var s := b.to_spec()
 	var d := Dyno.run(s)
 	var adder: Part = b.parts.get("power_adder")
-	var nos_total := 0.0
-	for j in b.tune.nos_jets_hp:
-		nos_total += j
+	var nos_total := s.nos_hp
 	return [
 		b.model.display_name,
 		"Power   %d hp @ %d rpm" % [roundi(d.peak_hp), int(d.peak_hp_rpm)],
@@ -607,6 +605,7 @@ func _current_slot() -> String:
 func _install_selected() -> void:
 	var sel := _part_list.get_selected_items()
 	if sel.is_empty():
+		_reason.text = "Pick a part first"
 		return
 	var row: Dictionary = _part_list.get_item_metadata(sel[0])
 	if row.inv >= 0:
@@ -662,10 +661,14 @@ func _refresh_parts() -> void:
 	var slot := _current_slot()
 	var current: Part = Session.build.parts.get(slot)
 	_installed.text = "Fitted: %s" % ("none" if current == null else _fitted_name(slot))
+	var sel := _part_list.get_selected_items()
+	var chosen: Dictionary = _part_list.get_item_metadata(sel[0]) if not sel.is_empty() else {}
 	_part_list.clear()
 	for row in part_rows(slot):
 		var i := _part_list.add_item(row.text)
 		_part_list.set_item_metadata(i, row)
+		if row.id == chosen.get("id") and row.inv == chosen.get("inv"):
+			_part_list.select(i)
 	_line_select.visible = Session.career == null
 	_line_select.select(PartLine.ORDER.find(shop_line))
 	_line_hint.text = "Line: " + PartLine.get_line(shop_line).blurb if Session.career == null else "Pick an OWNED part to fit it; buy more in the SHOP."
@@ -1021,7 +1024,7 @@ func service_lines() -> Array[String]:
 			var fault := FaultCatalog.get_fault(f.id)
 			var part: Part = Session.build.parts.get(fault.slot)
 			known.append("  %s (replace %s: %s)" % [fault.display_name, fault.slot,
-				part.display_name if part != null else "not fitted"])
+				_fitted_name(fault.slot) if part != null else "not fitted"])
 	lines.append("Known faults:" + ("" if not known.is_empty() else " none found"))
 	lines.append_array(known)
 	lines.append("Workshop so far: $%d, %.1f h" % [Session.workshop_money, Session.workshop_hours])
@@ -1151,9 +1154,8 @@ func _career_fit(part: Part) -> String:
 		return "Unknown part"
 	var idx := -1
 	for i in c.inventory.size():
-		if c.inventory[i].part == part.id:
-			idx = i
-			break
+		if c.inventory[i].part == part.id and (idx < 0 or c.inventory[i].wear < c.inventory[idx].wear):
+			idx = i  # the least worn one
 	if idx < 0:
 		return "You don't own one - buy it in the SHOP"
 	return _fit_stored(idx)
@@ -1199,9 +1201,10 @@ func _career_remove(slot: String) -> String:
 	var why := Session.can_work(hours)
 	if why != "":
 		return why
+	var title := _fitted_name(slot)
 	_take_off(slot)
 	var reason := Session.build.remove(slot)
-	Session.charge(0, hours, "Remove " + part.display_name)
+	Session.charge(0, hours, "Remove " + title)
 	return reason
 
 
@@ -1317,6 +1320,8 @@ func _build_shop_panel() -> void:
 
 
 func _refresh_shop() -> void:
+	var focus := get_viewport().gui_get_focus_owner()
+	var focus_key: String = focus.get_meta("focus_key", "") if focus != null and _shop_box.is_ancestor_of(focus) else ""
 	for ch in _shop_box.get_children():
 		ch.queue_free()
 	var head := Label.new()
@@ -1327,7 +1332,7 @@ func _refresh_shop() -> void:
 		return
 	var line_row := HBoxContainer.new()
 	_shop_box.add_child(line_row)
-	_line_picker(line_row)
+	_line_picker(line_row).set_meta("focus_key", "line")
 	line_row.add_child(_label(PartLine.get_line(shop_line).blurb))
 	var new_row := HBoxContainer.new()
 	_shop_box.add_child(new_row)
@@ -1341,7 +1346,12 @@ func _refresh_shop() -> void:
 			pick.select(i)
 	pick.item_selected.connect(func(i): _shop_part = pick.get_item_metadata(i))
 	new_row.add_child(pick)
-	_button(new_row, "Buy new", func(): buy_new(pick.get_item_metadata(maxi(pick.selected, 0)), shop_line))
+	pick.set_meta("focus_key", "part")
+	var buy := _button(new_row, "Buy new", func(): buy_new(pick.get_item_metadata(maxi(pick.selected, 0)), shop_line))
+	buy.set_meta("focus_key", "buy")
+	for key in [line_row.get_child(0), pick, buy]:
+		if key.get_meta("focus_key") == focus_key:
+			key.grab_focus()  # the list was rebuilt under the player's cursor
 	_shop_box.add_child(_label("Used today:"))
 	for i in c.used_offers.size():
 		var o: Dictionary = c.used_offers[i]

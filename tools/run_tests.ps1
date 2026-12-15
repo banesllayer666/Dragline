@@ -5,6 +5,8 @@
 param([string]$Select = "", [string]$Test = "")
 $ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $PSScriptRoot
+# One test folder per checkout, so two branches (git worktrees) can be tested at the same time.
+$testDirName = "redline_garage_tests_" + ((Split-Path -Leaf $root) -replace "[^A-Za-z0-9]", "_")
 
 $godot = $env:GODOT
 if (-not $godot) { $godot = [Environment]::GetEnvironmentVariable("GODOT", "User") }
@@ -17,9 +19,9 @@ if ((Test-Path $override) -and -not (Select-String -Path $override -Pattern "red
     Write-Error "override.cfg already exists and isn't the test runner's - move it away first"; exit 2
 }
 # Every run starts from an empty test folder (no state carried over from the last run).
-$testUserDir = Join-Path $env:APPDATA "redline_garage_tests"
+$testUserDir = Join-Path $env:APPDATA $testDirName
 if (Test-Path $testUserDir) { Remove-Item -Recurse -Force $testUserDir -ErrorAction SilentlyContinue }
-Set-Content -Path $override -Encoding ascii -Value "[application]`nconfig/use_custom_user_dir=true`nconfig/custom_user_dir_name=`"redline_garage_tests`"`n"
+Set-Content -Path $override -Encoding ascii -Value "[application]`nconfig/use_custom_user_dir=true`nconfig/custom_user_dir_name=`"$testDirName`"`n"
 try {
 # Import first so class_name scripts and resources are registered.
 & $godot --headless --path $root --import 2>&1 | Out-Null
