@@ -1,0 +1,13 @@
+# User service: ~/.config/systemd/user/redline-garage.service (see docs/deploy-server.md)
+[Unit]
+Description=Redline Garage friends server
+After=network-online.target
+
+[Service]
+EnvironmentFile=%h/redline-garage/server.env
+ExecStart=/bin/sh %h/redline-garage/run.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

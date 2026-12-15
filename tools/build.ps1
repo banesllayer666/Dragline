@@ -1,4 +1,5 @@
-# Builds the game for friends (one Windows exe, zipped) and the Linux friends server, and checks the result.
+# Builds the game for friends (one Windows exe, zipped) and the friends server (a Linux
+# program for Intel/AMD, and a game pack that runs with Godot on anything, e.g. ARM), and checks the result.
 #   powershell -NoProfile -File tools/build.ps1
 # Needs the Godot export templates of the same version (Editor > Manage Export Templates).
 $ErrorActionPreference = "Continue"
@@ -13,13 +14,16 @@ $srv = Join-Path $root "export\server"
 New-Item -ItemType Directory -Force $win, $srv | Out-Null
 $exe = Join-Path $win "RedlineGarage.exe"
 $bin = Join-Path $srv "redline-garage-server.x86_64"
-Remove-Item $exe, $bin -ErrorAction SilentlyContinue
+$pck = Join-Path $root "export\RedlineGarage-$version-server.pck"
+Remove-Item $exe, $bin, $pck -ErrorAction SilentlyContinue
 
 & $godot --headless --path $root --import 2>&1 | Out-Null
 foreach ($p in @(@("Windows", $exe), @("Linux server", $bin))) {
     $log = & $godot --headless --path $root --export-release $p[0] $p[1] 2>&1 | ForEach-Object { "$_" }
     if (-not (Test-Path $p[1])) { $log | Select-Object -Last 15 | Write-Output; Write-Output "build: $($p[0]) FAILED"; exit 1 }
 }
+$log = & $godot --headless --path $root --export-pack "Linux server" $pck 2>&1 | ForEach-Object { "$_" }
+if (-not (Test-Path $pck)) { $log | Select-Object -Last 15 | Write-Output; Write-Output "build: server pack FAILED"; exit 1 }
 # The packaged game checks its own content (files only found by listing folders are easy to lose).
 $t = Start-Process -FilePath $exe -ArgumentList "--headless", "--", "--selftest" -PassThru -Wait -WindowStyle Hidden
 if ($t.ExitCode -ne 0) { Write-Output "build: self-test FAILED ($($t.ExitCode))"; exit 1 }
@@ -32,3 +36,4 @@ for ($i = 0; $i -lt 30 -and -not (Test-Path $zip); $i++) {
 if (-not (Test-Path $zip)) { Write-Output "build: could not zip $exe (in use?)"; exit 1 }
 Write-Output "build: OK  $zip  ($([math]::Round((Get-Item $zip).Length / 1MB)) MB)"
 Write-Output "build: OK  $bin"
+Write-Output "build: OK  $pck"

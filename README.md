@@ -9,9 +9,9 @@ A side-scrolling pixel-art drag racing game (Godot 4.8, GDScript): build and tun
 - World: five regions (Harlan County, Sundown Basin, Minato Bay, Alpenfeld, Grand Finals), each with a legal strip and street spots (1/8 or 1/4 mile), its own weather and drivers; climb each ladder with call-outs and brackets; street heat brings police raids.
 - Mechanic path: best-of-3 call-outs, dial-in brackets (handicap starts, breakouts), pit stops between runs, and contracted drivers you can send to race your car (TEAM tab), garage staff, sponsors and two-night meets (Friday qualifying, then the main event).
 - Cars and parts: 35 car models from classics to hypercars, a daily car market with junkyard wrecks, 142 parts (engine parts fit one engine family) in five lines (cheap, reliable, fast or both) and a parts junkyard; street races for bets or pink slips.
-- Friends: live races, a ladder by class, ghosts, bets and pink slips; see [docs/online.md](docs/online.md).
+- Friends: live races, a ladder by class, ghosts, bets and pink slips; see [docs/online.md](docs/online.md), and [docs/deploy-server.md](docs/deploy-server.md) to put the server on your own machine.
 - Tests (all headless): `powershell -NoProfile -File tools/run_tests.ps1`
-- Build: `powershell -NoProfile -File tools/build.ps1` makes `export/RedlineGarage-<version>-windows.zip` for friends and the Linux friends server (needs Godot's export templates).
+- Build: `powershell -NoProfile -File tools/build.ps1` makes `export/RedlineGarage-<version>-windows.zip` for friends, the Linux friends server and a server pack for ARM (needs Godot's export templates).
 - Design: [docs/superpowers/specs](docs/superpowers/specs).
 - Art: all 35 cars and all 21 venues have Gemini art — see [docs/art/gemini-briefs.md](docs/art/gemini-briefs.md) (`tools/import_art.gd` cleans a picture into pixel layers).
 - Customisation: STYLE tab — paint zones, stripes, number, sponsor decals, wheels, wing, hood scoop, body kit, ride height, tint, exhaust; your driver's nickname and look. Friends see your car online; AI drivers have signature looks.

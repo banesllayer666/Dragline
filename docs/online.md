@@ -12,9 +12,11 @@ Everyone needs **the same build** of the game (the server refuses other versions
 
 Your PC must accept incoming TCP connections on that port (Windows will ask to allow Godot through the firewall the first time).
 
-## Running the server on its own (e.g. baneserver)
+## Running the server on its own
 
-Build it with `powershell -NoProfile -File tools/build.ps1`. That makes the Windows game for your friends and one Linux file, `export/server/redline-garage-server.x86_64` (64-bit Intel/AMD). Run it on the server:
+**ARM server (baneserver, a phone, a Raspberry Pi-like board):** follow [deploy-server.md](deploy-server.md). The Linux file and the Docker setup below are for 64-bit Intel/AMD only.
+
+Build it with `powershell -NoProfile -File tools/build.ps1`. That makes the Windows game for your friends one Linux file, `export/server/redline-garage-server.x86_64` (64-bit Intel/AMD), and a server pack for ARM. Run the Linux file on the server:
 
 ```
 RG_KEY=<group key> ./redline-garage-server.x86_64 --headless -- --server --port 7777
