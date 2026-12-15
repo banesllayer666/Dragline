@@ -188,6 +188,8 @@ func start_heads_up(profile_id: String) -> String:
 		return _race_refused("Call out a driver one or two places above you")
 	var stake := _stake_against(p) if Session.career != null and not v.legal else {}
 	if not stake.is_empty():
+		if not Net.my_room().is_empty():
+			return _race_refused("Leave the friends room before racing for stakes")
 		var no := Session.career.stake_refusal(stake, v.id, p, Session.build)
 		if no != "":
 			return _race_refused(no)
@@ -1391,7 +1393,7 @@ func _refresh_shop() -> void:
 	for i in c.junk_offers.size():
 		var o: Dictionary = c.junk_offers[i]
 		_button(_shop_box, "%s  %d%% worn  %s" % [_item_name(o), roundi(o.wear), Career.fmt_money(o.price)], buy_junk.bind(i))
-	var tools_row := HBoxContainer.new()
+	var tools_row := HFlowContainer.new()
 	_shop_box.add_child(tools_row)
 	for t in Career.TOOLS:
 		var b := _button(tools_row, "%s %s" % [t.replace("_", " "), Career.fmt_money(Career.TOOLS[t])], buy_tool.bind(t))
@@ -1549,7 +1551,7 @@ func career_lines() -> Array[String]:
 		lines.append("Sandbox garage: no money, no days. Start a career from the title screen.")
 		return lines
 	if c.over:
-		lines.append("Career over - the bank took the garage on day %d." % c.day)
+		lines.append(("Career over - you lost your last car on day %d." if c.over_why == "car" else "Career over - the bank took the garage on day %d.") % c.day)
 		return lines
 	lines.append("Day %d %s   %s   %.1f h left today%s" % [c.day, c.weekday(), Career.fmt_money(c.money), c.hours_left,
 		"  (+%.1f h of work carried over)" % c.carry_hours if c.carry_hours > 0.0 else ""])
@@ -2012,11 +2014,26 @@ func _stake_against(p: AiProfile) -> Dictionary:
 	return {}
 
 
+## The best your car should do tonight on the street: sensible shifts (whatever the shift light says) and
+## NOS from the gear that helps most, driven by you (a steady driver) or the driver you send.
+func my_best_et() -> float:
+	var v := current_venue()
+	var spec := Session.tonight().street().apply(Session.build.to_spec())
+	spec.shift_light_rpm = spec.rev_limiter_rpm - 150.0
+	var d := _sent_driver()
+	var driver: AiProfile = AiProfile.get_profile(d if d != "" else "veteran").duplicate()
+	var best := INF
+	for gear in [1, 2, 3]:
+		driver.nos_from_gear = gear
+		best = minf(best, AiDriver.typical_et(driver, spec, v.finish_m if v != null else Timeslip.QUARTER_M))
+	return best
+
+
 ## What a bet pays against `p` tonight, from what both cars should run.
 func odds_against(p: AiProfile) -> float:
 	var v := current_venue()
 	var theirs := Session.tonight().street().apply(p.build().to_spec())
-	return Career.bet_odds(predicted_et(), AiDriver.typical_et(p, theirs, v.finish_m if v != null else Timeslip.QUARTER_M))
+	return Career.bet_odds(my_best_et(), AiDriver.typical_et(p, theirs, v.finish_m if v != null else Timeslip.QUARTER_M))
 
 
 func _refresh_odds() -> void:

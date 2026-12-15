@@ -76,6 +76,8 @@ var hours_left := HOURS_PER_DAY
 var carry_hours := 0.0
 var loan := 0
 var over := false
+## What ended it: "bank" or "car" (the last one lost on a pink slip).
+var over_why := "bank"
 ## {"day", "text", "amount"} (amount < 0 = spent)
 var ledger: Array[Dictionary] = []
 var tools: Array[String] = []
@@ -278,7 +280,7 @@ func _log(text: String, amount: int) -> void:
 
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
-		"over": over, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
+		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
 		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
@@ -299,6 +301,8 @@ static func from_dict(d) -> Career:
 	if _num(d.get("carry_hours")):
 		c.carry_hours = maxf(0.0, float(d.carry_hours))
 	c.over = d.over
+	if d.get("over_why") == "car":
+		c.over_why = "car"
 	if d.get("ledger") is Array:
 		for e in d.ledger:
 			if e is Dictionary and _num(e.get("day")) and e.get("text") is String and _num(e.get("amount")):
@@ -851,12 +855,16 @@ func has_free_bay() -> bool:
 
 
 ## What a car is worth: its model's price by condition (wear and known faults), plus its upgrades.
+## A missing factory part counts as worn out, so stripping a car never raises its value.
 static func car_value(b: CarBuild) -> int:
 	var wear := 0.0
 	var extras := 0
+	var missing := b.model.stock_parts.keys().filter(func(s): return not b.parts.has(s)).size()
+	var count := b.parts.size() + missing
+	wear += 100.0 * missing / count
 	for slot in b.parts:
 		var w := float(b.wear.get(slot, 0.0))
-		wear += w / b.parts.size()
+		wear += w / count
 		if b.parts[slot].price > 0 and b.model.stock_parts.get(slot) != b.parts[slot].id:
 			extras += sell_value(make_item(b.parts[slot].id, w, "", b.line_of(slot)))
 	var known := b.faults.filter(func(f): return f.diagnosed).size()
@@ -928,7 +936,7 @@ func stake_refusal(stake: Dictionary, venue_id: String, rival: AiProfile, mine: 
 			return "Bets go from %s to %s" % [fmt_money(BET_MIN), fmt_money(BET_MAX)]
 		return ""
 	if cars.is_empty() and difficulty != "hardcore":
-		return "You need a second car to race for pinks"
+		return "You need a second car, and a free place for theirs (buy a bay in the SHOP)"
 	if not has_free_bay():
 		return "No free garage place for their car"
 	if int(pink_wait.get(rival.id, 0)) > day:
@@ -964,4 +972,5 @@ func lose_car(to: AiProfile, model_name: String) -> Dictionary:
 		return cars.pop_front()
 	if difficulty == "hardcore":
 		over = true
+		over_why = "car"
 	return {}

@@ -188,6 +188,7 @@ func toggle_tree() -> void:
 
 
 func go_to_garage() -> void:
+	_finish_if_you_have()
 	_wear_if_abandoned()
 	if net_race != null and net_race.is_racing() and not _results_shown:
 		var mine := net_race.my_run()
@@ -195,6 +196,24 @@ func go_to_garage() -> void:
 			net_race.forfeit()
 			Net.send(net_race.result_payload())
 	scene_changer.call(GARAGE_SCENE)
+
+
+## Leaving (or closing the game) after you crossed the line: the others finish first, so the result
+## counts. Leaving before that is still giving up.
+func _finish_if_you_have() -> void:
+	if race == null or net_race != null or not is_event_mode() or _results_shown or run.phase != DragRun.Phase.FINISHED:
+		return
+	var guard := 0
+	while not race.is_finished() and guard < 120 * 60:
+		_step_event()
+		guard += 1
+	if race.is_finished() and not _results_shown:
+		_show_race_results()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_finish_if_you_have()
 
 
 func _build_buttons(ui: CanvasLayer) -> void:
@@ -599,6 +618,8 @@ func _wear_if_abandoned() -> void:
 func _settle_if_career(ev: RaceEvent) -> void:
 	if Session.career != null and (ev.is_done() or not ev.human_alive()):
 		Session.settle_career_night()
+		if Net.state == Net.State.ONLINE:
+			Net.send_car()  # a lost pink slip changes the car you bring
 
 
 func _career_test_night() -> bool:
