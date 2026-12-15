@@ -150,6 +150,41 @@ func test_friends_tab_fits_with_long_names():
 	assert_eq(p.size(), 0)
 
 
+## Same check for another scene (`g` is what _problems looks at).
+func _check_scene(scene: Node, name: String) -> void:
+	g = scene
+	await wait_process_frames(3)
+	var p := _problems(name)
+	for x in p:
+		gut.p(x)
+	assert_eq(p.size(), 0, name)
+
+
+func test_title_fits():
+	_rich_career()
+	Session.save_build()
+	var t: Node = add_child_autofree(load("res://src/menu/title.tscn").instantiate())
+	await _check_scene(t, "title")
+
+
+func test_race_screen_and_pit_panel_fit():
+	_rich_career()
+	Session.build.faults.clear()
+	var p := AiProfile.for_region("harlan")[0]
+	Session.event = RaceEvent.best_of_3(RaceEvent.human_entrant("WWWWWWWWWWWWWWWW", Session.build), RaceEvent.ai_entrant(p), 1)
+	var scene: Node = add_child_autofree(load("res://src/race/race.tscn").instantiate())
+	scene.scene_changer = func(_p): pass
+	await _check_scene(scene, "race start")
+	scene.set_physics_process(false)
+	scene.run.disqualify("Forfeit")
+	var guard := 0
+	while not scene._results_shown and guard < 6000:
+		scene._step_event()
+		guard += 1
+	scene.pit_open()
+	await _check_scene(scene, "pit stop")
+
+
 func test_sandbox_tabs_fit():
 	_open()
 	await _check_all_tabs()

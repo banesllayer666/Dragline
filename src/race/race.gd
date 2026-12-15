@@ -709,14 +709,25 @@ func pit_open() -> void:
 	if _pit_panel != null:
 		_pit_panel.queue_free()
 	_pit_panel = PanelContainer.new()
-	_pit_panel.position = Vector2(10, 60)
+	_pit_panel.position = Vector2(8, 30)
+	var th := Theme.new()
+	th.default_font_size = 8
+	_pit_panel.theme = th
 	_ui.add_child(_pit_panel)
-	var box := VBoxContainer.new()
-	_pit_panel.add_child(box)
+	var rows := VBoxContainer.new()
+	_pit_panel.add_child(rows)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(450, 92)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rows.add_child(scroll)
 	var info := Label.new()
 	info.text = "\n".join(pit_lines())
-	info.add_theme_font_size_override("font_size", 8)
-	box.add_child(info)
+	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	info.custom_minimum_size = Vector2(436, 0)
+	scroll.add_child(info)
+	var box := GridContainer.new()  # two columns, so everything and Done stay on the screen
+	box.columns = 2
+	rows.add_child(box)
 	var t := Session.build.clamped_tune()
 	for f in [["tyre_pressure_psi", 0.0, 40.0, 0.5, t.tyre_pressure_psi], ["launch_rpm", 1000.0, 9000.0, 100.0, t.launch_rpm],
 			["boost_psi", 0.0, 30.0, 0.5, t.boost_psi], ["ignition_adv_deg", -6.0, 6.0, 1.0, t.ignition_adv_deg]]:
@@ -759,7 +770,7 @@ func pit_open() -> void:
 	done.text = "Done"
 	done.focus_mode = Control.FOCUS_NONE
 	done.pressed.connect(func(): _pit_panel.queue_free(); _pit_panel = null)
-	box.add_child(done)
+	rows.add_child(done)
 
 
 ## How a result reads on the results slip: the time, why it didn't count, or (dial-in) ET on the dial.

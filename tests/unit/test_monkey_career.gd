@@ -10,6 +10,7 @@ const SKIP: PackedStringArray = ["MENU", "Connect", "Host here", "Disconnect", "
 var rng := RandomNumberGenerator.new()
 var g: Node
 var to_race := false
+var summary := ""
 var trail: Array[String] = []
 
 
@@ -62,6 +63,36 @@ func _press(c: Control) -> void:
 		c.button_pressed = not c.button_pressed
 	else:
 		c.pressed.emit()
+
+
+## What keeps a career going: another tab, another race, or the next day.
+func _move_on() -> void:
+	var what: String = ["tab", "tab", "rest", "rest", "street", "bracket", "qualify", "main", "raid", "venue"][rng.randi_range(0, 9)]
+	trail.append("> " + what)
+	match what:
+		"tab":
+			g.select_tab(g.TABS[rng.randi_range(0, g.TABS.size() - 1)])
+		"rest":
+			g.rest()
+		"street":
+			var ids: Array = g._opponent_ids()
+			if not ids.is_empty():
+				g.set_stake(g.STAKES[rng.randi_range(0, g.STAKES.size() - 1)])
+				g.start_heads_up(ids[rng.randi_range(0, ids.size() - 1)])
+		"bracket":
+			g.start_bracket()
+		"qualify":
+			g.start_qualifying()
+		"main":
+			g.start_main_event()
+		"raid":
+			if rng.randf() < 0.5:
+				g.raid_run()
+			else:
+				g.raid_pay_fine()
+		"venue":
+			var v: Array = g.venue_ids()
+			g.select_venue(v[rng.randi_range(0, v.size() - 1)])
 
 
 ## The race night as the dice have it: finished, or left early one time in six.
@@ -133,8 +164,11 @@ func _play(seed: int, difficulty: String, clicks: int) -> int:
 		Session.career.reputation = 60
 	_open()
 	for i in clicks:
-		var list := _visible_controls()
-		_press(list[rng.randi_range(0, list.size() - 1)])
+		if rng.randf() < 0.2:
+			_move_on()
+		else:
+			var list := _visible_controls()
+			_press(list[rng.randi_range(0, list.size() - 1)])
 		if to_race:
 			_race()
 		if i % 7 == 0:
@@ -150,6 +184,9 @@ func _play(seed: int, difficulty: String, clicks: int) -> int:
 		if Session.career.over:
 			break
 	var day: int = Session.career.day if Session.career != null else 0
+	var c := Session.career
+	summary = "%s, rank %d, rep %d, %d cars%s" % [Career.fmt_money(c.money), c.world.rank_of_player(c.world.region), c.reputation,
+		c.cars.size() + 1, ", OVER (%s)" % c.over_why if c.over else ""] if c != null else ""
 	g.queue_free()
 	g = null
 	await wait_process_frames(2)
@@ -165,5 +202,5 @@ func test_random_careers():
 		seeds = range(span[0].to_int(), span[-1].to_int() + 1)
 	for s in seeds:
 		var days := await _play(s, "hardcore" if s % 5 == 0 else "normal", clicks)
-		gut.p("seed %d: reached day %d" % [s, days])
+		gut.p("seed %d: reached day %d  %s" % [s, days, summary])
 	pass_test("played")
