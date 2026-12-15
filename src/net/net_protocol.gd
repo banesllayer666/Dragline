@@ -4,7 +4,7 @@ extends RefCounted
 ## snapshot (a CarSpec as plain JSON) and a sanity check for reported results.
 
 ## Content + physics version: only matching builds can race each other.
-const VERSION := "rg-0.6"
+const VERSION := "rg-0.7"
 const DEFAULT_PORT := 7777
 
 const FLOAT_FIELDS: PackedStringArray = ["mass_kg", "idle_rpm", "rev_limiter_rpm", "shift_light_rpm",
@@ -62,7 +62,7 @@ static func spec_from_dict(d) -> CarSpec:
 	s.break_reason = d.break_reason.left(32)
 	s.nos_disabled = d.nos_disabled
 	for f in FLOAT_FIELDS:
-		if not _is_number(d.get(f)):
+		if not is_number(d.get(f)):
 			return null
 		s.set(f, float(d[f]))
 	for f in FLOAT_ARRAY_FIELDS:
@@ -71,7 +71,7 @@ static func spec_from_dict(d) -> CarSpec:
 			return null
 		var packed := PackedFloat32Array()
 		for v in arr:
-			if not _is_number(v):
+			if not is_number(v):
 				return null
 			packed.append(float(v))
 		s.set(f, packed)
@@ -80,7 +80,7 @@ static func spec_from_dict(d) -> CarSpec:
 		return null
 	var points := PackedVector2Array()
 	for p in curve:
-		if not (p is Array) or p.size() != 2 or not _is_number(p[0]) or not _is_number(p[1]):
+		if not (p is Array) or p.size() != 2 or not is_number(p[0]) or not is_number(p[1]):
 			return null
 		if not points.is_empty() and float(p[0]) <= points[points.size() - 1].x:
 			return null
@@ -99,12 +99,12 @@ static func check_result(d: Dictionary) -> String:
 	if d.dnf or d.red_light:
 		return ""
 	for f in ["rt", "et", "mph"]:
-		if not _is_number(d.get(f)):
+		if not is_number(d.get(f)):
 			return "Bad result"
 	if d.rt < 0.0 or d.rt > 10.0 or d.et < 2.0 or d.et > 60.0 or d.mph <= 0.0 or d.mph > 400.0:
 		return "Bad result"
 	return ""
 
 
-static func _is_number(v) -> bool:
+static func is_number(v) -> bool:
 	return (v is float or v is int) and is_finite(float(v))

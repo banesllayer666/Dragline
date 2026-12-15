@@ -55,6 +55,8 @@ var _lost_shown := false
 var _pit_panel: PanelContainer = null
 ## Drives your car when you sent a contracted driver (you watch).
 var _driver_ai: AiDriver = null
+## The recorded pass in the second lane of a solo run, or null.
+var _ghost_run: GhostRun = null
 
 
 func _ready() -> void:
@@ -98,6 +100,7 @@ func start_new_run(seed: int) -> void:
 			return
 	_human_done = false
 	_results_shown = false
+	_ghost_run = null
 	timeslip_panel.visible = false
 	_wheel_up = 0.0
 	_wheel_down = 0.0
@@ -118,7 +121,11 @@ func start_new_run(seed: int) -> void:
 		human_lane = 0
 		spec = Session.tonight().apply(Session.build.to_spec())  # tonight; wear and faults change between passes
 		run = DragRun.new(spec, tree_type, seed)
-		_set_lane_views(1)
+		_ghost_run = null
+		if not Session.ghost.is_empty():
+			var theirs := NetProtocol.spec_from_dict(Session.ghost.car)
+			_ghost_run = GhostRun.new(theirs if theirs != null else spec, Session.ghost)
+		_set_lane_views(1 if _ghost_run == null else 2)
 	hud.run = run
 	if net_race != null:
 		hud.lanes = net_race.lanes
@@ -279,6 +286,9 @@ func _set_lane_views(n: int) -> void:
 			var e: Dictionary = Session.event.entrants[race_def.entrants[i]]
 			if not e.is_human and e.profile != null:
 				v.livery = e.profile.look()
+		if _ghost_run != null and race == null and net_race == null and i == 1:
+			v.livery = Livery.from_dict(Session.ghost.look)
+			v.modulate.a = 0.6
 		v.z_index = n - display_order(i)  # the human's (front) lane draws on top
 		add_child(v)
 		lane_views.append(v)
@@ -292,6 +302,8 @@ func _set_lane_views(n: int) -> void:
 ## The display name of the car in lane `i` (it travels with the car, online too).
 func _lane_car_name(i: int) -> String:
 	var runs: Array[DragRun] = [run] as Array[DragRun]
+	if _ghost_run != null and race == null:
+		runs.append(_ghost_run)
 	if net_race != null:
 		runs = net_race.lanes
 	elif race != null:
@@ -305,7 +317,7 @@ func _lane_names(n: int) -> Array[String]:
 		if net_race != null:
 			out.append(net_race.names[i])
 		elif race == null:
-			out.append("")
+			out.append("" if i == 0 else _ghost_name())
 		else:
 			out.append(Session.event.entrants[race_def.entrants[i]].name)
 	return out
@@ -368,8 +380,13 @@ func _human_input() -> RunInput:
 
 func _step_solo() -> void:
 	run.step(_human_input(), DT)
+	if _ghost_run != null:
+		_ghost_run.tree = run.tree
+		_ghost_run.step(null, DT)
 	if run.phase == DragRun.Phase.FINISHED and not _human_done:
 		_on_human_finished()
+		if _ghost_run != null:
+			hud.watch_text = ghost_result()
 		timeslip_panel.show_slip(run)
 		Session.last_slip_lines = timeslip_panel.lines().duplicate()
 
@@ -393,6 +410,8 @@ func _step_event() -> void:
 func _on_human_finished() -> void:
 	_human_done = true
 	_count_test_pass()
+	if _driver_ai == null:
+		Net.post_run(run)
 	Session.last_log = run.data_log
 	Session.after_run(run)
 	if Net.state == Net.State.ONLINE:
@@ -473,6 +492,8 @@ func _update_views() -> void:
 		lanes = net_race.lanes
 	elif race == null:
 		lanes.append(run)
+		if _ghost_run != null:
+			lanes.append(_ghost_run)
 	else:
 		lanes = race.lanes
 	for i in lanes.size():
@@ -774,3 +795,22 @@ func _count_test_pass() -> void:
 		Session.test_passes += 1
 		if run.timeslip.is_complete():
 			Session.career.qualify_pass(run.timeslip.et_s())
+
+
+# --- ghosts ---------------------------------------------------------------------
+
+func _ghost_name() -> String:
+	return "Your best" if Session.ghost.name == "You" else "%s's ghost" % Session.ghost.name
+
+
+## Who got to the line first after green, and by how much.
+func ghost_result() -> String:
+	if run.timeslip == null or not run.timeslip.is_complete():
+		return "%s won" % _ghost_name()
+	if Ghost.from_green_s(run) < 0.0:
+		return "Red light - %s won" % _ghost_name()
+	var mine := Ghost.from_green_s(run) + run.timeslip.et_s()
+	var gap := _ghost_run.total_s() - mine
+	if gap > 0.0:
+		return "You beat %s by %.3f s" % [_ghost_name() if Session.ghost.name != "You" else "your best run", gap]
+	return "%s won by %.3f s" % [_ghost_name(), -gap]

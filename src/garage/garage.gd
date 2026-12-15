@@ -75,6 +75,9 @@ var _name_edit: LineEdit
 var _key_edit: LineEdit
 var _friends_label: Label
 var _rooms_box: HBoxContainer
+var _ladder_box: VBoxContainer
+## A ghost was asked for: the race starts when it arrives.
+var _ghost_wanted := false
 var _format_select: OptionButton
 var _size_spin: SpinBox
 var _friends_sig := ""
@@ -164,14 +167,14 @@ func select_tab(name: String) -> void:
 
 
 ## Solo test pass (no opponents). In a career it's a paid test-and-tune night at the strip.
-func start_race() -> String:
+func start_race(ghost := {}) -> String:
 	var v := current_venue()
 	if Session.career != null and not v.legal:
 		return _race_refused("Test nights run at the strip")
 	if not _career_entry("test", v):
 		return race_message
 	Session.test_passes = 0
-	_go_race(null)
+	_go_race(null, ghost)
 	return ""
 
 
@@ -301,7 +304,9 @@ func select_venue(id: String) -> String:
 	return ""
 
 
-func _go_race(ev: RaceEvent) -> void:
+## `ghost`: a recorded pass to race on a solo run.
+func _go_race(ev: RaceEvent, ghost := {}) -> void:
+	Session.ghost = ghost
 	if ev != null:
 		ev.driver_id = _sent_driver()
 	Session.event = ev
@@ -580,8 +585,11 @@ func _build_race_panel() -> void:
 	_button(where, "Travel", func(): travel(_travel_pick.get_item_metadata(maxi(_travel_pick.selected, 0)) if _travel_pick.item_count > 0 else ""))
 	var solo := Button.new()
 	solo.text = "Solo test pass"
-	solo.pressed.connect(start_race)
-	box.add_child(solo)
+	solo.pressed.connect(func(): start_race())
+	var solo_row := HBoxContainer.new()
+	box.add_child(solo_row)
+	solo_row.add_child(solo)
+	_button(solo_row, "Race your best run", race_own_best)
 	var row := HBoxContainer.new()
 	box.add_child(row)
 	_opponent = OptionButton.new()
@@ -876,6 +884,21 @@ func join_room(id: int) -> void:
 	Net.send({"t": "join_room", "room": id})
 
 
+## Asks the server for a run on the ladder; racing it starts when it arrives.
+func ask_ghost(who: String, car_class: String) -> void:
+	_ghost_wanted = true
+	Net.ghost = {}
+	Net.send({"t": "get_ghost", "name": who, "class": car_class})
+
+
+## A solo pass against your own best run in this car's class.
+func race_own_best() -> String:
+	var g := Net.own_best.run_of("You", Ghost.car_class(Session.build.to_spec()))
+	if g.is_empty():
+		return _race_refused("No best run in this class yet - drive a solo pass first")
+	return start_race(g)
+
+
 func leave_room() -> void:
 	Net.send({"t": "leave_room"})
 
@@ -934,18 +957,28 @@ func _process(_delta: float) -> void:
 		scene_changer.call(RACE_SCENE)
 		set_process(false)
 		return
+	if _ghost_wanted and not Net.ghost.is_empty():
+		_ghost_wanted = false
+		var g := Net.ghost
+		Net.ghost = {}
+		if start_race(g) != "":
+			select_tab("race")  # says why not
+		return
 	if tab == "friends":
-		var sig := "%d|%s|%s|%s" % [Net.state, Net.last_error, str(Net.players), str(Net.rooms)]
+		var sig := "%d|%s|%s|%s" % [Net.state, Net.last_error, str(Net.players), str(Net.rooms) + str(Net.ladder)]
 		if sig != _friends_sig:
 			_refresh()
 
 
 func _build_friends_panel() -> void:
 	var p := _panel("friends")
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(4, 4)
+	scroll.size = Vector2(398, 254)
+	p.add_child(scroll)
 	var box := VBoxContainer.new()
-	box.position = Vector2(6, 4)
-	box.size = Vector2(394, 254)
-	p.add_child(box)
+	box.custom_minimum_size = Vector2(384, 0)
+	scroll.add_child(box)
 	var row := HBoxContainer.new()
 	box.add_child(row)
 	_addr_edit = _edit(row, "server:port", Net.settings.get("address", ""), 130)
@@ -981,6 +1014,8 @@ func _build_friends_panel() -> void:
 	box.add_child(hint)
 	_rooms_box = HBoxContainer.new()
 	box.add_child(_rooms_box)
+	_ladder_box = VBoxContainer.new()
+	box.add_child(_ladder_box)
 
 
 func _edit(parent: Control, placeholder: String, text: String, width: float) -> LineEdit:
@@ -1008,11 +1043,13 @@ static func _port_of(address: String) -> int:
 
 
 func _refresh_friends() -> void:
-	_friends_sig = "%d|%s|%s|%s" % [Net.state, Net.last_error, str(Net.players), str(Net.rooms)]
+	_friends_sig = "%d|%s|%s|%s" % [Net.state, Net.last_error, str(Net.players), str(Net.rooms) + str(Net.ladder)]
 	_friends_label.text = "\n".join(friends_lines())
 	for c in _rooms_box.get_children():
 		c.queue_free()
 	join_buttons.clear()
+	for ch in _ladder_box.get_children():
+		ch.queue_free()
 	if Net.state != Net.State.ONLINE:
 		return
 	var mine := Net.my_room()
@@ -1022,6 +1059,16 @@ func _refresh_friends() -> void:
 		var b := _button(_rooms_box, "Join room #%d" % int(r.id), join_room.bind(int(r.id)))
 		b.disabled = r.started or r.members.size() >= int(r.size)
 		join_buttons[int(r.id)] = b
+	_ladder_box.add_child(_label("Friends ladder, quarter-mile (press one to race the ghost)  -  your car: %s" % Ghost.car_class(Session.build.to_spec())))
+	for c in Ghost.CLASSES:
+		var rows = Net.ladder.get(c, [])
+		if not (rows is Array):
+			continue
+		for i in rows.size():
+			var r = rows[i]
+			if r is Dictionary and NetProtocol.is_number(r.get("et")) and NetProtocol.is_number(r.get("mph")):
+				_button(_ladder_box, "%s #%d  %s  %.3f s @ %.1f  %s" % [c, i + 1, r.get("name"), r.et, r.mph, r.get("car")],
+					ask_ghost.bind(str(r.get("name")), c))
 
 
 # --- service (wear, diagnosis, replacement) -----------------------------------

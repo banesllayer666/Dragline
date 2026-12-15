@@ -15,14 +15,17 @@ var kick: Array[int] = []
 var players := {}
 ## room id -> NetRoom
 var rooms := {}
+## Best runs of everyone who ever raced here.
+var hall: Hall
 ## Seeds the events' races.
 var rng := RandomNumberGenerator.new()
 
 var _next_room := 1
 
 
-func _init(p_group_key: String) -> void:
+func _init(p_group_key: String, p_hall: Hall = null) -> void:
 	group_key = p_group_key
+	hall = p_hall if p_hall != null else Hall.new()
 	rng.randomize()
 
 
@@ -50,6 +53,11 @@ func handle(peer: int, msg: Dictionary) -> void:
 				broadcast_lobby()
 		"start_room":
 			_start_room(peer)
+		"post_run":
+			_post_run(peer, msg)
+		"get_ghost":
+			var g: Dictionary = hall.run_of(str(msg.get("name")), str(msg.get("class")))
+			send(peer, {"t": "ghost", "run": g} if not g.is_empty() else {"t": "error", "msg": "That run isn't on the ladder"})
 		"staged", "state", "result", "next":
 			var room := room_of(peer)
 			if room != null:
@@ -114,6 +122,7 @@ func _hello(peer: int, msg: Dictionary) -> void:
 		return
 	players[peer] = {"name": name, "room": 0, "car": null, "look": Livery.new().to_dict()}
 	send(peer, {"t": "welcome", "id": peer})
+	send(peer, {"t": "ladder", "classes": hall.ladder()})
 	broadcast_lobby()
 
 
@@ -124,6 +133,16 @@ func _set_car(peer: int, msg: Dictionary) -> void:
 		return
 	players[peer].car = spec
 	players[peer].look = Livery.from_dict(msg.get("look")).to_dict()
+
+
+## A player's run for the ladder; everyone hears when it moves.
+func _post_run(peer: int, msg: Dictionary) -> void:
+	var g := Ghost.clean(msg.get("run"))
+	if g.is_empty() or not Hall.is_plausible(g):
+		return
+	if hall.submit(players[peer].name, g):
+		for p in players:
+			send(p, {"t": "ladder", "classes": hall.ladder()})
 
 
 func _create_room(peer: int, msg: Dictionary) -> void:

@@ -60,6 +60,15 @@ func disqualify(reason: String) -> void:
 	phase = Phase.FINISHED
 
 
+## When the transbrake was released, and where the front of the car was then.
+func launch_time_s() -> float:
+	return _launch_time_s
+
+
+func launch_front_m() -> float:
+	return _launch_front_m
+
+
 func pre_stage_lit() -> bool:
 	return front_m >= PRE_STAGE_M
 

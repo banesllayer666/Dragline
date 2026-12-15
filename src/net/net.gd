@@ -7,6 +7,8 @@ enum State { OFFLINE, CONNECTING, ONLINE }
 const DEFAULT_SETTINGS_PATH := "user://net.json"
 const RACE_MESSAGES: PackedStringArray = ["race", "tree", "state", "results"]
 const MAX_QUEUE := 4000
+const HALL_PATH := "user://hall.json"
+const OWN_BEST_PATH := "user://ghosts.json"
 
 var state := State.OFFLINE
 var my_id := 0
@@ -17,6 +19,12 @@ var settings := {}
 var settings_path := DEFAULT_SETTINGS_PATH
 ## The latest "race" message until the race scene takes it.
 var pending_race := {}
+## The server's ladder: class -> rows {"name", "et", "mph", "car"}.
+var ladder := {}
+## A ghost that was asked for, until the garage takes it.
+var ghost := {}
+## Your own best run per class, kept on this PC (works offline).
+var own_best := Hall.new()
 ## Test seam: when valid, outgoing messages go here instead of the socket.
 var transport: Callable
 
@@ -29,6 +37,7 @@ var _queue: Array[Dictionary] = []
 
 func _ready() -> void:
 	load_settings()
+	own_best = Hall.new(OWN_BEST_PATH)
 
 
 func _process(delta: float) -> void:
@@ -62,7 +71,7 @@ func connect_to_server(address: String, name: String, key: String) -> void:
 ## Hosts a server in this game on `port` and joins it.
 func host(port: int, name: String, key: String) -> Error:
 	disconnect_from_server()
-	server = NetServer.new(Lobby.new(key))
+	server = NetServer.new(Lobby.new(key, Hall.new(HALL_PATH)))
 	var err := server.listen(port)
 	if err != OK:
 		server = null
@@ -120,6 +129,16 @@ func send_car() -> void:
 	send({"t": "set_car", "car": NetProtocol.spec_to_dict(Session.build.to_spec()), "look": Session.livery.to_dict()})
 
 
+## A quarter-mile you just drove: kept if it's your best, and offered to the friends ladder when online.
+func post_run(run: DragRun) -> void:
+	var g := Ghost.from_run(run, Session.livery)
+	if g.is_empty():
+		return
+	own_best.submit("You", g)
+	if state == State.ONLINE:
+		send({"t": "post_run", "run": g})
+
+
 func receive(msg: Dictionary) -> void:
 	match msg.get("t"):
 		"welcome":
@@ -131,6 +150,11 @@ func receive(msg: Dictionary) -> void:
 			if msg.get("players") is Array and msg.get("rooms") is Array:
 				players = msg.players
 				rooms = msg.rooms
+		"ladder":
+			if msg.get("classes") is Dictionary:
+				ladder = msg.classes
+		"ghost":
+			ghost = Ghost.clean(msg.get("run"))
 		"error":
 			last_error = str(msg.get("msg", "Error"))
 		var t:
@@ -192,6 +216,8 @@ func _close_client() -> void:
 	rooms = []
 	pending_race = {}
 	_queue = []
+	ladder = {}
+	ghost = {}
 	_hello_sent = false
 
 

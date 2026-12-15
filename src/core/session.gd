@@ -31,6 +31,8 @@ var career: Career = null
 var driver_id := ""
 ## Passes run on tonight's career test night (3 allowed).
 var test_passes := 0
+## The ghost to race on solo passes (Ghost data), or {}.
+var ghost := {}
 ## Venue picked on the RACE tab ("" = the first one available); kept while scenes change.
 var venue_id := ""
 ## What the last settled race night paid ("" when shown); the garage shows it.
