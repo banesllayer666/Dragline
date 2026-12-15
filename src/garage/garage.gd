@@ -96,6 +96,8 @@ var _service_slot: OptionButton
 ## Last message from the RACE tab (e.g. rained out).
 var race_message := ""
 var _race_info: Label
+## Why the last race wasn't started, at the top of the tab where it can't be missed.
+var _race_note: Label
 var _header: Label
 var _shop_label: Label
 var _shop_box: VBoxContainer
@@ -614,6 +616,10 @@ func _build_race_panel() -> void:
 	_travel_pick = OptionButton.new()
 	where.add_child(_travel_pick)
 	_button(where, "Travel", func(): travel(_travel_pick.get_item_metadata(maxi(_travel_pick.selected, 0)) if _travel_pick.item_count > 0 else ""))
+	_race_note = Label.new()
+	_race_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_race_note.add_theme_color_override("font_color", Color("ff7a7a"))
+	box.add_child(_race_note)
 	var solo := Button.new()
 	solo.text = "Solo test pass"
 	solo.pressed.connect(func(): start_race())
@@ -1871,7 +1877,9 @@ func _refresh_race() -> void:
 			if ct.id == Session.driver_id:
 				_driver_pick.select(_driver_pick.item_count - 1)
 	_raid_row.visible = Session.career != null and not Session.career.pending_raid.is_empty()
-	_race_info.text = "\n".join(race_lines())
+	_race_note.text = race_message
+	_race_note.visible = race_message != ""
+	_race_info.text = "\n".join(race_lines().filter(func(l): return race_message == "" or not l.contains(race_message)))
 	_venue_pic.texture = _venue_strip(current_venue().id) if current_venue() != null else null
 	_venue_pick.clear()
 	for id in venue_ids():
@@ -2317,7 +2325,7 @@ static func _venue_strip(venue_id: String) -> Texture2D:
 		return null
 	var a := AtlasTexture.new()
 	a.atlas = tex
-	a.region = Rect2(0, 62, tex.get_width(), 74)
+	a.region = Rect2(0, 82, tex.get_width(), 52)
 	return a
 
 
