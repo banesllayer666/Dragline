@@ -6,9 +6,11 @@ extends RefCounted
 const TOP := 5
 ## An ET this much quicker than a steady AI driver's in the same car is not believed.
 const BEST_POSSIBLE := 0.9
-const KEEP_STAKES := 200
+const KEEP_STAKES := 1000
 
 var path := ""
+## This server's own name for itself: stakes remember which server decides them.
+var server_id := ""
 ## "class/name in lower case" -> Ghost
 var runs := {}
 ## Bets and pink slips raced here: id -> {"type", "open"} then the result {"winner", "car"} or {"void"}.
@@ -18,16 +20,25 @@ var stakes := {}
 func _init(p_path := "") -> void:
 	path = p_path
 	_load()
+	if server_id == "":
+		server_id = Crypto.new().generate_random_bytes(8).hex_encode()
+		_save()
 
 
-## Keeps the run if it is the player's best in its class. The caller has cleaned it.
-func submit(player: String, ghost: Dictionary) -> bool:
+## Whether the run would be the player's best in its class.
+func is_better(player: String, ghost: Dictionary) -> bool:
 	var spec := NetProtocol.spec_from_dict(ghost.get("car"))
 	if spec == null or player == "":
 		return false
 	var key := _key(player, Ghost.car_class(spec))
-	if runs.has(key) and float(runs[key].et) <= float(ghost.et):
+	return not runs.has(key) or float(ghost.et) < float(runs[key].et)
+
+
+## Keeps the run if it is the player's best in its class. The caller has cleaned it.
+func submit(player: String, ghost: Dictionary) -> bool:
+	if not is_better(player, ghost):
 		return false
+	var key := _key(player, Ghost.car_class(NetProtocol.spec_from_dict(ghost.car)))
 	var g := ghost.duplicate()
 	g["name"] = player
 	runs[key] = g
@@ -35,10 +46,18 @@ func submit(player: String, ghost: Dictionary) -> bool:
 	return true
 
 
-## Whether the car could run that time (a steady driver's pass, with some room for a better one).
+## Whether the car could run that time: a steady driver's pass, with NOS all the way if it has it, and some room
+## for a better one.
 static func is_plausible(ghost: Dictionary) -> bool:
 	var spec := NetProtocol.spec_from_dict(ghost.car)
-	return spec != null and float(ghost.et) >= AiDriver.typical_et(AiProfile.get_profile("veteran"), spec) * BEST_POSSIBLE
+	if spec == null:
+		return false
+	var driver: AiProfile = AiProfile.get_profile("veteran").duplicate()
+	var best := INF
+	for gear in [1, 2, 3] if spec.nos_hp > 0.0 else [0]:
+		driver.nos_from_gear = gear
+		best = minf(best, AiDriver.typical_et(driver, spec))
+	return float(ghost.et) >= best * BEST_POSSIBLE
 
 
 func run_of(player: String, car_class: String) -> Dictionary:
@@ -67,18 +86,18 @@ static func _key(player: String, car_class: String) -> String:
 func _save() -> void:
 	if path == "":
 		return
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify({"runs": runs, "stakes": stakes}))
+	SafeFile.write(path, JSON.stringify({"server_id": server_id, "runs": runs, "stakes": stakes}))
 
 
 func _load() -> void:
-	if path == "" or not FileAccess.file_exists(path):
+	if path == "" or not SafeFile.exists(path):
 		return
 	var json := JSON.new()
 	if json.parse(FileAccess.get_file_as_string(path)) != OK or not (json.data is Dictionary) or not (json.data.get("runs") is Dictionary):
 		DirAccess.rename_absolute(path, path + ".bad")  # kept, so nothing is lost for good
 		return
+	if json.data.get("server_id") is String:
+		server_id = json.data.server_id
 	for key in json.data.runs:
 		var g := Ghost.clean(json.data.runs[key])
 		if not g.is_empty():

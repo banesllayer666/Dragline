@@ -4,7 +4,7 @@ extends RefCounted
 ## or 8-wide), run one race at a time. Racers simulate their own cars and report results; the
 ## server simulates the AI lanes (official), starts the shared tree, ranks, reports to the event.
 
-enum Phase { IDLE, STAGING, RUNNING, RESULTS }
+enum Phase { IDLE, STAGING, RUNNING, RESULTS, HOLDING }
 
 ## AI lanes count as staged this long after the race was sent.
 const AI_READY_S := 3.0
@@ -12,6 +12,10 @@ const ARM_TIMEOUT_S := MultiRace.ARM_TIMEOUT_S
 const STAGE_TIMEOUT_S := 60.0
 const RESULT_TIMEOUT_S := 40.0
 const NEXT_TIMEOUT_S := 20.0
+## Both games must confirm a stake (locked and saved) within this time, or it is called off.
+const HOLD_TIMEOUT_S := 10.0
+## Reasons for not finishing that are the player's own doing: they lose even to a broken car.
+const QUIT_REASONS: PackedStringArray = ["Disconnected", "Forfeit", "Didn't stage", "No result", "Bad result"]
 const STOCK_SPEC := "res://data/cars/vortek_stinger_gt.tres"
 
 var lobby: Lobby
@@ -31,6 +35,7 @@ var conditions: Conditions = null
 var stake := {}
 var offers := {}
 var stake_id := ""
+var _held := {}  ## peer -> true
 
 ## Lanes of the current race: {"entrant", "peer" (0 = AI), "name", "spec", "profile"}.
 var _lanes: Array[Dictionary] = []
@@ -66,9 +71,13 @@ func entrant_of(peer: int) -> int:
 
 func remove_member(peer: int) -> void:
 	members.erase(peer)
+	if phase == Phase.IDLE:
+		offers.erase(peer)  # the deal was between the two who made it
 	if host == peer and not members.is_empty():
 		host = members[0]
 	match phase:
+		Phase.HOLDING:
+			_call_off()
 		Phase.STAGING:
 			var gone := _lane_of(peer)
 			if gone >= 0 and not _entries.has(gone):
@@ -83,11 +92,17 @@ func remove_member(peer: int) -> void:
 			_check_votes()
 
 
-## Builds the event (members in join order, then AI drivers strongest first) and sends race one.
+## The host starts: for a stake, both games first confirm they hold it.
 func start() -> void:
 	started = true
-	if not stake.is_empty():
+	if stake.is_empty():
+		_begin()
+	else:
 		_open_stake()
+
+
+## Builds the event (members in join order, then AI drivers strongest first) and sends race one.
+func _begin() -> void:
 	var list := []
 	for peer in members:
 		var p: Dictionary = lobby.players[peer]
@@ -157,6 +172,9 @@ func tick(dt: float) -> void:
 		return
 	_clock += dt
 	match phase:
+		Phase.HOLDING:
+			if _clock >= HOLD_TIMEOUT_S:
+				_call_off()
 		Phase.STAGING:
 			_check_tree()
 		Phase.RUNNING:
@@ -369,20 +387,62 @@ func offers_shown() -> Dictionary:
 
 
 func _open_stake() -> void:
+	phase = Phase.HOLDING
+	_clock = 0.0
+	_held.clear()
 	stake_id = "%d-%d" % [int(Time.get_unix_time_from_system()), lobby.rng.randi()]
 	lobby.hall.open_stake(stake_id, stake)
 	for m in members:
 		var other: int = members[1] if m == members[0] else members[0]
 		lobby.send(m, {"t": "stake_on", "id": stake_id, "type": stake.type, "amount": stake.get("amount", 0),
-			"against": lobby.players[other].name})
+			"against": lobby.players[other].name, "you": lobby.players[m].name, "server": lobby.hall.server_id})
 
 
-## The winner is decided: the result is stored first, so someone who dropped out can ask for it later.
+## A game locked and saved its side of the stake, or couldn't. The race starts when both have.
+func on_held(peer: int, msg: Dictionary) -> void:
+	if phase != Phase.HOLDING or not members.has(peer) or msg.get("id") != stake_id:
+		return
+	if not (msg.get("ok") is bool) or not msg.ok:
+		_call_off()
+		return
+	_held[peer] = true
+	if _held.has_all(members):
+		_begin()
+
+
+## No race: everyone keeps what they had.
+func _call_off() -> void:
+	lobby.hall.void_stake(stake_id)
+	phase = Phase.IDLE
+	started = false
+	offers.clear()
+	for m in members:
+		lobby.send(m, lobby.hall.stake_result(stake_id))
+	lobby.broadcast_lobby()
+
+
+## Entrant who won the stake, or -1 when nobody did: both gone, or both broke down.
+func _stake_winner() -> int:
+	if not event.is_done() or members.is_empty():
+		return -1
+	var by_entrant := {}
+	for lane in _entries:
+		by_entrant[int(_lanes[lane].entrant)] = _entries[lane]
+	var first := event.champion()
+	if not by_entrant[first].dnf:
+		return first
+	var quit_first := QUIT_REASONS.has(by_entrant[first].reason)
+	var quit_other := QUIT_REASONS.has(by_entrant[1 - first].reason)
+	if quit_first == quit_other:
+		return -1
+	return 1 - first if quit_first else first
+
+
+## The result is stored first, so someone who dropped out can ask for it later.
 func _close_stake() -> void:
-	if event.is_done() and not members.is_empty():  # both gone: called off
-		var won: Dictionary = event.entrants[event.champion()]
-		var loser: Dictionary = event.entrants[1 - event.champion()]
-		lobby.hall.close_stake(stake_id, won.name, offers.get(loser.peer, {}))
+	var w := _stake_winner()
+	if w >= 0:
+		lobby.hall.close_stake(stake_id, event.entrants[w].name, offers.get(event.entrants[1 - w].peer, {}))
 	else:
 		lobby.hall.void_stake(stake_id)
 	for m in members:

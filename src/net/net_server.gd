@@ -20,6 +20,7 @@ var _next_id := 1
 
 func _init(p_lobby: Lobby) -> void:
 	lobby = p_lobby
+	lobby.threaded = true
 
 
 func listen(port: int, bind := "*") -> Error:
@@ -27,6 +28,7 @@ func listen(port: int, bind := "*") -> Error:
 
 
 func stop() -> void:
+	lobby.stop()
 	for ws in _peers.values():
 		ws.close()
 	_peers.clear()

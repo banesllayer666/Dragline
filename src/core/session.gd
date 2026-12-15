@@ -154,6 +154,8 @@ func friend_stake_refusal(stake: Dictionary) -> String:
 		return "Finish tonight's business first"
 	if not career.friend_stake.is_empty():
 		return "Your car is already at stake against %s" % career.friend_stake.against
+	if career.impounded():
+		return "Your car is impounded until the end of day %d" % career.world.impound_until
 	if stake.get("type") == "bet":
 		return "" if career.can_afford(int(stake.amount)) else "Not enough money for that bet"
 	if career.cars.is_empty() and career.difficulty != "hardcore":
@@ -161,30 +163,53 @@ func friend_stake_refusal(stake: Dictionary) -> String:
 	return "" if career.has_free_bay() else "No free garage place for their car"
 
 
-## The server started a race for a stake: bet money is put aside, and it is saved at once so closing the game
-## can't undo it.
-func begin_friend_stake(msg: Dictionary, me: String) -> void:
-	if career == null or not career.friend_stake.is_empty() or not (msg.get("id") is String) or not ["bet", "pink"].has(msg.get("type")):
-		return
-	var amount := maxi(0, int(msg.get("amount", 0))) if msg.type == "bet" else 0
-	career.friend_stake = {"id": msg.id, "type": msg.type, "amount": amount, "me": me, "against": str(msg.get("against", "?"))}
+## What you agree to when you accept a stake: this career and this car, as they are now.
+func stake_ticket(stake: Dictionary) -> Dictionary:
+	return {"stake": stake, "career": career, "car": CarSave.to_dict(build, livery)}
+
+
+## The server wants to start a race for a stake. If everything is still as agreed the car is locked, bet money is put
+## aside and it is saved at once (so closing the game can't undo it). Returns "" or why it can't be held.
+func begin_friend_stake(msg: Dictionary, ticket: Dictionary) -> String:
+	if not (msg.get("id") is String) or ticket.is_empty() or career == null or ticket.career != career:
+		return "That stake was agreed with another garage"
+	var st: Dictionary = ticket.stake
+	var amount := int(st.get("amount", 0))
+	if msg.get("type") != st.type or int(msg.get("amount", 0)) != amount:
+		return "The stake isn't the one you agreed to"
+	var car := CarSave.to_dict(build, livery)
+	if car != ticket.car:
+		return "You agreed to race another car"
+	var why := friend_stake_refusal(st)
+	if why != "":
+		return why
+	career.friend_stake = {"id": msg.id, "server": str(msg.get("server", "")), "type": st.type, "amount": amount,
+		"me": str(msg.get("you", "")), "against": str(msg.get("against", "?"))}
 	if amount > 0:
 		career.spend(amount, "Bet against %s" % career.friend_stake.against)
-	save_build()
+	if save_build() != OK:
+		if amount > 0:
+			career.earn(amount, "Bet called off")
+		career.friend_stake = {}
+		return "The game couldn't be saved"
+	return ""
 
 
 ## The server's word on a stake. Returns what to tell the player ("" = not ours, or settled before).
 func settle_friend_stake(msg: Dictionary) -> String:
-	if career == null or career.friend_stake.is_empty() or msg.get("id") != career.friend_stake.id:
+	if career == null or career.friend_stake.is_empty() or not (msg.get("id") is String) or msg.id != career.friend_stake.id:
+		return ""
+	var void_it: bool = msg.get("void") is bool and msg.void
+	if not void_it and not (msg.get("winner") is String):
 		return ""
 	var st := career.friend_stake
 	career.friend_stake = {}
 	var note := ""
-	if msg.get("void") == true:
+	if void_it:
 		if st.amount > 0:
 			career.earn(st.amount, "Bet called off")
 		note = "The race against %s was called off - everyone keeps theirs" % st.against
-	elif str(msg.get("winner")).to_lower() == st.me.to_lower():
+	elif str(msg.get("winner", "")).to_lower() == st.me.to_lower():
 		note = "You won the bet against %s: %s" % [st.against, Career.fmt_money(st.amount)]
 		if st.type == "bet":
 			career.earn(st.amount * 2, "Won the bet against " + st.against)
@@ -289,7 +314,7 @@ func start_career(difficulty: String, seed := -1) -> void:
 
 
 func career_exists() -> bool:
-	return FileAccess.file_exists(CAREER_SAVE)
+	return SafeFile.exists(CAREER_SAVE)
 
 
 ## The saved career without loading it (null if missing or damaged).
@@ -382,17 +407,12 @@ func build_from_dict(d) -> bool:
 
 
 func save_build(path := "") -> Error:
-	var f := FileAccess.open(path if path != "" else save_path, FileAccess.WRITE)
-	if f == null:
-		return FileAccess.get_open_error()
-	f.store_string(JSON.stringify(build_to_dict(), "  "))
-	f.close()
-	return OK
+	return SafeFile.write(path if path != "" else save_path, JSON.stringify(build_to_dict(), "  "))
 
 
 func load_build(path := "") -> bool:
 	var p := path if path != "" else save_path
-	if not FileAccess.file_exists(p):
+	if not SafeFile.exists(p):
 		reset_to_stock()
 		return false
 	var json := JSON.new()

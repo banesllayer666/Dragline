@@ -14,6 +14,8 @@ func after_each():
 	Net.disconnect_from_server()
 	Net.transport = Callable()
 	Net.stake_note = ""
+	Net.accepted = {}
+	Net.server_id = ""
 	Session.career = null
 	Session.event = null
 	Session.save_path = Session.DEFAULT_SAVE
@@ -162,8 +164,10 @@ func test_results_survive_a_server_restart():
 # --- the player's side ------------------------------------------------------------
 
 func _on(type: String) -> void:
-	Net.settings.name = "Ana"
-	Net.receive({"t": "stake_on", "id": "s1", "type": type, "amount": 500, "against": "Bo"})
+	Net.server_id = "srv"
+	var st := {"type": type} if type == "pink" else {"type": type, "amount": 500, "odds": 1.0}
+	Net.accepted = Session.stake_ticket(st)
+	Net.receive({"t": "stake_on", "id": "s1", "server": "srv", "you": "Ana", "type": type, "amount": 500 if type == "bet" else 0, "against": "Bo"})
 
 
 func test_bet_money_is_put_aside_and_doubled():
@@ -187,6 +191,7 @@ func test_lost_and_void_bets():
 
 func test_winning_and_losing_pinks():
 	_second_car()
+	Session.career.tools.append("bay_4")
 	_on("pink")
 	Net.receive({"t": "stake_result", "id": "s1", "winner": "Ana", "car": _car("kanzai_shiro")})
 	assert_eq(Session.career.cars.size(), 2)
@@ -207,7 +212,7 @@ func test_the_car_is_locked_until_the_result_is_known():
 	assert_eq(Session.career.friend_stake.id, "s1")
 	var sent: Array[Dictionary] = []
 	Net.transport = func(m): sent.append(m)
-	Net.receive({"t": "welcome", "id": 3.0})
+	Net.receive({"t": "welcome", "id": 3.0, "server": "srv"})
 	assert_true(sent.any(func(m): return m.t == "stake_status" and m.id == "s1"))
 
 
@@ -266,7 +271,7 @@ func test_every_factory_car_is_street():
 func test_race_screen_tells_how_the_stake_ended():
 	_on("bet")
 	Net.transport = func(_m): pass
-	Net.receive({"t": "welcome", "id": 5.0})
+	Net.receive({"t": "welcome", "id": 5.0, "server": "srv"})
 	var car := NetProtocol.spec_to_dict(Session.build.to_spec())
 	Net.receive({"t": "race", "race_id": 1.0, "label": "x", "seed": 1.0, "lanes": [
 		{"name": "Ana", "peer": 5.0, "profile": "", "car": car}, {"name": "Bo", "peer": 9.0, "profile": "", "car": car}]})
