@@ -1,6 +1,8 @@
 # Art pass — Gemini briefs and import steps
 
-The art is generated with Gemini in the browser (Claude in Chrome drives it, spec §15) and cleaned by the game's
+The art is generated with Gemini: in the browser (Claude in Chrome drives it, spec §15), or through the
+Figma connector's image tool with the `gemini-3.1-flash-image` model (how the first car was made: ask for
+"each art pixel drawn as a large block of 12x12 screen pixels") and cleaned by the game's
 own pipeline (`src/art/pixel_pipeline.gd`, no Python needed). Until a model has art, the game draws the
 placeholder car, so art can arrive one model at a time.
 
@@ -56,3 +58,12 @@ shading is kept and the player's paint is tinted with it.
    picture pixels one art pixel is).
 3. Open the project in Godot once so the PNGs are imported (nearest filtering is the project default).
 4. Race: the car now draws from the art; paint, stripe and roof follow the STYLE tab.
+
+## What the game draws over the art
+
+The raw Gemini pictures are kept in `art_src/` (ignored by Godot) so a model can be re-imported.
+On imported art, the STYLE options are drawn by the game, placed from what it finds in the detail layer
+(`src/art/car_anchors.gd`): wheels (the two big dark discs; redrawn in the chosen style and rim colour, and
+they turn), window tint (the light-blue glass pixels), wing (rear deck top), scoop (hood top), side pipes
+(rocker line), zoomies (behind the front wheel), widebody flares and the drag-lite skirt. Ride height
+isn't applied to art. Keep the art's wheels as clear dark tyres with a light hub so they are found.

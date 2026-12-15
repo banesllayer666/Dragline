@@ -31,6 +31,8 @@ var model_id := "vortek_stinger_gt"
 var using_sprites := false
 ## The last sprite draw put the livery number on the car.
 var drew_number := false
+## Which STYLE options the last sprite draw put over the art ("wheels", "wing:gt", ...).
+var drew_parts := PackedStringArray()
 var _smoke_t := 0.0
 
 
@@ -151,10 +153,13 @@ func _draw_stripe(l: Livery, body: Rect2, cabin: Rect2) -> void:
 					Vector2(x, body.position.y + 10)]), c)
 
 
-func _draw_wheel(c: Vector2, l: Livery) -> void:
+## A wheel of radius `r` (the inner parts scale with it), turned by wheel_angle.
+func _draw_wheel(c: Vector2, l: Livery, r := WHEEL_R) -> void:
 	var rim := l.colour("rim_color") if livery != null else Color("8a6a4a")
-	draw_circle(c, WHEEL_R + 1, C_OUTLINE)
-	draw_circle(c, WHEEL_R, C_TYRE)
+	draw_circle(c, r + 1, C_OUTLINE)
+	draw_circle(c, r, C_TYRE)
+	draw_set_transform(c, 0.0, Vector2.ONE * (r / WHEEL_R))
+	c = Vector2.ZERO
 	match l.wheel_style:
 		"dish":
 			draw_circle(c, 6.0, rim)
@@ -174,6 +179,7 @@ func _draw_wheel(c: Vector2, l: Livery) -> void:
 			for k in 5:
 				var a := wheel_angle + k * TAU / 5.0
 				draw_line(c, c + Vector2(cos(a), sin(a)) * 4.5, C_OUTLINE, 1.0)
+	draw_set_transform(Vector2.ZERO)
 
 
 func _draw_exhaust(l: Livery, body: Rect2) -> void:
@@ -203,20 +209,43 @@ func sprite_rect() -> Rect2:
 	return Rect2(-t.get_width(), -t.get_height(), t.get_width(), t.get_height())
 
 
-## Imported art: paint masks tinted by the livery's zones, the detail layer, the number and
-## sponsor decals on top, then effects. Wheels, wing, scoop, kit, tint and exhaust need their own art
-## layers (art pass 9b); until then the art shows them as drawn.
+## Imported art: paint masks tinted by the livery's zones, the detail layer, then the STYLE options
+## drawn over it where CarAnchors found the wheels, glass, deck, hood and rocker (tint, kit, wing,
+## scoop, exhaust, wheels), the number and sponsor decals, then effects.
+## (Ride height isn't applied: the art's wheels stay on the ground.)
 func _draw_sprites(layers: Dictionary) -> void:
 	var l := _look()
 	var detail: Texture2D = layers.detail
 	var rect := sprite_rect()
 	var at := rect.position
-	var zones := {"body": paint(), "stripe": l.colour("stripe_color") if livery != null else paint(),
-		"roof": l.colour("roof") if livery != null else paint()}
+	var base := paint()
+	var zones := {"body": base, "stripe": l.colour("stripe_color") if livery != null else base,
+		"roof": l.colour("roof") if livery != null else base}
 	for z in zones:
 		if layers.has(z):
 			draw_texture(layers[z], at, zones[z])
 	draw_texture(detail, at)
+	drew_parts = PackedStringArray()
+	var a := ArtLibrary.car_anchors(model_id)
+	var wheels: Array = a.get("wheels", [])
+	if l.tint != "clear" and a.has("glass_tex"):
+		draw_texture(a.glass_tex, at, TINTS.get(l.tint, TINTS.clear))
+		drew_parts.append("tint:" + l.tint)
+	_draw_sprite_kit(l, at, wheels, a, base)
+	if a.has("deck") and l.wing != "none":
+		_draw_sprite_wing(l.wing, at + a.deck, base)
+		drew_parts.append("wing:" + l.wing)
+	if a.has("hood") and l.scoop != "none":
+		var hood: Vector2 = at + a.hood
+		var s := Rect2(hood.x - 5, hood.y - 3, 10, 3) if l.scoop == "small" else Rect2(hood.x - 12, hood.y - 5, 24, 5)
+		draw_rect(s.grow(1), C_OUTLINE)
+		draw_rect(s, base.darkened(0.15))
+		drew_parts.append("scoop:" + l.scoop)
+	_draw_sprite_exhaust(l, at, wheels, a)
+	for wh in wheels:
+		_draw_wheel(at + Vector2(wh.x, wh.y), l, wh.z)
+	if not wheels.is_empty():
+		drew_parts.append("wheels")
 	drew_number = false
 	var font := ThemeDB.fallback_font
 	if livery != null and l.number >= 0:
@@ -228,11 +257,72 @@ func _draw_sprites(layers: Dictionary) -> void:
 		draw_string(font, at + Vector2(rect.size.x * 0.06, rect.size.y * 0.78), " ".join(l.sponsors).left(18),
 			HORIZONTAL_ALIGNMENT_LEFT, 40, 4, C_OUTLINE)
 	if spinning:
+		var rear := at + (Vector2(wheels[0].x, wheels[0].y + wheels[0].z) if not wheels.is_empty() else Vector2(20, rect.size.y))
 		for i in 3:
 			var off := fmod(_smoke_t * 40.0 + i * 7.0, 21.0)
-			draw_circle(Vector2(at.x + 20 - off, -6 - off * 0.4), 4 + off * 0.2, C_SMOKE)
+			draw_circle(Vector2(rear.x - 10 - off, rear.y - 6 - off * 0.4), 4 + off * 0.2, C_SMOKE)
 	if nos_on:
 		draw_rect(Rect2(at.x - 8, -14, 8, 3), C_NOS)
 	if label != "":
 		var fs := int(round(8.0 / maxf(scale.y, 0.01)))
 		draw_string(ThemeDB.fallback_font, Vector2(at.x, at.y - 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+
+## Widebody: flares over both wheel arches. Drag-lite: a low skirt between the wheels.
+func _draw_sprite_kit(l: Livery, at: Vector2, wheels: Array, a: Dictionary, base: Color) -> void:
+	match l.kit:
+		"widebody":
+			for wh in wheels:
+				var c := at + Vector2(wh.x, wh.y)
+				draw_arc(c, wh.z + 3.0, PI, TAU, 12, C_OUTLINE, 4.0)
+				draw_arc(c, wh.z + 3.0, PI, TAU, 12, base.darkened(0.15), 2.0)
+		"drag_lite":
+			if wheels.size() == 2 and a.has("rocker_y"):
+				var x0: float = at.x + wheels[0].x + wheels[0].z + 1.0
+				var x1: float = at.x + wheels[1].x - wheels[1].z - 1.0
+				var y: float = at.y + a.rocker_y
+				draw_rect(Rect2(x0, y - 1, x1 - x0, 3).grow(1), C_OUTLINE)
+				draw_rect(Rect2(x0, y - 1, x1 - x0, 3), base.darkened(0.3))
+		_:
+			return
+	drew_parts.append("kit:" + l.kit)
+
+
+## Wing shapes as on the placeholder car, standing on the rear deck point `deck`.
+func _draw_sprite_wing(wing: String, deck: Vector2, base: Color) -> void:
+	var r: Rect2
+	match wing:
+		"lip":
+			r = Rect2(deck.x - 4, deck.y - 3, 10, 3)
+		"gt":
+			r = Rect2(deck.x - 6, deck.y - 9, 16, 3)
+		_:
+			r = Rect2(deck.x - 8, deck.y - 16, 20, 4)
+	if wing != "lip":
+		draw_rect(Rect2(r.position.x + 3, r.end.y, 2, deck.y - r.end.y), C_OUTLINE)
+		draw_rect(Rect2(r.end.x - 5, r.end.y, 2, deck.y - r.end.y), C_OUTLINE)
+	draw_rect(r.grow(1), C_OUTLINE)
+	draw_rect(r, base.darkened(0.15))
+
+
+## Side pipes along the rocker between the wheels; zoomies rising behind the front wheel.
+func _draw_sprite_exhaust(l: Livery, at: Vector2, wheels: Array, a: Dictionary) -> void:
+	if wheels.size() < 2 or l.exhaust == "stock":
+		return
+	var chrome := Color("b8b8c0")
+	if l.exhaust == "side":
+		var x0: float = at.x + wheels[0].x + wheels[0].z + 1.0
+		var x1: float = at.x + wheels[1].x - wheels[1].z - 1.0
+		var y: float = at.y + a.get("rocker_y", wheels[0].y)
+		draw_rect(Rect2(x0, y, x1 - x0, 2), chrome)
+		if nos_on:
+			draw_rect(Rect2(x0 - 6, y - 1, 6, 3), C_FLAME)
+	else:
+		var front := at + Vector2(wheels[1].x, wheels[1].y)
+		for k in 2:
+			var x: float = front.x - wheels[1].z - 3.0 - k * 4.0
+			var y0: float = front.y - wheels[1].z
+			draw_line(Vector2(x, y0), Vector2(x - 4, y0 - 7), chrome, 2.0)
+			if nos_on:
+				draw_circle(Vector2(x - 5, y0 - 9), 2.0, C_FLAME)
+	drew_parts.append("exhaust:" + l.exhaust)

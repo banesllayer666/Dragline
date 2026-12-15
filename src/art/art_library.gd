@@ -13,6 +13,7 @@ static var _cache := {}
 
 static func clear_cache() -> void:
 	_cache.clear()
+	_anchor_cache.clear()
 
 
 ## {"detail": Texture2D, "body": ..., ...} for the model, or {} without art (detail is required).
@@ -38,4 +39,36 @@ static func _texture(path: String) -> Texture2D:
 		var img := Image.load_from_file(path)
 		if img != null:
 			return ImageTexture.create_from_image(img)
+	return null
+
+
+static var _anchor_cache := {}
+
+
+## Where wheels, glass, deck, hood and rocker sit on the model's art (CarAnchors.find), plus
+## "glass_tex" for tinting; {} without art.
+static func car_anchors(model_id: String) -> Dictionary:
+	var dir := override_dir if override_dir != "" else CAR_ROOT.path_join(model_id)
+	if _anchor_cache.has(dir):
+		return _anchor_cache[dir]
+	var out := {}
+	var img := _image(dir.path_join("detail.png"))
+	if img != null:
+		img.convert(Image.FORMAT_RGBA8)
+		out = CarAnchors.find(img)
+		out["glass_tex"] = ImageTexture.create_from_image(out.glass)
+	_anchor_cache[dir] = out
+	return out
+
+
+## The picture itself: from the imported texture for res:// art (works in exports), else the file.
+static func _image(path: String) -> Image:
+	if path.begins_with("res://") and ResourceLoader.exists(path):
+		var t := load(path) as Texture2D
+		if t != null:
+			return t.get_image()
+	if FileAccess.file_exists(path):
+		var img := Image.load_from_file(path)
+		if img != null:
+			return img
 	return null
