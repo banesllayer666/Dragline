@@ -79,6 +79,7 @@ var _ladder_box: VBoxContainer
 var _friend_stake_pick: OptionButton
 ## A ghost was asked for: the race starts when it arrives.
 var _ghost_wanted := false
+var _give_up_asked := false
 var _format_select: OptionButton
 var _size_spin: SpinBox
 var _friends_sig := ""
@@ -902,15 +903,27 @@ func accept_stake() -> void:
 	var no := Session.friend_stake_refusal(st) if not st.is_empty() else "Nothing at stake here"
 	Net.last_error = no
 	if no == "":
+		Net.accepted = Session.stake_ticket(st)
 		Net.send_car()
-		Net.send({"t": "accept_stake", "car": CarSave.to_dict(Session.build, Session.livery)})
+		Net.send({"t": "accept_stake", "car": Net.accepted.car})
 	else:
 		_refresh()
 
 
+## Only for a server that will never answer: it counts as losing, so it takes two clicks.
 func give_up_stake() -> void:
-	Net.stake_note = Session.give_up_friend_stake()
-	_after_change("")
+	if Net.state == Net.State.ONLINE and Net._is_stake_server():
+		Net.last_error = "Connected to their server: the result comes by itself"
+	elif not _give_up_asked:
+		_give_up_asked = true
+		Net.last_error = "Giving up loses what you staked. Press again to do it."
+	else:
+		_give_up_asked = false
+		Net.last_error = ""
+		Net.stake_note = Session.give_up_friend_stake()
+		_after_change("")
+		return
+	_refresh()
 
 
 func join_room(id: int) -> void:
@@ -927,7 +940,7 @@ func ask_ghost(who: String, car_class: String) -> void:
 
 ## A solo pass against your own best run in this car's class.
 func race_own_best() -> String:
-	var g := Net.own_best.run_of("You", Ghost.car_class(Session.build.to_spec()))
+	var g := Net.own_best.run_of("You", Ghost.car_class(Session.tonight().apply(Session.build.to_spec())))  # runs are kept as driven, weather included
 	if g.is_empty():
 		return _race_refused("No best run in this class yet - drive a solo pass first")
 	return start_race(g)

@@ -17,6 +17,12 @@ var players := {}
 var rooms := {}
 ## Best runs of everyone who ever raced here.
 var hall: Hall
+## Real servers check posted runs on another thread, so a race here never stutters.
+var threaded := false
+## Runs simulated to see if they can be true (tests count them).
+var checks := 0
+## peer -> {"task", "ok": [bool], "name", "run"} while a run is being checked.
+var _checking := {}
 ## Seeds the events' races.
 var rng := RandomNumberGenerator.new()
 
@@ -55,6 +61,10 @@ func handle(peer: int, msg: Dictionary) -> void:
 			_start_room(peer)
 		"accept_stake":
 			_accept_stake(peer, msg)
+		"stake_held":
+			var r2 := room_of(peer)
+			if r2 != null:
+				r2.on_held(peer, msg)
 		"stake_status":
 			var r := hall.stake_result(str(msg.get("id")))
 			if not r.is_empty():
@@ -80,6 +90,7 @@ func peer_left(peer: int) -> void:
 
 
 func tick(dt: float) -> void:
+	_collect_checks()
 	for room in rooms.values():
 		room.tick(dt)
 
@@ -127,7 +138,7 @@ func _hello(peer: int, msg: Dictionary) -> void:
 		_refuse(peer, "Server full")
 		return
 	players[peer] = {"name": name, "room": 0, "car": null, "look": Livery.new().to_dict()}
-	send(peer, {"t": "welcome", "id": peer})
+	send(peer, {"t": "welcome", "id": peer, "server": hall.server_id})
 	send(peer, {"t": "ladder", "classes": hall.ladder()})
 	broadcast_lobby()
 
@@ -147,14 +158,43 @@ func _set_car(peer: int, msg: Dictionary) -> void:
 	players[peer].look = Livery.from_dict(msg.get("look")).to_dict()
 
 
-## A player's run for the ladder; everyone hears when it moves.
+## A player's run for the ladder, checked only if it would be their best.
 func _post_run(peer: int, msg: Dictionary) -> void:
 	var g := Ghost.clean(msg.get("run"))
-	if g.is_empty() or not Hall.is_plausible(g):
+	if g.is_empty() or _checking.has(peer) or not hall.is_better(players[peer].name, g):
 		return
-	if hall.submit(players[peer].name, g):
+	checks += 1
+	if not threaded:
+		if Hall.is_plausible(g):
+			_enter(players[peer].name, g)
+		return
+	var ok := [false]
+	_checking[peer] = {"ok": ok, "name": players[peer].name, "run": g,
+		"task": WorkerThreadPool.add_task(func(): ok[0] = Hall.is_plausible(g))}
+
+
+func _collect_checks() -> void:
+	for peer in _checking.keys():
+		var c: Dictionary = _checking[peer]
+		if WorkerThreadPool.is_task_completed(c.task):
+			WorkerThreadPool.wait_for_task_completion(c.task)
+			_checking.erase(peer)
+			if c.ok[0]:
+				_enter(c.name, c.run)
+
+
+## Into the ladder; everyone hears when it moves.
+func _enter(player: String, g: Dictionary) -> void:
+	if hall.submit(player, g):
 		for p in players:
 			send(p, {"t": "ladder", "classes": hall.ladder()})
+
+
+## Before the server goes away.
+func stop() -> void:
+	for c in _checking.values():
+		WorkerThreadPool.wait_for_task_completion(c.task)
+	_checking.clear()
 
 
 func _create_room(peer: int, msg: Dictionary) -> void:
@@ -216,7 +256,7 @@ func _start_room(peer: int) -> void:
 		return
 	if room.started:
 		return
-	if not room.stake.is_empty() and (room.members.size() != 2 or room.offers.size() != 2):
+	if not room.stake.is_empty() and (room.members.size() != 2 or not room.offers.has_all(room.members)):
 		send(peer, {"t": "error", "msg": "Both of you must accept the stake first"})
 		return
 	room.start()

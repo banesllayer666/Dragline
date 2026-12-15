@@ -380,7 +380,7 @@ static func from_dict(d) -> Career:
 	c.meet = _clean_meet(d.get("meet"))
 	var fs = d.get("friend_stake")
 	if fs is Dictionary and fs.get("id") is String and ["bet", "pink"].has(fs.get("type")) and _num(fs.get("amount")):
-		c.friend_stake = {"id": fs.id, "type": fs.type, "amount": maxi(0, int(fs.amount)), "me": str(fs.get("me")), "against": str(fs.get("against"))}
+		c.friend_stake = {"id": fs.id, "server": str(fs.get("server", "")), "type": fs.type, "amount": maxi(0, int(fs.amount)), "me": str(fs.get("me")), "against": str(fs.get("against"))}
 	if d.get("pink_wait") is Dictionary:
 		for id in d.pink_wait:
 			if AiProfile.get_profile(str(id)) != null and _num(d.pink_wait[id]):

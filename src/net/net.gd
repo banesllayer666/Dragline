@@ -25,6 +25,12 @@ var ladder := {}
 var ghost := {}
 ## How the last stake against a friend ended, for the screens.
 var stake_note := ""
+## What this game agreed to race for (Session.stake_ticket), until the server starts it.
+var accepted := {}
+## Which server this is (its Hall's id).
+var server_id := ""
+const ASK_EVERY_S := 5.0
+var _ask_in := ASK_EVERY_S
 ## Your own best run per class, kept on this PC (works offline).
 var own_best := Hall.new()
 ## Test seam: when valid, outgoing messages go here instead of the socket.
@@ -44,6 +50,10 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	poll(delta)
+	_ask_in -= delta
+	if _ask_in <= 0.0:
+		_ask_in = ASK_EVERY_S
+		ask_about_stake()
 
 
 static func default_settings() -> Dictionary:
@@ -153,14 +163,21 @@ func post_run(run: DragRun) -> void:
 
 ## A race for a stake whose end we missed: ask the server how it went.
 func ask_about_stake() -> void:
-	if state == State.ONLINE and Session.career != null and not Session.career.friend_stake.is_empty():
+	if state == State.ONLINE and _is_stake_server():
 		send({"t": "stake_status", "id": Session.career.friend_stake.id})
+
+
+## Whether this is the server that knows how our open stake ended.
+func _is_stake_server() -> bool:
+	var c := Session.career
+	return c != null and not c.friend_stake.is_empty() and c.friend_stake.server == server_id
 
 
 func receive(msg: Dictionary) -> void:
 	match msg.get("t"):
 		"welcome":
 			my_id = int(msg.get("id", 0))
+			server_id = str(msg.get("server", ""))
 			state = State.ONLINE
 			last_error = ""
 			send_car()
@@ -170,10 +187,12 @@ func receive(msg: Dictionary) -> void:
 				players = msg.players
 				rooms = msg.rooms
 		"stake_on":
-			stake_note = ""
-			Session.begin_friend_stake(msg, str(settings.get("name", "")))
+			var why := Session.begin_friend_stake(msg, accepted)
+			accepted = {}
+			stake_note = why
+			send({"t": "stake_held", "id": msg.get("id"), "ok": why == ""})
 		"stake_result":
-			var note := Session.settle_friend_stake(msg)
+			var note := Session.settle_friend_stake(msg) if _is_stake_server() else ""
 			if note != "":
 				stake_note = note
 				send_car()  # it may be another car now
@@ -187,6 +206,7 @@ func receive(msg: Dictionary) -> void:
 		var t:
 			if RACE_MESSAGES.has(t):
 				if t == "race":
+					stake_note = ""
 					pending_race = msg
 					_queue = [msg]  # everything older belongs to a race that is over
 				elif _queue.size() < MAX_QUEUE:
@@ -245,6 +265,8 @@ func _close_client() -> void:
 	_queue = []
 	ladder = {}
 	ghost = {}
+	accepted = {}
+	server_id = ""
 	_hello_sent = false
 
 

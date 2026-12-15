@@ -96,6 +96,9 @@ func _deliver(peer: int, c: Dictionary, msg: Dictionary) -> void:
 		"state":
 			if c.race != null and c.race.race_id == msg.race_id:
 				c.race.on_state(msg.lane, msg.s)
+		"stake_on":
+			if c.get("holds", true):
+				lobby.handle(peer, {"t": "stake_held", "id": msg.id, "ok": true})
 		"results":
 			c.results.append(msg)
 			if c.auto_next and msg.status != "done":
