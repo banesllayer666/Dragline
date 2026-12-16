@@ -12,7 +12,7 @@ static func to_dict(build: CarBuild, livery: Livery) -> Dictionary:
 	for f in build.faults:
 		faults.append({"id": f.id, "diagnosed": f.diagnosed, "at_m": f.at_m})
 	return {"model": build.model.id, "parts": parts, "lines": build.lines.duplicate(), "tune": build.tune.to_dict(),
-		"wear": build.wear.duplicate(), "faults": faults, "livery": livery.to_dict()}
+		"wear": build.wear.duplicate(), "faults": faults, "livery": livery.to_dict(), "km": build.km, "warranty_day": build.warranty_day}
 
 
 ## The car in `d`, or null if its model, parts or tune can't be used.
@@ -67,6 +67,10 @@ static func _parse_wear_and_faults(b: CarBuild, d: Dictionary) -> void:
 			var v = w[slot]
 			if b.parts.has(slot) and (v is float or v is int) and is_finite(float(v)):
 				b.wear[slot] = clampf(float(v), 0.0, 100.0)
+	for k in ["km", "warranty_day"]:  # cars from before version 0.9 have neither
+		var v = d.get(k)
+		if (v is float or v is int) and is_finite(float(v)):
+			b.set(k, clampi(int(v), 0, CarAge.MAX_KM))
 	var fl = d.get("faults")
 	if not (fl is Array):
 		return

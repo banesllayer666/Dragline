@@ -36,6 +36,78 @@ var drew_number := false
 ## Which STYLE options the last sprite draw put over the art ("wheels", "wing:gt", ...).
 var drew_parts := PackedStringArray()
 var _smoke_t := 0.0
+## How the body sits on its springs: nose up in radians, and pixels up or down.
+var pitch := 0.0
+var heave := 0.0
+## The parachute, 0 (packed) .. 1 (open).
+var chute := 0.0
+## Tyre smoke drawn here; the race screen has its own (RaceFx).
+var own_smoke := true
+var _pitch_v := 0.0
+
+const SQUAT_PER_MPS2 := 0.0055
+const SQUAT_MAX := 0.05
+const DIVE_MAX := -0.035
+const WHEELIE_PITCH := 0.15
+## The front wheels leave the road from this pitch on; below it the springs take it.
+const WHEELS_UP_PITCH := 0.055
+
+
+## Moves the body: it squats under power, dips while shifting, dives under the parachute, lifts in a wheelie and shakes
+## with the engine when it stands. `s` may have "rpm", "wheelie", "shifting", "chute" (true = thrown).
+func animate(wheel_speed_mps: float, accel_mps2: float, s: Dictionary, dt: float, px_per_m: float) -> void:
+	dt = minf(dt, 1.0 / 30.0)
+	wheel_angle = fmod(wheel_angle + wheel_speed_mps * px_per_m / WHEEL_R * dt, TAU)
+	var want := clampf(accel_mps2 * SQUAT_PER_MPS2, DIVE_MAX, SQUAT_MAX)
+	if s.get("shifting", false):
+		want = DIVE_MAX * 0.5
+	if s.get("wheelie", false):
+		want = WHEELIE_PITCH
+	_pitch_v += ((want - pitch) * 150.0 - _pitch_v * 15.0) * dt
+	pitch = clampf(pitch + _pitch_v * dt, -0.06, 0.2)
+	chute = move_toward(chute, 1.0 if s.get("chute", false) else 0.0, dt * 3.5)
+	_smoke_t += dt
+	var revs := clampf((float(s.get("rpm", 0.0)) - 700.0) / 6000.0, 0.0, 1.0)
+	heave = sin(_smoke_t * (38.0 + 50.0 * revs)) * (0.25 + 0.55 * revs) if absf(wheel_speed_mps) < 1.5 and revs > 0.0 else 0.0
+	queue_redraw()
+
+
+## Puts what is drawn next on the body's springs (the wheels stay on the road): it turns about the rear wheel.
+func _on_springs(wheels: Array) -> void:
+	var pivot := Vector2(wheels[0].x, wheels[0].y) if wheels.size() == 2 else Vector2(REAR_WHEEL_X, -WHEEL_R)
+	draw_set_transform(pivot - pivot.rotated(-pitch) + Vector2(0, heave), -pitch, Vector2.ONE)
+
+
+## Where wheel `i` (0 = rear) is now: the front one lifts with a wheelie.
+func wheel_at(i: int, wheels: Array) -> Vector2:
+	var at := Vector2(wheels[i].x, wheels[i].y)
+	if i == 0 or pitch <= WHEELS_UP_PITCH:
+		return at
+	var pivot := Vector2(wheels[0].x, wheels[0].y)
+	return pivot + (at - pivot).rotated(-(pitch - WHEELS_UP_PITCH))
+
+
+## The car's tail in its own space, for smoke and flames.
+func tail_x() -> float:
+	var r := sprite_rect()
+	return r.position.x if r.size.x > 0.0 else -108.0
+
+
+## A drag parachute on its lines, fluttering behind the car.
+func _draw_chute(tail: Vector2) -> void:
+	if chute <= 0.02:
+		return
+	var sway := sin(_smoke_t * 11.0) * 2.0
+	var at := tail + Vector2(-14.0 - 44.0 * chute, -3.0 + sway)
+	var r := 3.0 + 12.0 * chute
+	for k in [-0.8, -0.3, 0.3, 0.8]:
+		draw_line(tail, at + Vector2(0, r * k), Color(0.9, 0.9, 0.95, 0.7), 1.0)
+	var c := paint()
+	for i in int(r * 2.0):
+		var y := i - r + 0.5
+		var w := sqrt(maxf(0.0, r * r - y * y)) * 0.75
+		draw_rect(Rect2(at.x - w - 1, at.y + y - 0.5, w + 2, 1), C_OUTLINE)
+		draw_rect(Rect2(at.x - w, at.y + y - 0.5, w, 1), c if int(y + r) / 5 % 2 == 0 else Color("e8e8e8"))
 
 
 func update_state(wheel_speed_mps: float, p_spinning: bool, p_nos: bool, dt: float, px_per_m: float) -> void:
@@ -243,13 +315,15 @@ func _draw_sprites(layers: Dictionary) -> void:
 	var base := paint()
 	var zones := {"body": base, "stripe": l.colour("stripe_color") if livery != null else base,
 		"roof": l.colour("roof") if livery != null else base}
+	var a := ArtLibrary.car_anchors(model_id)
+	var wheels := sprite_wheels()
+	_draw_chute(Vector2(at.x + 3, -13))
+	_on_springs(wheels)
 	for z in zones:
 		if layers.has(z):
 			draw_texture(layers[z], at, zones[z])
 	draw_texture(detail, at)
 	drew_parts = PackedStringArray()
-	var a := ArtLibrary.car_anchors(model_id)
-	var wheels := sprite_wheels()
 	if l.tint != "clear" and a.has("glass_tex"):
 		draw_texture(a.glass_tex, at, TINTS.get(l.tint, TINTS.clear))
 		drew_parts.append("tint:" + l.tint)
@@ -264,10 +338,12 @@ func _draw_sprites(layers: Dictionary) -> void:
 		draw_rect(s, base.darkened(0.15))
 		drew_parts.append("scoop:" + l.scoop)
 	_draw_sprite_exhaust(l, at, wheels, a)
-	for wh in wheels:
-		_draw_wheel(Vector2(wh.x, wh.y), l, wh.z)
+	draw_set_transform(Vector2.ZERO)
+	for i in wheels.size():
+		_draw_wheel(wheel_at(i, wheels), l, wheels[i].z)
 	if not wheels.is_empty():
 		drew_parts.append("wheels")
+	_on_springs(wheels)
 	drew_number = false
 	var font := ThemeDB.fallback_font
 	if livery != null and l.number >= 0:
@@ -278,7 +354,8 @@ func _draw_sprites(layers: Dictionary) -> void:
 	if livery != null and not l.sponsors.is_empty():
 		draw_string(font, at + Vector2(rect.size.x * 0.06, rect.size.y * 0.78), " ".join(l.sponsors).left(18),
 			HORIZONTAL_ALIGNMENT_LEFT, 40, 4, C_OUTLINE)
-	if spinning:
+	draw_set_transform(Vector2.ZERO)
+	if spinning and own_smoke:
 		var rear := Vector2(wheels[0].x, wheels[0].y + wheels[0].z) if wheels.size() == 2 else Vector2(at.x + 20, 0)
 		for i in 3:
 			var off := fmod(_smoke_t * 40.0 + i * 7.0, 21.0)

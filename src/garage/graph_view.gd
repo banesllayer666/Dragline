@@ -13,6 +13,19 @@ var _markers := PackedFloat32Array()
 var _bands: Array[Dictionary] = []  ## {"x0", "x1", "color"}
 
 
+## How much of the curves is drawn, left to right (0..1).
+var reveal := 1.0:
+	set(v):
+		reveal = v
+		queue_redraw()
+
+
+## Draws the curves from left to right, as the rollers speed up.
+func sweep(seconds := 0.7) -> void:
+	reveal = 0.0
+	create_tween().tween_property(self, "reveal", 1.0, seconds)
+
+
 func set_series(series: Array[Dictionary], markers := PackedFloat32Array(), bands: Array[Dictionary] = []) -> void:
 	_series = series
 	_markers = markers
@@ -53,7 +66,7 @@ func _draw() -> void:
 		if y_max <= 0.0:
 			y_max = 1.0
 		var pts := PackedVector2Array()
-		for i in s.x.size():
+		for i in int(ceilf(s.x.size() * reveal)):
 			pts.append(Vector2(to_x.call(s.x[i]), plot.end.y - s.y[i] / y_max * plot.size.y))
 		if pts.size() >= 2:
 			draw_polyline(pts, s.color, 1.0)

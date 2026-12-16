@@ -26,7 +26,7 @@ try {
 # Import first so class_name scripts and resources are registered.
 & $godot --headless --path $root --import 2>&1 | Out-Null
 
-$gutArgs = @("-gdir=res://tests/unit", "-ginclude_subdirs", "-gexit")
+$gutArgs = @("-gdir=res://tests/unit", "-ginclude_subdirs", "-gexit", "-gpre_run_script=res://tests/helpers/pre_run.gd")
 if ($Select) { $gutArgs += "-gselect=$Select" }
 if ($Test) { $gutArgs += "-gunit_test_name=$Test" }
 $out = & $godot --headless --path $root -s addons/gut/gut_cmdln.gd @gutArgs 2>&1 | ForEach-Object { "$_" }

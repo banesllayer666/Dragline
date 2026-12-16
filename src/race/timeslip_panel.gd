@@ -15,6 +15,8 @@ const FOOTER_LINES := 2
 var _lines: Array[String] = []
 var _red := false
 var _portrait: DriverView = null
+const PRINT_STEPS := 8
+var _printing: Tween = null
 
 
 func show_slip(run: DragRun) -> void:
@@ -44,9 +46,23 @@ func show_slip(run: DragRun) -> void:
 		_append_shifts(run.car.shift_log, notes + 1 if notes > 0 else 0)
 	_append_notes(run.data_log.events)
 	_lines.append("")
-	_lines.append("R - again  T - tree  G - garage")
+	_lines.append("%s - again  %s - tree  %s - garage" % [KeyBinds.hint("restart"), KeyBinds.hint("toggle_tree"), KeyBinds.hint("garage")])
 	visible = true
+	_print()
 	queue_redraw()
+
+
+## The slip comes down in jerks, as from a printer.
+func _print() -> void:
+	if not is_inside_tree():
+		return
+	if _printing != null:
+		_printing.kill()
+	position.y = -SIZE.y - ORIGIN.y
+	_printing = create_tween()
+	for i in PRINT_STEPS:
+		_printing.tween_property(self, "position:y", position.y * (1.0 - float(i + 1) / PRINT_STEPS), 0.045)
+		_printing.tween_interval(0.018)
 
 
 func _draw() -> void:
@@ -113,11 +129,13 @@ func show_results(title: String, order_lines: Array[String], slip: Timeslip, foo
 	_lines.append_array(order_lines)
 	if slip != null and slip.is_complete():
 		_lines.append("")
-		_lines.append("You: R/T %s  ET %s @ %s" % [rt_text(slip), _fmt(slip.et_s()), _fmt_mph(slip.mph())])
+		_lines.append("You: R/T %s  ET %s @ %s" % [rt_text(slip), _fmt(slip.et_s()), _fmt_mph(slip.mph())] if not slip.red_light() \
+			else "You: %s  %s @ %s" % [rt_text(slip), _fmt(slip.et_s()), _fmt_mph(slip.mph())])
 	_append_notes(notes)
 	_lines.append("")
 	_lines.append(footer)
 	visible = true
+	_print()
 	queue_redraw()
 
 

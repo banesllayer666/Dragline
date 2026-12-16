@@ -12,6 +12,7 @@ const PX_PER_M := 24.0
 const GROUND_Y := 214.0
 const CAMERA_LEAD_PX := 80.0
 const CHUTE_DECEL_MPS2 := 8.0
+const ROLL_OUT_DECEL_MPS2 := 6.0
 const SKY_COLOR := Color("1b1f3a")
 const LANE_COLORS := [Color("c8282d"), Color("2d6ac8"), Color("e0b020"), Color("2da84a"),
 	Color("9a3cc8"), Color("e0702a"), Color("30b8c0"), Color("d0d0d0")]
@@ -29,10 +30,19 @@ var backdrop: BackdropView
 var car_view: CarView
 var lane_views: Array[CarView] = []
 var camera: Camera2D
+## Smoke and flames, the screen overlay, and how hard the camera is shaking (0..1). All for show.
+var fx: RaceFx
+var overlay: RaceOverlay
+var trauma := 0.0
+var _shake := RandomNumberGenerator.new()
+var _was_shifting: Array[bool] = []
+var _was_running: Array[bool] = []
+var _was_broken: Array[bool] = []
+var _surprise_shown := false
 var hud: Hud
 var timeslip_panel: TimeslipPanel
 ## Replaced in tests; switches scenes in the game.
-var scene_changer: Callable = func(path: String): get_tree().change_scene_to_file(path)
+var scene_changer: Callable = func(path: String): Fade.go(path)
 ## Test seam: when valid, called with the human's DragRun instead of reading the input map.
 var human_input_override: Callable
 ## Clickable race buttons: "restart", "tree", "garage".
@@ -73,8 +83,14 @@ func _ready() -> void:
 	camera = Camera2D.new()
 	add_child(camera)
 	camera.make_current()
+	fx = RaceFx.new()
+	fx.z_index = 20
+	fx.ground_y = GROUND_Y
+	add_child(fx)
 	_ui = CanvasLayer.new()
 	add_child(_ui)
+	overlay = RaceOverlay.new()
+	_ui.add_child(overlay)
 	hud = Hud.new()
 	_ui.add_child(hud)
 	timeslip_panel = TimeslipPanel.new()
@@ -97,12 +113,16 @@ func start_new_run(seed: int) -> void:
 		if Session.test_passes >= 3:
 			_results_shown = true
 			run = null
-			timeslip_panel.show_results("Qualifying" if Session.career.night.get("kind") == "qualifying" else "Test night", ["The strip is closed - 3 passes a night"] as Array[String], null, "G - garage")
+			timeslip_panel.show_results("Qualifying" if Session.career.night.get("kind") == "qualifying" else "Test night", ["The strip is closed - 3 passes a night"] as Array[String], null, _key("garage") + " - garage")
 			return
 	_human_done = false
 	_results_shown = false
 	_ghost_run = null
 	timeslip_panel.visible = false
+	fx.clear()
+	overlay.clear()
+	trauma = 0.0
+	_lead = CAMERA_LEAD_PX
 	_wheel_up = 0.0
 	_wheel_down = 0.0
 	if _online:
@@ -136,6 +156,9 @@ func start_new_run(seed: int) -> void:
 	else:
 		hud.lanes = race.lanes if race != null else ([] as Array[DragRun])
 	hud.human_lane = human_lane
+	if is_event_mode() and Session.event.surprise != "" and not _surprise_shown:
+		_surprise_shown = true
+		overlay.show_banner(Session.event.surprise, Color("ffb020"), 4.5, 76.0)
 	hud.watch_text = "Watching %s - pit calls between runs" % AiProfile.get_profile(Session.event.driver_id).display_name \
 		if _driver_ai != null and is_event_mode() and race != null else ""
 	if _driver_ai != null and race == null and net_race == null:
@@ -162,10 +185,11 @@ func read_input() -> RunInput:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed:
 		var notch: float = event.factor if event.factor > 0.0 else 1.0
-		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			_wheel_up += notch
-		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			_wheel_down += notch
+		match KeyBinds.wheel_action(event.button_index):
+			"shift_up":
+				_wheel_up += notch
+			"shift_down":
+				_wheel_down += notch
 
 
 ## R: solo → restart the pass. Event → after the race, go on; during it, forfeit (a race can't
@@ -234,7 +258,9 @@ func _build_buttons(ui: CanvasLayer) -> void:
 	box.position = Vector2(300, 4)
 	box.theme = PixelSkin.theme()
 	ui.add_child(box)
-	for b_spec in [["restart", "R restart", restart], ["tree", "T tree", toggle_tree], ["pit", "Pit", pit_open], ["garage", "G garage", go_to_garage]]:
+	box.resized.connect(func(): box.position.x = minf(300.0, 476.0 - box.size.x))  # long key names stay on the screen
+	for b_spec in [["restart", _key("restart") + " restart", restart], ["tree", _key("toggle_tree") + " tree", toggle_tree], ["pit", "Pit", pit_open],
+			["garage", _key("garage") + " garage", go_to_garage]]:
 		var b := Button.new()
 		b.text = b_spec[1]
 		b.focus_mode = Control.FOCUS_NONE  # Space is the transbrake; never let it click a button
@@ -277,6 +303,9 @@ func _set_lane_views(n: int) -> void:
 	lane_views.clear()
 	_view_front.clear()
 	_coast.clear()
+	for list in [_was_shifting, _was_running, _was_broken]:
+		list.resize(n)
+		list.fill(false)
 	track_view.set_lanes(n, lane_spacing(n))
 	track_view.finish_m = run.finish_m if run != null else Timeslip.QUARTER_M
 	track_view.queue_redraw()
@@ -286,6 +315,7 @@ func _set_lane_views(n: int) -> void:
 		v.body_color = LANE_COLORS[display_order(i) % LANE_COLORS.size()]
 		v.scale = Vector2.ONE * (1.0 if n <= 2 else 0.5)
 		v.label = names[i]
+		v.own_smoke = false
 		v.model_id = CarCatalog.id_for_name(_lane_car_name(i))
 		if net_race != null and i < net_race.looks.size():
 			v.livery = Livery.from_dict(net_race.looks[i])
@@ -438,6 +468,8 @@ func _show_race_results() -> void:
 		order.append(entrant)
 		var what := result_text(r)
 		lines.append("%d. %s  %s" % [r.place, ev.entrants[entrant].name, what])
+		if r.lane == human_lane:
+			_celebrate(int(r.place))
 	if run.disqualified_reason.begins_with("Broke"):
 		ev.human_broke = true
 	var label: String = race_def.label
@@ -445,11 +477,11 @@ func _show_race_results() -> void:
 	_settle_if_career(ev)
 	var footer: String
 	if ev.is_done():
-		footer = "Champion: %s   G - garage" % ev.entrants[ev.champion()].name
+		footer = "Champion: %s   %s - garage" % [ev.entrants[ev.champion()].name, _key("garage")]
 	elif _human_still_in(ev):
-		footer = "R - next race"
+		footer = _key("restart") + " - next race"
 	else:
-		footer = "Out! R - see the rest"
+		footer = "Out! %s - see the rest" % _key("restart")
 	timeslip_panel.show_results(label, lines, run.timeslip, footer, run.data_log.events)
 	_update_buttons()
 	Session.last_slip_lines = timeslip_panel.lines().duplicate()
@@ -462,23 +494,29 @@ func _human_still_in(ev: RaceEvent) -> bool:
 	return false
 
 
+## The player's key for a race action, for hints and buttons.
+static func _key(action: String) -> String:
+	return KeyBinds.hint(action)
+
+
 func _update_buttons() -> void:
 	if buttons.is_empty():
 		return
 	var b: Button = buttons.restart
+	var r := _key("restart")
 	if _online:
 		if _results_shown:
-			b.text = "R next"
+			b.text = r + " next"
 		elif net_race != null and net_race.is_racing():
-			b.text = "R forfeit"
+			b.text = r + " forfeit"
 		else:
-			b.text = "R -"
+			b.text = r + " -"
 	elif not is_event_mode():
-		b.text = "R restart"
+		b.text = r + " restart"
 	elif _results_shown:
-		b.text = "R next"
+		b.text = r + " next"
 	else:
-		b.text = "R forfeit"
+		b.text = r + " forfeit"
 	buttons.tree.disabled = is_event_mode() or _online
 	buttons.pit.disabled = not pit_allowed()
 
@@ -487,9 +525,9 @@ func _show_event_over() -> void:
 	_results_shown = true
 	var ev: RaceEvent = Session.event
 	_settle_if_career(ev)
-	var footer := "G - garage"
+	var footer := _key("garage") + " - garage"
 	if ev.is_done():
-		footer = "Champion: %s   G - garage" % ev.entrants[ev.champion()].name
+		footer = "Champion: %s   %s - garage" % [ev.entrants[ev.champion()].name, _key("garage")]
 	timeslip_panel.show_results("Final standings", ev.standings(), null, footer)
 	_update_buttons()
 
@@ -508,29 +546,109 @@ func _update_views() -> void:
 		lanes = race.lanes
 	for i in lanes.size():
 		var lane: DragRun = lanes[i]
-		if lane.phase == DragRun.Phase.FINISHED and lane.timeslip != null and lane.timeslip.is_complete():
+		var crossed := lane.timeslip != null and lane.timeslip.is_complete()
+		if lane.phase == DragRun.Phase.FINISHED and (crossed or lane.car.broken):  # a broken car rolls out
 			if _coast[i] == 0.0 and _view_front[i] < lane.finish_m + 1.0:
 				_coast[i] = lane.car.speed_mps
 				_view_front[i] = lane.front_m
-			_coast[i] = maxf(0.0, _coast[i] - CHUTE_DECEL_MPS2 * DT)
+			_coast[i] = maxf(0.0, _coast[i] - (CHUTE_DECEL_MPS2 if crossed else ROLL_OUT_DECEL_MPS2) * DT)
 			_view_front[i] += _coast[i] * DT
 		else:
 			_view_front[i] = lane.front_m
 		var v := lane_views[i]
 		v.position = Vector2(_view_front[i] * PX_PER_M, lane_y(i))
 		var finished := lane.phase == DragRun.Phase.FINISHED
-		v.update_state(_coast[i] if finished else lane.car.wheel_speed_mps,
-			lane.car.wheelspin and lane.phase == DragRun.Phase.RUNNING, lane.car.nos_active, DT, PX_PER_M)
+		v.update_state(0.0, lane.car.wheelspin and lane.phase == DragRun.Phase.RUNNING, lane.car.nos_active and not finished, 0.0, PX_PER_M)
+		_animate_lane(i, lane, v, finished)
 	var h := clampi(focus_lane(), 0, lanes.size() - 1)
 	if net_race != null and hud.run != lanes[h]:
 		hud.run = lanes[h]
 		hud.human_lane = h
 	hud.display_speed_mps = _coast[h] if lanes[h].phase == DragRun.Phase.FINISHED else lanes[h].car.speed_mps
+	_animate_screen(lanes[h])
 	var mid_y := GROUND_Y - (lane_views.size() - 1) * lane_spacing(lane_views.size()) * 0.5
-	camera.position = Vector2(_view_front[h] * PX_PER_M + CAMERA_LEAD_PX, minf(135.0, mid_y - 40.0))
+	camera.position = Vector2(_view_front[h] * PX_PER_M + _lead, minf(135.0, mid_y - 40.0))
 	backdrop.scroll_x = camera.position.x
 	backdrop.ground_y = track_view.top_y() - 40.0 - camera.position.y + 135.0
 	hud.queue_redraw()
+
+
+# --- animation (for show: nothing here changes a race) ---------------------------
+
+const CHUTE_FROM_MPS := 12.0
+## How far the camera looks ahead under the parachute (it has to fit behind the car).
+const CHUTE_LEAD_PX := 8.0
+var _lead := CAMERA_LEAD_PX
+
+
+func _animate_lane(i: int, lane: DragRun, v: CarView, finished: bool) -> void:
+	var car := lane.car
+	var coasting := _coast[i] > 0.0
+	var speed := _coast[i] if finished else car.speed_mps
+	var accel := -CHUTE_DECEL_MPS2 if coasting else (car.accel_mps2 if lane.phase == DragRun.Phase.RUNNING else 0.0)
+	v.animate(_coast[i] if finished else car.wheel_speed_mps, accel, {"rpm": 0.0 if car.broken else car.engine_rpm,
+		"wheelie": car.wheelie and lane.phase == DragRun.Phase.RUNNING, "shifting": car.is_shifting, "chute": coasting and speed > CHUTE_FROM_MPS and not car.broken}, DT, PX_PER_M)
+	var size := v.scale.x
+	var tail := v.position + Vector2(v.tail_x(), -7.0) * size
+	var wheels := v.sprite_wheels()
+	var tyre := v.position + Vector2(wheels[0].x if wheels.size() == 2 else CarView.REAR_WHEEL_X, 0.0) * size
+	var px_s := speed * PX_PER_M
+	var burning := lane.phase == DragRun.Phase.STAGING and car.wheel_speed_mps > 4.0
+	if burning or (v.spinning and not finished):
+		fx.tyre_smoke(i, tyre, 1.0 if burning else 0.7, size, DT)
+	if car.nos_active and not finished:
+		fx.nos_flame(i, tail, px_s, size, DT)
+	if car.is_shifting and not _was_shifting[i] and lane.phase == DragRun.Phase.RUNNING:
+		fx.shift_flame(tail, px_s, size)
+		if i == human_lane:
+			_kick(0.35)
+	if car.broken and speed > 1.0:
+		fx.tyre_smoke(i, tyre, 0.25, size, DT)
+	if lane.phase == DragRun.Phase.RUNNING and not _was_running[i] and i == human_lane:
+		_kick(0.75)
+	if car.broken:
+		if not _was_broken[i]:
+			fx.sparks(v.position + Vector2(-50, -4) * size, px_s)
+			if i == human_lane:
+				_kick(1.0)
+		fx.breakdown(i, v.position + Vector2(-24, -20) * size, px_s, DT)
+	_was_shifting[i] = car.is_shifting
+	_was_running[i] = lane.phase == DragRun.Phase.RUNNING
+	_was_broken[i] = car.broken
+
+
+func _kick(strength: float) -> void:
+	trauma = minf(1.0, maxf(trauma, strength))
+
+
+func _animate_screen(lane: DragRun) -> void:
+	var lit: Array[String] = []
+	if lane.tree != null:
+		lit.assign(lane.tree.lit_lights(lane.time_s))
+	if lane.stage_lit() and lane.phase != DragRun.Phase.FINISHED:
+		lit.append("stage")
+	if lane.timeslip != null and lane.timeslip.red_light():
+		lit.append("red")
+	fx.lit = lit
+	fx.lights_at = Vector2(3.0 * PX_PER_M, track_view.top_y() - 96.0)
+	fx.advance(DT)
+	overlay.speed_mps = hud.display_speed_mps
+	overlay.advance(DT)
+	if lane.car.nos_active and lane.phase == DragRun.Phase.RUNNING:
+		_kick(0.3)
+	_lead = lerpf(_lead, CHUTE_LEAD_PX if hud.display_speed_mps > CHUTE_FROM_MPS and lane.phase == DragRun.Phase.FINISHED else CAMERA_LEAD_PX, minf(1.0, DT * 3.0))
+	trauma = maxf(0.0, trauma - DT * 1.8)
+	var push := trauma * trauma * 5.0 if Settings.shake else 0.0
+	camera.offset = Vector2(_shake.randf_range(-push, push), _shake.randf_range(-push, push)).round()
+
+
+## The end of a race with others in it: a banner, and confetti for the winner.
+func _celebrate(place: int) -> void:
+	if place == 1:
+		overlay.show_banner("YOU WIN!", Color("3cff6a"))
+		overlay.celebrate()
+	elif place > 1:
+		overlay.show_banner("YOU LOSE" if lane_views.size() == 2 else "%d%s PLACE" % [place, {2: "ND", 3: "RD"}.get(place, "TH")], Color("ff6a6a"))
 
 
 # --- online mode --------------------------------------------------------------
@@ -609,6 +727,8 @@ func _show_online_results(m: Dictionary) -> void:
 		for r in rows:
 			if r is Dictionary:
 				lines.append("%d. %s  %s" % [int(r.get("place", 0)), str(r.get("name", "?")), str(r.get("text", ""))])
+				if net_race != null and net_race.my_lane >= 0 and str(r.get("name", "")) == net_race.names[net_race.my_lane]:
+					_celebrate(int(r.get("place", 0)))
 	var standings = m.get("standings", [])
 	if lines.is_empty() and standings is Array:
 		for s in standings:
@@ -616,11 +736,11 @@ func _show_online_results(m: Dictionary) -> void:
 	var footer: String
 	match str(m.get("status", "")):
 		"done":
-			footer = "Champion: %s   G - garage" % str(m.get("champion", "?"))
+			footer = "Champion: %s   %s - garage" % [str(m.get("champion", "?")), _key("garage")]
 		"out":
-			footer = "Out! R - watch the rest"
+			footer = "Out! %s - watch the rest" % _key("restart")
 		_:
-			footer = "R - next race"
+			footer = _key("restart") + " - next race"
 	var slip: Timeslip = net_race.my_run().timeslip if net_race.is_racing() else null
 	var notes: Array[Dictionary] = net_race.my_run().data_log.events if net_race.is_racing() else ([] as Array[Dictionary])
 	timeslip_panel.show_results(str(m.get("label", "")), lines, slip, footer, notes)
@@ -632,7 +752,7 @@ func _show_connection_lost() -> void:
 	_lost_shown = true
 	_results_shown = true
 	var why := Net.last_error if Net.last_error != "" else "Disconnected from the server"
-	timeslip_panel.show_results("Connection lost", [why] as Array[String], null, "G - garage")
+	timeslip_panel.show_results("Connection lost", [why] as Array[String], null, _key("garage") + " - garage")
 	_update_buttons()
 
 

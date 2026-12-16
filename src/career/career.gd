@@ -35,6 +35,16 @@ const CAR_SELL_RATE := 0.6
 const CAR_BUY_MAX := 1.2
 const CAR_OFFERS := {"classified": 2, "junkyard": 2}
 const CLASSIFIED_FAULT_CHANCE := 0.3
+## New parts on a supplier's sale day, × the price.
+const SALE_RATE := 0.75
+const NEW_CAR_MARKUP := 1.25
+const WARRANTY_DAYS := 14
+## Mileage of the cars on the market.
+const OFFER_KM := {"classified": [30000, 150000], "junkyard": [120000, 280000]}
+const INSPECT_COST := 50
+const INSPECT_HOURS := 0.5
+## Off the price for every fault an inspection finds.
+const FAULT_REBATE := 0.08
 const BET_MIN := 100
 const BET_MAX := 2000
 ## A rival risks their car only against one worth at least this share of it.
@@ -138,6 +148,14 @@ var next_job_id := 1
 var night := {}
 ## A raid waiting for the player's choice: {"venue"}.
 var pending_raid := {}
+## This morning's event waiting for an answer (DayEvents), or {}; and the one before it.
+var event := {}
+var last_event := ""
+## Today only: 25 % off new parts, and × tonight's prizes.
+var sale := false
+var purse_mult := 1.0
+## Money lent to a friend: {"day", "amount"} (0 = they won't pay), or {}.
+var owed := {}
 ## Contracted drivers: {"id", "loyalty"}; and the mechanic's reputation (0..100).
 var contracts: Array[Dictionary] = []
 var reputation := 0
@@ -263,6 +281,16 @@ func _start_day() -> void:
 	roll_jobs()
 	roll_junk_offers()
 	roll_car_offers()
+	sale = false
+	purse_mult = 1.0
+	if not owed.is_empty() and day >= int(owed.day):
+		if int(owed.amount) > 0:
+			earn(int(owed.amount), "Your friend paid you back")
+		else:
+			_log("Your friend has left town with your money", 0)
+		owed = {}
+	event = DayEvents.roll(self)
+	last_event = event.get("id", "")
 
 
 func _pay_bills() -> void:
@@ -320,7 +348,7 @@ func _log(text: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
-		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
+		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "event": event.duplicate(), "last_event": last_event, "sale": sale, "purse_mult": purse_mult, "owed": owed.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
 static func from_dict(d) -> Career:
@@ -370,6 +398,8 @@ static func from_dict(d) -> Career:
 		for o in d.car_offers:
 			if o is Dictionary and CAR_OFFERS.has(o.get("kind")) and _num(o.get("price")) and not clean_car(o.get("car")).is_empty():
 				c.car_offers.append({"kind": o.kind, "price": maxi(1, int(o.price)), "car": clean_car(o.car)})
+				if o.get("inspected") is bool and o.inspected:
+					c.car_offers[-1]["inspected"] = true
 	if d.get("deals") is Array:
 		for dl in d.deals:
 			if dl is Dictionary and dl.get("name") is String and SPONSOR_DEALS.has(dl.name) and c.deal(dl.name).is_empty() and c.deals.size() < MAX_DEALS:
@@ -419,6 +449,13 @@ static func from_dict(d) -> Career:
 	var cond := Conditions.from_dict(d.get("conditions"))
 	if cond != null:
 		c.conditions = cond
+	c.event = DayEvents.clean(d.get("event"))
+	c.last_event = d.last_event if d.get("last_event") is String else ""
+	c.sale = d.get("sale") is bool and d.sale
+	c.purse_mult = clampf(float(d.purse_mult), 1.0, 2.0) if _num(d.get("purse_mult")) else 1.0
+	var ow = d.get("owed")
+	if ow is Dictionary and _num(ow.get("day")) and _num(ow.get("amount")):
+		c.owed = {"day": int(ow.day), "amount": clampi(int(ow.amount), 0, 5000)}
 	if d.get("rng_seed") is String and d.get("rng_state") is String:
 		c.rng.seed = d.rng_seed.to_int()
 		c.rng.state = d.rng_state.to_int()
@@ -699,7 +736,7 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 	var fee := roundi(ENTRY[kind] * mult)
 	if fee > 0 and not spend(fee, "%s entry" % kind.replace("_", "-").capitalize()):
 		return "Not enough money"
-	night = {"kind": kind, "venue": venue_id, "opponent": opponent, "mult": mult}
+	night = {"kind": kind, "venue": venue_id, "opponent": opponent, "mult": minf(5.0, mult * purse_mult)}
 	if kind == "main_event":
 		meet = {}  # one go at it
 	var v := WorldData.venue(venue_id)
@@ -852,6 +889,10 @@ func _end_raid() -> void:
 
 
 ## A charge you can't refuse: what you have, the rest on the loan.
+func charge_forced(amount: int, text: String) -> void:
+	_forced_charge(amount, text)
+
+
 func _forced_charge(amount: int, text: String) -> void:
 	money -= amount
 	_log(text, -amount)
@@ -949,7 +990,12 @@ static func car_value(b: CarBuild) -> int:
 			extras += sell_value(make_item(b.parts[slot].id, w, "", b.line_of(slot)))
 	var known := b.faults.filter(func(f): return f.diagnosed).size()
 	var condition := maxf(0.1, 0.35 + 0.65 * (1.0 - wear / 100.0) - 0.05 * known)
-	return roundi(b.model.price * condition) + extras
+	return roundi(b.model.price * condition * CarAge.value_factor(b.km)) + extras
+
+
+## What the dealer asks for a new one. (It is worth less the moment it leaves.)
+static func new_car_price(m: CarModel) -> int:
+	return roundi(m.price * NEW_CAR_MARKUP / 50.0) * 50
 
 
 static func car_sell_price(b: CarBuild) -> int:
@@ -974,8 +1020,40 @@ func roll_car_offers() -> void:
 				_roll_condition(b, 55.0, 90.0, rng.randi_range(1, 3))
 			else:
 				_roll_condition(b, 10.0, 45.0, 1 if rng.randf() < CLASSIFIED_FAULT_CHANCE else 0)
+			var own := own_dice("km %s %d" % [kind, i])
+			b.km = own.randi_range(OFFER_KM[kind][0] / 100, OFFER_KM[kind][1] / 100) * 100
 			var price := ceili(car_value(b) * rng.randf_range(1.0, CAR_BUY_MAX))
 			car_offers.append({"kind": kind, "price": price, "car": CarSave.to_dict(b, Livery.random_for(rng.randi()))})
+
+
+## Dice for something new that may not disturb the career's own (the same seed must keep giving the same days).
+func own_dice(what: String) -> RandomNumberGenerator:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash([rng.seed, day, what])
+	return r
+
+
+## Looks over car offer `i`: its hidden faults are told, and the price drops for them.
+func inspect_offer(i: int) -> String:
+	if i < 0 or i >= car_offers.size():
+		return "No such offer"
+	var o: Dictionary = car_offers[i]
+	if o.get("inspected", false):
+		return "You've already looked it over"
+	if INSPECT_HOURS > hours_left + 1e-6:
+		return "Not enough hours left today"
+	if not spend(INSPECT_COST, "Inspected a %s" % CarCatalog.get_model(o.car.model).display_name):
+		return "Not enough money"
+	use_hours(INSPECT_HOURS)
+	var found := 0
+	for f in o.car.faults:
+		if not f.diagnosed:
+			f.diagnosed = true
+			found += 1
+	o["inspected"] = true
+	# Never below what a dealer pays, or it could be sold on at a profit.
+	o.price = maxi(car_sell_price(CarSave.parse(o.car)) + 1, roundi(int(o.price) * (1.0 - FAULT_REBATE * found)))
+	return ""
 
 
 ## A model for the market: cheap cars come up often, supercars rarely.

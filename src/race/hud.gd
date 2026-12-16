@@ -41,7 +41,7 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	_draw_tree(font)
 	_draw_dash(font)
-	if lanes.size() > 1:
+	if lanes.size() > 1 and run.phase != DragRun.Phase.FINISHED:
 		draw_string(font, Vector2(0, 54), "Position %d / %d" % [current_place(), lanes.size()],
 			HORIZONTAL_ALIGNMENT_CENTER, 480, FONT_SIZE, C_TEXT)
 	if watch_text != "":
@@ -49,9 +49,9 @@ func _draw() -> void:
 	var hint := _hint()
 	if hint != "":
 		var w := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x + 16.0
-		draw_rect(Rect2(240 - w / 2.0, 11, w, 15), Color(0.05, 0.05, 0.08, 0.72))
-		draw_string(font, Vector2(0, 22), hint, HORIZONTAL_ALIGNMENT_CENTER, 480, FONT_SIZE, C_TEXT)
-	if run.car.shift_log.size() > 0:
+		draw_rect(Rect2(240 - w / 2.0, 25, w, 15), Color(0.05, 0.05, 0.08, 0.72))  # clear of the buttons
+		draw_string(font, Vector2(0, 36), hint, HORIZONTAL_ALIGNMENT_CENTER, 480, FONT_SIZE, C_TEXT)
+	if run.car.shift_log.size() > 0 and hint == "":
 		var last: Dictionary = run.car.shift_log[-1]
 		if run.car.time_s - last.time_s < 1.5:
 			draw_string(font, Vector2(0, 40), "%d>%d %s" % [last.from_gear, last.to_gear, last.quality.to_upper()],
@@ -133,17 +133,17 @@ func _hint() -> String:
 	match run.phase:
 		DragRun.Phase.STAGING:
 			if not run.pre_stage_lit() and run.car.tyre_heat < 0.5:
-				return "Burnout: THROTTLE + TRANSBRAKE - then THROTTLE to creep in"
-			return "Hold THROTTLE to creep into the beams"
+				return "Burnout: THROTTLE (%s) + TRANSBRAKE (%s) - then THROTTLE to creep in" % [KeyBinds.hint("throttle"), KeyBinds.hint("transbrake")]
+			return "Hold THROTTLE (%s) to creep into the beams" % KeyBinds.hint("throttle")
 		DragRun.Phase.STAGED:
-			return "Staged! Hold TRANSBRAKE (Space) to arm the tree"
+			return "Staged! Hold TRANSBRAKE (%s) to arm the tree" % KeyBinds.hint("transbrake")
 		DragRun.Phase.TREE:
 			return "Rev it... release TRANSBRAKE on green"
 		DragRun.Phase.FINISHED:
 			if run.disqualified_reason != "":
 				if lanes.size() > 1:
 					return run.disqualified_reason + "  -  waiting for the others"
-				return run.disqualified_reason + "  -  R to restart"
+				return run.disqualified_reason + "  -  %s to restart" % KeyBinds.hint("restart")
 	return ""
 
 

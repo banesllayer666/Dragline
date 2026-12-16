@@ -37,14 +37,22 @@ const SCALAR_FIELDS := [
 
 var tab := "car"
 ## Replaced in tests; switches scenes in the game.
-var scene_changer: Callable = func(path: String): get_tree().change_scene_to_file(path)
+var scene_changer: Callable = func(path: String): Fade.go(path)
 
 var _panels := {}
 ## tab -> its button.
 var _nav := {}
 var _summary: Label
 var _cars_box: VBoxContainer
-var _car_pic: TextureRect
+var _car_stage: CarStage
+## Sandbox: the condition cars are picked in, "new", "used" or "worn".
+var sandbox_condition := "new"
+## The dealer's car last looked at, kept while the list is rebuilt.
+var _dealer_model := ""
+## This morning's event on screen, or null.
+var event_card: EventCard = null
+## The money the header last showed, to see it change.
+var _money_shown := -1
 ## Why the last car swap, sale or purchase was refused ("" = it worked).
 var cars_message := ""
 var _stake_pick: OptionButton
@@ -180,6 +188,11 @@ func _ready() -> void:
 func select_tab(name: String) -> void:
 	if not TABS.has(name):
 		return
+	FlightLog.mark("tab " + name)
+	if name != tab:
+		_fade_in(_panels[name])
+		if name == "dyno":
+			_dyno_graph.sweep()
 	tab = name
 	for t in _panels:
 		_panels[t].visible = t == name
@@ -187,6 +200,53 @@ func select_tab(name: String) -> void:
 		_nav[t].add_theme_stylebox_override("normal", PixelSkin.button_box("hover_pressed" if t == name else "normal"))
 		_nav[t].add_theme_color_override("font_color", PixelSkin.C_ACCENT if t == name else PixelSkin.C_TEXT)
 	_refresh()
+
+
+func _fade_in(panel: Control) -> void:
+	panel.modulate.a = 0.25
+	create_tween().tween_property(panel, "modulate:a", 1.0, 0.16)
+
+
+## This morning's event waits on a card until it is answered.
+func _show_event() -> void:
+	var c := Session.career
+	if c == null or c.event.is_empty() or event_card != null or not is_inside_tree():
+		return
+	var no := []
+	for i in DayEvents.ALL[c.event.id].choices.size():
+		no.append(DayEvents.refusal(c, c.event, i))
+	event_card = EventCard.new(c.event, no)
+	event_card.answered.connect(answer_event)
+	event_card.closed.connect(func(): event_card = null; _nav[tab].grab_focus())
+	add_child(event_card)
+
+
+## Answers this morning's event; the card then tells how it went.
+func answer_event(choice: int) -> String:
+	var c := Session.career
+	if c == null or c.event.is_empty():
+		return ""
+	var id: String = c.event.id
+	var said := DayEvents.answer(c, choice, Session.build)
+	FlightLog.mark("event %s: answer %d" % [id, choice])
+	if c.event.is_empty() and event_card != null:
+		event_card.show_result(said)
+	Session.save_build()
+	if Net.state == Net.State.ONLINE:
+		Net.send_car()
+	_refresh()
+	return said
+
+
+## Money that came or went floats up from the header.
+func _pop_money() -> void:
+	var now := Session.career.money if Session.career != null else -1
+	if _money_shown >= 0 and now >= 0 and now != _money_shown:
+		var p := MoneyPop.new()
+		p.amount = now - _money_shown
+		p.position = Vector2(346, 24)
+		add_child(p)
+	_money_shown = now
 
 
 ## Solo test pass (no opponents). In a career it's a paid test-and-tune night at the strip.
@@ -283,17 +343,27 @@ func start_wide() -> String:
 		return _race_refused("8-wide is a street race")
 	if not _career_entry("wide", v):
 		return race_message
-	var ev := _at_venue(RaceEvent.wide(_field(), _seed()), v)
-	ev.conditions = Session.tonight().street()
+	var ev := _at_venue(RaceEvent.wide(_field(), _seed()), v, true)
 	_go_race(ev)
 	return ""
 
 
 ## The venue's distance and tonight's conditions (street spots aren't prepped).
-func _at_venue(ev: RaceEvent, v: Venue) -> RaceEvent:
+func _at_venue(ev: RaceEvent, v: Venue, street := false) -> RaceEvent:
 	ev.finish_m = v.finish_m
-	ev.conditions = Session.tonight() if v.legal else Session.tonight().street()
+	ev.conditions = Session.tonight() if v.legal and not street else Session.tonight().street()
+	_surprise(ev)
 	return ev
+
+
+## Tonight may bring a surprise. A career rolls it from the day, so leaving and coming back can't change it.
+func _surprise(ev: RaceEvent) -> void:
+	var dice := RandomNumberGenerator.new()
+	if Session.career != null:
+		dice = Session.career.own_dice("race night")
+	else:
+		dice.randomize()
+	RaceSurprise.roll(ev, Session.career, dice)
 
 
 func _race_refused(why: String) -> String:
@@ -331,6 +401,7 @@ func select_venue(id: String) -> String:
 
 ## `ghost`: a recorded pass to race on a solo run.
 func _go_race(ev: RaceEvent, ghost := {}) -> void:
+	FlightLog.mark("race %s in a %s" % [ev.format if ev != null else "solo", Session.build.model.id])
 	Session.ghost = ghost
 	if ev != null:
 		ev.driver_id = _sent_driver()
@@ -451,6 +522,7 @@ func summary_lines() -> Array[String]:
 		"NOS     %s" % ("none" if not b.parts.has("nos") else "%d hp total" % roundi(nos_total)),
 		"Gearbox %s  FD %.2f" % [_fitted_name("gearbox"), s.final_drive],
 		"Limiter %d  launch %d  shift %d" % [int(s.rev_limiter_rpm), int(s.launch_rpm), int(s.shift_light_rpm)],
+		"Age     %s%s" % [CarAge.summary(b), "; warranty to day %d" % b.warranty_day if Session.career != null and b.warranty_day >= Session.career.day else ""],
 	] + ([] if Session.load_warning == "" else ["! %s" % Session.load_warning])
 
 
@@ -499,8 +571,8 @@ func _build_car_panel() -> void:
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(384, 0)
 	scroll.add_child(box)
-	_car_pic = _picture(null)
-	box.add_child(_car_pic)
+	_car_stage = CarStage.new()
+	box.add_child(_car_stage)
 	_summary = Label.new()
 	box.add_child(_summary)
 	_cars_box = VBoxContainer.new()
@@ -779,6 +851,8 @@ func _refresh() -> void:
 		"race":
 			_refresh_race()
 	_refreshing = false
+	_pop_money()
+	_show_event()
 
 
 func _refresh_parts() -> void:
@@ -1231,7 +1305,8 @@ func replace_part(slot: String) -> String:
 	if part == null:
 		return "Nothing fitted there"
 	var line := Session.build.line_of(slot)
-	var cost := PartLine.scale_price(part.price if part.price > 0 else STOCK_PART_COST, line)
+	var free := Session.under_warranty(slot)
+	var cost := 0 if free else PartLine.scale_price(part.price if part.price > 0 else STOCK_PART_COST, line)
 	var title := PartLine.part_name(part, line)
 	var hours := maxf(0.5, part.install_hours)
 	var why := Session.can_work(hours, cost, true)
@@ -1241,7 +1316,7 @@ func replace_part(slot: String) -> String:
 	Session.charge(cost, hours, "Replace " + title, true)
 	if Net.state == Net.State.ONLINE:
 		Net.send_car()  # friends race the repaired car
-	var msg := "Replaced %s: $%d, %.1f h" % [title, cost, hours]
+	var msg := "Replaced %s: %s, %.1f h" % [title, "free (warranty)" if free else "$%d" % cost, hours]
 	_set_service_result([msg] as Array[String])
 	return msg
 
@@ -1476,13 +1551,19 @@ func buy_new(id: String, line := PartLine.STANDARD) -> String:
 		return "Unknown part"
 	if not p.fits_car(Session.build.model):
 		return p.misfit(Session.build.model)
-	var price := PartLine.scale_price(p.price if p.price > 0 else STOCK_PART_COST, line)
+	var price := _shop_price(p, line)
 	var why := Session.can_work(0.0, price)
 	if why != "":
 		return why
 	Session.career.spend(price, "Bought " + PartLine.part_name(p, line))
 	Session.career.inventory.append(Career.make_item(p.id, 0.0, "", line))
 	return _shop_done()
+
+
+## A new part's price today (25 % off on a sale day).
+func _shop_price(p: Part, line: String) -> int:
+	var price := PartLine.scale_price(p.price if p.price > 0 else STOCK_PART_COST, line)
+	return roundi(price * Career.SALE_RATE) if Session.career != null and Session.career.sale else price
 
 
 func buy_used(index: int) -> String:
@@ -1633,7 +1714,7 @@ func _shop_parts() -> Array[Part]:
 func shop_part_labels() -> Array[String]:
 	var out: Array[String] = []
 	for part in _shop_parts():
-		out.append("%s %s" % [part.display_name, Career.fmt_money(PartLine.price(part, shop_line))])
+		out.append("%s %s" % [part.display_name, Career.fmt_money(_shop_price(part, shop_line))])
 	return out
 
 
@@ -1950,8 +2031,9 @@ func start_dial_in(dial: float) -> String:
 		return _race_refused("Dial-in must be between 2 and 30 seconds")
 	if _rained_out() or not _career_entry("dial_in", v):
 		return race_message
-	var ev := _at_venue(RaceEvent.bracket(_field(), _seed()), v)
+	var ev := RaceEvent.bracket(_field(), _seed())
 	ev.dial_in = true
+	_at_venue(ev, v)
 	ev.dials[0] = dial
 	for i in range(1, ev.entrants.size()):
 		ev.dials[i] = snappedf(AiDriver.typical_et(ev.entrants[i].profile, ev.race_spec(i), ev.finish_m) + RaceRules.DIAL_MARGIN, 0.01)
@@ -2357,16 +2439,31 @@ func buy_car(i: int) -> String:
 	return _cars_done(Session.buy_car(i))
 
 
-## Sandbox: any model, free, as it leaves the factory.
+## A new car from the dealer (career).
+func buy_new_car(id: String) -> String:
+	return _cars_done(Session.buy_new_car(id))
+
+
+func inspect_car(i: int) -> String:
+	return _cars_done(Session.inspect_car(i))
+
+
+## Sandbox: any model, free, in the picked condition.
 func pick_model(id: String) -> String:
 	var m := CarCatalog.get_model(id)
 	if Session.career != null or m == null:
 		return _cars_done("Sandbox only" if m != null else "No such car")
-	Session.build = CarBuild.stock(m)
+	Session.build = CarBuild.brand_new(m)
+	if sandbox_condition != "new":
+		var worn := sandbox_condition == "worn"
+		Session.build.km = 220000 if worn else 90000
+		for slot in Session.build.parts:
+			Session.build.wear[slot] = 75.0 if worn else 35.0
 	return _cars_done("")
 
 
 func _cars_done(why: String) -> String:
+	FlightLog.mark("car %s%s" % [Session.build.model.id, ": " + why if why != "" else ""])
 	cars_message = why
 	_after_change(why)
 	return why
@@ -2383,7 +2480,7 @@ func car_line(d: Dictionary) -> String:
 		wear += float(b.wear.get(slot, 0.0)) / b.parts.size()
 		extras += int(b.model.stock_parts.get(slot) != b.parts[slot].id)
 	var known := b.faults.filter(func(f): return f.diagnosed).size()
-	return "%s  %d%% worn%s%s" % [b.model.display_name, roundi(wear), "  %d upgrades" % extras if extras > 0 else "",
+	return "%s  %s  %d%% worn%s%s" % [b.model.display_name, CarAge.km_text(b.km), roundi(wear), "  %d upgrade%s" % [extras, "" if extras == 1 else "s"] if extras > 0 else "",
 		"  %d known faults" % known if known > 0 else ""]
 
 
@@ -2408,14 +2505,24 @@ func _picture(tex: Texture2D) -> TextureRect:
 
 
 func _refresh_cars() -> void:
-	_car_pic.texture = CarThumb.texture(Session.build.model.id, Session.livery)
+	_car_stage.show_car(Session.build, Session.livery)
 	for ch in _cars_box.get_children():
 		ch.queue_free()
 	if cars_message != "":
 		_cars_box.add_child(_label("! " + cars_message))
 	var c := Session.career
 	if c == null:
-		_cars_box.add_child(_label("Sandbox - start from another car (stock parts):"))
+		var pick := HBoxContainer.new()
+		_cars_box.add_child(pick)
+		pick.add_child(_label("Sandbox - start from another car:"))
+		var cond := OptionButton.new()
+		for o in [["new", "New"], ["used", "Used (90,000 km)"], ["worn", "Worn out (220,000 km)"]]:
+			cond.add_item(o[1])
+			cond.set_item_metadata(cond.item_count - 1, o[0])
+			if o[0] == sandbox_condition:
+				cond.select(cond.item_count - 1)
+		cond.item_selected.connect(func(i): sandbox_condition = cond.get_item_metadata(i))
+		pick.add_child(cond)
 		for kind in CarCatalog.CATEGORIES:
 			_cars_box.add_child(_label(kind))
 			var flow := HFlowContainer.new()
@@ -2425,7 +2532,6 @@ func _refresh_cars() -> void:
 				b.icon = CarThumb.texture(m.id)
 				b.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 				b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-				b.disabled = m.id == Session.build.model.id
 		return
 	_cars_box.add_child(_label("Worth %s.  Garage: %d of %d places" % [Career.fmt_money(Career.car_value(Session.build)), c.cars.size() + 1, c.bays()]))
 	for i in c.cars.size():
@@ -2435,10 +2541,41 @@ func _refresh_cars() -> void:
 		row.add_child(_label(_two_lines(car_line(c.cars[i]))))
 		_button(row, "Drive", drive_car.bind(i))
 		_button(row, "Sell " + Career.fmt_money(Career.car_sell_price(CarSave.parse(c.cars[i]))), sell_car.bind(i))
-	_cars_box.add_child(_label("Cars for sale today (may hide faults):"))
+	_dealer_row(c)
+	_cars_box.add_child(_label("Used cars today (cheaper; tired, and may hide faults):"))
 	for i in c.car_offers.size():
 		var o: Dictionary = c.car_offers[i]
 		var row := HBoxContainer.new()
 		_cars_box.add_child(row)
 		row.add_child(_car_picture(o.car))
 		_button(row, "%s: %s\n%s" % [o.kind.capitalize(), _two_lines(car_line(o.car)), Career.fmt_money(o.price)], buy_car.bind(i))
+		var look := _button(row, "Inspected" if o.get("inspected", false) else "Inspect $%d" % Career.INSPECT_COST, inspect_car.bind(i))
+		look.disabled = o.get("inspected", false)
+
+
+## The dealer: every model new, at full price, with its picture and what new means.
+func _dealer_row(c: Career) -> void:
+	_cars_box.add_child(_label("New cars (0 km, full power, wear slower, %d-day warranty):" % Career.WARRANTY_DAYS))
+	var row := HBoxContainer.new()
+	_cars_box.add_child(row)
+	var shown := _picture(null)
+	shown.custom_minimum_size = Vector2(142, 46)
+	row.add_child(shown)
+	var col := VBoxContainer.new()
+	row.add_child(col)
+	var pick := OptionButton.new()
+	for m in CarCatalog.all():
+		pick.add_item("%s  %s" % [m.display_name, m.category])
+		pick.set_item_metadata(pick.item_count - 1, m.id)
+		if m.id == _dealer_model:
+			pick.select(pick.item_count - 1)
+	col.add_child(pick)
+	var buy := _button(col, "", func(): buy_new_car(_dealer_model))
+	var show_model := func(i: int) -> void:
+		_dealer_model = pick.get_item_metadata(i)
+		var price := Career.new_car_price(CarCatalog.get_model(_dealer_model))
+		shown.texture = CarThumb.texture(_dealer_model)
+		buy.text = "Buy new  %s" % Career.fmt_money(price)
+		buy.disabled = price > c.money
+	pick.item_selected.connect(show_model)
+	show_model.call(maxi(pick.selected, 0))

@@ -4,8 +4,8 @@ extends Control
 const GARAGE_SCENE := "res://src/garage/garage.tscn"
 
 ## Replaced in tests; switches scenes in the game.
-var scene_changer: Callable = func(path: String): get_tree().change_scene_to_file(path)
-## "continue", "normal", "hardcore", "sandbox", "quit" -> Button
+var scene_changer: Callable = func(path: String): Fade.go(path)
+## "continue", "normal", "hardcore", "sandbox", "controls", "quit" -> Button
 var buttons := {}
 var _status: Label
 ## Difficulty clicked once while a live career exists: a second click confirms the overwrite.
@@ -26,6 +26,7 @@ func _ready() -> void:
 		pic.size = size
 		add_child(pic)
 		move_child(pic, 1)
+		add_child(TitleFx.new())
 	var box := VBoxContainer.new()
 	box.position = Vector2(16, 62)
 	box.size = Vector2(150, 180)
@@ -45,6 +46,7 @@ func _ready() -> void:
 			["normal", "New career - Normal", func(): new_career("normal")],
 			["hardcore", "New career - Hardcore", func(): new_career("hardcore")],
 			["sandbox", "Sandbox garage (free parts)", sandbox],
+			["controls", "Controls", show_controls],
 			["quit", "Quit", func(): get_tree().quit()]]:
 		var btn := Button.new()
 		btn.text = b[1]
@@ -52,6 +54,8 @@ func _ready() -> void:
 		box.add_child(btn)
 		buttons[b[0]] = btn
 	_refresh()
+	if Boot.crashed:
+		_show_crash_note()
 
 
 func status_text() -> String:
@@ -77,6 +81,24 @@ func new_career(difficulty: String) -> void:
 	scene_changer.call(GARAGE_SCENE)
 
 
+func show_controls() -> ControlsScreen:
+	var c := ControlsScreen.new()
+	c.closed.connect(func(): buttons.controls.grab_focus())
+	add_child(c)
+	return c
+
+
+## The last session crashed: where the report is, so it can be sent.
+func _show_crash_note() -> void:
+	var b := Button.new()
+	b.text = "The game crashed last time.\nOpen the folder with crash_report.txt"
+	b.position = Vector2(290, 6)
+	b.pressed.connect(func():
+		OS.shell_open(ProjectSettings.globalize_path("user://"))
+		b.queue_free())
+	add_child(b)
+
+
 func sandbox() -> void:
 	Session.enter_sandbox()
 	scene_changer.call(GARAGE_SCENE)
@@ -94,4 +116,4 @@ func _refresh() -> void:
 	else:
 		_status.text = "Day %d %s   %s   %s%s" % [c.day, c.weekday(), Career.fmt_money(c.money), c.difficulty.capitalize(),
 			"   - Number 1!" if c.world.won else ""]
-	buttons.continue.grab_focus.call_deferred()
+	(buttons.normal if buttons.continue.disabled else buttons.continue).grab_focus.call_deferred()

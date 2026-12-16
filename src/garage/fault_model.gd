@@ -47,10 +47,12 @@ static func stress(log: DataLog, spec: CarSpec, stock_hp: float) -> float:
 static func after_run(build: CarBuild, log: DataLog, rng: RandomNumberGenerator) -> String:
 	var spec := build.to_spec(false)
 	var s := stress(log, spec, CarBuild.peak_hp(build.model.base_spec))
+	var age := CarAge.wear_factor(build.km)
+	build.km = mini(build.km + CarAge.KM_PER_RUN, CarAge.MAX_KM)
 	for slot in Part.SLOTS:
 		if build.parts.has(slot):
 			var part: Part = build.parts[slot]
-			var w: float = SLOT_WEAR.get(slot, 0.3) * s * quality_factor(part.quality) * float(PartLine.get_line(build.line_of(slot)).wear)
+			var w: float = SLOT_WEAR.get(slot, 0.3) * s * quality_factor(part.quality) * float(PartLine.get_line(build.line_of(slot)).wear) * age
 			build.wear[slot] = minf(100.0, float(build.wear.get(slot, 0.0)) + w)
 	for slot in Part.SLOTS:
 		if not build.parts.has(slot):
@@ -62,7 +64,7 @@ static func after_run(build: CarBuild, log: DataLog, rng: RandomNumberGenerator)
 		if options.is_empty():
 			continue
 		var part: Part = build.parts[slot]
-		if rng.randf() < fault_chance(float(build.wear.get(slot, 0.0)), part.quality, build.line_of(slot)):
+		if rng.randf() < fault_chance(float(build.wear.get(slot, 0.0)), part.quality, build.line_of(slot)) * age:
 			var f: Fault = options[rng.randi_range(0, options.size() - 1)]
 			build.add_fault(f.id, snappedf(rng.randf_range(AT_MIN_M, AT_MAX_M), 1.0))
 			return f.id

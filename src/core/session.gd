@@ -297,6 +297,43 @@ func buy_car(i: int) -> String:
 	return ""
 
 
+## Buys a new car from the dealer into a free garage place, in the paint on show.
+func buy_new_car(id: String) -> String:
+	var why := _garage_closed()
+	var m := CarCatalog.get_model(id)
+	if why == "" and m == null:
+		why = "No such car"
+	if why == "" and not career.has_free_bay():
+		why = "No free garage place - sell a car or buy a bay in the SHOP"
+	if why == "":
+		why = can_work(0.0, Career.new_car_price(m))
+	if why != "":
+		return why
+	var b := CarBuild.brand_new(m)
+	b.warranty_day = career.day + Career.WARRANTY_DAYS
+	career.spend(Career.new_car_price(m), "Bought a new " + m.display_name)
+	career.cars.append(CarSave.to_dict(b, CarThumb.factory_paint(id)))
+	save_build()
+	return ""
+
+
+## Has today's car offer `i` looked over before buying.
+func inspect_car(i: int) -> String:
+	var why := _garage_closed()
+	if why == "":
+		why = career.inspect_offer(i)
+	if why == "":
+		save_build()
+	return why
+
+
+## The part in `slot` is replaced free: a known fault in a factory part of a car under warranty.
+func under_warranty(slot: String) -> bool:
+	if career == null or build.warranty_day < career.day or not build.parts.has(slot) or build.model.stock_parts.get(slot) != build.parts[slot].id:
+		return false
+	return build.faults.any(func(f): return f.diagnosed and FaultCatalog.get_fault(f.id).slot == slot)
+
+
 ## A new career: fresh stock car, paint and driver, its own save file.
 func start_career(difficulty: String, seed := -1) -> void:
 	livery = Livery.new()

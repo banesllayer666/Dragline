@@ -25,6 +25,8 @@ var altitude_m := 0.0
 var track_c := STD_TRACK_C
 var prepped := true
 var wet := false
+## A surprise on the track tonight (oil, fresh prep): × grip.
+var grip_mult := 1.0
 
 
 static func standard() -> Conditions:
@@ -66,7 +68,7 @@ func grip_factor() -> float:
 		g *= STREET_GRIP
 	if wet:
 		g *= WET_GRIP
-	return g
+	return g * grip_mult
 
 
 ## A copy of `spec` as it runs tonight (the original is not changed).
@@ -90,7 +92,7 @@ func summary() -> String:
 
 func to_dict() -> Dictionary:
 	return {"air_c": air_c, "humidity_pct": humidity_pct, "altitude_m": altitude_m, "track_c": track_c,
-		"prepped": prepped, "wet": wet}
+		"prepped": prepped, "wet": wet, "grip_mult": grip_mult}
 
 
 static func from_dict(d) -> Conditions:
@@ -106,6 +108,8 @@ static func from_dict(d) -> Conditions:
 		return null
 	c.prepped = d.prepped
 	c.wet = d.wet
+	var gm = d.get("grip_mult", 1.0)
+	c.grip_mult = clampf(float(gm), 0.5, 1.2) if (gm is float or gm is int) and is_finite(float(gm)) else 1.0
 	c.humidity_pct = clampf(c.humidity_pct, 0.0, 100.0)
 	c.altitude_m = clampf(c.altitude_m, -500.0, 5000.0)
 	c.air_c = clampf(c.air_c, -40.0, 60.0)

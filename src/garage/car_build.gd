@@ -12,8 +12,19 @@ var lines: Dictionary = {}
 var tune: Tune
 ## Wear per fitted slot, 0..100 (missing = 0).
 var wear: Dictionary = {}
+## How far the car has gone (see CarAge).
+var km := CarAge.NEUTRAL_KM
+## Last day of the dealer's warranty (career; 0 = none).
+var warranty_day := 0
 ## Faults on the car: {"id", "diagnosed": bool, "at_m": where a cut-out / breakage happens}.
 var faults: Array[Dictionary] = []
+
+
+## A car straight from the dealer.
+static func brand_new(m: CarModel) -> CarBuild:
+	var b := stock(m)
+	b.km = 0
+	return b
 
 
 static func stock(m: CarModel) -> CarBuild:
@@ -222,6 +233,7 @@ func to_spec(with_faults := true) -> CarSpec:
 	_apply_tune(s, fx, clamped_tune())
 	_apply_lines(s)
 	if with_faults:
+		CarAge.apply(self, s)
 		_apply_faults(s)
 	return s
 

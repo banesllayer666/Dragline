@@ -12,6 +12,8 @@ var entrants: Array[Dictionary] = []
 var seed: int = 1
 ## Weather and track for every race of the event (null = standard night).
 var conditions: Conditions = null
+## What was unexpected about tonight ("" = nothing), for the race screen.
+var surprise := ""
 ## Race distance of the event's venue.
 var finish_m := Timeslip.QUARTER_M
 

@@ -9,8 +9,15 @@ const DRIVERS := 32
 const VENUES := 21
 
 
+## The session before this one ended in a crash (see FlightLog); the title says so.
+var crashed := false
+
+
 func _ready() -> void:
+	Settings.load_from()
 	var args := OS.get_cmdline_user_args()
+	if DisplayServer.get_name() != "headless" and args.is_empty():
+		crashed = FlightLog.start(FlightLog.LIVE, FlightLog.REPORT, FlightLog.previous_engine_log())
 	if args.has("--selftest"):
 		var missing := self_test()
 		for m in missing:
@@ -29,6 +36,10 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 		print("Redline Garage friends server %s listening on port %d" % [NetProtocol.VERSION, o.port])
+
+
+func _exit_tree() -> void:
+	FlightLog.stop()
 
 
 ## What is missing from this build (nothing = []). Packaging can drop files the code only finds by listing folders.

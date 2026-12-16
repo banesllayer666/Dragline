@@ -1,0 +1,24 @@
+class_name Settings
+extends RefCounted
+## The player's own settings, apart from the saves: controls and screen shake.
+
+const PATH := "user://settings.json"
+
+## Camera kicks in races.
+static var shake := true
+
+
+static func save(path := PATH) -> Error:
+	return SafeFile.write(path, JSON.stringify({"keys": KeyBinds.to_dict(), "shake": shake}, "  "))
+
+
+## Missing or damaged = defaults.
+static func load_from(path := PATH) -> void:
+	shake = true
+	if not SafeFile.exists(path):
+		return
+	var json := JSON.new()
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or not (json.data is Dictionary):
+		return
+	shake = json.data.shake if json.data.get("shake") is bool else true
+	KeyBinds.from_dict(json.data.get("keys"))
