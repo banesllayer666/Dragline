@@ -85,6 +85,10 @@ func _problems(tab: String) -> Array[String]:
 		if not (c is BaseButton or c is Label or c is LineEdit or c is SpinBox or c is ItemList) or not c.is_visible_in_tree() \
 				or c.is_queued_for_deletion() or c.get_parent() is SpinBox:
 			continue
+		if "place_view" in g and g.window_open and g.place_view.is_ancestor_of(c):
+			continue  # behind the window
+		if c.has_meta("thing"):
+			continue  # the things of a place are parts of its picture (test_places looks at them)
 		if c is Label and c.text == "":
 			continue
 		var r := c.get_global_rect()
