@@ -3,7 +3,7 @@ extends Node2D
 ## The race from the driver's seat (480×270): the venue, the road, the lights, the rivals and the finish in perspective,
 ## and over them the car's own interior (CockpitData, art/cockpits) with its dials working. Only looks at the race.
 
-const HORIZON := 116.0
+const HORIZON := 98.0
 const FOCUS := 250.0
 const LANE_M := 3.7
 const CAR_LENGTH_M := 4.4
@@ -30,22 +30,20 @@ var draw_count := 0
 var _c := {}
 var _shell: Texture2D
 var _paint: Texture2D
-var _wheel: Texture2D
 var _loaded := ""
 var _t := 0.0
 var _rush := 0.0
-var _turn := 0.0
 var _needles := {}
+var _dials: Array = []
 
 
 static func has_art(id: String) -> bool:
-	return ResourceLoader.exists("res://art/cockpits/%s/shell.png" % id)
+	return ResourceLoader.exists("res://art/cockpits/%s/shell.png" % CockpitData.picture_of(id))
 
 
 func advance(dt: float) -> void:
 	_t += dt
 	_rush = move_toward(_rush, 1.0 if run != null and run.car.nos_active else 0.0, dt * 3.0)
-	_turn = sin(_t * 2.3) * 0.02 + (sin(_t * 31.0) * 0.015 if run != null and run.car.wheelspin else 0.0)
 	if run != null:
 		var car := run.car
 		_needle("rpm", car.engine_rpm / 9000.0, dt)
@@ -65,10 +63,10 @@ func _load() -> void:
 		return
 	_loaded = model_id
 	_c = CockpitData.of(model_id)
-	var dir := "res://art/cockpits/%s/" % (model_id if has_art(model_id) else "vortek_stinger_gt")
+	var dir := "res://art/cockpits/%s/" % CockpitData.picture_of(model_id)
 	_shell = load(dir + "shell.png") if ResourceLoader.exists(dir + "shell.png") else null
 	_paint = load(dir + "paint.png") if ResourceLoader.exists(dir + "paint.png") else null
-	_wheel = load(dir + "wheel.png") if ResourceLoader.exists(dir + "wheel.png") else null
+	_dials = CockpitData.dials(_c)
 
 
 ## A point on the road on screen: `x` metres right of the middle of your lane, `z` metres ahead of your eyes, `up` metres high.
@@ -287,12 +285,23 @@ func _tree(z: float) -> void:
 			draw_circle(p, u * 0.085, rows[i][1] if on else Color(rows[i][1]).darkened(0.78))
 
 
-## A rival from behind: their paint, the lights, the fat tyres.
+## A rival from behind: their own car in their paint, or a plain one when there is no picture of it.
 func _rival(z: float, o: Dictionary) -> void:
 	var x: float = float(o.side) * LANE_M
 	var foot := at(x, z)
 	var u := FOCUS * (1.0 - 0.14 * _rush) / z  # pixels a metre
-	var w := 1.8 * u
+	var w := 1.9 * u
+	var dir := "res://art/rears/%s/" % o.get("model", "")
+	if w >= 5.0 and ResourceLoader.exists(dir + "shell.png"):
+		var body: Texture2D = load(dir + "paint.png")
+		var rest: Texture2D = load(dir + "shell.png")
+		var high := w * rest.get_height() / rest.get_width()
+		var box := Rect2(foot.x - w / 2.0, foot.y - high, w, high)
+		draw_rect(Rect2(box.position.x - w * 0.03, foot.y - u * 0.05, w * 1.06, u * 0.1), Color(0, 0, 0, 0.45))
+		draw_texture_rect(body, box, false, o.colour)
+		draw_texture_rect(rest, box, false)
+		_behind(o.run, foot, w, high, u)
+		return
 	if w < 5.0:  # two red lights far away
 		draw_rect(Rect2(foot.x - w / 2.0, foot.y - w * 0.6, w, w * 0.6), o.colour)
 		draw_rect(Rect2(foot.x - w / 2.0, foot.y - w * 0.35, w, 0.6), Color("ff3a2a"))
@@ -314,7 +323,12 @@ func _rival(z: float, o: Dictionary) -> void:
 		if u > 14.0:
 			draw_circle(Vector2(l + w * (0.14 + side * 0.72), foot.y - h * 0.44), u * 0.28, Color(1.0, 0.2, 0.1, 0.12))
 	draw_rect(Rect2(l + w * 0.38, foot.y - h * 0.42, w * 0.24, h * 0.1), Color("e8e8e0"))
-	var r: DragRun = o.run
+	_behind(o.run, foot, w, h, u)
+
+
+## Flames and smoke at their back.
+func _behind(r: DragRun, foot: Vector2, w: float, h: float, u: float) -> void:
+	var l := foot.x - w / 2.0
 	if r != null and r.car.nos_active and r.phase == DragRun.Phase.RUNNING:
 		draw_circle(Vector2(l + w * 0.3, foot.y - h * 0.16), u * 0.14, Color("8fd4ff"))
 	if r != null and r.car.wheelspin and r.phase == DragRun.Phase.RUNNING:
@@ -329,57 +343,113 @@ func _inside() -> void:
 		draw_texture(_paint, Vector2.ZERO, livery.colour("body") if livery != null else Color("c8282d"))
 	if _shell != null:
 		draw_texture(_shell, Vector2.ZERO)
-	for d in CockpitData.dials(_c):
-		_dial(d)
-	if _c["with"].has("leds") and run != null:
+	for d in _dials:
+		match d.face:
+			"screen":
+				_screen(d)
+			"info":
+				_info(d)
+			"half":
+				_half(d)
+			_:
+				_dial(d)
+	if run == null or _dials.is_empty():
+		return
+	# The shift light stands on the main instrument.
+	var main: Dictionary = _dials[0]
+	var p: Vector2 = main.at - Vector2(0, (main.h / 2.0 if main.has("h") else main.r) + 5.0)
+	if _c["with"].has("leds"):
 		var share := run.car.engine_rpm / maxf(run.car.spec.shift_light_rpm, 1.0)
 		for k in 9:
 			if share > 0.62 + k * 0.042:
-				draw_circle(Vector2(float(_c.x) - 28 + k * 7, 168), 2.4, Color("3cff6a") if k < 4 else (Color("ffb020") if k < 7 else Color("ff3030")))
-	if run != null and run.car.shift_light_on():
-		var p := Vector2(float(_c.x), 163.0)
+				draw_circle(p + Vector2(-24 + k * 6, 0), 2.0, Color("3cff6a") if k < 4 else (Color("ffb020") if k < 7 else Color("ff3030")))
+	if run.car.shift_light_on():
 		draw_circle(p, 9.0, Color(1.0, 0.2, 0.15, 0.25))
-		draw_circle(p, 4.5, Color("ff3030"))
-	if _wheel != null:
-		var m := Vector2(float(_c.x), CockpitData.WHEEL_Y)
-		draw_set_transform(m, _turn, Vector2.ONE)
-		draw_texture(_wheel, Vector2(-100, -100))
-		draw_set_transform(Vector2.ZERO)
+		draw_circle(p, 4.0, Color("ff3030"))
 
 
+## A dial with a needle on one of the painted interior's empty gauges.
 func _dial(d: Dictionary) -> void:
-	var v: float = _needles.get(d.of, 0.0)
 	var p: Vector2 = d.at
 	var r: float = d.r
-	var needle := Color(_c.needle)
 	var ink := Color(_c.ink)
+	var face := Color(_c.dial_c)
+	if face.get_luminance() > 0.3:  # a light face under a dim lamp
+		draw_circle(p, r, face.darkened(0.25))
+	else:
+		draw_circle(p, r * 0.98, Color(Color(_c.accent), 0.06))
+	var steps: int = {"rpm": 9, "mph": 11}.get(d.of, 4)
+	var small := r < 12.0
+	for i in steps + 1:
+		var v := Vector2.from_angle(deg_to_rad(135.0 + 270.0 * i / steps))
+		var hot: bool = d.of == "rpm" and i * 1000.0 >= _redline() - 250.0
+		draw_line(p + v * r * (0.74 if not small else 0.68), p + v * r * 0.92, Color("ff4434") if hot else Color(ink, 0.9), 0.9)
+		if r >= 14.0 and (d.of == "rpm" or i % 2 == 0):
+			var at_n := p + v * r * 0.57
+			draw_string(PixelSkin.font("strong"), at_n + Vector2(-6, 1.8), str(i if d.of == "rpm" else i * 20), HORIZONTAL_ALIGNMENT_CENTER, 12, 5, Color("ff6a5a") if hot else Color(ink, 0.85))
+	if not small:
+		for i in steps * 2:
+			if i % 2 == 1:
+				var v := Vector2.from_angle(deg_to_rad(135.0 + 270.0 * i / (steps * 2)))
+				draw_line(p + v * r * 0.84, p + v * r * 0.92, Color(ink, 0.5), 0.6)
+	var name: String = {"rpm": "x1000", "mph": "MPH", "boost": "PSI", "nos": "NOS", "plain": ""}[d.of]
+	if name != "" and r >= 8.0:
+		draw_string(PixelSkin.font("strong"), p + Vector2(-r, r * 0.72), name, HORIZONTAL_ALIGNMENT_CENTER, r * 2, 5 if not small else 4, Color(ink, 0.6))
+	var needle := Color(_c.needle)
+	_hand(p, deg_to_rad(135.0 + 270.0 * float(_needles.get(d.of, 0.0))), r * 0.82, r * 0.2, needle)
+	draw_circle(p, maxf(1.1, r * 0.11), Color("1a1a20"))
+	draw_circle(p, maxf(0.7, r * 0.06), needle)
+
+
+## The half-round speedometer of the fifties: a fan of numbers, the needle swinging from its foot.
+func _half(d: Dictionary) -> void:
+	var foot: Vector2 = d.at - Vector2(0, 4)
+	var wide: float = d.w / 2.0 - 4.0
+	var high: float = d.h - 8.0
+	var ink := Color(_c.ink) if Color(_c.ink).get_luminance() > 0.4 else Color("e8e0c8")
+	for i in 12:
+		var a := PI + PI * (0.06 + 0.88 * i / 11.0)
+		var v := Vector2(cos(a) * wide, sin(a) * high)
+		draw_line(foot + v * 0.86, foot + v * 0.99, ink, 0.9)
+		if i % 2 == 0:
+			draw_string(PixelSkin.font("strong"), foot + v * 0.7 + Vector2(-8, 2), str(i * 20), HORIZONTAL_ALIGNMENT_CENTER, 16, 5, Color(ink, 0.9))
+	var b := PI + PI * (0.06 + 0.88 * float(_needles.get("mph", 0.0)))
+	draw_line(foot, foot + Vector2(cos(b) * wide, sin(b) * high) * 0.84, Color(_c.needle), 1.3)
+	draw_circle(foot, 2.2, Color("2a2a30"))
+
+
+## A modern car's display: the revs across the top, the speed large, gear, boost and nitrous below.
+func _screen(d: Dictionary) -> void:
+	var box := Rect2(d.at - Vector2(d.w, d.h) / 2.0, Vector2(d.w, d.h)).grow(-2.5)
+	var accent := Color(_c.accent)
+	var ink := Color(_c.ink)
+	var revs := float(_needles.get("rpm", 0.0)) * 9000.0 / _redline()
+	draw_rect(box, Color(accent, 0.05))
+	var n := 28
+	for i in n:
+		var k := i / float(n - 1)
+		var tall := box.size.y * (0.14 + 0.12 * k)
+		var on := k <= revs
+		var col := Color("ff4434") if k > 0.88 else (Color("ffc23a") if k > 0.74 else accent)
+		draw_rect(Rect2(box.position.x + i * box.size.x / n, box.position.y + box.size.y * 0.27 - tall, box.size.x / n - 0.7, tall), col if on else Color(1, 1, 1, 0.08))
+	var fs := clampi(roundi(box.size.y * 0.5), 9, 22)
+	var y := box.position.y + box.size.y * 0.3 + fs * 0.86
+	draw_string(PixelSkin.font("head"), Vector2(box.position.x, y), "%d" % roundi(float(_needles.get("mph", 0.0)) * TOP_MPH), HORIZONTAL_ALIGNMENT_CENTER, box.size.x, fs, ink)
 	var strong := PixelSkin.font("strong")
-	match d.face:
-		"round", "square":
-			_hand(p, deg_to_rad(135.0 + 270.0 * v), r * 0.82, r * 0.2, needle)
-			draw_circle(p, maxf(1.2, r * 0.13), needle.darkened(0.3))
-		"half":
-			var a := deg_to_rad(188.0 + 164.0 * v)
-			var tip := p + Vector2(0, 6) + Vector2(cos(a), sin(a) * 0.6) * r * 0.82
-			draw_line(p + Vector2(0, 6), tip, needle, 1.5)
-		"bar":
-			for i in 24:
-				var on := i / 24.0 <= v * 9000.0 / _redline()
-				draw_rect(Rect2(p.x - r + 3 + i * (r * 2 - 6) / 24.0, p.y - 6, (r * 2 - 6) / 24.0 - 0.8, 7), (Color("ff3a2a") if i > 20 else Color(_c.accent)) if on else Color(1, 1, 1, 0.07))
-		"arc":
-			for i in 30:
-				var k := i / 29.0
-				var q := Vector2(p.x - r + 5 + k * (r * 2 - 10), p.y + 2 - sin(k * PI) * 7.0)
-				var on := k <= v * 9000.0 / _redline()
-				draw_rect(Rect2(q.x - 1, q.y, 2, 5), (Color("ff4a3a") if k > 0.86 else Color(_c.accent)) if on else Color(1, 1, 1, 0.09))
-		"number":
-			draw_string(PixelSkin.font("head"), p + Vector2(-r - 4, 7), "%d" % roundi(v * TOP_MPH), HORIZONTAL_ALIGNMENT_CENTER, r * 2 + 8, 16 if r > 11.0 else 12, ink)
-			if run != null and r > 11.0:
-				draw_string(strong, p + Vector2(-r - 4, 15), "gear %s" % ("-" if run.car.is_shifting else str(run.car.gear)), HORIZONTAL_ALIGNMENT_CENTER, r * 2 + 8, 7, Color(_c.accent))
-		"level":
-			draw_rect(Rect2(p.x - r, p.y - 1, r * 2, 4), Color(1, 1, 1, 0.1))
-			draw_rect(Rect2(p.x - r, p.y - 1, r * 2 * v, 4), Color("5ab4ff") if d.of == "nos" else Color(_c.accent))
-			draw_string(strong, p + Vector2(-r, 11), {"nos": "NOS", "boost": "PSI"}.get(d.of, ""), HORIZONTAL_ALIGNMENT_CENTER, r * 2, 6, Color(ink, 0.7))
+	draw_string(strong, Vector2(box.position.x, y), "MPH", HORIZONTAL_ALIGNMENT_LEFT, box.size.x * 0.3, 5, Color(ink, 0.6))
+	if run != null:
+		draw_string(strong, Vector2(box.end.x - box.size.x * 0.3, y), "-" if run.car.is_shifting else "gear %d" % run.car.gear, HORIZONTAL_ALIGNMENT_RIGHT, box.size.x * 0.3, 7, accent)
+	var low := box.end.y - 2.5
+	var half := box.size.x / 2.0 - 3.0
+	for side in [["nos", box.position.x, Color("5ab4ff")], ["boost", box.position.x + half + 6.0, accent]]:
+		draw_rect(Rect2(side[1], low, half, 2.0), Color(1, 1, 1, 0.1))
+		draw_rect(Rect2(side[1], low, half * float(_needles.get(side[0], 0.0)), 2.0), side[2])
+
+
+## A small display between two dials: the gear.
+func _info(d: Dictionary) -> void:
+	var fs := clampi(roundi(minf(d.h * 0.62, d.w * 0.8)), 6, 16)
+	draw_string(PixelSkin.font("head"), d.at + Vector2(-d.w / 2.0, fs * 0.36), "-" if run == null or run.car.is_shifting else str(run.car.gear), HORIZONTAL_ALIGNMENT_CENTER, d.w, fs, Color(_c.accent))
 
 
 func _redline() -> float:
@@ -388,5 +458,5 @@ func _redline() -> float:
 
 func _hand(p: Vector2, a: float, out: float, back: float, col: Color) -> void:
 	var v := Vector2.from_angle(a)
-	draw_line(p - v * back, p + v * out, Color(0, 0, 0, 0.5), 2.4)
-	draw_line(p - v * back, p + v * out, col, 1.4)
+	draw_line(p - v * back, p + v * out, Color(0, 0, 0, 0.5), 2.0)
+	draw_line(p - v * back, p + v * out, col, 1.1)

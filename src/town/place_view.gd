@@ -41,6 +41,8 @@ func _init() -> void:
 	_frame.place = self
 	add_child(_frame)
 	_signs = HBoxContainer.new()
+	_signs.alignment = BoxContainer.ALIGNMENT_CENTER  # keeps itself in the middle, whatever comes and goes
+	_signs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_signs.add_theme_constant_override("separation", 6)
 	add_child(_signs)
 
@@ -51,13 +53,16 @@ func set_picture(tex: Texture2D, shift := 0.0, ground := PixelSkin.C_ASPHALT) ->
 	_pic.position.y = shift
 	_ground.color = ground
 	parking.venue_id = ""
-	parking.pools.clear()
+	parking.shadows.clear()
+	parking.bays.clear()
 	parking.queue_redraw()
 	for b in buttons:
 		b.queue_free()
 	for v in cars:
 		v.queue_free()
-	Kit.clear(_signs)
+	for b in _signs.get_children():  # out of the row at once: they'd push the new ones aside until they are deleted
+		_signs.remove_child(b)
+		b.queue_free()
 	signs_at = 240.0
 	buttons.clear()
 	cars.clear()
@@ -86,20 +91,25 @@ func add_thing(thing: Dictionary) -> Button:
 	return b
 
 
-## A car standing with its front at `at`, as a thing to click (an empty `thing` only stands there).
+## A car standing with its front at `at`, as a thing to click (an empty `thing` only stands there). At scale 1 a metre is
+## CarSize.PX_PER_M pixels, whatever its picture measures.
 func add_car(model_id: String, livery: Livery, at: Vector2, scale_by: float, thing: Dictionary) -> CarView:
+	var long := CarSize.width(model_id, scale_by)
 	var v := CarView.new()
 	v.model_id = model_id
 	v.livery = livery
 	v.own_smoke = false
 	v.position = at
+	var r := v.sprite_rect()
+	if r.size == Vector2.ZERO:
+		r = Rect2(-108, -36, 108, 36)
+	scale_by = long / r.size.x
 	v.scale = Vector2.ONE * scale_by
 	_cars_box.add_child(v)
 	cars.append(v)
+	parking.shadows.append({"x": at.x - long / 2.0, "y": at.y, "w": long})
+	parking.queue_redraw()
 	if not thing.is_empty():
-		var r := v.sprite_rect()
-		if r.size == Vector2.ZERO:
-			r = Rect2(-108, -36, 108, 36)
 		thing["at"] = Rect2(at + r.position * scale_by, r.size * scale_by)
 		thing["car"] = true
 		add_thing(thing)
@@ -108,14 +118,14 @@ func add_car(model_id: String, livery: Livery, at: Vector2, scale_by: float, thi
 
 func add_sign(text: String, action: Callable) -> Button:
 	var b := Kit.button(_signs, text, action)
-	_signs.reset_size.call_deferred()
-	_place_signs.call_deferred()
+	_place_signs()
 	return b
 
 
 func _place_signs() -> void:
-	_signs.reset_size()
-	_signs.position = Vector2(signs_at - _signs.size.x / 2.0, 250.0 - _signs.size.y / 2.0 + 4.0)
+	var h := _signs.get_combined_minimum_size().y
+	_signs.position = Vector2(signs_at - 240.0, 254.0 - h / 2.0)
+	_signs.size = Vector2(480, h)
 
 
 ## The thing with the pointer or the focus, or -1.

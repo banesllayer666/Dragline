@@ -4,3 +4,6 @@ export/
 .superpowers/
 override.cfg
 .env
+
+# The painted interiors at full size (2-3 MB each) stay on the PC that made them; art/ has what the game uses.
+art_src/cockpits/*.png

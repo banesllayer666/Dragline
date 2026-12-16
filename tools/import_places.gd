@@ -3,7 +3,9 @@ extends SceneTree
 ## (art_src/sheets/cars*.png, 2 × 2 on white, paint in the key colours of docs/art/gemini-briefs.md).
 ##   godot --headless --path . -s tools/import_places.gd
 
-const PLACES := ["town", "junkyard", "dealership", "office", "speed_shop", "car_lot", "diner"]
+const PLACES := ["town", "junkyard", "dealership", "office", "speed_shop", "car_lot", "diner", "garage"]
+## How far down a taller picture starts, in its own pixels.
+const FROM_Y := {"garage": 90}
 const CARS := {
 	"cars1": ["corvara_lancetta", "vortek_marshal", "ashdown_drover", "kanzai_mame"],
 	"cars2": ["kanzai_arashi", "kanzai_tabi", "vortek_deuce", "corvara_cuneo"],
@@ -17,6 +19,8 @@ func _initialize() -> void:
 	for p in PLACES:
 		var img := Image.load_from_file("res://art_src/places/%s.png" % p)
 		img.convert(Image.FORMAT_RGBA8)
+		if FROM_Y.has(p):
+			img = img.get_region(Rect2i(0, FROM_Y[p], img.get_width(), img.get_width() * 9 / 16))
 		var px := PixelPipeline.sample(img, img.get_width() / 480.0)
 		px = px.get_region(Rect2i(0, 0, 480, mini(270, px.get_height())))
 		if px.get_height() < 270:

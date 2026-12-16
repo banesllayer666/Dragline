@@ -113,7 +113,7 @@ func _race(cv: Canvas, venue: String, mine: String, rival: String, lanes: int) -
 
 ## Views that draw themselves, and what has to be copied onto their stand-in.
 const DRAWN := ["CarView", "DriverView", "TitleLogo", "Meter", "GraphView", "CarStage", "TitleFx", "PlaceFrame", "MeetGround"]
-const COPIED := ["place", "venue_id", "pools", "model_id", "livery", "look", "driver_id", "label", "share", "colour", "_series", "_markers", "_bands", "x_unit", "pitch", "_t"]
+const COPIED := ["place", "venue_id", "shadows", "bays", "model_id", "livery", "look", "driver_id", "label", "share", "colour", "_series", "_markers", "_bands", "x_unit", "pitch", "_t"]
 
 
 ## The driver's seat: venue, model, metres from the start, picture.
@@ -129,7 +129,7 @@ func _seat(cv: Canvas, venue: String, model: String, front: float) -> void:
 	v.front_m = front
 	v.speed_mps = 2.0 + front * 0.3
 	v.lit = ["stage", "amber2"] as Array[String]
-	v.others = [{"run": null, "front": front + 9.0 if front > 0.0 else front, "colour": Color("2d6ac8"), "side": 1.0}] as Array[Dictionary]
+	v.others = [{"run": null, "front": front + 9.0 if front > 0.0 else front, "colour": Color("2d6ac8"), "side": 1.0, "model": "kanzai_raijin"}] as Array[Dictionary]
 	for i in 60:
 		v.advance(1.0 / 60.0)
 	v._draw()

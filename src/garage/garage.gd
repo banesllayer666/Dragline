@@ -65,6 +65,9 @@ var _rooms_list: VBoxContainer
 ## Where you are (Places.ALL), what is drawn there, and the window over it.
 var place := Places.START
 var place_view: PlaceView
+## Your car at home stands close to you.
+const GARAGE_SCALE := 2.0
+
 var window_open := false
 ## What to tell over the place until you go on: {"text", "good"}.
 var news: Array[Dictionary] = []
@@ -3004,7 +3007,7 @@ func _refresh_place() -> void:
 	match place:
 		"garage":
 			var b := Session.build
-			place_view.add_car(b.model.id, Session.livery, Vector2(318, 240), 1.0, {"id": "mine", "name": "Your %s" % b.model.display_name, "hint": "Look it over", "open": "car", "page": "mine"})
+			place_view.add_car(b.model.id, Session.livery, Vector2(240.0 + CarSize.width(b.model.id, GARAGE_SCALE) / 2.0, 236), GARAGE_SCALE, {"id": "mine", "name": "Your %s" % b.model.display_name, "hint": "Look it over", "open": "car", "page": "mine"})
 		"junkyard", "car_lot":
 			_park_offers("junkyard" if place == "junkyard" else "classified")
 		"dealership":
@@ -3018,8 +3021,6 @@ func _refresh_place() -> void:
 			var sign := place_view.add_sign(e.name, _use_thing.bind(e))
 			if e.get("do", "") == "rest":
 				PixelSkin.make_primary(sign)
-	if place == "meet":
-		place_view.signs_at = 330.0  # your car stands on the left
 	if place == "dealership":
 		place_view.add_sign("Previous car", _turn.bind(-1))
 		place_view.add_sign("Next car", _turn.bind(1))
@@ -3054,12 +3055,8 @@ func _turntable() -> void:
 	if CarCatalog.get_model(_dealer_model) == null:
 		_dealer_model = models[0].id
 	var m := CarCatalog.get_model(_dealer_model)
-	var v := place_view.add_car(m.id, CarThumb.factory_paint(m.id), Vector2(296, 192), 1.0,
+	place_view.add_car(m.id, CarThumb.factory_paint(m.id), Vector2(242.0 + CarSize.width(m.id) / 2.0, 192), 1.0,
 		{"id": "turntable", "name": m.display_name, "hint": "%s, new, %s" % [m.category, Career.fmt_money(Career.new_car_price(m))], "open": "car", "page": "new"})
-	var w := v.sprite_rect().size.x
-	v.position.x = 242.0 + w / 2.0
-	place_view.buttons[-1].position.x = 242.0 - w / 2.0
-	place_view.things[-1].at.position.x = 242.0 - w / 2.0
 
 
 func _turn(by: int) -> void:
@@ -3103,16 +3100,21 @@ func _hang_venue() -> void:
 ## Everyone who races here, with their cars: the quickest at the back, yours in front.
 func _park_rivals() -> void:
 	var ids := meet_ids()
-	for i in ids.size():
-		var p := AiProfile.get_profile(ids[i])
-		var back := i >= 4
-		var col := i % 4
-		var at := Vector2(150 + col * 108, 158) if back else Vector2(118 + col * 117, 208)
-		place_view.parking.pools.append(at - Vector2(48, 0))
-		place_view.add_car(p.car_id(), p.look(), at, 0.75 if back else 0.9,
-			{"id": "rival_" + p.id, "name": p.display_name, "hint": "%s, about %d hp" % [skill_word(p), rival_hp(p)], "rival": p.id})
-	place_view.parking.pools.append(Vector2(62, 258))
-	place_view.add_car(Session.build.model.id, Session.livery, Vector2(116, 259), 1.0, {"id": "mine", "name": "You", "hint": "Your car's sheet", "open": "car", "page": "mine"})
+	var near := mini(3, ids.size() / 2)
+	# Two rows: the quickest far away, then you on the left with the ones nearest your level beside you.
+	for r in [[ids.slice(near), 168.0, 0.7, 10.0, 470.0], [[""] + ids.slice(0, near), 224.0, 1.0, 6.0, 474.0]]:
+		var models: Array = r[0].map(func(id): return Session.build.model.id if id == "" else AiProfile.get_profile(id).car_id())
+		var spots := CarSize.row(models, r[3], r[4], r[2])
+		for i in models.size():
+			var at := Vector2(spots.fronts[i], r[1])
+			var long := CarSize.width(models[i], spots.scale)
+			place_view.parking.bays.append({"x": at.x - long / 2.0, "y": at.y, "w": long})
+			if r[0][i] == "":
+				place_view.add_car(models[i], Session.livery, at, spots.scale, {"id": "mine", "name": "You", "hint": "Your car's sheet", "open": "car", "page": "mine", "under": true})
+				continue
+			var p := AiProfile.get_profile(r[0][i])
+			place_view.add_car(models[i], p.look(), at, spots.scale,
+				{"id": "rival_" + p.id, "name": p.display_name, "hint": "%s, about %d hp" % [skill_word(p), rival_hp(p)], "rival": p.id, "under": true})
 
 
 ## Who stands at the meet, weakest first: the region's drivers (not the ones on your team).

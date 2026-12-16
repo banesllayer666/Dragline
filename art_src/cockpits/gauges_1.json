@@ -1,0 +1,141 @@
+{
+  "vortek_stinger_gt": [
+    {
+      "shape": "round",
+      "x": 456,
+      "y": 646,
+      "r": 61
+    },
+    {
+      "shape": "round",
+      "x": 623,
+      "y": 646,
+      "r": 62
+    }
+  ],
+  "ashdown_falconer": [
+    {
+      "shape": "round",
+      "x": 935,
+      "y": 682,
+      "r": 62
+    },
+    {
+      "shape": "round",
+      "x": 1101,
+      "y": 682,
+      "r": 62
+    },
+    {
+      "shape": "round",
+      "x": 546,
+      "y": 678,
+      "r": 30
+    },
+    {
+      "shape": "round",
+      "x": 635,
+      "y": 678,
+      "r": 30
+    },
+    {
+      "shape": "round",
+      "x": 723,
+      "y": 678,
+      "r": 30
+    }
+  ],
+  "vortek_deuce": [
+    {
+      "shape": "round",
+      "x": 488,
+      "y": 668,
+      "r": 50
+    },
+    {
+      "shape": "round",
+      "x": 617,
+      "y": 668,
+      "r": 50
+    },
+    {
+      "shape": "round",
+      "x": 388,
+      "y": 670,
+      "r": 28
+    },
+    {
+      "shape": "round",
+      "x": 716,
+      "y": 670,
+      "r": 28
+    }
+  ],
+  "vortek_bullnose": [
+    {
+      "shape": "round",
+      "x": 532,
+      "y": 652,
+      "r": 81
+    }
+  ],
+  "vortek_mauler": [
+    {
+      "shape": "round",
+      "x": 422,
+      "y": 675,
+      "r": 54
+    },
+    {
+      "shape": "round",
+      "x": 634,
+      "y": 675,
+      "r": 54
+    },
+    {
+      "shape": "rect",
+      "x": 493,
+      "y": 641,
+      "w": 71,
+      "h": 68
+    }
+  ],
+  "corvara_lancetta": [
+    {
+      "shape": "round",
+      "x": 490,
+      "y": 660,
+      "r": 54
+    },
+    {
+      "shape": "round",
+      "x": 614,
+      "y": 660,
+      "r": 52
+    },
+    {
+      "shape": "round",
+      "x": 395,
+      "y": 641,
+      "r": 21
+    },
+    {
+      "shape": "round",
+      "x": 395,
+      "y": 697,
+      "r": 21
+    },
+    {
+      "shape": "round",
+      "x": 702,
+      "y": 641,
+      "r": 21
+    },
+    {
+      "shape": "round",
+      "x": 702,
+      "y": 697,
+      "r": 21
+    }
+  ]
+}

@@ -17,13 +17,13 @@ const ALL := {
 		{"id": "meet", "name": "Tonight's meet", "hint": "Everyone who races is there", "at": Rect2(286, 166, 188, 88), "go": "meet"},
 		{"id": "highway", "name": "Highway", "hint": "To another region", "at": Rect2(0, 128, 46, 40), "open": "travel", "career": true},
 	], "exits": []},
-	"garage": {"title": "Your garage", "art": "ui/workshop", "things": [
-		{"id": "storage", "name": "Spare parts", "hint": "What you own and haven't fitted", "at": Rect2(0, 92, 60, 124), "open": "shop", "page": "storage", "career": true},
-		{"id": "tune", "name": "Tune", "hint": "Adjust engine, gears and shocks", "at": Rect2(90, 82, 142, 62), "open": "tune"},
-		{"id": "parts", "name": "Fit parts", "hint": "Take parts off and put them on", "at": Rect2(72, 150, 172, 62), "open": "parts"},
-		{"id": "style", "name": "Paint and body", "hint": "How the car and you look", "at": Rect2(264, 92, 70, 120), "open": "style"},
-		{"id": "dyno", "name": "Dyno", "hint": "Measure the engine", "at": Rect2(334, 162, 48, 56), "open": "dyno"},
-		{"id": "service", "name": "Service", "hint": "Wear, faults and repairs", "at": Rect2(388, 120, 84, 104), "open": "service"},
+	"garage": {"title": "Your garage", "art": "places/garage", "things": [
+		{"id": "storage", "name": "Spare parts", "hint": "What you own and haven't fitted", "at": Rect2(2, 72, 62, 118), "open": "shop", "page": "storage", "career": true},
+		{"id": "tune", "name": "Tune", "hint": "Adjust engine, gears and shocks", "at": Rect2(67, 82, 78, 50), "open": "tune"},
+		{"id": "parts", "name": "Fit parts", "hint": "Take parts off and put them on", "at": Rect2(64, 136, 98, 54), "open": "parts"},
+		{"id": "style", "name": "Paint and body", "hint": "How the car and you look", "at": Rect2(300, 79, 58, 110), "open": "style"},
+		{"id": "dyno", "name": "Dyno", "hint": "Measure the engine", "at": Rect2(364, 100, 45, 90), "open": "dyno"},
+		{"id": "service", "name": "Service", "hint": "Wear, faults and repairs", "at": Rect2(409, 90, 50, 100), "open": "service"},
 	], "exits": [{"name": "Office", "go": "office"}, {"name": "Customers' cars", "open": "jobs", "page": "bay", "career": true}, {"name": "Other cars", "open": "car", "page": "garage", "career": true}, {"name": "Choose a car", "open": "car", "page": "pick", "sandbox": true},
 		{"name": "Out to town", "go": "town"}, {"name": "End the day", "do": "rest", "career": true}]},
 	"office": {"title": "Office", "art": "places/office", "things": [

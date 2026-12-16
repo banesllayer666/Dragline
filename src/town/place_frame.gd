@@ -53,7 +53,11 @@ func _around(t: Dictionary, full: bool) -> Rect2:
 		w = maxf(w, PixelSkin.font().get_string_size(t.hint, HORIZONTAL_ALIGNMENT_LEFT, -1, PixelSkin.SMALL).x)
 		h = 22.0
 	var at: Rect2 = t.at
-	var y := at.position.y - h + 2.0 if not t.get("car", false) else at.position.y - h - 1.0
+	var y := at.position.y - h + 2.0
+	if t.get("under", false):
+		y = at.end.y + 3.0
+	elif t.get("car", false):
+		y = at.position.y - h - 1.0
 	return Rect2(clampf(at.get_center().x - w / 2.0 - PAD, 2.0, 478.0 - w - PAD * 2.0), clampf(y, 23.0, 244.0 - h), w + PAD * 2.0, h)
 
 

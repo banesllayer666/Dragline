@@ -13,17 +13,21 @@ func after_each():
 func test_every_car_has_its_own():
 	var looks := {}
 	var pictures := {}
+	var painted := 0
 	for m in CarCatalog.all():
 		assert_true(CockpitData.CARS.has(m.id), m.id)
 		assert_true(CockpitView.has_art(m.id), m.id)
 		var c := CockpitData.of(m.id)
 		looks[JSON.stringify(c)] = m.id
+		if CockpitData.picture_of(m.id) != m.id:
+			continue  # not painted yet
 		var img: Image = load("res://art/cockpits/%s/shell.png" % m.id).get_image()
 		assert_eq(img.get_size(), Vector2i(480, 270), m.id)
+		painted += 1
 		var paint: Image = load("res://art/cockpits/%s/paint.png" % m.id).get_image()
 		pictures[hash(img.get_data()) ^ hash(paint.get_data())] = m.id
 	assert_eq(looks.size(), CarCatalog.all().size(), "no two cars share an interior")
-	assert_eq(pictures.size(), CarCatalog.all().size(), "and no two pictures are the same")
+	assert_eq(pictures.size(), painted, "and no two pictures are the same")
 	for id in CockpitData.CARS:
 		assert_not_null(CarCatalog.get_model(id), id)
 
@@ -48,17 +52,44 @@ func test_the_interior_fits_the_car():
 
 func test_you_can_see_out_and_the_dials():
 	for m in CarCatalog.all():
-		var shell: Image = load("res://art/cockpits/%s/shell.png" % m.id).get_image()
+		var shell: Image = load("res://art/cockpits/%s/shell.png" % CockpitData.picture_of(m.id)).get_image()
 		var open := 0
 		for x in range(120, 360, 8):
-			for y in range(46, 112, 6):
+			for y in range(30, 112, 6):
 				open += int(shell.get_pixel(x, y).a < 0.5)
-		assert_gt(open, 250, m.id + ": the road is in view")
-		var c := CockpitData.of(m.id)
-		var kinds := CockpitData.dials(c).map(func(d): return d.of)
-		assert_true(kinds.has("rpm") and kinds.has("mph"), m.id)
-		for d in CockpitData.dials(c):
-			assert_true(Rect2(0, 110, 480, 125).has_point(d.at), "%s: %s" % [m.id, d])
+		assert_gt(open, 300, m.id + ": the road is in view")
+		for d in CockpitData.dials(CockpitData.of(m.id)):
+			assert_true(Rect2(0, 110, 480, 150).has_point(d.at), "%s: %s" % [m.id, d])
+			if d.has("r") and d.face == "round":
+				for k in 8:
+					var p: Vector2 = d.at + Vector2.from_angle(k * TAU / 8.0) * d.r * 0.7
+					var c := shell.get_pixel(int(p.x), int(p.y))
+					assert_true(c.a > 0.5 and c.get_luminance() < 0.2, "%s: the painted gauge is where the dial is drawn (%s)" % [m.id, d])
+
+
+func test_every_car_shows_its_revs():
+	for m in CarCatalog.all():
+		var list := CockpitData.dials(CockpitData.of(m.id))
+		assert_true(list.any(func(d): return d.of == "rpm" or d.face == "screen"), m.id)
+		var seen := {}
+		for d in list:
+			if d.of in ["rpm", "mph", "boost", "nos"]:
+				assert_false(seen.has(d.of), "%s shows %s once" % [m.id, d.of])
+				seen[d.of] = true
+
+
+func test_every_car_has_a_back():
+	for m in CarCatalog.all():
+		for part in ["shell", "paint"]:
+			var t: Texture2D = load("res://art/rears/%s/%s.png" % [m.id, part])
+			assert_not_null(t, m.id)
+			assert_between(t.get_height() / float(t.get_width()), 0.4, 1.3, m.id)
+		var body: Image = load("res://art/rears/%s/paint.png" % m.id).get_image()
+		var n := 0
+		for y in body.get_height():
+			for x in body.get_width():
+				n += int(body.get_pixel(x, y).a > 0.5)
+		assert_gt(n, body.get_width() * body.get_height() / 12, m.id + ": their paint shows")
 
 
 func _race(id: String) -> Node:

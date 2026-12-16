@@ -1,0 +1,75 @@
+{
+    "vortek_regent":  [
+                          {
+                              "shape":  "round",
+                              "x":  438,
+                              "y":  676,
+                              "r":  59
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  606,
+                              "y":  676,
+                              "r":  59
+                          }
+                      ],
+    "vortek_rattler":  [
+                           {
+                               "shape":  "round",
+                               "x":  848,
+                               "y":  660,
+                               "r":  50
+                           },
+                           {
+                               "shape":  "round",
+                               "x":  988,
+                               "y":  660,
+                               "r":  49
+                           }
+                       ],
+    "vortek_warden":  [
+                          {
+                              "shape":  "round",
+                              "x":  425,
+                              "y":  674,
+                              "r":  55
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  638,
+                              "y":  674,
+                              "r":  54
+                          },
+                          {
+                              "shape":  "rect",
+                              "x":  500,
+                              "y":  632,
+                              "w":  65,
+                              "h":  73
+                          }
+                      ],
+    "brennwald_kasten":  [
+                             {
+                                 "shape":  "round",
+                                 "x":  514,
+                                 "y":  657,
+                                 "r":  73
+                             }
+                         ],
+    "delorme_puce":  [
+                         {
+                             "shape":  "rect",
+                             "x":  394,
+                             "y":  607,
+                             "w":  115,
+                             "h":  112
+                         },
+                         {
+                             "shape":  "rect",
+                             "x":  549,
+                             "y":  607,
+                             "w":  115,
+                             "h":  112
+                         }
+                     ]
+}

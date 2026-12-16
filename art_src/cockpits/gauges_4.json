@@ -1,0 +1,74 @@
+{
+  "vortek_hopper": [
+    {
+      "shape": "rect",
+      "x": 412,
+      "y": 604,
+      "w": 244,
+      "h": 104
+    },
+    {
+      "shape": "round",
+      "x": 973,
+      "y": 521,
+      "r": 52
+    }
+  ],
+  "vortek_starliner": [
+    {
+      "shape": "rect",
+      "x": 330,
+      "y": 605,
+      "w": 275,
+      "h": 118
+    },
+    {
+      "shape": "round",
+      "x": 689,
+      "y": 685,
+      "r": 37
+    }
+  ],
+  "vortek_stinger_r": [
+    {
+      "shape": "round",
+      "x": 454,
+      "y": 675,
+      "r": 61
+    },
+    {
+      "shape": "round",
+      "x": 614,
+      "y": 675,
+      "r": 60
+    }
+  ],
+  "ashdown_drover": [
+    {
+      "shape": "round",
+      "x": 985,
+      "y": 670,
+      "r": 56
+    },
+    {
+      "shape": "round",
+      "x": 1131,
+      "y": 670,
+      "r": 56
+    }
+  ],
+  "brennwald_kurz": [
+    {
+      "shape": "round",
+      "x": 461,
+      "y": 656,
+      "r": 66
+    },
+    {
+      "shape": "round",
+      "x": 631,
+      "y": 656,
+      "r": 66
+    }
+  ]
+}

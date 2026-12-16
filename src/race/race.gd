@@ -723,7 +723,7 @@ func _seat(lane: DragRun, lit: Array[String]) -> void:
 		var v := lane_views[i]
 		var m := CarCatalog.get_model(v.model_id)
 		# One each side in turn: right, left, two to the right, ...
-		cockpit.others.append({"run": runs[i], "front": _view_front[i], "colour": v.paint(), "side": float((n + 1) / 2) * (1.0 if n % 2 == 1 else -1.0), "tall": m != null and m.category == "Truck"})
+		cockpit.others.append({"run": runs[i], "model": v.model_id, "front": _view_front[i], "colour": v.paint(), "side": float((n + 1) / 2) * (1.0 if n % 2 == 1 else -1.0), "tall": m != null and m.category == "Truck"})
 	cockpit.advance(DT)
 
 

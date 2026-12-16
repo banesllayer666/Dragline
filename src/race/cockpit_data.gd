@@ -1,12 +1,10 @@
 class_name CockpitData
 extends RefCounted
-## What each car looks like from the driver's seat. tools/draw_cockpits.gd draws the interiors from it into
-## art/cockpits/<model>/, and CockpitView puts the working dials where it says.
+## What each car is like from the driver's seat. The interiors are painted (art/cockpits/<model>/, see
+## tools/import_cockpits.gd); data/cockpits.json says where their gauges are, and this what each gauge shows.
 
 ## Where the driver sits across the 480-pixel view.
 const SEATS := {"left": 168.0, "right": 312.0, "middle": 240.0}
-const DIAL_Y := 190.0
-const WHEEL_Y := 240.0
 
 ## The kinds of dashboard, with what they have unless a car says otherwise.
 ## shape: the dashboard's outline. face: what it is faced with ("paint" = the car's own colour). dash: the padded top.
@@ -101,44 +99,67 @@ static func of(model_id: String) -> Dictionary:
 	var out: Dictionary = KINDS[row[0]].duplicate(true)
 	out.merge(row[1], true)
 	out["kind"] = row[0]
+	out["id"] = model_id
 	out["x"] = SEATS[out.get("seat", "left")]
 	return out
 
 
-## The working dials: {"of": "rpm"|"mph"|"boost"|"nos"|"plain", "at": Vector2, "r": radius, "face": "round"|"half"|"strip"|...}.
+static var _gauges := {}
+
+
+## The working dials, the main one first: {"of": "rpm"|"mph"|"boost"|"nos"|"plain"|"", "at": middle, "face": "round"|"screen"|"info",
+## "r" of a round one, "w" and "h" of a display}. A square gauge gets a round scale.
 static func dials(c: Dictionary) -> Array:
-	var x: float = c.x
-	var y := DIAL_Y
-	var away := 1.0 if x <= 240.0 else -1.0  # towards the middle of the car
-	match c.dials:
-		"twin":
-			return [_d("rpm", x - 23, y, 18), _d("mph", x + 23, y, 18), _d("nos", x - 50, y + 5, 7), _d("boost", x + 50, y + 5, 7)]
-		"twin_row":
-			return [_d("rpm", x - 22, y, 17), _d("mph", x + 22, y, 17), _d("boost", x + away * 56, y - 6, 8), _d("nos", x + away * 76, y - 6, 8), _d("plain", x + away * 96, y - 6, 8)]
-		"pods":
-			return [_d("plain", x - 56, y + 1, 10), _d("rpm", x - 22, y, 16), _d("mph", x + 22, y, 16), _d("nos", x + 56, y + 1, 10)]
-		"centre":
-			return [_d("rpm", x, y - 2, 20), _d("mph", x + 38, y + 3, 14), _d("boost", x - 34, y - 3, 9), _d("nos", x - 37, y + 15, 7)]
-		"five":
-			return [_d("rpm", x, y - 2, 19), _d("plain", x - 36, y + 1, 13), _d("mph", x + 36, y + 1, 13), _d("nos", x - 63, y + 5, 10), _d("boost", x + 63, y + 5, 10)]
-		"many":
-			return [_d("rpm", x - 20, y, 15), _d("mph", x + 16, y, 15), _d("boost", x + 41, y - 8, 7), _d("nos", x + 41, y + 9, 7), _d("plain", x - 44, y - 8, 7), _d("plain", x - 44, y + 9, 7)]
-		"single":
-			return [_d("mph", x, y, 21), _d("rpm", x + away * 52, y - 42, 10)]
-		"wide":
-			return [_d("mph", x, y - 4, 40, "half"), _d("rpm", x + away * 58, y - 44, 11), _d("nos", x - 50, y + 12, 6), _d("plain", x + 50, y + 12, 6)]
-		"oval":
-			return [_d("mph", 240 - 26, 178, 14), _d("rpm", 240 + 26, 178, 14), _d("nos", 240 - 54, 180, 8), _d("plain", 240 + 54, 180, 8)]
-		"square":
-			return [_d("rpm", x - 24, y, 18, "square"), _d("mph", x + 24, y, 18, "square"), _d("nos", x, y + 8, 5)]
-		"mini":
-			return [_d("rpm", x, y - 4, 17), _d("mph", x + 32, y, 10, "number"), _d("nos", x - 30, y, 7)]
-		"giant":
-			return [_d("rpm", x, y - 26, 26), _d("nos", x - 42, y - 6, 9), _d("plain", x + 42, y - 6, 9), _d("mph", x, y + 14, 10, "number")]
-		"race":
-			return [_d("rpm", x, y - 6, 40, "bar"), _d("mph", x - 18, y + 8, 14, "number"), _d("nos", x + 24, y + 8, 14, "level")]
-	return [_d("rpm", x, y - 7, 44, "arc"), _d("mph", x, y + 8, 18, "number"), _d("nos", x + 42, y + 8, 12, "level"), _d("boost", x - 42, y + 8, 12, "level")]
+	var list: Array = gauges(c.id)
+	var out := []
+	var round := []
+	var rounds := list.filter(func(g): return g.shape == "round").size()
+	for g in list:
+		if g.shape == "rect" and rounds >= 2 and g.w < 60.0:  # a little display between the dials
+			out.append({"of": "", "at": Vector2(g.x + g.w / 2.0, g.y + g.h / 2.0), "w": g.w, "h": g.h, "face": "info"})
+		elif g.shape == "rect" and g.w > g.h * 1.7 and c.kind in ["fifties", "sixties", "slab"]:  # a half-round speedometer
+			out.append({"of": "mph", "at": Vector2(g.x + g.w / 2.0, g.y + g.h), "r": minf(g.w / 2.0, g.h), "w": g.w, "h": g.h, "face": "half"})
+		elif g.shape == "rect" and (g.w > g.h * 1.7 or list.size() == 1):
+			out.append({"of": "", "at": Vector2(g.x + g.w / 2.0, g.y + g.h / 2.0), "w": g.w, "h": g.h, "face": "screen"})
+		elif g.shape == "rect":
+			round.append({"at": Vector2(g.x + g.w / 2.0, g.y + g.h / 2.0), "r": minf(g.w, g.h) / 2.0, "face": "round", "w": g.w, "h": g.h})
+		else:
+			round.append({"at": Vector2(g.x, g.y), "r": g.r, "face": "round"})
+	# The largest shows the revs; of two as large, the left one.
+	round.sort_custom(func(a, b): return a.r > b.r * 1.12 or (absf(a.r - b.r) <= maxf(a.r, b.r) * 0.12 and a.at.x < b.at.x))
+	var half: bool = out.any(func(d): return d.face == "half")
+	var screen: bool = not half and out.any(func(d): return d.w >= 40.0)
+	if not screen and not half:
+		for d in out:
+			d.face = "info"
+	var left := ["plain", "plain", "plain"] if screen else ["rpm", "mph", "boost", "nos"]
+	if half:
+		left.erase("mph")
+	for d in round:
+		d["of"] = left.pop_front() if not left.is_empty() else "plain"
+		d.erase("w")
+		d.erase("h")
+	return out + round if screen else round + out
 
 
-static func _d(what: String, x: float, y: float, r: float, face := "round") -> Dictionary:
-	return {"of": what, "at": Vector2(x, y), "r": r, "face": face}
+## Where the gauges are on the 480×270 picture: {"shape": "round", "x", "y", "r"} or {"shape": "rect", "x", "y", "w", "h"}.
+static func gauges(model_id: String) -> Array:
+	_read()
+	return _gauges.get(picture_of(model_id), [])
+
+
+## Whose painted interior a car shows: its own, or while that isn't painted one with the wheel on the same side.
+static func picture_of(model_id: String) -> String:
+	_read()
+	if _gauges.has(model_id):
+		return model_id
+	var row: Array = CARS.get(model_id, ["nineties", {}])
+	if row[1].get("seat", "left") == "right":
+		return "ashdown_falconer"
+	return {"eighties": "brennwald_kurz", "race": "corvara_lancetta", "super": "vortek_stinger_r", "modern": "vortek_stinger_r"}.get(row[0], "vortek_stinger_gt")
+
+
+static func _read() -> void:
+	if _gauges.is_empty():
+		var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/cockpits.json"))
+		_gauges = d if d is Dictionary else {}

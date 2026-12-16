@@ -1,0 +1,100 @@
+{
+  "brennwald_perle": [
+    {
+      "shape": "round",
+      "x": 521,
+      "y": 653,
+      "r": 70
+    },
+    {
+      "shape": "round",
+      "x": 800,
+      "y": 591,
+      "r": 34
+    }
+  ],
+  "vortek_kestrel": [
+    {
+      "shape": "round",
+      "x": 447,
+      "y": 667,
+      "r": 61
+    },
+    {
+      "shape": "round",
+      "x": 610,
+      "y": 667,
+      "r": 60
+    },
+    {
+      "shape": "round",
+      "x": 840,
+      "y": 644,
+      "r": 29
+    },
+    {
+      "shape": "round",
+      "x": 917,
+      "y": 644,
+      "r": 29
+    },
+    {
+      "shape": "round",
+      "x": 994,
+      "y": 644,
+      "r": 29
+    }
+  ],
+  "vortek_marshal": [
+    {
+      "shape": "round",
+      "x": 470,
+      "y": 661,
+      "r": 46
+    },
+    {
+      "shape": "round",
+      "x": 602,
+      "y": 661,
+      "r": 46
+    },
+    {
+      "shape": "round",
+      "x": 361,
+      "y": 668,
+      "r": 30
+    },
+    {
+      "shape": "round",
+      "x": 709,
+      "y": 668,
+      "r": 30
+    }
+  ],
+  "vortek_hauler": [
+    {
+      "shape": "round",
+      "x": 381,
+      "y": 676,
+      "r": 38
+    },
+    {
+      "shape": "round",
+      "x": 482,
+      "y": 676,
+      "r": 38
+    },
+    {
+      "shape": "round",
+      "x": 583,
+      "y": 676,
+      "r": 38
+    },
+    {
+      "shape": "round",
+      "x": 683,
+      "y": 676,
+      "r": 38
+    }
+  ]
+}
