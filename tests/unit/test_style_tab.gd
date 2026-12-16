@@ -59,7 +59,7 @@ func test_career_costs_hours_and_free_when_unchanged():
 	assert_eq(g.set_look("number", 22), "")
 	assert_eq(Session.career.money, 3200, "numbers are free")
 	Session.career.money = 50
-	assert_eq(g.set_look("wing", "gt"), "Not enough money")
+	assert_string_contains(g.set_look("wing", "gt"), "Not enough money")
 	assert_eq(Session.livery.wing, "lip")
 
 

@@ -34,7 +34,7 @@ func test_buy_new():
 
 
 func test_refuse_when_broke():
-	assert_eq(garage.buy_new("t76_turbo"), "Not enough money")
+	assert_string_contains(garage.buy_new("t76_turbo"), "Not enough money")
 	assert_true(Session.career.inventory.is_empty())
 	assert_eq(Session.career.money, 4000)
 
@@ -99,12 +99,12 @@ func test_dyno_needs_tool_in_career():
 
 func test_service_checks_money_and_hours_in_career():
 	Session.career.use_hours(10.0)
-	assert_eq(garage.run_test("compression"), ["Not enough hours left today"] as Array[String])
+	assert_string_contains(garage.run_test("compression")[0], "Not enough hours left today")
 	assert_eq(Session.career.money, 4000)
 	Session.career.end_day()
 	Session.career.money = 10
-	assert_eq(garage.run_test("compression"), ["Not enough money"] as Array[String])
-	assert_eq(garage.replace_part("tyres"), "Not enough money")
+	assert_string_contains(garage.run_test("compression")[0], "Not enough money")
+	assert_string_contains(garage.replace_part("tyres"), "Not enough money")
 	Session.career.money = 1000
 	assert_eq(garage.run_test("compression").size(), 1)
 	assert_eq(Session.career.money, 960)

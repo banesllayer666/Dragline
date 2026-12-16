@@ -24,7 +24,7 @@ const ALL := {
 		{"id": "style", "name": "Paint and body", "hint": "How the car and you look", "at": Rect2(300, 79, 58, 110), "open": "style"},
 		{"id": "dyno", "name": "Dyno", "hint": "Measure the engine", "at": Rect2(364, 100, 45, 90), "open": "dyno"},
 		{"id": "service", "name": "Service", "hint": "Wear, faults and repairs", "at": Rect2(409, 90, 50, 100), "open": "service"},
-	], "exits": [{"name": "Office", "go": "office"}, {"name": "Customers' cars", "open": "jobs", "page": "bay", "career": true}, {"name": "Other cars", "open": "car", "page": "garage", "career": true}, {"name": "Choose a car", "open": "car", "page": "pick", "sandbox": true},
+	], "exits": [{"name": "Office", "go": "office"}, {"name": "Customers' cars", "open": "jobs", "page": "bay", "career": true}, {"name": "Your cars", "open": "car", "page": "garage", "career": true}, {"name": "Choose a car", "open": "car", "page": "pick", "sandbox": true},
 		{"name": "Out to town", "go": "town"}, {"name": "End the day", "do": "rest", "career": true}]},
 	"office": {"title": "Office", "art": "places/office", "things": [
 		{"id": "computer", "name": "Computer", "hint": "Order parts, bank, statistics", "at": Rect2(140, 44, 208, 160), "open": "computer"},

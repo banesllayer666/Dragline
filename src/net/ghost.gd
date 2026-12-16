@@ -55,14 +55,15 @@ static func clean(g) -> Dictionary:
 	if NetProtocol.check_result({"dnf": false, "red_light": false, "rt": maxf(0.0, float(g.rt)), "et": g.et, "mph": g.mph}) != "" \
 			or float(g.rt) < 0.0 or absf(float(g.start)) > 10.0 or absf(float(g.front0)) > 2.0:
 		return {}
-	if NetProtocol.spec_from_dict(g.get("car")) == null or not (g.get("d") is Array) or not (g.get("v") is Array):
+	var spec := NetProtocol.spec_from_dict(g.get("car"))
+	if spec == null or not (g.get("d") is Array) or not (g.get("v") is Array):
 		return {}
 	if g.d.size() != g.v.size() or g.d.size() < 10 or g.d.size() > MAX_SAMPLES:
 		return {}
 	var last := 0.0
 	for i in g.d.size():
-		if not NetProtocol.is_number(g.d[i]) or not NetProtocol.is_number(g.v[i]) or float(g.d[i]) < last or float(g.d[i]) > 1000.0:
+		if not NetProtocol.is_number(g.d[i]) or not NetProtocol.is_number(g.v[i]) or float(g.d[i]) < last or float(g.d[i]) > 1000.0 or absf(float(g.v[i])) > 1000.0:
 			return {}
 		last = float(g.d[i])
-	return {"name": str(g.get("name", "")).left(16), "et": float(g.et), "rt": float(g.rt), "mph": float(g.mph), "car": g.car,
+	return {"name": str(g.get("name", "")).left(16), "et": float(g.et), "rt": float(g.rt), "mph": float(g.mph), "car": NetProtocol.spec_to_dict(spec),
 		"look": Livery.from_dict(g.get("look")).to_dict(), "start": float(g.start), "front0": float(g.front0), "d": g.d, "v": g.v}

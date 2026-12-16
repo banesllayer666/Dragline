@@ -8,6 +8,8 @@ EnvironmentFile=%h/redline-garage/server.env
 ExecStart=/bin/sh %h/redline-garage/run.sh
 Restart=on-failure
 RestartSec=10
+MemoryMax=512M
+TasksMax=100
 
 [Install]
 WantedBy=default.target

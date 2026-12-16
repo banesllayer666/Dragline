@@ -41,6 +41,6 @@ static func apply(id: String, ev: RaceEvent, c: Career) -> void:
 		"prep":
 			cond.grip_mult = 1.06
 		"purse":
-			c.night["mult"] = minf(5.0, float(c.night.get("mult", 1.0)) * 2.0)
+			c.night["mult"] = minf(Career.MULT_MAX, float(c.night.get("mult", 1.0)) * 2.0)
 	ev.conditions = cond
 	ev.surprise = ALL[id].text

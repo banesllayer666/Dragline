@@ -39,6 +39,7 @@ func _scene() -> Node:
 
 
 func test_letting_staff_go_pays_the_days_worked():
+	c.day = 1
 	c.hire_staff("mechanic")
 	c.day = 7
 	c.fire_staff("mechanic")

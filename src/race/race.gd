@@ -41,7 +41,9 @@ var _was_shifting: Array[bool] = []
 var _was_running: Array[bool] = []
 var _was_broken: Array[bool] = []
 var _surprise_shown := false
-var _leaving := false
+## Until when a second press gives the race up (ms), and whether the throttle was let go since the car is staged.
+var _leaving_until := 0
+var _creep_again := false
 var hud: Hud
 var timeslip_panel: TimeslipPanel
 ## Replaced in tests; switches scenes in the game.
@@ -184,11 +186,32 @@ func read_input() -> RunInput:
 		_wheel_up -= 1.0
 	if _wheel_down >= 1.0:
 		_wheel_down -= 1.0
+	return stop_at_the_beam(i)
+
+
+## Rolling up with the throttle held stops when the car is staged. Let go and press again to creep in deeper.
+func stop_at_the_beam(i: RunInput) -> RunInput:
+	if run == null or run.phase != DragRun.Phase.STAGED:
+		_creep_again = false
+	elif not i.transbrake:
+		if i.throttle < 0.1:
+			_creep_again = true
+		elif not _creep_again:
+			i.throttle = 0.0
 	return i
 
 
 ## Mouse wheel notches press and release in one frame, so they are latched here for read_input.
 func _input(event: InputEvent) -> void:
+	var pit_key: bool = (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_P) or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_DPAD_DOWN)
+	if _pit_panel == null and pit_key and pit_allowed():
+		get_viewport().set_input_as_handled()
+		pit_open()
+		return
+	if _pit_panel != null and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		pit_close()
+		return
 	if event is InputEventMouseButton and event.pressed:
 		var notch: float = event.factor if event.factor > 0.0 else 1.0
 		match KeyBinds.wheel_action(event.button_index):
@@ -233,10 +256,13 @@ func toggle_tree() -> void:
 func go_to_garage() -> void:
 	# Leaving before the line gives the race up. With money or the car on it, only the second press does.
 	var staked: bool = Session.career != null and not Session.career.night.get("stake", {}).is_empty()
-	if staked and is_event_mode() and not _results_shown and run != null and run.phase != DragRun.Phase.FINISHED and not _leaving:
-		_leaving = true
-		overlay.show_banner("Leaving gives up the race and what you put on it. Press again to leave", Color("ff6b5e"), 5.0, 60.0)
-		return
+	var driving := run != null and run.phase != DragRun.Phase.FINISHED
+	if is_event_mode() and Session.career != null and not Session.career.night.is_empty():
+		var still_in: bool = _results_shown and Session.event != null and not Session.event.is_done() and Session.event.human_alive()
+		if staked and driving and not _results_shown and not _sure("Leaving gives up the race and what you put on it. Press again to leave"):
+			return
+		if still_in and not _sure("You're through to the next round. Leaving gives up the prize. Press again to leave"):
+			return
 	_finish_if_you_have()
 	_wear_if_abandoned()
 	if net_race != null and net_race.is_racing() and not _results_shown:
@@ -245,6 +271,23 @@ func go_to_garage() -> void:
 			net_race.forfeit()
 			Net.send(net_race.result_payload())
 	scene_changer.call(GARAGE_SCENE)
+
+
+## True on the second press within five seconds; the first one only says what it would do.
+func _sure(what: String) -> bool:
+	if Time.get_ticks_msec() < _leaving_until:
+		_leaving_until = 0
+		return true
+	_leaving_until = Time.get_ticks_msec() + 5000
+	overlay.show_banner(what, Color("ff6b5e"), 5.0, 60.0)
+	return false
+
+
+## The restart key or button: in a race it gives up, so that takes two presses.
+func ask_restart() -> void:
+	var racing: bool = run != null and run.phase != DragRun.Phase.FINISHED and not _results_shown and _driver_ai == null and (is_event_mode() or (_online and net_race != null and net_race.is_racing()))
+	if not racing or _sure("Press again to give up the race"):
+		restart()
 
 
 ## Leaving (or closing the game) after you crossed the line: the others finish first, so the result
@@ -271,7 +314,7 @@ func _build_buttons(ui: CanvasLayer) -> void:
 	box.theme = PixelSkin.theme()
 	ui.add_child(box)
 	box.resized.connect(func(): box.position.x = minf(300.0, 476.0 - box.size.x))  # long key names stay on the screen
-	for b_spec in [["restart", _key("restart") + " restart", restart], ["tree", _key("toggle_tree") + " tree", toggle_tree], ["view", _key("view") + " view", toggle_view], ["pit", "Pit", pit_open],
+	for b_spec in [["restart", _key("restart") + " restart", ask_restart], ["tree", _key("toggle_tree") + " tree", toggle_tree], ["view", _key("view") + " view", toggle_view], ["pit", "P pit stop", pit_open],
 			["garage", _key("garage") + " garage", go_to_garage]]:
 		var b := Button.new()
 		b.text = b_spec[1]
@@ -401,7 +444,7 @@ func _physics_process(_delta: float) -> void:
 	if Input.is_action_just_pressed("view"):
 		toggle_view()
 	if Input.is_action_just_pressed("restart"):
-		restart()
+		ask_restart()
 		return
 	if not _online and not Net.pending_race.is_empty() and (Session.career == null or Session.career.night.is_empty()):
 		# A friends room started a race: it takes over from a solo pass or offline event.
@@ -626,6 +669,9 @@ func _update_views() -> void:
 	backdrop.scroll_x = camera.position.x
 	backdrop.ground_y = track_view.top_y() - 40.0 - camera.position.y + 135.0
 	hud.slip_out = timeslip_panel.visible
+	hud.from_ai = _driver_ai != null
+	hud.coach = Session.career == null or int(Session.career.records.sums.races) < 5
+	hud.stage_left_s = maxf(0.0, MultiRace.ARM_TIMEOUT_S - (race.time_s - race._first_ready_s)) if race != null and race.tree == null and race._first_ready_s >= 0.0 else -1.0
 	hud.queue_redraw()
 
 
@@ -940,7 +986,7 @@ func pit_open() -> void:
 	for f in [["tyre_pressure_psi", 0.0, 40.0, 0.5, t.tyre_pressure_psi], ["launch_rpm", 1000.0, 9000.0, 100.0, t.launch_rpm],
 			["boost_psi", 0.0, 30.0, 0.5, t.boost_psi], ["ignition_adv_deg", -6.0, 6.0, 1.0, t.ignition_adv_deg]]:
 		var s := SpinBox.new()
-		s.prefix = f[0].replace("_", " ")
+		s.prefix = {"tyre_pressure_psi": "Tyres (0 = best)", "launch_rpm": "Launch at", "boost_psi": "Boost", "ignition_adv_deg": "Ignition advance"}[f[0]]
 		s.min_value = f[1]
 		s.max_value = f[2]
 		s.step = f[3]
@@ -950,7 +996,7 @@ func pit_open() -> void:
 		box.add_child(s)
 	if not t.nos_jets_hp.is_empty():
 		var j := SpinBox.new()
-		j.prefix = "NOS jet 1"
+		j.prefix = "Nitrous stage 1"
 		j.min_value = 0.0
 		j.max_value = 300.0
 		j.step = 5.0
@@ -976,9 +1022,19 @@ func pit_open() -> void:
 		box.add_child(c)
 	var done := Button.new()
 	done.text = "Done"
-	done.focus_mode = Control.FOCUS_NONE
-	done.pressed.connect(func(): _pit_panel.queue_free(); _pit_panel = null)
+	done.pressed.connect(pit_close)
 	rows.add_child(done)
+	# Nobody is driving now, so the keyboard and the gamepad may walk through it.
+	for c in box.get_children():
+		c.focus_mode = Control.FOCUS_ALL if not c is SpinBox else Control.FOCUS_NONE
+	if done.is_inside_tree():
+		done.grab_focus()
+
+
+func pit_close() -> void:
+	if _pit_panel != null:
+		_pit_panel.queue_free()
+		_pit_panel = null
 
 
 ## How a result reads on the results slip: the time, why it didn't count, or (dial-in) ET on the dial.

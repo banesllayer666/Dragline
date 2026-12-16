@@ -58,7 +58,7 @@ func handle(peer: int, msg: Dictionary) -> void:
 				_leave_room(peer)
 				broadcast_lobby()
 		"start_room":
-			_start_room(peer)
+			_start_room(peer, msg)
 		"accept_stake":
 			_accept_stake(peer, msg)
 		"stake_held":
@@ -130,6 +130,11 @@ func _hello(peer: int, msg: Dictionary) -> void:
 	if name.length() < 1 or name.length() > MAX_NAME:
 		_refuse(peer, "Name must be 1-%d characters" % MAX_NAME)
 		return
+	for i in name.length():  # nothing invisible: two names that look the same must be the same
+		var c := name.unicode_at(i)
+		if c < 32 or (c >= 127 and c < 161) or c == 173 or c > 591:
+			_refuse(peer, "Use letters, numbers and simple signs in your name")
+			return
 	for p in players.values():
 		if p.name.to_lower() == name.to_lower():
 			_refuse(peer, "Name taken")
@@ -247,7 +252,7 @@ func _leave_room(peer: int) -> void:
 		rooms.erase(room.id)
 
 
-func _start_room(peer: int) -> void:
+func _start_room(peer: int, msg := {}) -> void:
 	var room := room_of(peer)
 	if room == null:
 		return
@@ -256,9 +261,15 @@ func _start_room(peer: int) -> void:
 		return
 	if room.started:
 		return
-	if not room.stake.is_empty() and (room.members.size() != 2 or not room.offers.has_all(room.members)):
-		send(peer, {"t": "error", "msg": "Both of you must accept the stake first"})
-		return
+	if not room.stake.is_empty():
+		if room.members.size() != 2 or not room.offers.has_all(room.members):
+			send(peer, {"t": "error", "msg": "Both of you must accept the stake first"})
+			return
+		room.seen[peer] = msg.get("seen") if msg.get("seen") is Dictionary else {}
+		for m in room.members:
+			if not room.has_seen(m):
+				send(peer, {"t": "error", "msg": "Their car has changed: look again, then press Start" if m == peer else "%s has to look at your car and accept again" % players[m].name})
+				return
 	room.start()
 	broadcast_lobby()
 
@@ -273,4 +284,5 @@ func _accept_stake(peer: int, msg: Dictionary) -> void:
 		send(peer, {"t": "error", "msg": "Car data not valid"})
 		return
 	room.offers[peer] = car
+	room.seen[peer] = msg.get("seen") if msg.get("seen") is Dictionary else {}
 	broadcast_lobby()

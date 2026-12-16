@@ -108,6 +108,18 @@ static func note(parent: Control, s: String, good := false) -> void:
 	card(parent, "", 0, box).add_child(wrapped(s, colour.lightened(0.45)))
 
 
+## Advice: like a note, but neither good nor bad.
+static func tip(parent: Control, s: String) -> void:
+	if s == "":
+		return
+	var box := PixelSkin.flat_box(Color(PixelSkin.C_ASPHALT, 0.9), 5)
+	box.content_margin_top = 2
+	box.content_margin_bottom = 2
+	box.border_color = PixelSkin.C_ACCENT
+	box.border_width_left = 2
+	card(parent, "", 0, box).add_child(wrapped("Next: " + s, PixelSkin.C_TEXT, PixelSkin.SMALL))
+
+
 static func picture(tex: Texture2D, area := Vector2.ZERO) -> TextureRect:
 	var t := TextureRect.new()
 	t.texture = tex
@@ -131,6 +143,37 @@ static func button(parent: Control, label: String, action: Callable, main := fal
 		PixelSkin.make_primary(b)
 	parent.add_child(b)
 	return b
+
+
+## Makes a button that can't be undone ask first: one press shows `question` on it, a second within four seconds does it.
+static func ask(b: Button, question: String, action: Callable) -> Button:
+	for c in b.pressed.get_connections():
+		b.pressed.disconnect(c.callable)
+	var was := b.text
+	var later := Timer.new()  # goes with the button when its list is rebuilt
+	later.one_shot = true
+	later.wait_time = 4.0
+	b.add_child(later)
+	b.set_meta("risky", true)
+	b.pressed.connect(func():
+		if b.get_meta("asked", false):
+			b.set_meta("asked", false)
+			action.call()
+			return
+		b.set_meta("asked", true)
+		b.text = question
+		b.add_theme_color_override("font_color", PixelSkin.C_BAD.lightened(0.35))
+		later.start())
+	later.timeout.connect(func():
+		b.set_meta("asked", false)
+		b.text = was
+		b.remove_theme_color_override("font_color"))
+	return b
+
+
+## How good somebody is, in words: the font has no stars.
+static func of_five(n: int) -> String:
+	return "%d of 5" % n
 
 
 ## Empties a container that is filled again on every refresh.

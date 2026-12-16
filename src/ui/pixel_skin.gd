@@ -118,6 +118,7 @@ static func button_box(state: String) -> StyleBoxFlat:
 		"focus":
 			var f := _box(Color.TRANSPARENT, C_ACCENT, 1.0, 6, 3)
 			f.draw_center = false
+			f.set_expand_margin_all(1.5)  # a gap, so it shows on green and red buttons too
 			return f
 		"hover":
 			return _box(C_STEEL_LIGHT.lightened(0.08), Color("6f7a92"), 0.5, 6, 3)

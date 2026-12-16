@@ -23,6 +23,9 @@ static func start(path := LIVE, report := REPORT, engine_log := "") -> bool:
 		var tail := ""
 		if engine_log != "" and FileAccess.file_exists(engine_log):
 			tail = "\n--- end of the engine log ---\n" + FileAccess.get_file_as_string(engine_log).right(4000)
+			var home := OS.get_environment("USERPROFILE").replace("\\", "/")
+			if home != "":
+				tail = tail.replace(home, "~").replace(home.replace("/", "\\"), "~")  # the player's name isn't our business
 		var f := FileAccess.open(report, FileAccess.WRITE)
 		if f != null:
 			f.store_string(text + tail)

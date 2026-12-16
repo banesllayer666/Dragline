@@ -46,7 +46,9 @@ func test_buy_drive_and_sell_by_mouse():
 	assert_eq(Session.build.model.id, offer.car.model)
 	garage.buy_car(0)
 	assert_string_contains(garage.cars_message, "No free garage place")
-	_buttons(garage._cars_box).filter(func(b): return b.text.begins_with("Sell"))[0].pressed.emit()
+	var sell: Button = _buttons(garage._cars_box).filter(func(b): return b.text.begins_with("Sell"))[0]
+	sell.pressed.emit()
+	sell.pressed.emit()  # it asks first
 	assert_eq(Session.career.cars.size(), 0)
 
 

@@ -23,6 +23,11 @@ var human_lane := 0
 var watch_text := ""
 ## The race is seen from the driver's seat: the car's own dials do the dashboard's work.
 var from_seat := false
+## The first races: say when to shift. Not while a driver of yours is at the wheel.
+var coach := false
+var from_ai := false
+## Seconds left to line up once a rival is ready (-1 = nobody waits).
+var stage_left_s := -1.0
 ## The timeslip is out: it says the rest.
 var slip_out := false
 
@@ -157,11 +162,19 @@ func _hint() -> String:
 		DragRun.Phase.STAGING:
 			if not run.pre_stage_lit() and run.car.tyre_heat < 0.5:
 				return "Burnout: THROTTLE (%s) + TRANSBRAKE (%s) - then THROTTLE to creep in" % [KeyBinds.hint("throttle"), KeyBinds.hint("transbrake")]
-			return "Hold THROTTLE (%s) to creep into the beams" % KeyBinds.hint("throttle")
+			var left := "   (%d s left)" % ceili(stage_left_s) if stage_left_s >= 0.0 else ""
+			return "Hold THROTTLE (%s) to roll forward until both white lamps are lit%s" % [KeyBinds.hint("throttle"), left]
 		DragRun.Phase.STAGED:
-			return "Staged! Hold TRANSBRAKE (%s) to arm the tree" % KeyBinds.hint("transbrake")
+			return "Staged! Let go, then hold TRANSBRAKE (%s)" % KeyBinds.hint("transbrake")
 		DragRun.Phase.TREE:
-			return "Rev it... release TRANSBRAKE on green"
+			return "Full THROTTLE (%s). Let go of TRANSBRAKE (%s) on green" % [KeyBinds.hint("throttle"), KeyBinds.hint("transbrake")]
+		DragRun.Phase.RUNNING:
+			if coach and not from_ai:
+				var car := run.car
+				if car.gear < car.spec.gear_ratios.size() and (car.gear <= 2 or car.shift_light_on()):
+					return "Shift up (%s) when the red lamp lights" % KeyBinds.hint("shift_up")
+				if car.spec.nos_hp > 0.0 and car.nos_remaining_s > 0.0 and not car.nos_active:
+					return "Nitrous: hold %s" % KeyBinds.hint("nos")
 		DragRun.Phase.FINISHED:
 			if run.disqualified_reason != "":
 				if lanes.size() > 1:

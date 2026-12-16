@@ -124,6 +124,9 @@ func test_career_buy_drive_and_sell_by_click():
 			assert_not_null(b, what)
 			await _show(b)
 			_click(b)
+			if what == "Sell":  # asks first
+				await wait_process_frames(2)
+				_click(b)
 			await wait_process_frames(2)
 			assert_eq(g.cars_message, "", what)
 		assert_eq(Session.career.cars.size(), 0)

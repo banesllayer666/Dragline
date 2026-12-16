@@ -27,7 +27,7 @@ func _process(delta: float) -> void:
 	if _next_flicker <= 0.0:
 		_next_flicker = _dice.randf_range(2.5, 7.0)
 		_flicker_left = _dice.randf_range(0.15, 0.5)
-	_dim = _dice.randf_range(0.1, 0.8) if _flicker_left > 0.0 else 1.0
+	_dim = _dice.randf_range(0.1, 0.8) if _flicker_left > 0.0 and not Settings.calm else 1.0
 	queue_redraw()
 
 

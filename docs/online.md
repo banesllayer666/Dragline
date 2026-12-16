@@ -10,6 +10,8 @@ Everyone needs **the same build** of the game (the server refuses other versions
 2. Type an address with the port you want (e.g. `0.0.0.0:7777`, only the port matters for hosting), your name and a group key, then press **Host here**. You are now the server and already joined.
 3. Friends type *your* address (LAN IP, Tailscale IP or tunnel name) with the same port, their name and the same key, and press **Connect**.
 
+**Don't forward this port on your router.** What goes over it isn't encrypted, so anyone on the way could read the group key or change who won a bet. Use Tailscale, or a tunnel with a `wss://` address. Play for stakes only with people you trust: every player's own PC reports its time.
+
 Your PC must accept incoming TCP connections on that port (Windows will ask to allow Godot through the firewall the first time).
 
 ## Running the server on its own
@@ -22,7 +24,7 @@ Build it with `powershell -NoProfile -File tools/build.ps1`. That makes the Wind
 RG_KEY=<group key> ./redline-garage-server.x86_64 --headless -- --server --port 7777
 ```
 
-Or with Docker: put `RG_KEY=<group key>` in `server/.env` and run `docker compose -f server/compose.yml up -d --build` from the project folder. The ladder and stake results are kept in the `ladder` volume.
+Or with Docker: put `RG_KEY=<group key>` and `RG_BIND=<the server's Tailscale address>` in `server/.env` and run `docker compose -f server/compose.yml up -d --build` from the project folder. The ladder and stake results are kept in the `ladder` volume.
 
 From the project folder on Windows: `powershell -NoProfile -File tools/run_server.ps1 -Key <group key> [-Port 7777]`.
 

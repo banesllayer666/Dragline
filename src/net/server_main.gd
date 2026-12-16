@@ -8,7 +8,7 @@ var server: NetServer
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var port := NetProtocol.DEFAULT_PORT
-	var key := ""
+	var key := OS.get_environment("RG_KEY")
 	var i := 0
 	while i < args.size():
 		if args[i] == "--port" and i + 1 < args.size():

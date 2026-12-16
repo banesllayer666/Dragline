@@ -21,7 +21,7 @@ func _draw() -> void:
 	var on := place.chosen()
 	for i in place.things.size():
 		if i != on:
-			_tag(tags[i], place.things[i].name, "", false)
+			_tag(tags[i], place.things[i].name, "", false, place.things[i].get("mark", false))
 	if on >= 0:
 		_corners(place.things[on].at)
 		var t: Dictionary = place.things[on]
@@ -61,8 +61,11 @@ func _around(t: Dictionary, full: bool) -> Rect2:
 	return Rect2(clampf(at.get_center().x - w / 2.0 - PAD, 2.0, 478.0 - w - PAD * 2.0), clampf(y, 23.0, 244.0 - h), w + PAD * 2.0, h)
 
 
-func _tag(r: Rect2, title: String, hint: String, on: bool) -> void:
+## `mark`: somebody to look at, with a green edge on their name.
+func _tag(r: Rect2, title: String, hint: String, on: bool, mark := false) -> void:
 	draw_rect(r, Color(PixelSkin.C_ASPHALT, 0.95 if on else 0.78))
+	if mark:
+		draw_rect(Rect2(r.position, Vector2(1.5, r.size.y)), PixelSkin.C_GO)
 	if on:
 		draw_rect(Rect2(r.position.x, r.end.y - 1.0, r.size.x, 1.0), PixelSkin.C_ACCENT)
 	draw_string(PixelSkin.font("strong"), r.position + Vector2(PAD, 9), title, HORIZONTAL_ALIGNMENT_LEFT, -1, PixelSkin.FONT_SIZE, PixelSkin.C_ACCENT if on else PixelSkin.C_TEXT)

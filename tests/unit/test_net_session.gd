@@ -45,7 +45,7 @@ func test_lobby_updates_lists_and_my_room():
 
 
 func test_race_messages_queued():
-	Net.receive({"t": "race", "race_id": 1.0, "lanes": []})
+	Net.receive({"t": "race", "race_id": 1.0, "lanes": [{}]})
 	Net.receive({"t": "tree", "race_id": 1.0, "delay_s": 0.7, "out": []})
 	Net.receive({"t": "lobby", "players": [], "rooms": []})
 	assert_eq(Net.pending_race.race_id, 1.0)

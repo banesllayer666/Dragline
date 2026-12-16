@@ -185,8 +185,9 @@ func receive(msg: Dictionary) -> void:
 			ask_about_stake()
 		"lobby":
 			if msg.get("players") is Array and msg.get("rooms") is Array:
-				players = msg.players
-				rooms = msg.rooms
+				players = msg.players.filter(func(p): return p is Dictionary and NetProtocol.is_number(p.get("id")) and p.get("name") is String)
+				rooms = msg.rooms.filter(func(r): return r is Dictionary and NetProtocol.is_number(r.get("id")) and NetProtocol.is_number(r.get("host")) \
+					and NetProtocol.is_number(r.get("size")) and r.get("members") is Array and r.members.all(NetProtocol.is_number) and r.get("started") is bool)
 		"stake_on":
 			var why := Session.begin_friend_stake(msg, accepted)
 			accepted = {}
@@ -207,6 +208,8 @@ func receive(msg: Dictionary) -> void:
 		var t:
 			if RACE_MESSAGES.has(t):
 				if t == "race":
+					if not (msg.get("lanes") is Array) or msg.lanes.size() < 1 or msg.lanes.size() > RaceEvent.MAX_ENTRANTS:
+						return
 					stake_note = ""
 					pending_race = msg
 					_queue = [msg]  # everything older belongs to a race that is over

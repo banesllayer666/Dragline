@@ -75,6 +75,12 @@ func _ready() -> void:
 	_shake.button_pressed = Settings.shake
 	_shake.toggled.connect(func(on): Settings.shake = on; Settings.save())
 	row.add_child(_shake)
+	var calm := CheckBox.new()
+	calm.text = "Less flashing"
+	calm.tooltip_text = "No neon flicker, speed streaks or confetti"
+	calm.button_pressed = Settings.calm
+	calm.toggled.connect(func(on): Settings.calm = on; Settings.save())
+	row.add_child(calm)
 	var full := CheckBox.new()
 	full.text = "Full screen"
 	full.tooltip_text = "F11"
@@ -109,7 +115,7 @@ func close() -> void:
 
 func _input(event: InputEvent) -> void:
 	if waiting.is_empty():
-		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		if (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE) or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_B):
 			get_viewport().set_input_as_handled()
 			close()
 		return
@@ -120,7 +126,7 @@ func _input(event: InputEvent) -> void:
 		return
 	var action: String = waiting[0]
 	var slot: String = waiting[1]
-	if event is InputEventKey and event.keycode == KEY_ESCAPE:
+	if (event is InputEventKey and event.keycode == KEY_ESCAPE) or (slot != "pad" and event is InputEventJoypadButton and event.button_index == JOY_BUTTON_B):
 		waiting = []
 		_refresh("Nothing changed.")
 		return

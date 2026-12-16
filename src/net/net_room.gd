@@ -35,6 +35,8 @@ var conditions: Conditions = null
 var stake := {}
 var offers := {}
 var stake_id := ""
+## peer -> the other's car as it was shown when they agreed (see offers_shown).
+var seen := {}
 var _held := {}  ## peer -> true
 
 ## Lanes of the current race: {"entrant", "peer" (0 = AI), "name", "spec", "profile"}.
@@ -151,15 +153,16 @@ func handle(peer: int, msg: Dictionary) -> void:
 				_first_ready = _clock if _first_ready < 0.0 else minf(_first_ready, _clock)
 				_check_tree()
 		"state":
-			if (phase == Phase.STAGING or phase == Phase.RUNNING) and msg.get("s") is Dictionary:
+			var s := NetProtocol.clean_state(msg.get("s"))
+			if (phase == Phase.STAGING or phase == Phase.RUNNING) and not s.is_empty():
 				for m in members:
 					if m != peer:
-						lobby.send(m, {"t": "state", "race_id": race_id, "lane": lane, "s": msg.s})
+						lobby.send(m, {"t": "state", "race_id": race_id, "lane": lane, "s": s})
 		"result":
 			if _entries.has(lane):
 				return
 			if phase == Phase.RUNNING:
-				_entries[lane] = _entry_from(lane, msg)
+				_entries[lane] = _entry_from(lane, msg) if _had_time(msg) else _dnf(lane, "Bad result")
 				_check_done()
 			elif phase == Phase.STAGING and msg.get("dnf") is bool and msg.dnf:
 				# Out before the tree (forfeit, rolled through): don't wait for this lane.
@@ -365,6 +368,25 @@ func _entry_from(lane: int, msg: Dictionary) -> Dictionary:
 		return {"lane": lane, "total_s": INF, "red_light": true, "foul_s": maxf(0.0, f), "dnf": false, "reason": "Red light"}
 	return {"lane": lane, "total_s": float(msg.rt) + float(msg.et), "red_light": false, "foul_s": 0.0,
 		"dnf": false, "reason": "", "et": float(msg.et), "mph": float(msg.mph)}
+
+
+## Nobody can have driven longer than the race has lasted. (Only real servers have a real clock.)
+func _had_time(msg: Dictionary) -> bool:
+	if not lobby.threaded or not NetProtocol.is_number(msg.get("rt")) or not NetProtocol.is_number(msg.get("et")) or msg.get("dnf") != false or msg.get("red_light") != false:
+		return true
+	return _clock - _tree_at + 1.0 >= float(msg.rt) + float(msg.et)
+
+
+## Whether a member has seen the car the other one puts up now.
+func has_seen(peer: int) -> bool:
+	var shown := offers_shown()
+	for m in members:
+		if m != peer:
+			var o: Dictionary = shown.get(str(m), {})
+			var s: Dictionary = seen.get(peer, {})
+			if o.is_empty() or str(s.get("model")) != o.model or not NetProtocol.is_number(s.get("value")) or int(s.value) != int(o.value) or str(s.get("class")) != o["class"]:
+				return false
+	return true
 
 
 static func _row_text(e: Dictionary) -> String:

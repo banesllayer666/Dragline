@@ -112,4 +112,4 @@ func test_big_install_runs_into_tomorrow():
 func test_no_install_with_zero_hours_left():
 	_own("drag_radial")
 	Session.career.use_hours(10.0)
-	assert_eq(garage.install_part_id("drag_radial"), "Not enough hours left today")
+	assert_string_contains(garage.install_part_id("drag_radial"), "Not enough hours left today")

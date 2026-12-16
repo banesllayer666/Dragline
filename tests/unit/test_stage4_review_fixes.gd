@@ -92,16 +92,16 @@ func test_offline_race_scene_switches_when_room_starts():
 	var scene = add_child_autofree(load(RACE).instantiate())
 	scene.scene_changer = func(path: String): changed_to.append(path)
 	assert_false(scene.is_online_mode())
-	Net.receive({"t": "race", "race_id": 1.0, "label": "Heads-up", "seed": 1.0, "lanes": []})
+	Net.receive({"t": "race", "race_id": 1.0, "label": "Heads-up", "seed": 1.0, "lanes": [{}]})
 	await wait_physics_frames(2)
 	assert_eq(changed_to, [RACE] as Array[String])
 
 
 func test_new_race_drops_stale_queue():
-	Net.receive({"t": "race", "race_id": 1.0, "lanes": []})
+	Net.receive({"t": "race", "race_id": 1.0, "lanes": [{}]})
 	Net.receive({"t": "tree", "race_id": 1.0, "delay_s": 0.7, "out": []})
 	Net.receive({"t": "results", "race_id": 1.0, "rows": [], "status": "next"})
-	Net.receive({"t": "race", "race_id": 2.0, "lanes": []})
+	Net.receive({"t": "race", "race_id": 2.0, "lanes": [{}]})
 	var q := Net.take_race_messages()
 	assert_eq(q.size(), 1)
 	assert_eq(q[0].race_id, 2.0)

@@ -53,7 +53,8 @@ const INSPECT_COST := 50
 const INSPECT_HOURS := 0.5
 ## Off the price for every fault an inspection finds.
 const FAULT_REBATE := 0.08
-const MULT_MAX := 5.0
+## Grand Finals × full grandstands × a doubled purse.
+const MULT_MAX := 15.0
 ## A driver who lost a bet to you keeps their money in their pocket this long.
 const BET_WAIT_DAYS := 4
 ## What the odds take for your reaction at the lights, seconds.
@@ -117,6 +118,8 @@ var day := 1
 var hours_left := HOURS_PER_DAY
 ## Work started today that runs into the next day(s): taken from tomorrow's hours.
 var carry_hours := 0.0
+## Garage staff: the day each of them started.
+var staff_since := {}
 var loan := 0
 var over := false
 ## What ended it: "bank" or "car" (the last one lost on a pink slip).
@@ -311,6 +314,9 @@ func _end_day() -> void:
 		_pay_bills()
 	for j in jobs.duplicate():
 		if j.accepted and j.due_day <= day:
+			if j.fixed:  # it's done: they come for it and pay
+				deliver(j.id)
+				continue
 			jobs.erase(j)
 			_log("Job lost: %s's car went elsewhere" % j.customer, 0)
 	WorkOrders.end_day(self)
@@ -321,6 +327,10 @@ func _end_day() -> void:
 		_log("Main event missed - your place is gone", 0)
 	var busy := minf(carry_hours, day_hours())
 	carry_hours -= busy
+	if carry_hours <= 0.0:
+		Session.build.apart = false
+		for car in cars:
+			car.erase("apart")
 	hours_left = day_hours() - busy
 	_start_day()
 
@@ -357,8 +367,9 @@ func _pay_bills() -> void:
 	money -= UTILITIES
 	_log("Utilities", -UTILITIES)
 	for s in staff:
-		money -= STAFF[s].wage
-		_log("Wages: " + s, -STAFF[s].wage)
+		var wage := roundi(STAFF[s].wage * days_worked(int(staff_since.get(s, 0))) / 7.0)
+		money -= wage
+		_log("Wages: " + s, -wage)
 	_sponsors_pay()
 	for ct in contracts.duplicate():
 		var p := AiProfile.get_profile(ct.id)
@@ -366,8 +377,9 @@ func _pay_bills() -> void:
 			contracts.erase(ct)
 			_log("%s quit the team" % p.display_name, 0)
 			continue
-		money -= p.salary
-		_log("Salary: " + p.display_name, -p.salary)
+		var salary := roundi(p.salary * days_worked(int(ct.get("since", 0))) / 7.0)
+		money -= salary
+		_log("Salary: " + p.display_name, -salary)
 	if loan > 0:
 		var interest := _interest(loan)
 		loan += interest
@@ -409,7 +421,7 @@ func _log(text: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
-		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "bet_wait": bet_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
+		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "bet_wait": bet_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "staff_since": staff_since.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
 		"challenges_done": challenges_done, "orders": orders.duplicate(true), "records": records.to_dict(), "event": event.duplicate(), "last_event": last_event, "sale": sale, "purse_mult": purse_mult, "owed": owed.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
@@ -429,6 +441,8 @@ static func from_dict(d) -> Career:
 		for s in d.staff:
 			if s is String and STAFF.has(s) and not c.staff.has(s):
 				c.staff.append(s)
+				if d.get("staff_since") is Dictionary and _num(d.staff_since.get(s)):
+					c.staff_since[s] = int(d.staff_since[s])
 	c.hours_left = clampf(float(d.hours_left), 0.0, MAX_DAY_HOURS)
 	c.loan = maxi(0, int(d.loan))
 	if _num(d.get("carry_hours")):
@@ -487,7 +501,7 @@ static func from_dict(d) -> Career:
 		var n: Dictionary = d.night
 		c.night = {"kind": n.kind, "venue": n.get("venue") if n.get("venue") is String else "",
 			"opponent": n.get("opponent") if n.get("opponent") is String else "",
-			"mult": clampf(float(n.mult), 1.0, 5.0) if _num(n.get("mult")) else 1.0}
+			"mult": clampf(float(n.mult), 1.0, MULT_MAX) if _num(n.get("mult")) else 1.0}
 		var st := clean_stake(n.get("stake"))
 		if not st.is_empty():
 			c.night["stake"] = st
@@ -508,7 +522,7 @@ static func from_dict(d) -> Career:
 		for ct in d.contracts:
 			if ct is Dictionary and ct.get("id") is String and AiProfile.get_profile(ct.id) != null and _num(ct.get("loyalty")) \
 					and c.contracts.size() < MAX_CONTRACTS:
-				c.contracts.append({"id": ct.id, "loyalty": clampi(int(ct.loyalty), 0, 100)})
+				c.contracts.append({"id": ct.id, "loyalty": clampi(int(ct.loyalty), 0, 100), "since": int(ct.since) if _num(ct.get("since")) else 0})
 	var w := WorldState.from_dict(d.get("world"))
 	if w != null:
 		c.world = w
@@ -746,7 +760,7 @@ func job_test(id: int, kind: String) -> Array[String]:
 		out.append("Dyno pull: power down %d%%" % roundi((1.0 - pm) * 100.0) if pm < 1.0 else "Dyno pull: power as expected")
 	elif f.test == kind:
 		j.diagnosed = true
-		out.append("Found: %s - %s (%s)" % [f.display_name, f.clue, f.slot])
+		out.append("Found: %s - %s (%s)" % [f.display_name, f.clue, PartText.slot(f.slot)])
 	else:
 		out.append("%s: nothing found" % kind.capitalize())
 	return out
@@ -820,8 +834,8 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 		return "You're already racing tonight"
 	if impounded():
 		return "Your car is impounded until the end of day %d" % world.impound_until
-	if carry_hours > 0.0:
-		return "Your car is still in pieces: %.1f h of work to go. End the day to finish it." % carry_hours
+	if carry_hours > 0.0 and Session.build.apart:
+		return "Your car is still in pieces: %.1f h of work to go. End the day to finish it%s." % [carry_hours, ", or drive another car" if not cars.is_empty() else ""]
 	var mult := venue_mult(venue_id)
 	var st := clean_stake(stake)
 	if st.get("type") == "bet" and not can_afford(roundi(ENTRY[kind] * mult) + int(st.amount)):
@@ -1030,7 +1044,7 @@ func hire(id: String) -> String:
 		return "Your team is full (%d drivers)" % MAX_CONTRACTS
 	if reputation < 10 * p.skill:
 		return "Needs reputation %d (you have %d)" % [10 * p.skill, reputation]
-	contracts.append({"id": id, "loyalty": LOYALTY_START})
+	contracts.append({"id": id, "loyalty": LOYALTY_START, "since": day})
 	_log("Signed %s (%s a week)" % [p.display_name, fmt_money(p.salary)], 0)
 	return ""
 
@@ -1040,7 +1054,10 @@ func fire(id: String) -> String:
 	if ct.is_empty():
 		return "Not on your team"
 	contracts.erase(ct)
-	_log("Released " + AiProfile.get_profile(id).display_name, 0)
+	# Paid for the days since the last payday: racing all week and letting them go before it isn't free.
+	var days := days_worked(int(ct.get("since", 0)))
+	var p := AiProfile.get_profile(id)
+	_forced_charge(roundi(p.salary * days / 7.0), "Released %s (%d days' pay)" % [p.display_name, days])
 	return ""
 
 
@@ -1252,6 +1269,11 @@ func lose_car(to: AiProfile, model_name: String, friend := "a rival") -> Diction
 
 # --- staff ----------------------------------------------------------------------
 
+## Days somebody has worked since the last payday, today included (`since`: the day they started).
+func days_worked(since: int) -> int:
+	return day - maxi(day - (day - 1) % 7, since) + 1
+
+
 ## Garage hours in a day with the staff you have.
 func day_hours() -> float:
 	var h := HOURS_PER_DAY
@@ -1275,6 +1297,7 @@ func hire_staff(kind: String) -> String:
 	if reputation < STAFF[kind].rep:
 		return "Needs reputation %d (you have %d)" % [STAFF[kind].rep, reputation]
 	staff.append(kind)
+	staff_since[kind] = day
 	_log("Hired: " + kind, 0)
 	return ""
 
@@ -1284,7 +1307,8 @@ func fire_staff(kind: String) -> String:
 		return "They don't work here"
 	staff.erase(kind)
 	# The days worked since the last payday, so a week's help is never free.
-	var days := (day - 1) % 7 + 1
+	var days := days_worked(int(staff_since.get(kind, 0)))
+	staff_since.erase(kind)
 	_forced_charge(roundi(STAFF[kind].wage * days / 7.0), "Let the %s go (%d days' wages)" % [kind, days])
 	return ""
 

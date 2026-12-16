@@ -108,7 +108,7 @@ func test_error_shown():
 
 func test_race_message_switches_to_race_scene():
 	_open()
-	Net.receive({"t": "race", "race_id": 1.0, "label": "Heads-up", "seed": 1.0, "lanes": []})
+	Net.receive({"t": "race", "race_id": 1.0, "label": "Heads-up", "seed": 1.0, "lanes": [{}]})
 	await wait_process_frames(2)
 	assert_eq(changed_to, [RACE] as Array[String])
 	assert_null(Session.event)

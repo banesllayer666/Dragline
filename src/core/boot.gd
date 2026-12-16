@@ -63,6 +63,7 @@ func set_fullscreen(on: bool) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	KeyBinds.saw(event)
 	if _fits and ScreenFit.is_toggle(event):
 		get_viewport().set_input_as_handled()
 		set_fullscreen(not Settings.fullscreen)

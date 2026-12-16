@@ -36,6 +36,8 @@ func show_banner(text: String, colour: Color, seconds := 0.0, y := 92.0) -> void
 
 
 func celebrate() -> void:
+	if Settings.calm:
+		return
 	for i in 70:
 		_confetti.append({"at": Vector2(_dice.randf_range(10, 290), _dice.randf_range(-120, -4)), "v": _dice.randf_range(45, 95), "w": _dice.randf_range(0, TAU),
 			"c": [Color("ff9a3c"), Color("4ad0ff"), Color("7aff8a"), Color("ff6a6a"), Color("ffe08a"), Color("c08aff")][i % 6]})
@@ -52,7 +54,7 @@ func advance(dt: float) -> void:
 	_banner_t += dt
 	if _banner != "" and _banner_s > 0.0 and _banner_t >= _banner_s:
 		_banner = ""
-	var want := int(clampf((speed_mps - 25.0) / 55.0, 0.0, 1.0) * 16.0)
+	var want := int(clampf((speed_mps - 25.0) / 55.0, 0.0, 1.0) * 16.0) if not Settings.calm else 0
 	while _streaks.size() < want:
 		_streaks.append(Vector3(_dice.randf_range(480, 640), _dice.randf_range(70, 228), _dice.randf_range(14, 46)))
 	var next: Array[Vector3] = []

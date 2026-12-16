@@ -7,8 +7,15 @@ services:
     restart: unless-stopped
     environment:
       RG_KEY: ${RG_KEY:?set RG_KEY in server/.env}
+    # Only this machine can reach it unless RG_BIND in .env names an address: use the Tailscale one, not 0.0.0.0
+    # (Docker opens published ports past the firewall).
     ports:
-      - "7777:7777"
+      - "${RG_BIND:-127.0.0.1}:7777:7777"
+    mem_limit: 512m
+    cpus: 1
+    pids_limit: 100
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     volumes:
       - ladder:/home/redline/.local/share/godot  # the ladder and stake results
 volumes:

@@ -16,6 +16,8 @@ var wear: Dictionary = {}
 var km := CarAge.NEUTRAL_KM
 ## Last day of the dealer's warranty (career; 0 = none).
 var warranty_day := 0
+## Long work on it isn't finished yet (Career.carry_hours): it can't race.
+var apart := false
 ## Where it came from: "new", "classified", "junkyard" or "" (your first car, won ones, old saves).
 var origin := ""
 ## Faults on the car: {"id", "diagnosed": bool, "at_m": where a cut-out / breakage happens}.
@@ -313,10 +315,9 @@ static func _scale_curve(s: CarSpec, factor: float) -> void:
 
 static func peak_hp(s: CarSpec) -> float:
 	var peak := 0.0
-	var rpm := s.idle_rpm
-	while rpm <= s.rev_limiter_rpm + 1.0:
+	for i in clampi(int((s.rev_limiter_rpm + 1.0 - s.idle_rpm) / 50.0) + 1, 0, 1000):
+		var rpm := s.idle_rpm + i * 50.0
 		peak = maxf(peak, s.engine_torque_at(rpm) * rpm * HP_PER_NM_RPM)
-		rpm += 50.0
 	return peak
 
 

@@ -47,7 +47,7 @@ func test_style_refusal_shown():
 	g.select_tab("style")
 	g.style_pick("kit", "widebody")
 	assert_eq(Session.livery.kit, "stock")
-	assert_eq(g.style_message, "Not enough money")
+	assert_string_contains(g.style_message, "Not enough money")
 
 
 # 3: colours show as swatches

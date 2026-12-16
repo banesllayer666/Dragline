@@ -25,7 +25,7 @@ func test_hire_rules():
 	assert_eq(c.hire("champ"), "Ren Takeda isn't looking for a team")
 	assert_eq(c.hire("regular"), "")
 	assert_eq(c.hire("wildcard"), "Your team is full (2 drivers)")
-	assert_eq(c.contracts[0], {"id": "rookie", "loyalty": 60})
+	assert_eq(c.contracts[0], {"id": "rookie", "loyalty": 60, "since": c.day})
 	assert_eq(c.fire("rookie"), "")
 	assert_eq(c.contracts.size(), 1)
 	assert_ne(c.fire("rookie"), "")
@@ -79,7 +79,7 @@ func test_contracts_saved():
 	var d := c.to_dict()
 	d.contracts = [{"id": "nobody", "loyalty": 50}, {"id": "sharp", "loyalty": 900}]
 	var fixed := Career.from_dict(d)
-	assert_eq(fixed.contracts, [{"id": "sharp", "loyalty": 100}])
+	assert_eq(fixed.contracts, [{"id": "sharp", "loyalty": 100, "since": 0}])
 
 
 func test_drivers_tab():

@@ -24,7 +24,14 @@ func join(peer: int, name: String, spec: CarSpec = null) -> void:
 		lobby.handle(peer, {"t": "set_car", "car": NetProtocol.spec_to_dict(spec)})
 
 
+## A player's message. Like the game, agreeing to a stake says which car of the other one they were looking at.
 func send(peer: int, msg: Dictionary) -> void:
+	if msg.get("t") in ["accept_stake", "start_room"] and not msg.has("seen") and lobby.room_of(peer) != null:
+		var shown := lobby.room_of(peer).offers_shown()
+		shown.erase(str(peer))
+		if not shown.is_empty():
+			msg = msg.duplicate()
+			msg["seen"] = shown.values()[0]
 	lobby.handle(peer, msg)
 
 

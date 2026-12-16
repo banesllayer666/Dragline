@@ -200,6 +200,7 @@ func test_challenges_want_real_races():
 # M13
 func test_a_car_in_pieces_does_not_race():
 	c.carry_hours = 5.0
+	Session.build.apart = true
 	assert_string_contains(c.start_night("heads_up", "mill_road", "rookie"), "in pieces")
 	c.end_day()
 	assert_eq(c.start_night("heads_up", "mill_road", "rookie"), "", "the next morning finished it")

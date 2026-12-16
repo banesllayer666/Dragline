@@ -336,7 +336,7 @@ func test_an_impounded_car_cannot_be_staked():
 
 func test_the_note_is_gone_by_the_next_race():
 	Net.stake_note = "You won"
-	Net.receive({"t": "race", "race_id": 2.0, "lanes": []})
+	Net.receive({"t": "race", "race_id": 2.0, "lanes": [{}]})
 	assert_eq(Net.stake_note, "")
 
 

@@ -11,7 +11,7 @@ const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "serv
 const SERVICE_TESTS := {"inspect": [0, 0.5, "Inspect"], "compression": [40, 1.0, "Compression test"],
 	"multimeter": [20, 0.5, "Multimeter"], "scan": [60, 0.5, "Scan tool"], "dyno": [80, 1.0, "Dyno pull"]}
 const STAKES: PackedStringArray = ["", "bet:100", "bet:250", "bet:500", "bet:1000", "bet:2000", "pink"]
-const FORMATS := [["heads_up", "Heads-up"], ["bracket", "Bracket"], ["wide", "8-wide"]]
+const FORMATS := [["heads_up", "One against one"], ["bracket", "Bracket"], ["wide", "8-wide"]]
 const C_POWER := Color("ffb22e")
 const C_TORQUE := Color("4ad0ff")
 const C_RPM := Color("ff6a6a")
@@ -68,6 +68,8 @@ var place_view: PlaceView
 ## Your car at home stands close to you.
 const GARAGE_SCALE := 2.0
 
+## The thing to stand on first at a meet: whoever is next above you.
+var _meet_first := -1
 var window_open := false
 ## What to tell over the place until you go on: {"text", "good"}.
 var news: Array[Dictionary] = []
@@ -615,7 +617,10 @@ func friends_connect(address: String, name: String, key: String) -> void:
 
 ## Hosts a server in this game and joins it.
 func friends_host(port: int, name: String, key: String) -> void:
-	Net.host(port, name, key)
+	if key.strip_edges().length() < 6:  # the port is open to whoever can reach this PC
+		Net.last_error = "Make up a group key of at least 6 letters first, and tell only your friends"
+	else:
+		Net.host(port, name, key)
 	_refresh()
 
 
@@ -643,6 +648,18 @@ static func _friend_stake(s: String) -> Dictionary:
 	return {"type": "bet", "amount": s.get_slice(":", 1).to_int(), "odds": 1.0} if s.begins_with("bet:") else {}
 
 
+## The car the other one puts up, as the server shows it, and the one shown when you agreed.
+var _seen_deal := {}
+
+
+func _their_offer() -> Dictionary:
+	var offers = Net.my_room().get("offers", {})
+	for id in offers if offers is Dictionary else {}:
+		if id != str(Net.my_id) and offers[id] is Dictionary:
+			return offers[id]
+	return {}
+
+
 ## Agrees to your room's stake with the car you drive.
 func accept_stake() -> void:
 	var st: Dictionary = Career.clean_stake(Net.my_room().get("stake"))
@@ -650,8 +667,9 @@ func accept_stake() -> void:
 	Net.last_error = no
 	if no == "":
 		Net.accepted = Session.stake_ticket(st)
+		_seen_deal = _their_offer()
 		Net.send_car()
-		Net.send({"t": "accept_stake", "car": Net.accepted.car})
+		Net.send({"t": "accept_stake", "car": Net.accepted.car, "seen": _seen_deal})
 	else:
 		_refresh()
 
@@ -698,7 +716,8 @@ func leave_room() -> void:
 
 func start_room() -> void:
 	Net.send_car()  # race with the car as it is now
-	Net.send({"t": "start_room"})
+	var theirs := _their_offer()
+	Net.send({"t": "start_room"} if theirs.is_empty() else {"t": "start_room", "seen": theirs})
 
 
 func friends_fields() -> Dictionary:
@@ -760,7 +779,8 @@ static func _deal_name(deal: Dictionary) -> String:
 	return "pink slips" if deal.get("type") == "pink" else "a %s bet" % Career.fmt_money(int(deal.get("amount", 0)))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_pad_step(delta)
 	if not Net.pending_race.is_empty():
 		Session.event = null
 		Session.save_build()
@@ -807,6 +827,7 @@ func run_test(kind: String) -> Array[String]:
 	var t: Array = SERVICE_TESTS[kind]
 	if kind == "dyno" and Session.career != null and not Session.career.has_tool("dyno"):
 		lines.append("Needs a dyno - the speed shop sells one")
+		_set_service_result(lines)
 		return lines
 	var why := Session.can_work(float(t[1]), int(t[0]))
 	if why != "":
@@ -1007,7 +1028,7 @@ func _career_remove(slot: String) -> String:
 	if part == null:
 		return "Nothing fitted there"
 	if not CarBuild.OPTIONAL_SLOTS.has(slot):
-		return "%s can't be left empty" % slot
+		return "%s can't be left empty" % PartText.slot(slot)
 	var hours := Session.career.fit_hours(part) * 0.5
 	var why := Session.can_work(hours, 0, true)
 	if why != "":
@@ -1046,10 +1067,14 @@ func buy_new(id: String, line := PartLine.STANDARD) -> String:
 	var price := _shop_price(p, line)
 	var why := Session.can_work(0.0, price)
 	if why != "":
-		return why
+		return _shop_no(why)
 	Session.career.spend(price, "Bought " + PartLine.part_name(p, line))
 	Session.career.inventory.append(Career.make_item(p.id, 0.0, "", line))
-	return _shop_done()
+	return _shop_done(_bought_text(PartLine.part_name(p, line)))
+
+
+static func _bought_text(what: String) -> String:
+	return "Bought: %s. It's at home under Spare parts: fit it there." % what
 
 
 ## A new part's price today (25 % off on a sale day).
@@ -1074,11 +1099,11 @@ func _buy_offer(offers: Array, index: int, kind: String) -> String:
 	var o: Dictionary = offers[index]
 	var why := Session.can_work(0.0, int(o.price))
 	if why != "":
-		return why
+		return _shop_no(why)
 	Session.career.spend(int(o.price), "Bought %s %s" % [kind, _item_name(o)])
 	Session.career.inventory.append(Career.make_item(o.part, o.wear, o.fault, o.get("line")))
 	offers.remove_at(index)
-	return _shop_done()
+	return _shop_done(_bought_text(_item_name(o)))
 
 
 func buy_tool(id: String) -> String:
@@ -1090,7 +1115,7 @@ func buy_tool(id: String) -> String:
 		return "You already have one"
 	var why := Session.can_work(0.0, Career.TOOLS[id])
 	if why != "":
-		return why
+		return _shop_no(why)
 	Session.career.spend(Career.TOOLS[id], "Bought a " + id.replace("_", " "))
 	Session.career.tools.append(id)
 	return _shop_done()
@@ -1119,10 +1144,20 @@ func shop_lines() -> Array[String]:
 		"In storage: %d parts" % c.inventory.size()] as Array[String]
 
 
-func _shop_done() -> String:
+## `said`: what the shop says about it, once.
+func _shop_done(said := "") -> String:
 	Session.save_build()
+	_shop_message = said
 	_refresh()
+	_shop_message = ""
 	return ""
+
+
+func _shop_no(why: String) -> String:
+	_shop_message = why
+	_refresh()
+	_shop_message = ""
+	return why
 
 
 # --- jobs (career) --------------------------------------------------------------
@@ -1139,7 +1174,12 @@ func job_test(id: int, kind: String) -> Array[String]:
 
 
 func job_replace(id: int, slot: String) -> String:
-	return _job_done(Session.career.job_replace(id, slot) if Session.career != null else "Career only")
+	if Session.career == null:
+		return _job_done("Career only")
+	var why := Session.career.job_replace(id, slot)
+	if why == "":
+		_jobs_result = "Fixed. Hand the car back to get paid." if Session.career.job(id).fixed else "A new part in the %s, but that wasn't it. They only pay for the right one." % PartText.slot(slot).to_lower()
+	return _job_done(why)
 
 
 func deliver_job(id: int) -> String:
@@ -1191,12 +1231,13 @@ func _career_entry(kind: String, v: Venue = null, opponent := "", stake := {}) -
 func _settle_career_night() -> void:
 	if Session.career == null:
 		return
-	var was := Session.settle_career_night()
+	# The race has usually settled it already, on its results.
+	var ended := not Session.settle_career_night().is_empty() or Session.last_night_message != ""
 	Session.event = null
 	if Session.last_night_message != "":
 		race_message = Session.last_night_message
 		Session.last_night_message = ""
-	if not was.is_empty():
+	if ended:
 		_tell_the_night()
 
 
@@ -1207,7 +1248,9 @@ func _tell_the_night() -> void:
 		return
 	var bills := 0
 	for n in c.news:
-		if n.amount != 0:
+		if n.text in ["Buyout loan", "Bank covered the bills"]:
+			news.push_front({"text": "You couldn't pay all the bills. The bank paid %s: you owe it %s now." % [Career.fmt_money(n.amount), Career.fmt_money(c.loan)], "good": false})
+		elif n.amount != 0:
 			bills += int(n.amount)
 		else:
 			news.append({"text": n.text, "good": n.text.begins_with("Delivered")})
@@ -1223,7 +1266,7 @@ func _clear_news() -> void:
 
 ## Good news is green.
 static func _is_good(s: String) -> bool:
-	return (s.begins_with("Night over") and (s.contains(": won ") or s.contains("car is yours") or s.contains("Qualified #"))) or s.begins_with("It's in your garage") or s.begins_with("You got away")
+	return (s.begins_with("Night over") and (s.contains(": won ") or s.contains("car is yours") or s.contains("Qualified #"))) or s.begins_with("It's in your garage") or s.begins_with("Bought") or s.begins_with("You got away")
 
 
 # --- career tab -----------------------------------------------------------------
@@ -1306,9 +1349,25 @@ func travel(region_id: String) -> String:
 	if why == "":
 		Session.venue_id = ""
 		Session.save_build()
+		_clear_news()
+		race_message = ""
+		_tell_the_night()
+		close_window()
+		return ""
 	race_message = why
 	_refresh()
 	return why
+
+
+## After the police: home, and what the night brought.
+func _after_raid(message: String) -> void:
+	_clear_news()
+	Session.place = "garage"
+	_told = false
+	go_to("garage")
+	race_message = message
+	_tell_the_night()
+	close_window()
 
 
 ## Opponents offered on the RACE tab: call-out targets at a career strip, the region's drivers on
@@ -1320,7 +1379,8 @@ func _opponent_ids() -> Array:
 	var w := Session.career.world
 	if v != null and v.legal and w.region != "finals":
 		return w.callout_targets(w.region, Session.career.team_ids())
-	return AiProfile.for_region(w.region).map(func(p): return p.id).filter(func(id): return not Session.career.team_ids().has(id))
+	var list: Array[AiProfile] = AiProfile.finals_field() if w.region == "finals" else AiProfile.for_region(w.region)
+	return list.map(func(p): return p.id).filter(func(id): return not Session.career.team_ids().has(id))
 
 
 func raid_pay_fine() -> String:
@@ -1329,6 +1389,8 @@ func raid_pay_fine() -> String:
 	var why := Session.career.raid_pay_fine()
 	race_message = why if why != "" else "Fine paid - the night is over"
 	Session.save_build()
+	if why == "":
+		_after_raid(race_message)
 	_refresh()
 	return why
 
@@ -1339,6 +1401,8 @@ func raid_run() -> String:
 	var msg := Session.career.raid_run()
 	race_message = msg
 	Session.save_build()
+	if Session.career.pending_raid.is_empty():
+		_after_raid(msg)
 	_refresh()
 	return msg
 
@@ -1420,7 +1484,7 @@ func sign_sponsor(sponsor: String) -> String:
 		return _career_action("Career only")
 	var on_car: Array[String] = Session.livery.sponsors
 	if not on_car.has(sponsor) and on_car.size() >= Livery.MAX_SPONSORS:
-		return _career_action("No room for their decal - take one off in STYLE")
+		return _career_action("No room for their decal - take one off under Paint and body")
 	var why := Session.career.sign_sponsor(sponsor)
 	if why == "" and not on_car.has(sponsor):
 		on_car.append(sponsor)
@@ -1586,7 +1650,9 @@ func odds_against(p: AiProfile) -> float:
 		return _odds
 	var theirs := Session.tonight().street().apply(p.build().to_spec())
 	_odds_key = key
-	_odds = Career.bet_odds(my_best_et(), AiDriver.typical_et(p, theirs, v.finish_m if v != null else Timeslip.QUARTER_M))
+	var sent := AiProfile.get_profile(_sent_driver())
+	_odds = Career.bet_odds(my_best_et() + (sent.reaction_mean_s if sent != null else Career.YOUR_REACTION),
+		AiDriver.typical_et(p, theirs, v.finish_m if v != null else Timeslip.QUARTER_M) + p.reaction_mean_s)
 	return _odds
 
 
@@ -1732,7 +1798,7 @@ func _build_career_panel() -> void:
 	_career_box = _page(p, Rect2(0, 0, AREA.size.x, AREA.size.y - 22))
 	var row := Kit.row(p)
 	row.position = Vector2(0, AREA.size.y - 18)
-	Kit.button(row, "End the day", rest, true)
+	Kit.ask(Kit.button(row, "End the day", rest), "End the day? Press again", rest)
 	Kit.button(row, "Borrow $500", func(): _say_bank(borrow(Career.LOAN_STEP)))
 	Kit.button(row, "Repay $500", func(): _say_bank(repay(mini(Career.LOAN_STEP, Session.career.loan) if Session.career != null else 0)))
 
@@ -1903,7 +1969,7 @@ func _stored_cars(box: VBoxContainer, c: Career) -> void:
 		Kit.card(box).add_child(Kit.wrapped("Only the car you drive is here. There is room for %d more: try the junkyard, the used car lot or the dealership." % (c.bays() - 1), PixelSkin.C_DIM))
 	for i in c.cars.size():
 		var r := _car_row(box, c.cars[i])
-		Kit.button(r, "Sell " + Career.fmt_money(Career.car_sell_price(CarSave.parse(c.cars[i]))), sell_car.bind(i))
+		Kit.ask(Kit.button(r, "Sell " + Career.fmt_money(Career.car_sell_price(CarSave.parse(c.cars[i]))), sell_car.bind(i)), "Sell it? Press again", sell_car.bind(i))
 		Kit.button(r, "Drive", drive_car.bind(i), true)
 
 
@@ -2046,7 +2112,7 @@ func _refresh_parts() -> void:
 			_part_list.select(i)
 	_line_select.visible = Session.career == null
 	_line_select.select(PartLine.ORDER.find(shop_line))
-	_line_hint.text = "Brand: " + PartLine.get_line(shop_line).blurb if Session.career == null else "You can fit the parts you own. Order more on the computer, or buy them in the speed shop."
+	_line_hint.text = "Brand: " + PartLine.get_line(shop_line).blurb if Session.career == null else "You can fit parts you own. Buy more in the speed shop."
 	_remove_button.visible = CarBuild.OPTIONAL_SLOTS.has(slot)
 	_remove_button.disabled = current == null
 	_remove_button.text = "Take off" if current == null or Session.career == null else "Take off, %s" % _hours(Session.career.fit_hours(current) * 0.5)
@@ -2055,7 +2121,7 @@ func _refresh_parts() -> void:
 
 # --- tune screen --------------------------------------------------------------------
 const TUNE_GROUPS := [["Engine", ["afr", "ignition_adv_deg", "boost_psi", "launch_rpm", "shift_light_rpm", "rev_limiter_rpm"]],
-	["Chassis", ["tyre_pressure_psi", "ballast_kg", "front_shock", "rear_shock"]], ["Gearing", ["final_drive", "gear_1", "gear_2", "gear_3", "gear_4", "gear_5"]],
+	["Chassis", ["tyre_pressure_psi", "ballast_kg", "front_shock", "rear_shock"]], ["Gearing", ["final_drive", "gear_1", "gear_2", "gear_3", "gear_4", "gear_5", "gear_6"]],
 	["Nitrous", ["nos_jet_1", "nos_from_1", "nos_jet_2", "nos_from_2", "nos_jet_3", "nos_from_3"]]]
 ## What a setting is called, and its unit.
 const TUNE_NAMES := {"afr": ["Air / fuel", ""], "ignition_adv_deg": ["Ignition advance", "°"], "boost_psi": ["Boost", "psi"], "launch_rpm": ["Launch at", "rpm"],
@@ -2071,11 +2137,11 @@ func _build_tune_panel() -> void:
 	var limits := {}
 	for f in SCALAR_FIELDS:
 		limits[f[0]] = [f[2], f[3], f[4]]
-	for i in 5:
+	for i in 6:
 		limits["gear_%d" % (i + 1)] = [0.5, 4.5, 0.01]
 	for i in 3:
-		limits["nos_jet_%d" % (i + 1)] = [0.0, 150.0, 5.0]
-		limits["nos_from_%d" % (i + 1)] = [1.0, 5.0, 1.0]
+		limits["nos_jet_%d" % (i + 1)] = [0.0, 175.0, 5.0]
+		limits["nos_from_%d" % (i + 1)] = [1.0, 6.0, 1.0]
 	for g in TUNE_GROUPS.size():
 		var card := Kit.card(sides[0 if g < 2 else 1], TUNE_GROUPS[g][0], 2)
 		if TUNE_GROUPS[g][0] == "Nitrous":
@@ -2113,7 +2179,7 @@ func _refresh_tune() -> void:
 	for f in SCALAR_FIELDS:
 		_spins[f[0]].set_value_no_signal(t.get(f[0]))
 	_spins["boost_psi"].get_parent().visible = Session.build.parts.has("power_adder")
-	for i in 5:
+	for i in 6:
 		var sb: SpinBox = _spins["gear_%d" % (i + 1)]
 		sb.get_parent().visible = i < t.gear_ratios.size()
 		if i < t.gear_ratios.size():
@@ -2194,7 +2260,7 @@ func _build_log_panel() -> void:
 
 
 # --- service screen -------------------------------------------------------------------
-const TEST_USES := {"inspect": "Look and listen", "compression": "Engine block, heads, cams", "multimeter": "Ignition and nitrous", "scan": "Fuel and sensors", "dyno": "Is power missing?"}
+const TEST_USES := {"inspect": "Look and listen", "compression": "Engine block, heads, cams", "multimeter": "Ignition, pump relay, nitrous", "scan": "Injectors and sensors", "dyno": "Is power missing?"}
 
 
 func _build_service_panel() -> void:
@@ -2306,6 +2372,14 @@ func _build_jobs_panel() -> void:
 	_jobs_box = _page(_panel("jobs"), Rect2(0, 0, AREA.size.x, AREA.size.y))
 
 
+## What each test looks at, in a line.
+static func _tests_text() -> String:
+	var out: Array[String] = []
+	for kind in SERVICE_TESTS:
+		out.append("%s: %s" % [SERVICE_TESTS[kind][2], {"inspect": "tyres, clutch, axle, turbo"}.get(kind, TEST_USES[kind].to_lower())])
+	return ". ".join(out)
+
+
 ## The work on a customer's car, in the order it is done.
 func _job_steps(card: VBoxContainer, j: Dictionary) -> void:
 	var one := Kit.row(card)
@@ -2321,6 +2395,7 @@ func _job_steps(card: VBoxContainer, j: Dictionary) -> void:
 		one.add_child(tests)
 		for kind in Career.JOB_TEST_HOURS:
 			Kit.button(tests, "%s %.1f h" % [SERVICE_TESTS[kind][2], Career.JOB_TEST_HOURS[kind]], job_test.bind(j.id, kind)).tooltip_text = TEST_USES[kind]
+		card.add_child(Kit.wrapped(_tests_text(), PixelSkin.C_DIM, PixelSkin.SMALL))
 	var two := Kit.row(card)
 	var l2 := Kit.strong("2. Fix it", PixelSkin.C_GO if j.fixed else PixelSkin.C_ACCENT)
 	l2.custom_minimum_size.x = 56
@@ -2335,12 +2410,14 @@ func _job_steps(card: VBoxContainer, j: Dictionary) -> void:
 		if j.diagnosed:
 			pick.select(slots.find(FaultCatalog.get_fault(j.fault).slot))
 		two.add_child(pick)
-		Kit.button(two, "Fit a new one, $%d (they pay it back), %.1f h" % [Career.JOB_PART_COST, Career.JOB_REPLACE_HOURS], func(): job_replace(j.id, slots[maxi(pick.selected, 0)]), j.diagnosed)
+		Kit.button(two, "Fit a new one, $%d (they pay for the right one), %.1f h" % [Career.JOB_PART_COST, Career.JOB_REPLACE_HOURS], func(): job_replace(j.id, slots[maxi(pick.selected, 0)]), j.diagnosed)
 	var three := Kit.row(card)
 	var l3 := Kit.strong("3. Get paid", PixelSkin.C_ACCENT)
 	l3.custom_minimum_size.x = 56
 	three.add_child(l3)
-	Kit.button(three, "Hand the car back", deliver_job.bind(j.id), j.fixed)
+	var back := Kit.button(three, "Hand the car back", deliver_job.bind(j.id), j.fixed)
+	if not j.fixed:
+		Kit.ask(back, "Not fixed: no pay. Press again", deliver_job.bind(j.id))
 	if not j.fixed:
 		three.add_child(Kit.dim("Not fixed yet: no pay"))
 
@@ -2367,7 +2444,7 @@ func _refresh_drivers() -> void:
 		var r := _person_row(boxes.drivers, p, "On your team for %s a week" % Career.fmt_money(p.salary))
 		r.add_child(Kit.dim("Loyalty"))
 		r.add_child(Meter.new(float(ct.loyalty) / 100.0, PixelSkin.C_GO if ct.loyalty >= 50 else (PixelSkin.C_ACCENT if ct.loyalty >= Career.LOYALTY_QUIT else PixelSkin.C_BAD), 40))
-		Kit.button(r, "Release", fire_driver.bind(ct.id))
+		Kit.ask(Kit.button(r, "Release", fire_driver.bind(ct.id)), "Release them? Press again", fire_driver.bind(ct.id))
 	boxes.drivers.add_child(Kit.heading("Looking for a team in " + WorldData.region(c.world.region).display_name))
 	for p in AiProfile.for_region(c.world.region):
 		if p.hireable and c.contract(p.id).is_empty():
@@ -2382,7 +2459,7 @@ func _refresh_drivers() -> void:
 		col.add_child(Kit.strong(kind.capitalize()))
 		col.add_child(Kit.wrapped("+%d h a day for %s a week%s" % [int(job.hours), Career.fmt_money(job.wage), ", wants reputation %d" % job.rep if job.rep > 0 else ""], PixelSkin.C_DIM))
 		if c.staff.has(kind):
-			Kit.button(r, "Let the %s go" % kind, fire_staff.bind(kind))
+			Kit.ask(Kit.button(r, "Let the %s go" % kind, fire_staff.bind(kind)), "Let them go? Press again", fire_staff.bind(kind))
 		else:
 			Kit.button(r, "Hire the %s" % kind, hire_staff.bind(kind), true).disabled = c.reputation < job.rep
 	boxes.sponsors.add_child(Kit.wrapped("%d of %d signed. They pay every week you win enough races with their decal on the car. Your reputation is %d." % [c.deals.size(), Career.MAX_DEALS, c.reputation], PixelSkin.C_DIM))
@@ -2395,7 +2472,7 @@ func _refresh_drivers() -> void:
 		var deal := c.deal(s)
 		if not deal.is_empty():
 			col.add_child(Kit.wrapped("%d of %d wins this week for %s" % [deal.wins, terms.wins, Career.fmt_money(terms.pay)], PixelSkin.C_GO if deal.wins >= terms.wins else PixelSkin.C_ACCENT))
-			Kit.button(r, "Drop " + s, drop_sponsor.bind(s))
+			Kit.ask(Kit.button(r, "Drop " + s, drop_sponsor.bind(s)), "Drop them? Press again", drop_sponsor.bind(s))
 		else:
 			col.add_child(Kit.wrapped("%s a week for %d win%s, wants reputation %d" % [Career.fmt_money(terms.pay), terms.wins, "" if terms.wins == 1 else "s", terms.rep], PixelSkin.C_DIM))
 			Kit.button(r, "Sign " + s, sign_sponsor.bind(s), true).disabled = c.reputation < terms.rep or c.deals.size() >= Career.MAX_DEALS
@@ -2405,7 +2482,7 @@ func _person_row(parent: Control, p: AiProfile, what: String) -> HBoxContainer:
 	var r := Kit.row(Kit.card(parent), 8)
 	r.add_child(Kit.picture(ArtLibrary.portrait(p.id), Vector2(26, 26)))
 	var col := Kit.column(r, 0)
-	col.add_child(Kit.fill(Kit.strong("%s  %s" % [p.display_name, "★".repeat(p.skill)])))
+	col.add_child(Kit.fill(Kit.strong("%s, skill %s" % [p.display_name, Kit.of_five(p.skill)])))
 	col.add_child(Kit.wrapped(what, PixelSkin.C_DIM))
 	return r
 
@@ -2461,6 +2538,7 @@ func _build_race_panel() -> void:
 	_race_card(grid, "wide", "Street 8-wide", start_wide)
 	var test := _race_card(grid, "test", "Test pass", func(): start_race())
 	Kit.button(Kit.row(test), "Race your best run", race_own_best)
+	grid.move_child(test.get_parent(), 0)  # where to begin: nothing to lose
 	_race_card(grid, "qualifying", "Friday qualifying", start_qualifying)
 	_race_card(grid, "main_event", "Main event", start_main_event)
 	_next_night = Kit.button(box, "Another night (new weather)", func(): next_night())
@@ -2558,7 +2636,7 @@ func _race_what(kind: String) -> String:
 		"wide":
 			return "8 cars at once." + (" Entry %s, win %s." % [fee, win] if career else "")
 		"test":
-			return "Alone on the track." + (" %s for 3 passes." % fee if career else "")
+			return "Alone on the track." + (" %s for 3 passes. Learn the car here." % fee if career else "")
 		"qualifying":
 			return "Earn a place in the main event. Entry %s." % fee
 		"main_event":
@@ -2601,7 +2679,7 @@ func _refresh_race() -> void:
 	for id in _opponent_ids():
 		var prof := AiProfile.get_profile(id)
 		if prof != null:
-			_opponent.add_item("%s  %s" % [prof.display_name, "★".repeat(prof.skill)])
+			_opponent.add_item("%s (%d/5)" % [prof.display_name, prof.skill])
 			_opponent.set_item_metadata(_opponent.item_count - 1, prof.id)
 			if prof.id == chosen:
 				_opponent.select(_opponent.item_count - 1)
@@ -2860,8 +2938,12 @@ func _refresh_friends() -> void:
 		b.disabled = r.started or r.members.size() >= int(r.size)
 		join_buttons[int(r.id)] = b
 	var deal = mine.get("stake", {})
-	if deal is Dictionary and not deal.is_empty() and not mine.get("offers", {}).has(str(Net.my_id)):
-		PixelSkin.make_primary(Kit.button(_rooms_box, "Accept: your %s for %s" % [Session.build.model.display_name, _deal_name(deal)], accept_stake), PixelSkin.C_BAD)
+	if deal is Dictionary and not deal.is_empty():
+		var theirs := _their_offer()
+		if not mine.get("offers", {}).has(str(Net.my_id)):
+			PixelSkin.make_primary(Kit.button(_rooms_box, "Accept: your %s for %s" % [Session.build.model.display_name, _deal_name(deal)], accept_stake), PixelSkin.C_BAD)
+		elif not theirs.is_empty() and str(theirs) != str(_seen_deal) and int(mine.get("host", 0)) != Net.my_id:
+			PixelSkin.make_primary(Kit.button(_rooms_box, "Accept their car: %s" % str(theirs.get("model")), accept_stake), PixelSkin.C_BAD)
 	_ladder_box.add_child(Kit.heading("Quickest quarter-miles"))
 	_ladder_box.add_child(Kit.wrapped("Press one to race against that run. Your car is in the %s class." % Ghost.car_class(Session.build.to_spec()), PixelSkin.C_DIM))
 	for c in Ghost.CLASSES:
@@ -2878,7 +2960,7 @@ func _refresh_friends() -> void:
 
 const TAB_NAMES := {"career": "Bills and papers", "jobs": "Notice board", "drivers": "At the diner", "race": "Tonight's events", "friends": "Race with friends", "car": "Cars",
 	"shop": "Parts and tools", "style": "Paint and body", "parts": "Fit parts", "tune": "Tune", "dyno": "Dyno", "service": "Service", "log": "Run log", "computer": "Computer",
-	"stats": "Statistics", "challenges": "Challenges", "travel": "Highway", "rival": "Challenge", "offer": "For sale"}
+	"stats": "Statistics", "challenges": "Challenges", "travel": "Highway", "rival": "Race them", "offer": "For sale"}
 ## Windows with their own title for a page.
 const PAGE_NAMES := {"shop/storage": "Spare parts", "shop/junk": "Parts piles", "shop/new": "New parts", "shop/used": "Used parts", "shop/tools": "Tools and space", "shop/order": "Parts store",
 	"jobs/bay": "Customers' cars", "car/mine": "Your car", "car/garage": "Your cars", "car/new": "Price list", "car/used": "Used cars", "car/pick": "Choose a car", "drivers/sponsors": "Sponsors", "drivers/staff": "Looking for work"}
@@ -2979,6 +3061,7 @@ func _use_thing(t: Dictionary) -> void:
 	elif t.get("do", "") == "rest":
 		rest()
 	elif t.has("open"):
+		_wanted_focus = "tool " + str(t.tool) if t.has("tool") else ""
 		open_window(t.open, t.get("page", ""))
 
 
@@ -2987,7 +3070,15 @@ func _refresh_place() -> void:
 	var def: Dictionary = Places.ALL[place]
 	var career := Session.career != null
 	var held := -1 if _arriving else place_view.chosen()
+	# A sign or venue button that has the focus gets it back ("Next car", pressed again and again).
+	var stood_on := ""
+	var now := get_viewport().gui_get_focus_owner() if is_inside_tree() and not _arriving else null
+	if now is Button and _venue_signs.has(now):
+		stood_on = "venue " + str(now.get_meta("venue"))
+	elif now is Button and now.get_parent() == place_view._signs:
+		stood_on = now.text
 	_arriving = false
+	_meet_first = -1
 	for b in _venue_signs:
 		b.queue_free()
 	_venue_signs.clear()
@@ -3019,14 +3110,22 @@ func _refresh_place() -> void:
 			continue
 		if Places.there(e, career):
 			var sign := place_view.add_sign(e.name, _use_thing.bind(e))
-			if e.get("do", "") == "rest":
-				PixelSkin.make_primary(sign)
+			if e.get("do", "") == "rest" and career:
+				if Session.career.hours_left >= 2.0:
+					Kit.ask(sign, "Leave %d h unused? Press again" % int(Session.career.hours_left), rest)
+				else:
+					PixelSkin.make_primary(sign)
 	if place == "dealership":
 		place_view.add_sign("Previous car", _turn.bind(-1))
 		place_view.add_sign("Next car", _turn.bind(1))
 	if not window_open:
-		if held >= 0 and held < place_view.buttons.size():
+		var same := _venue_signs.filter(func(b): return "venue " + str(b.get_meta("venue")) == stood_on) + place_view._signs.get_children().filter(func(b): return b.text == stood_on)
+		if stood_on != "" and not same.is_empty():
+			place_view._hold.call_deferred(same[0])
+		elif held >= 0 and held < place_view.buttons.size():
 			place_view.hold.call_deferred(held)
+		elif place == "meet" and _meet_first >= 0:
+			place_view.hold.call_deferred(_meet_first)
 		else:
 			place_view.focus_first.call_deferred()
 
@@ -3100,6 +3199,7 @@ func _hang_venue() -> void:
 ## Everyone who races here, with their cars: the quickest at the back, yours in front.
 func _park_rivals() -> void:
 	var ids := meet_ids()
+	var above: Array = Session.career.world.callout_targets(current_venue().region, Session.career.team_ids()) if Session.career != null and current_venue() != null and current_venue().region != "finals" else []
 	var near := mini(3, ids.size() / 2)
 	# Two rows: the quickest far away, then you on the left with the ones nearest your level beside you.
 	for r in [[ids.slice(near), 168.0, 0.7, 10.0, 470.0], [[""] + ids.slice(0, near), 224.0, 1.0, 6.0, 474.0]]:
@@ -3113,8 +3213,11 @@ func _park_rivals() -> void:
 				place_view.add_car(models[i], Session.livery, at, spots.scale, {"id": "mine", "name": "You", "hint": "Your car's sheet", "open": "car", "page": "mine", "under": true})
 				continue
 			var p := AiProfile.get_profile(r[0][i])
+			var next := above.has(p.id)
+			if p.id == (above[-1] if not above.is_empty() else ""):  # the nearest of them
+				_meet_first = place_view.things.size()
 			place_view.add_car(models[i], p.look(), at, spots.scale,
-				{"id": "rival_" + p.id, "name": p.display_name, "hint": "%s, about %d hp" % [skill_word(p), rival_hp(p)], "rival": p.id, "under": true})
+				{"id": "rival_" + p.id, "name": p.display_name, "hint": "%s, about %d hp%s" % [skill_word(p), rival_hp(p), ". Above you on the ladder" if next else ""], "rival": p.id, "under": true, "mark": next})
 
 
 ## Who stands at the meet, weakest first: the region's drivers (not the ones on your team).
@@ -3142,6 +3245,9 @@ func open_window(name: String, page := "") -> void:
 	if not TABS.has(name):
 		return
 	FlightLog.mark("open %s %s" % [name, page])
+	if not window_open:
+		cars_message = ""  # about another car, another time
+		_jobs_result = ""
 	if not window_open and _told:
 		_clear_news()
 		if name not in ["race", "travel"]:
@@ -3212,6 +3318,10 @@ func go_back() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	for a in [["ui_down", 22.0], ["ui_up", -22.0], ["ui_page_down", 160.0], ["ui_page_up", -160.0]]:
+		if window_open and event.is_action_pressed(a[0], true):
+			_scroll_page(a[1])
+			return
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		go_back()
@@ -3219,8 +3329,48 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _focus_window() -> void:
 	var all := _stops()
-	if not all.is_empty() and event_card == null:
-		all[0].grab_focus()
+	if all.is_empty() or event_card != null:
+		return
+	var safe := all.filter(func(b): return not b.get_meta("risky", false))  # never on something that can't be undone
+	for b in safe:
+		if _wanted_focus != "" and b.get_meta("focus_key", "") == _wanted_focus:
+			b.grab_focus()
+			_wanted_focus = ""
+			return
+	_wanted_focus = ""
+	(safe if not safe.is_empty() else all)[0].grab_focus()
+
+
+## The button a thing in a place leads to, when its window shows several (the welder: "tool welder").
+var _wanted_focus := ""
+## A gamepad steps a number with left and right, faster when held.
+var _pad_hold := 0.0
+
+
+func _pad_step(delta: float) -> void:
+	var at := get_viewport().gui_get_focus_owner()
+	if not (at is LineEdit) or not (at.get_parent() is SpinBox):
+		return
+	var way := 0
+	for pad in Input.get_connected_joypads():
+		way += int(Input.is_joy_button_pressed(pad, JOY_BUTTON_DPAD_RIGHT)) - int(Input.is_joy_button_pressed(pad, JOY_BUTTON_DPAD_LEFT))
+	if way == 0:
+		_pad_hold = 0.0
+		return
+	var before := _pad_hold
+	_pad_hold += delta
+	if before == 0.0 or (_pad_hold > 0.4 and int(_pad_hold * 14.0) != int(before * 14.0)):
+		var sb: SpinBox = at.get_parent()
+		sb.value += signi(way) * sb.step * (10.0 if _pad_hold > 2.0 else 1.0)
+
+
+## Pages without anything to stand on still move.
+func _scroll_page(by: float) -> void:
+	if window_open:
+		for sc in _panels[tab].find_children("*", "ScrollContainer", true, false):
+			if sc.is_visible_in_tree():
+				sc.scroll_vertical += roundi(by)
+				return
 
 
 ## The bar along the top: the way back and where you are, then the day, the hours and the money.
@@ -3233,6 +3383,8 @@ func _refresh_top() -> void:
 		title = current_venue().display_name
 	if window_open:
 		title = PAGE_NAMES.get("%s/%s" % [tab, _page_only], TAB_NAMES[tab])
+	if back.text == "Back":
+		back.text = "Back (%s)" % ("B" if KeyBinds.on_pad else "Esc")
 	_top.add_child(Kit.fill(Kit.text(title, PixelSkin.C_TEXT, PixelSkin.TITLE, "head")))
 	var c := Session.career
 	if c == null or c.over:
@@ -3257,6 +3409,41 @@ func _refresh_notices() -> void:
 		Kit.note(_notices, "Challenge done: " + n, true)
 	for n in news:
 		Kit.note(_notices, n.text, n.good)
+	if place == "garage" and _notices.get_children().filter(func(n): return not n.is_queued_for_deletion()).size() < 3:
+		Kit.tip(_notices, next_step())
+
+
+## The one thing worth doing next, in a line, or "".
+func next_step() -> String:
+	var c := Session.career
+	if c == null or c.over:
+		return ""
+	if not c.pending_raid.is_empty():
+		return "The police are waiting at the meet."
+	for j in c.jobs + c.work:
+		if j.accepted and int(j.due_day) <= c.day:
+			return "%s wants the car back today. It's under Customers' cars." % (str(j.customer).left(1).to_upper() + str(j.customer).substr(1))
+	if c.days_to_bills() <= 1 and c.money < c.bills_due():
+		return "Bills of %s come tonight and you have %s. A job from the diner helps." % [Career.fmt_money(c.bills_due()), Career.fmt_money(c.money)]
+	if Session.build.faults.any(func(f): return f.diagnosed):
+		return "Something on your car is broken: see Service."
+	var r := c.world.region
+	if r == "finals":
+		return "" if c.world.won else "Win the bracket here and you are number 1 everywhere."
+	var place_now := c.world.rank_of_player(r)
+	var open: Array = c.world.unlocked
+	if place_now == 1:
+		var further := []
+		for reg in WorldData.regions():
+			if open.has(reg.id) and reg.number > WorldData.region(r).number:
+				further.append(reg)
+		return "You're number 1 in %s. %s is open: take the highway from town." % [WorldData.region(r).display_name, further[0].display_name] if not further.is_empty() else ""
+	var targets: Array = c.world.callout_targets(r, c.team_ids())
+	if targets.is_empty():
+		return ""
+	var p := AiProfile.get_profile(targets[-1])
+	return "You're number %d of %d in %s. Beat %s (about %d hp) at the strip to move up. Number 1 in all four regions leads to the Grand Finals." % [place_now, c.world.ladders[r].size(),
+		WorldData.region(r).display_name, p.display_name, rival_hp(p)]
 
 
 func _panel(name: String) -> Control:
@@ -3378,7 +3565,7 @@ func _refresh_computer() -> void:
 	var grid := GridContainer.new()
 	grid.columns = 2
 	box.add_child(grid)
-	for e in [["shop", "order", "Parts store", "New parts 10% cheaper than in town, delivered tomorrow", true], ["career", "", "Bank and bills", "What you owe, loans, money in and out", true],
+	for e in [["shop", "order", "Parts store", "New parts 10% cheaper than in town, delivered tomorrow", true], ["career", "", "Bills and papers", "What you owe, loans, money in and out", true],
 			["stats", "", "Statistics", "Every race, every dollar, your best times", true], ["challenges", "", "Challenges", "What people dare you to do", true],
 			["log", "", "Run log", "The data of your last pass", false], ["friends", "", "Race with friends", "Connect, or host on this PC", false]]:
 		if e[4] and c == null:
@@ -3595,7 +3782,7 @@ func _refresh_rival_card() -> void:
 	head.add_child(Kit.picture(CarThumb.texture(p.car_id(), p.look())))
 	var cols := Kit.row(box)
 	var them := Kit.card(cols, "What people say")
-	Kit.fact(them, "Driver", "★".repeat(p.skill) + " " + skill_word(p))
+	Kit.fact(them, "Driver", "%s, skill %s" % [skill_word(p), Kit.of_five(p.skill)])
 	Kit.fact(them, "At the lights", ["", "half asleep", "fair", "sharp", "very sharp", "like a machine"][clampi(p.skill, 1, 5)])
 	Kit.fact(them, "Car", CarCatalog.get_model(p.car_id()).display_name)
 	Kit.fact(them, "Power", "about %d hp" % rival_hp(p))
@@ -3714,7 +3901,7 @@ func _buy_offered() -> void:
 
 func _bought_a_car() -> void:
 	close_window()
-	race_message = "It's in your garage, under Other cars."
+	race_message = "It's in your garage, under Your cars."
 	_refresh_notices()
 
 
@@ -3788,7 +3975,7 @@ func _refresh_jobs() -> void:
 		if w.accepted and board:
 			r.add_child(Kit.text("In your garage", PixelSkin.C_ACCENT))
 		elif w.accepted:
-			Kit.button(r, "Give it back", drop_work.bind(int(w.id)))
+			Kit.ask(Kit.button(r, "Give it back", drop_work.bind(int(w.id))), "Give it back? Press again", drop_work.bind(int(w.id)))
 			Kit.button(r, "Work on it", work_on.bind(int(w.id)), true).disabled = c.hours_left <= 0.0
 		else:
 			Kit.button(r, "Take it", take_work.bind(int(w.id)), true)
@@ -3836,6 +4023,8 @@ func _refresh_shop() -> void:
 		boxes["new"].add_child(Kit.wrapped("The shops are for careers. In the sandbox every part is free: fit it at the bench."))
 		return
 	_pages.shop.buttons.storage.text = "Your storage (%d)" % c.inventory.size()
+	for id in ["new", "used", "junk", "tools", "storage"]:
+		Kit.note(boxes[id], _shop_message, _shop_message.begins_with("Bought"))
 	_shop_new(boxes["new"], c, focus_key, false)
 	_shop_new(boxes.order, c, "", true)
 	for i in c.used_offers.size():
@@ -3856,7 +4045,9 @@ func _refresh_shop() -> void:
 		if c.has_tool(t):
 			r.add_child(Kit.strong("You have it", PixelSkin.C_GO))
 		else:
-			Kit.button(r, "Buy " + Career.fmt_money(Career.TOOLS[t]), buy_tool.bind(t), true).disabled = c.money < Career.TOOLS[t]
+			var buy := Kit.button(r, "Buy " + Career.fmt_money(Career.TOOLS[t]), buy_tool.bind(t), true)
+			buy.disabled = c.money < Career.TOOLS[t]
+			buy.set_meta("focus_key", "tool " + str(t))
 	if not c.orders.is_empty():
 		boxes.storage.add_child(Kit.wrapped("Coming tomorrow: " + ", ".join(c.orders.map(func(o): return PartLine.part_name(PartCatalog.get_part(o.part), o.line))), PixelSkin.C_ACCENT))
 	if c.inventory.is_empty():
@@ -3878,7 +4069,8 @@ func _to_the_bench(slot: String) -> void:
 ## New parts: choose the part and the brand, see what it does beside what you have now, buy it. `order`: on the
 ## computer, cheaper and delivered tomorrow; else over the counter, today.
 func _shop_new(box: VBoxContainer, c: Career, focus_key: String, order: bool) -> void:
-	Kit.note(box, _shop_message, not _shop_message.begins_with("Not"))
+	if order:  # the other pages show it themselves
+		Kit.note(box, _shop_message, _shop_message.begins_with("Ordered"))
 	if c.sale:
 		Kit.note(box, "Supplier clearance: 25% off every new part today.", true)
 	var part_row := Kit.row(box)
@@ -3958,7 +4150,7 @@ func _shop_card(card: VBoxContainer, p: Part) -> void:
 	var col := Kit.column(r, 2)
 	col.add_child(Kit.fill(Kit.heading(PartLine.part_name(p, shop_line))))
 	Kit.fact(col, "Goes on", PartText.slot(p.slot))
-	Kit.fact(col, "Quality", "★".repeat(p.quality) + " " + ["", "street", "sport", "race"][clampi(p.quality, 1, 3)])
+	Kit.fact(col, "Quality", ["", "Street", "Sport", "Race"][clampi(p.quality, 1, 3)])
 	Kit.fact(col, "To fit", _fit_text(p), PixelSkin.C_BAD if c.fit_hours(p) > maxf(0.5, p.install_hours) else PixelSkin.C_TEXT)
 	card.add_child(Kit.wrapped("This one: " + PartText.effects(p)))
 	var now: Part = Session.build.parts.get(p.slot)
@@ -3986,7 +4178,7 @@ func part_rows(slot: String) -> Array[Dictionary]:
 	for p in PartCatalog.for_car(slot, Session.build.model):
 		var mark := "Fitted: " if current != null and current.id == p.id else ""
 		var price := PartLine.price(p, line)
-		rows.append({"text": "%s%s   %s   %s%s" % [mark, p.display_name, "★".repeat(p.quality), Career.fmt_money(price) if price > 0 else "factory part",
+		rows.append({"text": "%s%s   %s   %s%s" % [mark, p.display_name, ["", "street", "sport", "race"][clampi(p.quality, 1, 3)], Career.fmt_money(price) if price > 0 else "factory part",
 			"   " + _fit_text(p) if p.install_hours > 0.0 else ""], "id": p.id, "inv": -1})
 	return rows
 

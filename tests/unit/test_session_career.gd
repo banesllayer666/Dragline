@@ -65,8 +65,8 @@ func test_charge_spends_in_career():
 
 func test_can_work_reasons():
 	Session.start_career("normal", 1)
-	assert_eq(Session.can_work(10.5), "Not enough hours left today")
-	assert_eq(Session.can_work(1.0, 5000), "Not enough money")
+	assert_string_contains(Session.can_work(10.5), "Not enough hours left today")
+	assert_string_contains(Session.can_work(1.0, 5000), "Not enough money")
 	Session.career.over = true
 	assert_eq(Session.can_work(0.0), "Career over")
 

@@ -149,7 +149,7 @@ func test_buying_and_selling():
 	assert_eq(c.cars.size(), 1)
 	assert_ne(Session.sell_car(9), "")
 	c.money = 10
-	assert_eq(Session.buy_car(0), "Not enough money")
+	assert_string_contains(Session.buy_car(0), "Not enough money")
 
 
 func test_no_trading_during_a_race_night():

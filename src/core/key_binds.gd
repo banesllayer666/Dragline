@@ -172,10 +172,21 @@ static func name_of(slot: String, c) -> String:
 	return n.left(9) if n != "" else "Key %d" % k
 
 
+## The last thing pressed was on a gamepad: hints name its buttons.
+static var on_pad := false
+
+
+static func saw(event: InputEvent) -> void:
+	if event is InputEventJoypadButton or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
+		on_pad = true
+	elif event is InputEventKey or event is InputEventMouseButton:
+		on_pad = false
+
+
 ## The first control of an action as a hint: "Space", "Left mouse", "A".
 static func hint(action: String) -> String:
 	_ensure()
-	for s in SLOTS:
+	for s in (["pad"] + Array(SLOTS) if on_pad else Array(SLOTS)):
 		var c = _binds.get(action, {}).get(s)
 		if c != null:
 			return name_of(s, c) + (" mouse" if s == "mouse" and int(c) <= 3 else "")

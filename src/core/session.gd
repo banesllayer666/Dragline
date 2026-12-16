@@ -70,6 +70,8 @@ func charge(money: int, hours: float, what := "Workshop", spanning := false) -> 
 		if hours > 0.0:
 			if spanning:
 				career.use_hours_spanning(hours)
+				if career.carry_hours > 0.0:
+					build.apart = true
 			else:
 				career.use_hours(hours)
 	else:
@@ -88,9 +90,9 @@ func can_work(hours: float, money := 0, spanning := false) -> String:
 	if not career.friend_stake.is_empty():
 		return "Your car is at stake against %s" % career.friend_stake.against
 	if (spanning and hours > 0.0 and career.hours_left <= 0.0) or (not spanning and hours > career.hours_left + 1e-6):
-		return "Not enough hours left today"
+		return "Not enough hours left today: it takes %.1f h and you have %.1f. End the day for a fresh start" % [hours, career.hours_left]
 	if money > career.money:
-		return "Not enough money"
+		return "Not enough money: %s short. The diner has paying jobs" % Career.fmt_money(money - career.money)
 	return ""
 
 
@@ -121,14 +123,27 @@ func settle_career_night() -> Dictionary:
 	var raced: bool = career.night.get("raced", false)
 	var on_day := career.day
 	var at := str(career.night.get("venue", ""))
+	var v := WorldData.venue(at)
+	var ladder: String = v.region if v != null and career.world.ladders.has(v.region) else ""
+	var rank := career.world.rank_of_player(ladder) if ladder != "" else 0
+	var open := career.world.unlocked.size()
+	var champion := career.world.won
 	var pay := career.finish_night(place, field, wins, broke, drv, livery.sponsors)
 	place_after_night()
+	var climbed := ""
+	if ladder != "" and career.world.rank_of_player(ladder) < rank:
+		climbed = ". You are now number %d of %d in %s" % [career.world.rank_of_player(ladder), career.world.ladders[ladder].size(), WorldData.region(ladder).display_name]
+	if not career.over and career.world.unlocked.size() > open:
+		career.event = {"id": "new_region", "n": 0, "name": WorldData.region(career.world.unlocked[-1]).display_name}
+	elif not career.over and career.world.won and not champion:
+		career.event = {"id": "champion", "n": 0, "name": ""}
 	if raced and kind != "test":
 		career.records.races[-1].pay = pay
 	elif not raced and event != null:  # left before the line: it counts as lost
 		career.records.add_race({"day": on_day, "venue": at, "kind": kind, "rival": rival.id if rival != null else "", "won": false, "place": field, "of": field, "et": -1.0,
 			"rt": -1.0, "mph": -1.0, "finish": event.finish_m, "car": build.model.id, "pay": 0})
 	last_night_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else "no prize money"]
+	last_night_message += climbed
 	if kind == "qualifying":
 		last_night_message = "Night over: " + career.meet_note
 	if pink:
@@ -443,6 +458,8 @@ func enter_sandbox() -> void:
 	event = null
 	save_path = DEFAULT_SAVE
 	loaded_from_disk = false
+	livery = Livery.new()  # a first visit doesn't take the career's paint and driver along
+	driver_look = DriverLook.new()
 	ensure_loaded()
 
 

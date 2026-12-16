@@ -12,6 +12,9 @@ const MONEY_MAX := 2500
 ## Off in the test suite, whose careers count every dollar.
 static var enabled := true
 
+## Moments of the career itself: told on the same card, never rolled.
+const STORY: PackedStringArray = ["new_region", "champion"]
+
 ## id -> title, text ({n} = money, {name} = what it is about), icon (Icons), choices: [label, hint].
 const ALL := {
 	"break_in": {"icon": "service", "title": "Break-in", "text": "The back door is open and the till is empty. {n} is gone, and there are fresh tyre marks outside.",
@@ -28,6 +31,10 @@ const ALL := {
 		"choices": [["See you there", "tonight's prizes x1.5"]]},
 	"power_cut": {"icon": "dyno", "title": "Power cut", "text": "The whole street is dark. The lift, the compressor and the coffee machine are all off.",
 		"choices": [["Rent a generator", "$150"], ["Wait it out", "lose 4 h"]]},
+	"new_region": {"icon": "race", "title": "Number one here", "text": "Nobody on this ladder is quicker than you any more. They talk about you in {name} already: the road there is open.",
+		"choices": [["On to the next", "the highway is in town"]]},
+	"champion": {"icon": "race", "title": "Grand Finals champion", "text": "You won the Grand Finals. From a one-car garage in Harlan County to the quickest of them all: number one, everywhere.",
+		"choices": [["Take it all in", "the garage, the cars and the money are yours to keep racing with"]]},
 	"tv_crew": {"icon": "friends", "title": "Local TV", "text": "A crew wants to film a real racing garage for the evening news.",
 		"choices": [["Show them round", "2 h, good for your name"], ["No time", ""]]},
 	"collector": {"icon": "car", "title": "A collector calls", "text": "Someone saw your {name} from the road and offers {n} for it, cash, more than it's worth.",
@@ -65,7 +72,7 @@ static func roll(c: Career) -> Dictionary:
 
 
 static func _fits(id: String, c: Career) -> bool:
-	if id == c.last_event:
+	if id == c.last_event or id in STORY:
 		return false
 	match id:
 		"collector":
@@ -209,6 +216,10 @@ static func answer(c: Career, choice: int, mine: CarBuild) -> String:
 			c.use_hours(2.0)
 			c.reputation = mini(100, c.reputation + 5)
 			return "You're on just before the weather. Reputation +5."
+		"new_region/0":
+			return "Travel costs money and a day. The ladders start again there, and the prizes are bigger."
+		"champion/0":
+			return "And tomorrow somebody will want to beat you."
 		"collector/0":
 			var at := _collector_car(c, e)
 			if at < 0:

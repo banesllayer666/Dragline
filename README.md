@@ -11,7 +11,7 @@ A side-scrolling pixel-art drag racing game (Godot 4.8, GDScript): build and tun
 - The meet: everyone who races in the region stands there with their car; click one to see how good they are and how strong the car is, and challenge them.
 - Parts: over the counter in the speed shop, or 10 % cheaper on the office computer, delivered the next morning. Any part can be fitted without its tool, in three times the hours and never under a day.
 - Work and dares: faults, services, fitting, towing and restorations on the diner's notice board; three challenges at a time; statistics of every race and dollar on the computer.
-- Driver's seat (V): every car has its own interior with working dials (`src/race/cockpit_data.gd`, drawn by `tools/draw_cockpits.gd`).
+- Driver's seat (V): every car has its own interior with working dials (`src/race/cockpit_data.gd`, painted, imported by `tools/import_cockpits.gd`).
 - World: five regions (Harlan County, Sundown Basin, Minato Bay, Alpenfeld, Grand Finals), each with a legal strip and street spots (1/8 or 1/4 mile), its own weather and drivers; climb each ladder with call-outs and brackets; street heat brings police raids.
 - Mechanic path: best-of-3 call-outs, dial-in brackets (handicap starts, breakouts), pit stops between runs, and contracted drivers you can send to race your car (TEAM tab), garage staff, sponsors and two-night meets (Friday qualifying, then the main event).
 - Cars and parts: 47 car models from classics to hypercars, a daily car market with junkyard wrecks, 142 parts (engine parts fit one engine family) in five lines (cheap, reliable, fast or both) and a parts junkyard; street races for bets or pink slips.

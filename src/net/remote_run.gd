@@ -8,10 +8,7 @@ const COAST_DECEL_MPS2 := 8.0
 
 ## Applies a snapshot {f, v, w, sp, n, p}; ignored unless every field has the right type.
 func apply(s: Dictionary) -> void:
-	for k in ["f", "v", "w", "p"]:
-		if not ((s.get(k) is float or s.get(k) is int) and is_finite(float(s[k]))):
-			return
-	if not (s.get("sp") is bool) or not (s.get("n") is bool):
+	if NetProtocol.clean_state(s).is_empty():
 		return
 	var p := int(s.p)
 	if p < Phase.STAGING or p > Phase.FINISHED:

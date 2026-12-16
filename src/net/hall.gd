@@ -7,6 +7,9 @@ const TOP := 5
 ## An ET this much quicker than a steady AI driver's in the same car is not believed.
 const BEST_POSSIBLE := 0.9
 const KEEP_STAKES := 1000
+## Results of stakes are kept this long for a loser who was cut off, and the ladder keeps this many runs a class.
+const KEEP_RESULT_S := 90 * 86400
+const KEEP_RUNS := 60
 
 var path := ""
 ## This server's own name for itself: stakes remember which server decides them.
@@ -42,8 +45,17 @@ func submit(player: String, ghost: Dictionary) -> bool:
 	var g := ghost.duplicate()
 	g["name"] = player
 	runs[key] = g
+	_drop_slowest(key.get_slice("/", 0))
 	_save()
-	return true
+	return runs.has(key)
+
+
+## Names cost nothing, so the ladder mustn't grow with them.
+func _drop_slowest(car_class: String) -> void:
+	var keys := runs.keys().filter(func(k): return k.begins_with(car_class + "/"))
+	keys.sort_custom(func(a, b): return runs[a].et < runs[b].et)
+	for k in keys.slice(KEEP_RUNS):
+		runs.erase(k)
 
 
 ## Whether the car could run that time: a steady driver's pass, with NOS all the way if it has it, and some room
@@ -113,10 +125,21 @@ func _load() -> void:
 # --- stakes ---------------------------------------------------------------------
 
 func open_stake(id: String, stake: Dictionary) -> void:
+	if stakes.size() >= KEEP_STAKES:
+		# Called-off ones first; a result its loser may not have heard yet only after three months.
+		var old := int(Time.get_unix_time_from_system()) - KEEP_RESULT_S
+		for k in stakes.keys():
+			if stakes[k].has("void") or (stakes[k].has("winner") and id_time(k) < old):
+				stakes.erase(k)
+				if stakes.size() < KEEP_STAKES:
+					break
 	stakes[id] = {"type": stake.type, "open": true}
-	while stakes.size() > KEEP_STAKES:
-		stakes.erase(stakes.keys()[0])
 	_save()
+
+
+## When a stake began: its id starts with it.
+static func id_time(id: String) -> int:
+	return id.get_slice("-", 0).to_int()
 
 
 ## `car`: the loser's car (CarSave data).

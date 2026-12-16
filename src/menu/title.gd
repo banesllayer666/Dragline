@@ -44,7 +44,7 @@ func _ready() -> void:
 	box.add_child(_status)
 	for b in [["continue", "Continue career", continue_career],
 			["normal", "New career - Normal", func(): new_career("normal")],
-			["hardcore", "New career - Hardcore (broke is over)", func(): new_career("hardcore")],
+			["hardcore", "New career - Hardcore (broke = over)", func(): new_career("hardcore")],
 			["sandbox", "Sandbox garage (free parts)", sandbox],
 			["controls", "Controls and screen", show_controls],
 			["quit", "Quit", func(): get_tree().quit()]]:
@@ -56,6 +56,9 @@ func _ready() -> void:
 	_refresh()
 	if Boot.crashed:
 		_show_crash_note()
+
+
+const NEW_NAMES := {"normal": "New career - Normal", "hardcore": "New career - Hardcore (broke = over)"}
 
 
 func status_text() -> String:
@@ -75,6 +78,8 @@ func new_career(difficulty: String) -> void:
 	if live != null and not live.over and _confirm != difficulty:
 		_confirm = difficulty
 		_status.text = "This replaces your career (day %d) - click again to confirm" % live.day
+		for k in ["normal", "hardcore"]:
+			buttons[k].text = NEW_NAMES[k] if k != difficulty else "Replace your day %d career? Press again" % live.day
 		return
 	_confirm = ""
 	Session.start_career(difficulty)
@@ -83,7 +88,11 @@ func new_career(difficulty: String) -> void:
 
 func show_controls() -> ControlsScreen:
 	var c := ControlsScreen.new()
-	c.closed.connect(func(): buttons.controls.grab_focus())
+	var menu: Control = buttons.controls.get_parent()
+	menu.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED  # only the front screen can be walked through
+	c.closed.connect(func():
+		menu.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+		buttons.controls.grab_focus())
 	add_child(c)
 	return c
 
@@ -118,4 +127,6 @@ func _refresh() -> void:
 			"   - Number 1!" if c.world.won else ""]
 	var first: Button = buttons.normal if buttons.continue.disabled else buttons.continue
 	PixelSkin.make_primary(first)
-	first.grab_focus.call_deferred()
+	(func():
+		if is_instance_valid(first) and first.get_focus_mode_with_override() != Control.FOCUS_NONE:
+			first.grab_focus()).call_deferred()

@@ -72,7 +72,7 @@ V (or the gamepad's D-pad up) changes between the side view and the driver's sea
 wheel, dials, pillars and bonnet follow its kind and age, right-hand drive for the Japanese and British cars (the Meteor and
 the Paragon seat you in the middle), with working rev counter, speedometer and shift light, and boost and nitrous gauges where
 the dashboard has room for them. The road, the lights, the rival and the finish are drawn
-in perspective. Interiors are drawn by `tools/draw_cockpits.gd` into `art/cockpits/<model>/`, so painted ones can replace them.
+in perspective. Interiors are painted pictures (`tools/import_cockpits.gd`) with the dials drawn over their empty gauges.
 
 ## Not in this stage
 Walking a character around; traffic; more venues (the free picture budget of the day went to the places and cars).
