@@ -191,7 +191,7 @@ func _draw() -> void:
 	draw_rect(Rect2(cabin.position.x + 24, cabin.position.y + 2, cabin.size.x - 28, cabin.size.y - 3), tint)
 	draw_line(Vector2(cabin.position.x + 8, cabin.end.y - 2), Vector2(cabin.position.x + 14, cabin.position.y + 3), C_GLINT)
 	draw_rect(Rect2(body.end.x - 2, body.position.y + 4, 3, 4), Color("ffe08a"))  # headlight
-	var font := ThemeDB.fallback_font
+	var font := PixelSkin.font("strong")
 	if livery != null and l.number >= 0:
 		var txt := str(l.number)
 		var at := Vector2(-66, body.end.y - 3)
@@ -345,14 +345,14 @@ func _draw_sprites(layers: Dictionary) -> void:
 		drew_parts.append("wheels")
 	_on_springs(wheels)
 	drew_number = false
-	var font := ThemeDB.fallback_font
+	var font := PixelSkin.font("strong")
 	if livery != null and l.number >= 0:
 		var np := at + Vector2(rect.size.x * 0.42, rect.size.y * 0.72)
 		draw_string_outline(font, np, str(l.number), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, 2, C_OUTLINE)
 		draw_string(font, np, str(l.number), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, l.colour("number_color"))
 		drew_number = true
 	if livery != null and not l.sponsors.is_empty():
-		draw_string(font, at + Vector2(rect.size.x * 0.06, rect.size.y * 0.78), " ".join(l.sponsors).left(18),
+		draw_string(font, at + Vector2(rect.size.x * 0.34, rect.size.y * 0.84), " ".join(l.sponsors).left(18),
 			HORIZONTAL_ALIGNMENT_LEFT, 40, 4, C_OUTLINE)
 	draw_set_transform(Vector2.ZERO)
 	if spinning and own_smoke:
@@ -364,7 +364,7 @@ func _draw_sprites(layers: Dictionary) -> void:
 		draw_rect(Rect2(at.x - 8, -14, 8, 3), C_NOS)
 	if label != "":
 		var fs := int(round(8.0 / maxf(scale.y, 0.01)))
-		draw_string(ThemeDB.fallback_font, Vector2(at.x, at.y - 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+		draw_string(PixelSkin.font("strong"), Vector2(at.x, at.y - 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 
 
 ## Widebody: flares over both wheel arches. Drag-lite: a low skirt between the wheels.

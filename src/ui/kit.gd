@@ -1,0 +1,139 @@
+class_name Kit
+extends RefCounted
+## The pieces the garage's screens are built from: text, cards, rows of facts, notes. Everything is sized in art pixels
+## (×4 on a 1080p screen) and takes its look from PixelSkin.
+
+
+static func text(s: String, colour := PixelSkin.C_TEXT, size := PixelSkin.FONT_SIZE, kind := "text") -> Label:
+	var l := Label.new()
+	l.text = s
+	if size != PixelSkin.FONT_SIZE:
+		l.add_theme_font_size_override("font_size", size)
+	if kind != "text":
+		l.add_theme_font_override("font", PixelSkin.font(kind))
+	if colour != PixelSkin.C_TEXT:
+		l.add_theme_color_override("font_color", colour)
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return l
+
+
+## Secondary text: what something is, when it matters less than its value.
+static func dim(s: String, size := PixelSkin.FONT_SIZE) -> Label:
+	return text(s, PixelSkin.C_DIM, size)
+
+
+static func strong(s: String, colour := PixelSkin.C_TEXT, size := PixelSkin.FONT_SIZE) -> Label:
+	return text(s, colour, size, "strong")
+
+
+static func heading(s: String, colour := PixelSkin.C_TEXT) -> Label:
+	return text(s, colour, PixelSkin.HEAD, "strong")
+
+
+## Text that takes the width it is given and wraps.
+static func wrapped(s: String, colour := PixelSkin.C_TEXT, size := PixelSkin.FONT_SIZE) -> Label:
+	var l := text(s, colour, size)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.custom_minimum_size = Vector2(40, 0)
+	return l
+
+
+## Text that takes the width it is given and ends in "..." when that isn't enough.
+static func fill(l: Label) -> Label:
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.clip_text = true
+	l.custom_minimum_size.x = maxf(l.custom_minimum_size.x, 20.0)
+	return l
+
+
+static func row(parent: Control, gap := 5) -> HBoxContainer:
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", gap)
+	parent.add_child(r)
+	return r
+
+
+static func column(parent: Control, gap := 2) -> VBoxContainer:
+	var c := VBoxContainer.new()
+	c.add_theme_constant_override("separation", gap)
+	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	parent.add_child(c)
+	return c
+
+
+## A plate to put one subject on. Returns the column inside it.
+static func card(parent: Control, title := "", gap := 3, box: StyleBox = null) -> VBoxContainer:
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if box != null:
+		p.add_theme_stylebox_override("panel", box)
+	parent.add_child(p)
+	var c := VBoxContainer.new()
+	c.add_theme_constant_override("separation", gap)
+	p.add_child(c)
+	if title != "":
+		c.add_child(heading(title))
+	return c
+
+
+## A "what: how much" line; on paper in ink.
+static func fact(parent: Control, what: String, value: String, colour := PixelSkin.C_TEXT, paper := false) -> void:
+	var r := row(parent)
+	r.add_child(text(what, PixelSkin.C_INK.lightened(0.3) if paper else PixelSkin.C_DIM))
+	var v := fill(text(value, PixelSkin.C_INK if paper and colour == PixelSkin.C_TEXT else colour, PixelSkin.FONT_SIZE, "strong"))
+	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	r.add_child(v)
+
+
+## A number worth reading first, with what it is under it.
+static func figure(parent: Control, value: String, what: String, colour := PixelSkin.C_TEXT) -> VBoxContainer:
+	var c := column(parent, -1)
+	c.add_child(fill(text(value, colour, PixelSkin.TITLE, "head")))
+	c.add_child(fill(dim(what, PixelSkin.SMALL)))
+	return c
+
+
+## What just happened or why something didn't: a strip across the screen.
+static func note(parent: Control, s: String, good := false) -> void:
+	if s == "":
+		return
+	var colour := PixelSkin.C_GO if good else PixelSkin.C_BAD
+	var box := PixelSkin.flat_box(Color(colour.darkened(0.72), 0.95), 5)
+	box.content_margin_top = 2
+	box.content_margin_bottom = 2
+	box.border_color = colour
+	box.border_width_left = 2
+	card(parent, "", 0, box).add_child(wrapped(s, colour.lightened(0.45)))
+
+
+static func picture(tex: Texture2D, area := Vector2.ZERO) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = tex
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if area != Vector2.ZERO:
+		t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		t.custom_minimum_size = area
+	else:
+		t.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	t.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return t
+
+
+static func button(parent: Control, label: String, action: Callable, main := false) -> Button:
+	var b := Button.new()
+	b.text = label
+	b.pressed.connect(action)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if main:
+		PixelSkin.make_primary(b)
+	parent.add_child(b)
+	return b
+
+
+## Empties a container that is filled again on every refresh.
+static func clear(box: Node) -> void:
+	for ch in box.get_children():
+		ch.queue_free()

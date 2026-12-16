@@ -160,7 +160,7 @@ func _draw_start(top: float, strip_h: float, line: Color) -> void:
 
 
 func _draw_boards(top: float) -> void:
-	var font := ThemeDB.fallback_font
+	var font := PixelSkin.font("strong")
 	for b in BOARDS:
 		if b[0] > finish_m + 1.0:
 			continue

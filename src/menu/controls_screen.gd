@@ -28,9 +28,10 @@ func _ready() -> void:
 	panel.size = Vector2(420, 246)
 	add_child(panel)
 	var title := Label.new()
-	title.text = "CONTROLS AND SCREEN"
+	title.text = "Controls and screen"
+	title.add_theme_font_override("font", PixelSkin.font("head"))
 	title.position = Vector2(10, 4)
-	title.add_theme_font_size_override("font_size", 12)
+	title.add_theme_font_size_override("font_size", PixelSkin.TITLE)
 	title.add_theme_color_override("font_color", PixelSkin.C_ACCENT)
 	panel.add_child(title)
 	var grid := GridContainer.new()

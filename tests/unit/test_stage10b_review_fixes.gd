@@ -173,9 +173,10 @@ func test_pink_refusal_says_everything_you_need():
 func test_shop_tools_fit_the_tab():
 	var g := _garage()
 	g.select_tab("shop")
+	g.show_section("shop", "tools")
 	await wait_process_frames(3)
 	for b in g._shop_box.find_children("*", "Button", true, false):
-		if not b.is_queued_for_deletion() and b.text.begins_with("bay"):
+		if not b.is_queued_for_deletion() and b.is_visible_in_tree():
 			assert_lte(b.get_global_rect().end.x, g._shop_box.get_parent().get_global_rect().end.x + 1.0, b.text)
 
 

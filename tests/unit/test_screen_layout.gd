@@ -110,8 +110,11 @@ func _check_all_tabs() -> void:
 		if Session.career == null and g.CAREER_TABS.has(t):
 			continue
 		g.select_tab(t)
-		await wait_process_frames(3)
-		all.append_array(_problems(t))
+		for s in (g.sections(t) if not g.sections(t).is_empty() else [""]):
+			if s != "":
+				g.show_section(t, s)
+			await wait_process_frames(3)
+			all.append_array(_problems(t + " " + s))
 	for p in all:
 		gut.p(p)
 	assert_eq(all.size(), 0, "layout problems")

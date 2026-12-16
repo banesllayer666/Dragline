@@ -22,6 +22,17 @@ report (version, graphics card, last actions, end of the log) is in the save fol
   step of 480×270 that fits beside the taskbar. F11, Alt+Enter or Title > Controls and screen. It fits again when the
   window moves to another monitor or the resolution changes; a size the player drags is kept.
 
+## Screens redone
+Asked for on 2026-12-16: "buttons and letters are very blurry in every screen, the UI is bad and not clear, redo".
+- The blur: everything was drawn at 480×270 and blown up. Text and controls are now drawn at the monitor's own resolution
+  (stretch mode `canvas_items`); the pixel art stays pixel art. Type is Barlow (OFL, art/fonts).
+- Colour means what it means on the starting lights: amber chosen, green go or buy, red a cost or a problem.
+- The menu is in groups (business, racing, cars, workshop); day, hours and money are always at the top.
+- Long screens are split into pages; facts are rows, wear is a bar, buttons say what they cost, a race that can't be run
+  says why. Your car's facts are on a paper sheet, like the timeslip.
+- Pieces: src/ui/pixel_skin.gd (look), src/ui/kit.gd (parts of a screen), src/garage/part_text.gd (parts in plain words).
+- Pictures of every screen without running the game: `tools/preview.ps1 all <folder>`.
+
 ## Animation
 Cosmetic only: nothing here touches the simulation, results or online play.
 - Race: the body squats, dips on shifts, dives under the parachute and lifts in a wheelie; engine shake while revving;

@@ -21,6 +21,8 @@ var lanes: Array[DragRun] = []
 var human_lane := 0
 ## Shown when a contracted driver is racing your car.
 var watch_text := ""
+## The timeslip is out: it says the rest.
+var slip_out := false
 
 
 ## The human's place by distance covered (1 = leading), or 0 outside a multi-car race.
@@ -38,24 +40,28 @@ func current_place() -> int:
 func _draw() -> void:
 	if run == null:
 		return
-	var font := ThemeDB.fallback_font
+	var font := PixelSkin.font("strong")
 	_draw_tree(font)
 	_draw_dash(font)
 	if lanes.size() > 1 and run.phase != DragRun.Phase.FINISHED:
-		draw_string(font, Vector2(0, 54), "Position %d / %d" % [current_place(), lanes.size()],
-			HORIZONTAL_ALIGNMENT_CENTER, 480, FONT_SIZE, C_TEXT)
+		_caption(font, 54, "%d of %d" % [current_place(), lanes.size()], C_TEXT)
 	if watch_text != "":
-		draw_string(font, Vector2(0, 66), watch_text, HORIZONTAL_ALIGNMENT_CENTER, 480, FONT_SIZE, C_TEXT)
-	var hint := _hint()
+		_caption(font, 70, watch_text, C_TEXT)
+	var hint := _hint() if not slip_out else ""
 	if hint != "":
-		var w := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x + 16.0
-		draw_rect(Rect2(240 - w / 2.0, 25, w, 15), Color(0.05, 0.05, 0.08, 0.72))  # clear of the buttons
-		draw_string(font, Vector2(0, 36), hint, HORIZONTAL_ALIGNMENT_CENTER, 480, FONT_SIZE, C_TEXT)
+		_caption(font, 37, hint, C_TEXT)  # clear of the buttons
 	if run.car.shift_log.size() > 0 and hint == "":
 		var last: Dictionary = run.car.shift_log[-1]
 		if run.car.time_s - last.time_s < 1.5:
-			draw_string(font, Vector2(0, 40), "%d>%d %s" % [last.from_gear, last.to_gear, last.quality.to_upper()],
-				HORIZONTAL_ALIGNMENT_CENTER, 480, FONT_SIZE, _quality_color(last.quality))
+			_caption(font, 37, "Gear %d: %s" % [last.to_gear, {"perfect": "perfect shift", "early": "too early", "late": "too late", "over_rev": "over-revved"}.get(last.quality, last.quality)],
+				_quality_color(last.quality))
+
+
+## A line of text in the middle of the screen, on a plate so any backdrop leaves it readable.
+func _caption(font: Font, y: float, text: String, colour: Color) -> void:
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x + 14.0
+	draw_rect(Rect2(240 - w / 2.0, y - 11, w, 15), Color(0.05, 0.055, 0.08, 0.82))
+	draw_string(font, Vector2(240 - w / 2.0 + 7.0, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, colour)
 
 
 ## The starting lights on their pole: a steel box with hooded lamps, two a row as on a real one.

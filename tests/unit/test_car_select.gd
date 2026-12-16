@@ -30,6 +30,8 @@ func _open() -> void:
 	screen.add_child(g)
 	g.scene_changer = func(_p): pass
 	g.select_tab("car")
+	if Session.career == null:
+		g.show_section("car", "pick")
 	await wait_process_frames(2)
 
 
@@ -41,7 +43,10 @@ func _button(text: String) -> Button:
 
 
 func _show(b: Button) -> void:
-	g._cars_box.get_parent().get_parent().ensure_control_visible(b)
+	var p: Node = b
+	while not p is ScrollContainer:
+		p = p.get_parent()
+	p.ensure_control_visible(b)
 	await wait_process_frames(2)
 
 
@@ -110,7 +115,10 @@ func test_career_buy_drive_and_sell_by_click():
 		Session.start_career("normal", seed)
 		Session.career.money = 500000
 		await _open()
-		for what in ["Classified", "Drive", "Sell", "Buy new", "Drive", "Sell"]:
+		for step in [["used", "Buy $"], ["garage", "Drive"], ["garage", "Sell"], ["new", "Buy new"], ["garage", "Drive"], ["garage", "Sell"]]:
+			var what: String = step[1]
+			g.show_section("car", step[0])
+			await wait_process_frames(2)
 			var b := _button(what)
 			assert_not_null(b, what)
 			await _show(b)

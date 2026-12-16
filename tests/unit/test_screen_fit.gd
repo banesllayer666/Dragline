@@ -29,7 +29,7 @@ func test_window_stays_on_its_monitor():
 
 
 func test_the_picture_fills_any_screen():
-	assert_eq(ProjectSettings.get_setting("display/window/stretch/mode"), "viewport")
+	assert_eq(ProjectSettings.get_setting("display/window/stretch/mode"), "canvas_items", "text is drawn at the monitor's own resolution, not blown up")
 	assert_eq(ProjectSettings.get_setting("display/window/stretch/aspect", "keep"), "keep")
 	assert_eq(ProjectSettings.get_setting("display/window/stretch/scale_mode"), "fractional", "whole steps would leave a border on 1440p")
 

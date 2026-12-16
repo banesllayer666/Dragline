@@ -116,4 +116,6 @@ func _refresh() -> void:
 	else:
 		_status.text = "Day %d %s   %s   %s%s" % [c.day, c.weekday(), Career.fmt_money(c.money), c.difficulty.capitalize(),
 			"   - Number 1!" if c.world.won else ""]
-	(buttons.normal if buttons.continue.disabled else buttons.continue).grab_focus.call_deferred()
+	var first: Button = buttons.normal if buttons.continue.disabled else buttons.continue
+	PixelSkin.make_primary(first)
+	first.grab_focus.call_deferred()

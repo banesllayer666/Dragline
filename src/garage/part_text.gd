@@ -1,0 +1,66 @@
+class_name PartText
+extends RefCounted
+## Parts in plain words: what a place on the car is called, and what a part does for it.
+
+const SLOT_NAMES := {"short_block": "Engine block", "cams": "Camshafts", "heads": "Cylinder heads", "intake": "Intake", "fuel_system": "Fuel system",
+	"ignition": "Ignition", "power_adder": "Turbo / blower", "nos": "Nitrous", "gearbox": "Gearbox", "differential": "Differential", "clutch": "Clutch",
+	"suspension_front": "Front suspension", "suspension_rear": "Rear suspension", "wheelie_bars": "Wheelie bars", "tyres": "Tyres"}
+const TOOL_NAMES := {"lift": "Car lift", "welder": "Welder", "engine_hoist": "Engine hoist", "dyno": "Dyno", "bay_3": "Garage bay 3", "bay_4": "Garage bay 4"}
+const TOOL_USES := {"lift": "Work under the car: gearbox, differential, suspension", "welder": "Fit parts that have to be welded in",
+	"engine_hoist": "Take the engine out to change the block", "dyno": "Measure your engine's power", "bay_3": "Room for one more car", "bay_4": "Room for one more car"}
+
+
+static func slot(id: String) -> String:
+	return SLOT_NAMES.get(id, id.replace("_", " ").capitalize())
+
+
+static func tool(id: String) -> String:
+	return TOOL_NAMES.get(id, id.replace("_", " ").capitalize())
+
+
+## "an engine hoist"
+static func a_tool(id: String) -> String:
+	var n := tool(id).to_lower()
+	return ("an " if n.left(1) in ["a", "e", "i", "o", "u"] else "a ") + n
+
+
+## "+12% torque, revs to 7,500, 8 kg lighter"
+static func effects(p: Part) -> String:
+	var out: Array[String] = []
+	for k in p.effects:
+		var v = p.effects[k]
+		match k:
+			"torque_mult":
+				if absf(float(v) - 1.0) > 0.001:
+					out.append("%+d%% torque" % roundi((float(v) - 1.0) * 100.0))
+			"rpm_shift":
+				if float(v) != 0.0:
+					out.append("power %d rpm %s" % [absi(int(v)), "higher" if float(v) > 0.0 else "lower"])
+			"rev_limiter_max":
+				out.append("revs to %d" % int(v))
+			"mass_kg":
+				if float(v) != 0.0:
+					out.append("%d kg %s" % [absi(roundi(float(v))), "lighter" if float(v) < 0.0 else "heavier"])
+			"fuel_support_hp":
+				out.append("feeds %d hp" % int(v))
+			"boost_max_psi":
+				out.append("up to %d psi boost" % int(v))
+			"nos_stages":
+				out.append("%d stage%s" % [int(v), "" if int(v) == 1 else "s"])
+			"nos_max_jet_hp":
+				out.append("up to %d hp a stage" % int(v))
+			"gear_ratios":
+				out.append("%d gears" % v.size())
+			"shift_time_s":
+				out.append("shifts in %.2f s" % float(v))
+			"tyre_grip":
+				out.append("grip %.2f" % float(v))
+			"weight_transfer_add":
+				if float(v) != 0.0:
+					out.append("%+d%% weight on the rear tyres" % roundi(float(v) * 100.0))
+			"wheelie_bars":
+				if v:
+					out.append("stops wheelies")
+			"clutch_lock_rpm_s":
+				out.append("bites at %d rpm/s" % int(v))
+	return ", ".join(out) if not out.is_empty() else "as the factory made it"

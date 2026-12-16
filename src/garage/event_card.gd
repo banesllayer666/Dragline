@@ -38,8 +38,9 @@ func _init(e: Dictionary, refusals: Array) -> void:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	head.add_child(icon)
 	var title := Label.new()
-	title.text = def.title.to_upper()
-	title.add_theme_font_size_override("font_size", 11)
+	title.text = def.title
+	title.add_theme_font_override("font", PixelSkin.font("head"))
+	title.add_theme_font_size_override("font_size", PixelSkin.TITLE)
 	title.add_theme_color_override("font_color", PixelSkin.C_ACCENT)
 	head.add_child(title)
 	_text = Label.new()

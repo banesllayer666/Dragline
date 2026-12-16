@@ -66,13 +66,25 @@ func _print() -> void:
 
 
 func _draw() -> void:
-	draw_rect(Rect2(ORIGIN + Vector2(2, 2), SIZE), Color(0, 0, 0, 0.5))
-	draw_rect(Rect2(ORIGIN, SIZE), C_PAPER)
-	var font := ThemeDB.fallback_font
+	var paper := Rect2(ORIGIN, Vector2(SIZE.x, clampf(text_bottom_y() - ORIGIN.y + 7.0, 60.0, SIZE.y)))
+	draw_rect(Rect2(paper.position + Vector2(1.5, 1.5), paper.size), Color(0, 0, 0, 0.45))
+	draw_rect(paper, C_PAPER)
+	var text := PixelSkin.font()
+	var strong := PixelSkin.font("strong")
 	var y := ORIGIN.y + TOP_PAD
-	for line in _lines:
+	for i in _lines.size():
+		var line := _lines[i]
 		var color := C_RED if (line.ends_with("RED") or line == "DISQUALIFIED") else C_INK
-		draw_string(font, Vector2(ORIGIN.x + 8, y), line, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 12, 9, color)
+		var gap := line.find("  ")
+		if i == 0:
+			draw_string(PixelSkin.font("head"), Vector2(ORIGIN.x + 8, y + 1), line, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 40, 12, color)
+		elif gap > 0 and line.substr(gap).strip_edges() != "" and not line.contains(" - "):
+			var value := line.substr(gap).strip_edges()
+			var w := strong.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
+			draw_string(strong, Vector2(paper.end.x - 8 - w, y), value, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, color)
+			draw_string(text, Vector2(ORIGIN.x + 8, y), line.left(gap), HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 20 - w, 9, color.lightened(0.15))
+		else:
+			draw_string(strong if i == _lines.size() - 1 else text, Vector2(ORIGIN.x + 8, y), line, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 12, 9, color)
 		y += LINE_H
 
 
@@ -129,8 +141,8 @@ func show_results(title: String, order_lines: Array[String], slip: Timeslip, foo
 	_lines.append_array(order_lines)
 	if slip != null and slip.is_complete():
 		_lines.append("")
-		_lines.append("You: R/T %s  ET %s @ %s" % [rt_text(slip), _fmt(slip.et_s()), _fmt_mph(slip.mph())] if not slip.red_light() \
-			else "You: %s  %s @ %s" % [rt_text(slip), _fmt(slip.et_s()), _fmt_mph(slip.mph())])
+		_lines.append("You, reaction %s  %s at %s" % [rt_text(slip), _fmt(slip.et_s()), _fmt_mph(slip.mph())] if not slip.red_light() \
+			else "You: %s  %s at %s" % [rt_text(slip), _fmt(slip.et_s()), _fmt_mph(slip.mph())])
 	_append_notes(notes)
 	_lines.append("")
 	_lines.append(footer)

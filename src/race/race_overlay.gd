@@ -79,7 +79,7 @@ func _draw() -> void:
 		draw_rect(Rect2((c.at + Vector2(sin(_t * 3.0 + c.w) * 5.0, 0)).round(), Vector2(roundf(wide), 3)), c.c)
 	if _banner == "":
 		return
-	var font := ThemeDB.fallback_font
+	var font := PixelSkin.font("strong")
 	var fs := 20 if _banner.length() < 14 else 10
 	var w := font.get_string_size(_banner, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 24.0
 	var k := clampf(_banner_t / SLIDE_S, 0.0, 1.0)

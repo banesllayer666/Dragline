@@ -38,7 +38,7 @@ func test_buy_drive_and_sell_by_mouse():
 	_open()
 	garage.select_tab("car")
 	var offer: Dictionary = Session.career.car_offers[0].duplicate(true)
-	var buy: Array = _buttons(garage._cars_box).filter(func(b): return b.text.begins_with(offer.kind.capitalize()))
+	var buy: Array = _buttons(garage._cars_box).filter(func(b): return b.get_meta("offer", -1) == 0)
 	buy[0].pressed.emit()
 	assert_eq(garage.cars_message, "")
 	assert_eq(Session.career.cars.size(), 1)

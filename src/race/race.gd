@@ -570,6 +570,7 @@ func _update_views() -> void:
 	camera.position = Vector2(_view_front[h] * PX_PER_M + _lead, minf(135.0, mid_y - 40.0))
 	backdrop.scroll_x = camera.position.x
 	backdrop.ground_y = track_view.top_y() - 40.0 - camera.position.y + 135.0
+	hud.slip_out = timeslip_panel.visible
 	hud.queue_redraw()
 
 
