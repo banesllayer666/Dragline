@@ -5,7 +5,7 @@ extends RefCounted
 
 ## action -> what the player calls it, in the order of the CONTROLS screen.
 const ACTIONS := {"throttle": "Throttle", "transbrake": "Transbrake", "shift_up": "Shift up", "shift_down": "Shift down",
-	"nos": "Nitrous", "restart": "Restart / next", "toggle_tree": "Change tree", "garage": "Back to garage"}
+	"nos": "Nitrous", "restart": "Restart / next", "toggle_tree": "Change tree", "garage": "Back to garage", "view": "Driver's seat"}
 const SLOTS: PackedStringArray = ["key1", "key2", "mouse", "pad"]
 const SLOT_NAMES := {"key1": "Key", "key2": "Key 2", "mouse": "Mouse", "pad": "Gamepad"}
 ## The wheel gives single notches, so it can shift gears but not be held.

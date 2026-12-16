@@ -32,7 +32,8 @@ func test_nav_fits_the_screen():
 			Session.enter_sandbox()
 		var g := _garage()
 		await wait_process_frames(2)
-		var buttons: Array = g.find_children("*", "Button", true, false).filter(func(b): return b.get_parent().name == "Nav" and b.is_visible_in_tree())
+		# The tabs became things in places: in the garage itself there must be plenty to do, all on the screen.
+		var buttons: Array = g.place_view.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree() and not b.is_queued_for_deletion())
 		assert_gt(buttons.size(), 8)
 		for b in buttons:
 			assert_lte(b.get_global_rect().end.y, 270.0, "%s (career %s)" % [b.text, career])

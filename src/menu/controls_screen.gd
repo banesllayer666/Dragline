@@ -38,7 +38,7 @@ func _ready() -> void:
 	grid.columns = 5
 	grid.position = Vector2(10, 24)
 	grid.add_theme_constant_override("h_separation", 5)
-	grid.add_theme_constant_override("v_separation", 3)
+	grid.add_theme_constant_override("v_separation", 1)
 	panel.add_child(grid)
 	for head in ["", "Key", "Key 2", "Mouse", "Gamepad"]:
 		var l := _label(head)
@@ -56,11 +56,11 @@ func _ready() -> void:
 			grid.add_child(b)
 			boxes[a + "/" + s] = b
 	_note = _label("")
-	_note.position = Vector2(10, 200)
+	_note.position = Vector2(10, 205)
 	_note.size = Vector2(400, 12)
 	panel.add_child(_note)
 	var row := HBoxContainer.new()
-	row.position = Vector2(10, 220)
+	row.position = Vector2(10, 222)
 	row.add_theme_constant_override("separation", 8)
 	panel.add_child(row)
 	for b_spec in [["Done", close], ["Defaults", defaults]]:

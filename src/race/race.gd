@@ -34,6 +34,8 @@ var camera: Camera2D
 var fx: RaceFx
 var overlay: RaceOverlay
 var trauma := 0.0
+## The race from the driver's seat, over the side view while it is on.
+var cockpit: CockpitView
 var _shake := RandomNumberGenerator.new()
 var _was_shifting: Array[bool] = []
 var _was_running: Array[bool] = []
@@ -89,6 +91,9 @@ func _ready() -> void:
 	add_child(fx)
 	_ui = CanvasLayer.new()
 	add_child(_ui)
+	cockpit = CockpitView.new()
+	cockpit.visible = Settings.driver_view
+	_ui.add_child(cockpit)
 	overlay = RaceOverlay.new()
 	_ui.add_child(overlay)
 	hud = Hud.new()
@@ -259,7 +264,7 @@ func _build_buttons(ui: CanvasLayer) -> void:
 	box.theme = PixelSkin.theme()
 	ui.add_child(box)
 	box.resized.connect(func(): box.position.x = minf(300.0, 476.0 - box.size.x))  # long key names stay on the screen
-	for b_spec in [["restart", _key("restart") + " restart", restart], ["tree", _key("toggle_tree") + " tree", toggle_tree], ["pit", "Pit", pit_open],
+	for b_spec in [["restart", _key("restart") + " restart", restart], ["tree", _key("toggle_tree") + " tree", toggle_tree], ["view", _key("view") + " view", toggle_view], ["pit", "Pit", pit_open],
 			["garage", _key("garage") + " garage", go_to_garage]]:
 		var b := Button.new()
 		b.text = b_spec[1]
@@ -386,6 +391,8 @@ func _physics_process(_delta: float) -> void:
 	if Input.is_action_just_pressed("garage"):
 		go_to_garage()
 		return
+	if Input.is_action_just_pressed("view"):
+		toggle_view()
 	if Input.is_action_just_pressed("restart"):
 		restart()
 		return
@@ -407,6 +414,14 @@ func _physics_process(_delta: float) -> void:
 		_step_solo()
 	else:
 		_step_event()
+	_update_views()
+
+
+## Side view or driver's seat; the choice is kept.
+func toggle_view() -> void:
+	Settings.driver_view = not Settings.driver_view
+	Settings.save()
+	cockpit.visible = Settings.driver_view
 	_update_views()
 
 
@@ -666,14 +681,43 @@ func _animate_screen(lane: DragRun) -> void:
 	fx.lit = lit
 	fx.lights_at = Vector2(3.0 * PX_PER_M, track_view.top_y() - 96.0)
 	fx.advance(DT)
-	overlay.speed_mps = hud.display_speed_mps
+	overlay.speed_mps = hud.display_speed_mps if not cockpit.visible else 0.0
 	overlay.advance(DT)
+	hud.from_seat = cockpit.visible
+	if cockpit.visible:
+		_seat(lane, lit)
 	if lane.car.nos_active and lane.phase == DragRun.Phase.RUNNING:
 		_kick(0.3)
 	_lead = lerpf(_lead, CHUTE_LEAD_PX if hud.display_speed_mps > CHUTE_FROM_MPS and lane.phase == DragRun.Phase.FINISHED else CAMERA_LEAD_PX, minf(1.0, DT * 3.0))
 	trauma = maxf(0.0, trauma - DT * 1.8)
 	var push := trauma * trauma * 5.0 if Settings.shake else 0.0
 	camera.offset = Vector2(_shake.randf_range(-push, push), _shake.randf_range(-push, push)).round()
+
+
+## What the driver sees: your car's inside, and the others where they are beside and ahead of you.
+func _seat(lane: DragRun, lit: Array[String]) -> void:
+	var h := clampi(focus_lane(), 0, lane_views.size() - 1)
+	cockpit.model_id = lane_views[h].model_id
+	cockpit.livery = lane_views[h].livery
+	cockpit.venue_id = backdrop.venue_id
+	cockpit.run = lane
+	cockpit.front_m = _view_front[h]
+	cockpit.speed_mps = hud.display_speed_mps
+	cockpit.pitch = lane_views[h].pitch
+	cockpit.trauma = trauma
+	cockpit.lit = lit
+	var runs: Array[DragRun] = net_race.lanes if net_race != null else (race.lanes if race != null else ([run, _ghost_run] as Array[DragRun] if _ghost_run != null else [run] as Array[DragRun]))
+	cockpit.others.clear()
+	var n := 0
+	for i in runs.size():
+		if i == h:
+			continue
+		n += 1
+		var v := lane_views[i]
+		var m := CarCatalog.get_model(v.model_id)
+		# One each side in turn: right, left, two to the right, ...
+		cockpit.others.append({"run": runs[i], "front": _view_front[i], "colour": v.paint(), "side": float((n + 1) / 2) * (1.0 if n % 2 == 1 else -1.0), "tall": m != null and m.category == "Truck"})
+	cockpit.advance(DT)
 
 
 ## The end of a race with others in it: a banner, and confetti for the winner.

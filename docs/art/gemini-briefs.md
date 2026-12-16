@@ -103,3 +103,12 @@ On imported art, the STYLE options are drawn by the game, placed from what it fi
 they turn), window tint (the light-blue glass pixels), wing (rear deck top), scoop (hood top), side pipes
 (rocker line), zoomies (behind the front wheel), widebody flares and the drag-lite skirt. Ride height
 isn't applied to art. Keep the art's wheels as clear dark tyres with a light hub so they are found.
+
+## Places and sheets of four cars (2026-12-16)
+
+Made with the Figma connector's image tool (`gemini-3.1-flash-image`, 1376×768), about ten a day on the free plan (it resets at
+00:00 UTC). Kept in `art_src/places` and `art_src/sheets/cars*.png`; `tools/import_places.gd` imports them.
+- Places read as one art pixel per screen pixel (480×270). Ask for "the bottom 40 percent is flat empty ground, where cars will be placed".
+- Four cars a picture, 2 × 2 on white with the paint keys above, come out on a grid of 256 art pixels across: too fine for the pitch
+  finder, so the scale is given. Check the wheels: where the finder misses them, put them in `CarAnchors.WHEELS`.
+- Interiors are drawn in code. To paint one: 480×270, the windows clear, the dials where `CockpitData.dials()` says.

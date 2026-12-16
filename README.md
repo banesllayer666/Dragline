@@ -3,13 +3,18 @@
 A side-scrolling pixel-art drag racing game (Godot 4.8, GDScript): build and tune your car in the garage, race heads-up, in brackets or 8-wide against AI drivers — or online against friends.
 
 - Run: open the folder in Godot 4.8 and press Play (main scene: the title).
-- Controls: throttle W / Up / left mouse, transbrake Space / right mouse, shift E-D / Q-A / mouse wheel, NOS N / Shift / middle mouse; R restart (forfeit / next in events), T tree, G garage. Gamepads work too. Change any of them in Title > Controls and screen.
+- Controls: throttle W / Up / left mouse, transbrake Space / right mouse, shift E-D / Q-A / mouse wheel, NOS N / Shift / middle mouse; R restart (forfeit / next in events), T tree, V driver's seat, G garage. Gamepads work too. Change any of them in Title > Controls and screen.
 - Screen: follows the monitor's resolution, full screen or (F11) the biggest window that fits.
 - Weather and faults: tonight's conditions on the RACE tab (Next night), burnout before the beams (throttle + transbrake), wear and diagnosis on the SERVICE tab.
 - Career: New career (Normal / Hardcore) on the title screen — customer jobs by day (JOBS), parts and tools (SHOP), race nights for prize money, weekly bills and loans (CAREER). The sandbox garage keeps every part free.
+- Places: you go around a town (garage, office, junkyard, used car lot, dealership, speed shop, diner, tonight's meet) and click the things in it; `src/town/places.gd` says what is where. Esc or Back goes one step back.
+- The meet: everyone who races in the region stands there with their car; click one to see how good they are and how strong the car is, and challenge them.
+- Parts: over the counter in the speed shop, or 10 % cheaper on the office computer, delivered the next morning. Any part can be fitted without its tool, in three times the hours and never under a day.
+- Work and dares: faults, services, fitting, towing and restorations on the diner's notice board; three challenges at a time; statistics of every race and dollar on the computer.
+- Driver's seat (V): every car has its own interior with working dials (`src/race/cockpit_data.gd`, drawn by `tools/draw_cockpits.gd`).
 - World: five regions (Harlan County, Sundown Basin, Minato Bay, Alpenfeld, Grand Finals), each with a legal strip and street spots (1/8 or 1/4 mile), its own weather and drivers; climb each ladder with call-outs and brackets; street heat brings police raids.
 - Mechanic path: best-of-3 call-outs, dial-in brackets (handicap starts, breakouts), pit stops between runs, and contracted drivers you can send to race your car (TEAM tab), garage staff, sponsors and two-night meets (Friday qualifying, then the main event).
-- Cars and parts: 35 car models from classics to hypercars, a daily car market with junkyard wrecks, 142 parts (engine parts fit one engine family) in five lines (cheap, reliable, fast or both) and a parts junkyard; street races for bets or pink slips.
+- Cars and parts: 47 car models from classics to hypercars, a daily car market with junkyard wrecks, 142 parts (engine parts fit one engine family) in five lines (cheap, reliable, fast or both) and a parts junkyard; street races for bets or pink slips.
 - New or used: new cars cost more, last longer and have a warranty; used ones have mileage, lose performance as they wear and may hide faults (have them inspected).
 - Random events: some mornings something happens in the garage, and some race nights bring a surprise.
 - After a crash the title offers the folder with `crash_report.txt` (what the player did last, graphics card, log): send that file.
@@ -17,5 +22,5 @@ A side-scrolling pixel-art drag racing game (Godot 4.8, GDScript): build and tun
 - Tests (all headless): `powershell -NoProfile -File tools/run_tests.ps1`
 - Build: `powershell -NoProfile -File tools/build.ps1` makes `export/RedlineGarage-<version>-windows.zip` for friends, the Linux friends server and a server pack for ARM (needs Godot's export templates).
 - Design: [docs/superpowers/specs](docs/superpowers/specs).
-- Art: all 35 cars and all 21 venues have Gemini art — see [docs/art/gemini-briefs.md](docs/art/gemini-briefs.md) (`tools/import_art.gd` cleans a picture into pixel layers).
+- Art: all 47 cars, 21 venues and 8 places have Gemini art — see [docs/art/gemini-briefs.md](docs/art/gemini-briefs.md) (`tools/import_art.gd` cleans a picture into pixel layers).
 - Customisation: STYLE tab — paint zones, stripes, number, sponsor decals, wheels, wing, hood scoop, body kit, ride height, tint, exhaust; your driver's nickname and look. Friends see your car online; AI drivers have signature looks.

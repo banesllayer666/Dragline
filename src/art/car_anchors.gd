@@ -17,6 +17,7 @@ const WHEEL_GAP_MAX := 4.0
 const WHEELS := {
 	"kanzai_tabi": [Vector3(24, 27.5, 8.5), Vector3(89.5, 27.5, 8.5)], "vortek_starliner": [Vector3(28.5, 26.7, 7.3), Vector3(94, 26.7, 7.3)],
 	"ashdown_meteor": [Vector3(18.5, 20.7, 9.0), Vector3(86.7, 20.7, 9.0)], "nordvik_volt": [Vector3(22, 25.7, 8.3), Vector3(88, 25.7, 8.3)],
+	"kanzai_mame": [Vector3(23.5, 33.5, 10.5), Vector3(88.5, 33.5, 10.5)],
 	"brennwald_kasten": [Vector3(20.5, 41.7, 9.2), Vector3(73, 41.7, 9.2)], "vortek_deuce": [Vector3(16, 33, 11), Vector3(91.3, 35, 9)],
 }
 

@@ -13,6 +13,9 @@ func run(p_tree: SceneTree, a: PackedStringArray) -> void:
 		"race":
 			_race(cv, a[1], a[2], a[3], int(a[5]) if a.size() > 5 else 2)
 			cv.save(a[4])
+		"seat":
+			_seat(cv, a[1], a[2], float(a[3]))
+			cv.save(a[4])
 		"garage":
 			if a.size() > 3:
 				root.get_node("Session").start_career("normal", 5)
@@ -111,6 +114,25 @@ func _race(cv: Canvas, venue: String, mine: String, rival: String, lanes: int) -
 ## Views that draw themselves, and what has to be copied onto their stand-in.
 const DRAWN := ["CarView", "DriverView", "TitleLogo", "Meter", "GraphView", "CarStage", "TitleFx", "PlaceFrame", "MeetGround"]
 const COPIED := ["place", "venue_id", "pools", "model_id", "livery", "look", "driver_id", "label", "share", "colour", "_series", "_markers", "_bands", "x_unit", "pitch", "_t"]
+
+
+## The driver's seat: venue, model, metres from the start, picture.
+func _seat(cv: Canvas, venue: String, model: String, front: float) -> void:
+	var v := _on_canvas("res://src/race/cockpit_view.gd", cv)
+	v.model_id = model
+	v.livery = CarThumb.factory_paint(model)
+	v.venue_id = venue
+	var run := DragRun.new(CarBuild.stock(CarCatalog.get_model(model)).to_spec(), ChristmasTree.TreeType.PRO, 1)
+	run.car.engine_rpm = 5200.0
+	run.finish_m = Timeslip.EIGHTH_M
+	v.run = run
+	v.front_m = front
+	v.speed_mps = 2.0 + front * 0.3
+	v.lit = ["stage", "amber2"] as Array[String]
+	v.others = [{"run": null, "front": front + 9.0 if front > 0.0 else front, "colour": Color("2d6ac8"), "side": 1.0}] as Array[Dictionary]
+	for i in 60:
+		v.advance(1.0 / 60.0)
+	v._draw()
 
 
 func _controls(cv: Canvas, node: Node) -> void:

@@ -6,12 +6,14 @@ const PATH := "user://settings.json"
 
 ## Camera kicks in races.
 static var shake := true
+## Races are seen from the driver's seat (the V key changes it).
+static var driver_view := false
 ## Fill the monitor, or a window sized to it (ScreenFit).
 static var fullscreen := true
 
 
 static func save(path := PATH) -> Error:
-	return SafeFile.write(path, JSON.stringify({"keys": KeyBinds.to_dict(), "shake": shake, "fullscreen": fullscreen}, "  "))
+	return SafeFile.write(path, JSON.stringify({"keys": KeyBinds.to_dict(), "shake": shake, "fullscreen": fullscreen, "driver_view": driver_view}, "  "))
 
 
 ## Missing or damaged = defaults.
@@ -25,4 +27,5 @@ static func load_from(path := PATH) -> void:
 		return
 	shake = json.data.shake if json.data.get("shake") is bool else true
 	fullscreen = json.data.fullscreen if json.data.get("fullscreen") is bool else true
+	driver_view = json.data.get("driver_view") is bool and json.data.driver_view
 	KeyBinds.from_dict(json.data.get("keys"))

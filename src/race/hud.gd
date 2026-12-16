@@ -21,6 +21,8 @@ var lanes: Array[DragRun] = []
 var human_lane := 0
 ## Shown when a contracted driver is racing your car.
 var watch_text := ""
+## The race is seen from the driver's seat: the car's own dials do the dashboard's work.
+var from_seat := false
 ## The timeslip is out: it says the rest.
 var slip_out := false
 
@@ -42,7 +44,10 @@ func _draw() -> void:
 		return
 	var font := PixelSkin.font("strong")
 	_draw_tree(font)
-	_draw_dash(font)
+	if from_seat:
+		_draw_corner()
+	else:
+		_draw_dash(font)
 	if lanes.size() > 1 and run.phase != DragRun.Phase.FINISHED:
 		_caption(font, 54, "%d of %d" % [current_place(), lanes.size()], C_TEXT)
 	if watch_text != "":
@@ -55,6 +60,18 @@ func _draw() -> void:
 		if run.car.time_s - last.time_s < 1.5:
 			_caption(font, 37, "Gear %d: %s" % [last.to_gear, {"perfect": "perfect shift", "early": "too early", "late": "too late", "over_rev": "over-revved"}.get(last.quality, last.quality)],
 				_quality_color(last.quality))
+
+
+## From the seat: only gear, speed and nitrous, small in the corner, for the dials that are hard to read.
+func _draw_corner() -> void:
+	var car := run.car
+	var left := 4.0 if CockpitData.of(CarCatalog.id_for_name(car.spec.display_name)).x > 240.0 else 398.0
+	_plate(Rect2(left, 246, 78, 20), Color("1a1c26"))
+	draw_string(PixelSkin.font("head"), Vector2(left + 5, 262), "-" if car.is_shifting else str(car.gear), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, PixelSkin.C_ACCENT)
+	draw_string(PixelSkin.font("head"), Vector2(left + 18, 261), "%d mph" % int(display_speed_mps * Timeslip.MPS_TO_MPH), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, C_TEXT)
+	if car.spec.nos_capacity_s > 0.0:
+		draw_rect(Rect2(left + 58, 251, 15, 10), Color("0c0c14"))
+		draw_rect(Rect2(left + 59, 252, 13.0 * car.nos_remaining_s / car.spec.nos_capacity_s, 8), _nos_color())
 
 
 ## A line of text in the middle of the screen, on a plate so any backdrop leaves it readable.

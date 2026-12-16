@@ -12,7 +12,7 @@ On your PC, in the project folder. The pack is made by `tools/build.ps1`, togeth
 
 ```
 ssh YOUR_USER@YOUR_SERVER "mkdir -p redline-garage/lib .config/systemd/user"
-scp export/RedlineGarage-0.9.0-server.pck YOUR_USER@YOUR_SERVER:redline-garage/game.pck
+scp export/RedlineGarage-0.10.0-server.pck YOUR_USER@YOUR_SERVER:redline-garage/game.pck
 ssh YOUR_USER@YOUR_SERVER
 ```
 
@@ -59,7 +59,7 @@ To choose your own, edit `server.env`. Use only letters and numbers.
 (set -a; . ./server.env; sh run.sh)
 ```
 
-You should see `Redline Garage friends server rg-0.9 listening on port 7777`. Stop it with **Ctrl+C**. Don't go on until this works.
+You should see `Redline Garage friends server rg-0.10 listening on port 7777`. Stop it with **Ctrl+C**. Don't go on until this works.
 
 ## 5. Start it for good
 
@@ -94,7 +94,7 @@ Garage → **FRIENDS** → type the address, your name and the group key → **C
 
 **For friends outside your home:** they install Tailscale, and you share the server with them from the Tailscale admin page (**Machines** → the server → **Share**). Sharing a machine can also let them reach its other open services, so limit shared users to port 7777 in **Access controls** if that matters to you.
 
-Send your friends three things: `export/RedlineGarage-0.9.0-windows.zip`, the address, and the group key. Send the key privately.
+Send your friends three things: `export/RedlineGarage-0.10.0-windows.zip`, the address, and the group key. Send the key privately.
 
 ## Looking after it
 
