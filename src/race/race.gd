@@ -425,6 +425,8 @@ func _step_solo() -> void:
 		_ghost_run.step(null, DT)
 	if run.phase == DragRun.Phase.FINISHED and not _human_done:
 		_on_human_finished()
+		if Session.career != null and not Session.career.night.is_empty():
+			_tell_challenges(Session.record_race(run, {"kind": str(Session.career.night.kind)}))
 		if _ghost_run != null:
 			hud.watch_text = ghost_result()
 		timeslip_panel.show_slip(run)
@@ -474,6 +476,7 @@ func _show_race_results() -> void:
 		ev.human_broke = true
 	var label: String = race_def.label
 	ev.report(order)
+	_record_event_race(ev)
 	_settle_if_career(ev)
 	var footer: String
 	if ev.is_done():
@@ -485,6 +488,36 @@ func _show_race_results() -> void:
 	timeslip_panel.show_results(label, lines, run.timeslip, footer, run.data_log.events)
 	_update_buttons()
 	Session.last_slip_lines = timeslip_panel.lines().duplicate()
+
+
+## Into the career's statistics; a challenge it finished is told on the banner.
+func _record_event_race(ev: RaceEvent) -> void:
+	if Session.career == null or human_lane < 0:
+		return
+	var rows := race.results()
+	var mine := {}
+	var other := INF
+	for r in rows:
+		if r.lane == human_lane:
+			mine = r
+	for r in rows:
+		if r.lane != human_lane and not r.get("dnf", false) and not r.get("red_light", false):
+			other = minf(other, float(r.total_s))
+	var rival := ""
+	if race_def.entrants.size() == 2:
+		var p: AiProfile = ev.entrants[race_def.entrants[1 - human_lane]].profile
+		rival = p.id if p != null else ""
+	var won: bool = int(mine.get("place", 0)) == 1
+	var done := Session.record_race(run, {"kind": str(Session.career.night.get("kind", ev.format)), "rival": rival, "won": won, "place": int(mine.get("place", 0)),
+		"of": rows.size(), "margin": other - float(mine.get("total_s", INF)) if won and other < INF else 9.0,
+		"event_won": ev.is_done() and ev.champion() >= 0 and ev.entrants[ev.champion()].is_human})
+	_tell_challenges(done)
+
+
+func _tell_challenges(done: Array[String]) -> void:
+	if not done.is_empty():
+		overlay.show_banner("Challenge done: " + done[0], Color("ffb22e"), 6.0, 60.0)
+		Session.challenge_news.append_array(done)
 
 
 func _human_still_in(ev: RaceEvent) -> bool:

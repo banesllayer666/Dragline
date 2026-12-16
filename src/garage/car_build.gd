@@ -16,6 +16,8 @@ var wear: Dictionary = {}
 var km := CarAge.NEUTRAL_KM
 ## Last day of the dealer's warranty (career; 0 = none).
 var warranty_day := 0
+## Where it came from: "new", "classified", "junkyard" or "" (your first car, won ones, old saves).
+var origin := ""
 ## Faults on the car: {"id", "diagnosed": bool, "at_m": where a cut-out / breakage happens}.
 var faults: Array[Dictionary] = []
 
@@ -24,6 +26,7 @@ var faults: Array[Dictionary] = []
 static func brand_new(m: CarModel) -> CarBuild:
 	var b := stock(m)
 	b.km = 0
+	b.origin = "new"
 	return b
 
 

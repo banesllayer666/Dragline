@@ -35,6 +35,14 @@ const CAR_SELL_RATE := 0.6
 const CAR_BUY_MAX := 1.2
 const CAR_OFFERS := {"classified": 2, "junkyard": 2}
 const CLASSIFIED_FAULT_CHANCE := 0.3
+## Fitting a part without its tool: × the hours, and never under a day's work.
+const NO_TOOL_FACTOR := 3.0
+const NO_TOOL_MIN := 10.0
+## Parts ordered on the computer: × the list price, and the days they take.
+const ORDER_RATE := 0.9
+const ORDER_DAYS := 1
+## A friendly run at the strip: nothing to pay, a little to win.
+const FRIENDLY_PRIZE := 100
 ## New parts on a supplier's sale day, × the price.
 const SALE_RATE := 0.75
 const NEW_CAR_MARKUP := 1.25
@@ -72,7 +80,7 @@ const SCRAP_VALUE := 20
 ## Cars up to this price are equally common on the market; dearer ones are rarer in proportion.
 const MARKET_COMMON_PRICE := 9000.0
 ## Entry fee per kind of night (test = track rental).
-const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300, "dial_in": 100, "qualifying": 300, "main_event": 0}
+const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300, "dial_in": 100, "qualifying": 300, "main_event": 0, "friendly": 0}
 ## Entry fees and prize money grow with the region.
 const REGION_MULT := {1: 1.0, 2: 1.5, 3: 2.0, 4: 3.0, 5: 5.0}
 ## Street heat added by a night there.
@@ -148,6 +156,16 @@ var next_job_id := 1
 var night := {}
 ## A raid waiting for the player's choice: {"venue"}.
 var pending_raid := {}
+## Paid work besides finding faults (WorkOrders).
+var work: Array[Dictionary] = []
+var next_work_id := 1
+## Dares in progress (Challenges): {"id", "n" so far, "due" day}; the last few done; how many ever.
+var challenges: Array[Dictionary] = []
+var last_challenges: Array = []
+var challenges_done := 0
+## Parts ordered on the computer: {"part", "line", "day" they arrive}.
+var orders: Array[Dictionary] = []
+var records := Records.new()
 ## This morning's event waiting for an answer (DayEvents), or {}; and the one before it.
 var event := {}
 var last_event := ""
@@ -225,6 +243,20 @@ func use_hours_spanning(h: float) -> bool:
 	return true
 
 
+## Hours to put `p` on a car: as listed with its tool, much longer without.
+func fit_hours(p: Part) -> float:
+	var h := maxf(0.5, p.install_hours)
+	return h if p.required_tool == "" or has_tool(p.required_tool) else maxf(NO_TOOL_MIN, h * NO_TOOL_FACTOR)
+
+
+## Orders a new part on the computer: cheaper than over the counter, here tomorrow morning.
+func order_part(p: Part, line: String, price: int) -> String:
+	if not spend(price, "Ordered " + PartLine.part_name(p, line)):
+		return "Not enough money"
+	orders.append({"part": p.id, "line": line, "day": day + ORDER_DAYS})
+	return ""
+
+
 func has_tool(t: String) -> bool:
 	return tools.has(t)
 
@@ -264,6 +296,8 @@ func end_day() -> void:
 		if j.accepted and j.due_day <= day:
 			jobs.erase(j)
 			_log("Job lost: %s's car went elsewhere" % j.customer, 0)
+	WorkOrders.end_day(self)
+	records.day_over(day, money)
 	day += 1
 	if not meet.is_empty() and day > int(meet.until):
 		meet = {}
@@ -289,6 +323,13 @@ func _start_day() -> void:
 		else:
 			_log("Your friend has left town with your money", 0)
 		owed = {}
+	WorkOrders.roll(self)
+	Challenges.morning(self)
+	for o in orders.duplicate():
+		if int(o.day) <= day:
+			orders.erase(o)
+			inventory.append(make_item(o.part, 0.0, "", o.line))
+			_log("Delivered: " + PartLine.part_name(PartCatalog.get_part(o.part), o.line), 0)
 	event = DayEvents.roll(self)
 	last_event = event.get("id", "")
 
@@ -340,6 +381,7 @@ static func _loan_payment(balance: int) -> int:
 
 
 func _log(text: String, amount: int) -> void:
+	records.money(text, amount)
 	ledger.append({"day": day, "text": text, "amount": amount})
 	if ledger.size() > LEDGER_KEEP:
 		ledger = ledger.slice(ledger.size() - LEDGER_KEEP)
@@ -348,7 +390,8 @@ func _log(text: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
-		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "event": event.duplicate(), "last_event": last_event, "sale": sale, "purse_mult": purse_mult, "owed": owed.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
+		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
+		"challenges_done": challenges_done, "orders": orders.duplicate(true), "records": records.to_dict(), "event": event.duplicate(), "last_event": last_event, "sale": sale, "purse_mult": purse_mult, "owed": owed.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
 static func from_dict(d) -> Career:
@@ -449,6 +492,17 @@ static func from_dict(d) -> Career:
 	var cond := Conditions.from_dict(d.get("conditions"))
 	if cond != null:
 		c.conditions = cond
+	c.work = WorkOrders.clean(d.get("work"))
+	c.next_work_id = maxi(1, int(d.next_work_id)) if _num(d.get("next_work_id")) else 1
+	c.challenges = Challenges.clean(d.get("challenges"))
+	for id in d.last_challenges if d.get("last_challenges") is Array else []:
+		if Challenges.ALL.has(id):
+			c.last_challenges.append(id)
+	c.challenges_done = maxi(0, int(d.challenges_done)) if _num(d.get("challenges_done")) else 0
+	for o in d.orders if d.get("orders") is Array else []:
+		if o is Dictionary and o.get("part") is String and PartCatalog.get_part(o.part) != null and _num(o.get("day")):
+			c.orders.append({"part": o.part, "line": o.line if PartLine.valid(o.get("line")) else PartLine.STANDARD, "day": int(o.day)})
+	c.records = Records.from_dict(d.get("records"))
 	c.event = DayEvents.clean(d.get("event"))
 	c.last_event = d.last_event if d.get("last_event") is String else ""
 	c.sale = d.get("sale") is bool and d.sale
@@ -691,6 +745,7 @@ func deliver(id: int) -> String:
 		return "Customer not happy - nothing paid"
 	var total: int = j.pay + JOB_PART_COST
 	earn(total, "%s paid for the repair" % j.customer)
+	Challenges.customer_paid(self, j.pay)
 	return "Paid %s" % fmt_money(total)
 
 
@@ -757,6 +812,8 @@ static func payout(kind: String, place: int, field: int) -> int:
 	if place < 1:
 		return 0
 	match kind:
+		"friendly":
+			return FRIENDLY_PRIZE if place == 1 else 0
 		"heads_up":
 			return 250 if place == 1 else 0
 		"bracket":
@@ -780,6 +837,8 @@ func finish_night(place: int, field: int, race_wins := 0, broke := false, driver
 	_night_results(place)
 	if night.kind == "qualifying":
 		_finish_qualifying()
+	elif night.kind == "friendly":
+		reputation = mini(100, reputation + int(place == 1))
 	elif night.kind != "test":
 		team_result(race_wins, place == 1, broke)
 		for dl in deals:
@@ -1021,9 +1080,10 @@ func roll_car_offers() -> void:
 			else:
 				_roll_condition(b, 10.0, 45.0, 1 if rng.randf() < CLASSIFIED_FAULT_CHANCE else 0)
 			var own := own_dice("km %s %d" % [kind, i])
+			b.origin = kind
 			b.km = own.randi_range(OFFER_KM[kind][0] / 100, OFFER_KM[kind][1] / 100) * 100
 			var price := ceili(car_value(b) * rng.randf_range(1.0, CAR_BUY_MAX))
-			car_offers.append({"kind": kind, "price": price, "car": CarSave.to_dict(b, Livery.random_for(rng.randi()))})
+			car_offers.append({"kind": kind, "price": price, "car": CarSave.to_dict(b, Livery.factory(rng.randi()))})
 
 
 ## Dice for something new that may not disturb the career's own (the same seed must keep giving the same days).

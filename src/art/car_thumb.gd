@@ -22,7 +22,7 @@ static func texture(model_id: String, livery: Livery = null) -> Texture2D:
 
 ## A steady showroom colour per model, so the list isn't all one red.
 static func factory_paint(model_id: String) -> Livery:
-	return Livery.random_for(("factory " + model_id).hash())
+	return Livery.factory(("factory " + model_id).hash())
 
 
 static func image(model_id: String, l: Livery) -> Image:

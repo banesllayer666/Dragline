@@ -37,6 +37,10 @@ var ghost := {}
 var venue_id := ""
 ## What the last settled race night paid ("" when shown); the garage shows it.
 var last_night_message := ""
+## Where you were when you left the garage screen (Places.ALL).
+var place := "garage"
+## Challenges finished since the garage last told.
+var challenge_news: Array[String] = []
 
 
 func _init() -> void:
@@ -115,6 +119,8 @@ func settle_career_night() -> Dictionary:
 	var pink: bool = career.night.get("stake", {}).get("type") == "pink"
 	var rival := AiProfile.get_profile(str(career.night.get("opponent", "")))
 	var pay := career.finish_night(place, field, wins, broke, drv, livery.sponsors)
+	if not career.records.races.is_empty() and kind != "test":
+		career.records.races[-1].pay = pay
 	last_night_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else "no prize money"]
 	if kind == "qualifying":
 		last_night_message = "Night over: " + career.meet_note
@@ -122,6 +128,29 @@ func settle_career_night() -> Dictionary:
 		last_night_message += _settle_pink(place == 1, rival)
 	save_build()
 	return {"kind": kind, "pay": pay}
+
+
+## A race of the career is over: into the statistics, and the challenges look at it. `info`: "kind", "rival" (driver id),
+## "won", "place", "of", "margin" (s to the next car), "event_won". Returns the challenges it finished.
+func record_race(run: DragRun, info: Dictionary) -> Array[String]:
+	if career == null or run == null:
+		return [] as Array[String]
+	var slip := run.timeslip
+	var finished := slip != null and slip.is_complete()
+	var venue := str(career.night.get("venue", ""))
+	var v := WorldData.venue(venue)
+	var et := slip.et_s() if finished else -1.0
+	var before := career.records.best(run.finish_m)
+	career.records.add_race({"day": career.day, "venue": venue, "kind": info.kind, "rival": info.get("rival", ""), "won": info.get("won", false),
+		"place": int(info.get("place", 0)), "of": int(info.get("of", 1)), "et": et, "rt": slip.reaction_time_s() if slip != null and slip.has_left() else -1.0,
+		"mph": slip.mph() if finished else -1.0, "finish": run.finish_m, "car": build.model.id, "pay": 0})
+	var ups := run.car.shift_log.filter(func(s): return s.quality != "down")
+	var rival := AiProfile.get_profile(info.get("rival", "")) if info.get("rival", "") != "" else null
+	return Challenges.race(career, {"won": info.get("won", false), "street": v != null and not v.legal, "rival_skill": rival.skill if rival != null else 0,
+		"finished": finished, "red_light": slip == null or slip.red_light(), "reaction": slip.reaction_time_s() if slip != null and slip.has_left() else 9.0,
+		"used_nos": run.data_log.nos.has(true), "shifts": ups.size(), "perfect": ups.all(func(s): return s.quality == "perfect"), "km": build.km,
+		"origin": build.origin, "category": build.model.category, "kind": info.kind, "margin": float(info.get("margin", 9.0)), "event_won": info.get("event_won", false),
+		"best": finished and not before.is_empty() and et < float(before.et)})
 
 
 ## The car changes hands after a pink-slip race. Returns what to tell the player.

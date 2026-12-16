@@ -109,8 +109,8 @@ func _race(cv: Canvas, venue: String, mine: String, rival: String, lanes: int) -
 
 
 ## Views that draw themselves, and what has to be copied onto their stand-in.
-const DRAWN := ["CarView", "DriverView", "TitleLogo", "Meter", "GraphView", "CarStage", "TitleFx"]
-const COPIED := ["model_id", "livery", "look", "driver_id", "label", "share", "colour", "_series", "_markers", "_bands", "x_unit", "pitch", "_t"]
+const DRAWN := ["CarView", "DriverView", "TitleLogo", "Meter", "GraphView", "CarStage", "TitleFx", "PlaceFrame", "MeetGround"]
+const COPIED := ["place", "venue_id", "pools", "model_id", "livery", "look", "driver_id", "label", "share", "colour", "_series", "_markers", "_bands", "x_unit", "pitch", "_t"]
 
 
 func _controls(cv: Canvas, node: Node) -> void:
@@ -128,7 +128,9 @@ func _controls(cv: Canvas, node: Node) -> void:
 			if c is Control:
 				v.size = c.size
 			cv.at = c.global_position
+			cv.scale = c.scale.x
 			v._draw()
+			cv.scale = 1.0
 			cv.at = Vector2.ZERO
 		if c is ScrollContainer:
 			var old := cv.clip

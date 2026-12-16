@@ -163,10 +163,11 @@ static func answer(c: Career, choice: int, mine: CarBuild) -> String:
 				return "The tarp holds the shape. Underneath there is only rust and a cat."
 			var b := CarBuild.stock(CarCatalog.get_model(e.model))
 			b.km = dice.randi_range(90, 220) * 1000
+			b.origin = "junkyard"
 			for slot in b.parts:
 				b.wear[slot] = float(dice.randi_range(45, 85))
 			var price := roundi(Career.car_value(b) * 0.65)
-			c.car_offers.append({"kind": "junkyard", "price": price, "car": CarSave.to_dict(b, Livery.random_for(dice.randi())), "inspected": true})
+			c.car_offers.append({"kind": "junkyard", "price": price, "car": CarSave.to_dict(b, Livery.factory(dice.randi())), "inspected": true})
 			return "It's real, it's complete, and he only wants %s. It's on the CAR tab until tonight." % Career.fmt_money(price)
 		"supplier_sale/0":
 			c.sale = true

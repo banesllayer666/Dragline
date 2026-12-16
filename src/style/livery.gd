@@ -78,6 +78,23 @@ static func from_dict(d) -> Livery:
 
 
 ## A signature look for a driver (deterministic from the seed).
+## The colours cars leave a factory in.
+const FACTORY: PackedStringArray = ["c8282d", "2d6ac8", "1c2f6e", "1f6e3a", "f0f0f0", "b8b8c0", "6a6a74", "2a2a30", "a01818", "c8a060", "e0b020", "30b8c0", "ffe08a", "e0702a"]
+
+
+## As it left the factory: one sober colour, plain wheels, no number and nothing bolted on.
+static func factory(seed: int) -> Livery:
+	var l := Livery.new()
+	l.body = FACTORY[absi(hash([seed, "paint"])) % FACTORY.size()]
+	l.roof = "2a2a30" if absi(hash([seed, "roof"])) % 5 == 0 else l.body
+	l.stripe_color = "b8b8c0" if l.body not in ["f0f0f0", "b8b8c0"] else "6a6a74"
+	l.rim_color = "b8b8c0"
+	l.wheel_style = ["five_spoke", "dish", "mesh"][absi(hash([seed, "wheels"])) % 3]
+	l.wing = "none"
+	l.number = -1
+	return l
+
+
 static func random_for(seed: int) -> Livery:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed

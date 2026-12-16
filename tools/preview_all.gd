@@ -1,8 +1,8 @@
 extends RefCounted
-## The screens tools/preview.ps1 all draws: a career with something on every screen, then the sandbox and the title.
+## The screens tools/preview.ps1 all draws: the places and windows of a career with something everywhere, then the
+## sandbox and the title.
 
 
-## Every screen, in one run.
 func run(p: RefCounted, dir: String) -> void:
 	var root: Window = p.root
 	var s: Node = root.get_node("Session")
@@ -13,7 +13,8 @@ func run(p: RefCounted, dir: String) -> void:
 	c.loan = 1500
 	c.reputation = 64
 	c.day = 12
-	c.tools.assign(["lift", "welder", "dyno", "bay_3"])
+	c.conditions = Conditions.standard()
+	c.tools.assign(["lift", "dyno", "bay_3"])
 	for id in ["race_cam", "nos_triple", "ladder_bar", "drag_radial"]:
 		c.inventory.append(Career.make_item(id, 22.0, "", "apex"))
 	for slot in s.build.parts:
@@ -26,26 +27,48 @@ func run(p: RefCounted, dir: String) -> void:
 	c.staff.assign(["apprentice"])
 	c.sign_sponsor("Night Owl Energy")
 	c.accept_job(c.jobs[0].id)
+	for i in 30:
+		var won := i % 3 != 0
+		c.records.add_race({"day": 1 + i / 3, "venue": "harlan_dragway" if i % 2 else "mill_road", "kind": "heads_up", "rival": ["rookie", "regular", "sharp"][i % 3], "won": won,
+			"place": 1 if won else 2, "of": 2, "et": 13.4 - i * 0.03, "rt": 0.46, "mph": 101.0 + i * 0.4, "finish": 402.336 if i % 2 else 201.168, "car": "vortek_stinger_gt", "pay": 250 if won else 0})
+		c.records.day_over(1 + i / 3, 4000 + i * 500 + (i % 4) * 300)
+		c.records.money("Prize money (heads-up, P1)", 250 if won else 0)
 	for i in 5:
 		c.earn(120 * (i + 1), "Prize money (heads-up, P1)")
 	c.spend(350, "Rent")
+	c.spend(900, "Bought a lift")
+	WorkOrders.accept(c, int(c.work[0].id))
+	var dice := RandomNumberGenerator.new()
+	c.work.append(WorkOrders.make("restore", c, dice))
+	c.orders.append({"part": "race_heads", "line": "standard", "day": 13})
+	Challenges.enabled = true
+	Challenges.morning(c)
 	var log := DataLog.new()
 	for i in 240:
 		log.t_s.append(i / 20.0); log.rpm.append(3500 + (i * 60) % 3200); log.speed_mph.append(minf(118, i * 0.6)); log.boost_psi.append(0.0); log.afr.append(12.8)
 		log.distance_m.append(i * 1.7); log.gear.append(1 + i / 60); log.wheelspin.append(i < 20); log.nos.append(i > 120 and i < 170); log.wheelie.append(i > 24 and i < 32)
 	s.last_log = log
+	s.place = "garage"
 	var g: Control = load("res://src/garage/garage.tscn").instantiate()
 	root.add_child(g)
+	for place in Places.ALL:
+		g.go_to(place)
+		await p._shot(g, "%s/place_%s.png" % [dir, place])
+	g.rival_id = "sharp"
+	g._offer_index = 0
 	for t in g.TABS:
-		g.select_tab(t)
 		for sec in (g.sections(t) if not g.sections(t).is_empty() else [""]):
-			if sec != "":
-				g.show_section(t, sec)
+			g.close_window()
+			g.open_window(t, sec)
 			await p._shot(g, "%s/%s%s.png" % [dir, t, "_" + sec if sec != "" else ""])
+	g.go_to("meet")
 	g.select_venue("mill_road")
+	await p._shot(g, dir + "/place_meet_street.png")
+	g.rival_id = "sharp"
 	g.set_stake("bet:500")
-	g.select_tab("race")
-	await p._shot(g, dir + "/race_street.png")
+	g.open_window("rival")
+	await p._shot(g, dir + "/rival_street.png")
+	g.go_to("garage")
 	c.event = DayEvents.make("break_in", c)
 	g._refresh()
 	await p._shot(g, dir + "/event.png")
@@ -53,11 +76,9 @@ func run(p: RefCounted, dir: String) -> void:
 	s.enter_sandbox()
 	g = load("res://src/garage/garage.tscn").instantiate()
 	root.add_child(g)
-	for sec in ["mine", "pick"]:
-		g.show_section("car", sec)
-		await p._shot(g, "%s/sandbox_%s.png" % [dir, sec])
-	g.select_tab("parts")
-	await p._shot(g, dir + "/sandbox_parts.png")
+	await p._shot(g, dir + "/sandbox_garage.png")
+	g.open_window("car", "pick")
+	await p._shot(g, dir + "/sandbox_pick.png")
 	g.queue_free()
 	var t2: Control = load("res://src/menu/title.tscn").instantiate()
 	root.add_child(t2)

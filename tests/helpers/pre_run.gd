@@ -6,3 +6,4 @@ extends GutHookScript
 func run() -> void:
 	DayEvents.enabled = false
 	RaceSurprise.chance = 0.0
+	Challenges.enabled = false

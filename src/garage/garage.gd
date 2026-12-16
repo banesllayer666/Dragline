@@ -5,8 +5,8 @@ extends Control
 const RACE_SCENE := "res://src/race/race.tscn"
 const TITLE_SCENE := "res://src/menu/title.tscn"
 ## Tabs that only exist in a career.
-const CAREER_TABS: PackedStringArray = ["career", "shop", "jobs", "drivers"]
-const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "style", "log", "race", "friends"]
+const CAREER_TABS: PackedStringArray = ["career", "shop", "jobs", "drivers", "stats", "challenges", "travel", "offer"]
+const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "style", "log", "race", "friends", "computer", "stats", "challenges", "travel", "rival", "offer"]
 ## Diagnosis tests: kind -> [cost $, hours, label].
 const SERVICE_TESTS := {"inspect": [0, 0.5, "Inspect"], "compression": [40, 1.0, "Compression test"],
 	"multimeter": [20, 0.5, "Multimeter"], "scan": [60, 0.5, "Scan tool"], "dyno": [80, 1.0, "Dyno pull"]}
@@ -63,8 +63,24 @@ var _host_button: Button
 var _leave_button: Button
 var _rooms_card: VBoxContainer
 var _rooms_list: VBoxContainer
-## tab -> its button.
-var _nav := {}
+## Where you are (Places.ALL), what is drawn there, and the window over it.
+var place := Places.START
+var place_view: PlaceView
+var window_open := false
+var _window: Control
+var _plate: Panel
+var _notices: VBoxContainer
+## Windows of one page: name -> its column.
+var _boxes := {}
+var _back_to := ""
+## The page a place opened (its window shows only that one).
+var _page_only := ""
+var _venue_signs: Array[Button] = []
+## The driver whose card is open, and the car for sale that is.
+var rival_id := ""
+var _offer_index := -1
+var _shop_message := ""
+static var _hp_cache := {}
 var _cars_box: Control
 var _car_stage: CarStage
 ## Sandbox: the condition cars are picked in, "new", "used" or "worn".
@@ -156,8 +172,15 @@ func _show_event() -> void:
 		no.append(DayEvents.refusal(c, c.event, i))
 	event_card = EventCard.new(c.event, no)
 	event_card.answered.connect(answer_event)
-	event_card.closed.connect(func(): event_card = null; _nav[tab].grab_focus())
+	event_card.closed.connect(func(): event_card = null; _focus_after_card.call_deferred())
 	add_child(event_card)
+
+
+func _focus_after_card() -> void:
+	if window_open:
+		_focus_window()
+	else:
+		place_view.focus_first()
 
 
 ## Answers this morning's event; the card then tells how it went.
@@ -175,17 +198,6 @@ func answer_event(choice: int) -> String:
 		Net.send_car()
 	_refresh()
 	return said
-
-
-## Money that came or went floats up from the header.
-func _pop_money() -> void:
-	var now := Session.career.money if Session.career != null else -1
-	if _money_shown >= 0 and now >= 0 and now != _money_shown:
-		var p := MoneyPop.new()
-		p.amount = now - _money_shown
-		p.position = Vector2(346, 24)
-		add_child(p)
-	_money_shown = now
 
 
 ## Solo test pass (no opponents). In a career it's a paid test-and-tune night at the strip.
@@ -815,7 +827,7 @@ func replace_part(slot: String) -> String:
 	var free := Session.under_warranty(slot)
 	var cost := 0 if free else PartLine.scale_price(part.price if part.price > 0 else STOCK_PART_COST, line)
 	var title := PartLine.part_name(part, line)
-	var hours := maxf(0.5, part.install_hours)
+	var hours := Session.career.fit_hours(part) if Session.career != null else maxf(0.5, part.install_hours)
 	var why := Session.can_work(hours, cost, true)
 	if why != "":
 		return why
@@ -951,11 +963,9 @@ func _fit_stored(idx: int) -> String:
 	if idx < 0 or idx >= c.inventory.size():
 		return "You don't own that part"
 	var part := PartCatalog.get_part(c.inventory[idx].part)
-	if part.required_tool != "" and not c.has_tool(part.required_tool):
-		return "Needs a %s" % part.required_tool.replace("_", " ")
 	if not part.fits_car(Session.build.model):
 		return part.misfit(Session.build.model)
-	var hours := maxf(0.5, part.install_hours)
+	var hours := c.fit_hours(part)  # without its tool it takes far longer
 	var why := Session.can_work(hours, 0, true)
 	if why != "":
 		return why
@@ -981,14 +991,14 @@ func _career_remove(slot: String) -> String:
 		return "Nothing fitted there"
 	if not CarBuild.OPTIONAL_SLOTS.has(slot):
 		return "%s can't be left empty" % slot
-	var hours := maxf(0.5, part.install_hours) * 0.5
-	var why := Session.can_work(hours)
+	var hours := Session.career.fit_hours(part) * 0.5
+	var why := Session.can_work(hours, 0, true)
 	if why != "":
 		return why
 	var title := _fitted_name(slot)
 	_take_off(slot)
 	var reason := Session.build.remove(slot)
-	Session.charge(0, hours, "Remove " + title)
+	Session.charge(0, hours, "Remove " + title, true)
 	return reason
 
 
@@ -1605,152 +1615,6 @@ func car_line(d: Dictionary) -> String:
 		"  %d known faults" % known if known > 0 else ""]
 
 
-## The menu down the side, in the order a day goes: the business, racing, the cars, the workshop.
-const NAV_GROUPS := [["career", "jobs", "drivers"], ["race", "friends"], ["car", "shop", "style"], ["parts", "tune", "dyno", "service", "log"]]
-const TAB_NAMES := {"career": "Career", "jobs": "Jobs", "drivers": "Team", "race": "Race", "friends": "Friends", "car": "Cars", "shop": "Shop",
-	"style": "Style", "parts": "Parts", "tune": "Tune", "dyno": "Dyno", "service": "Service", "log": "Run log"}
-## Where a screen goes, beside the menu and under the top bar.
-const AREA := Rect2(84, 24, 392, 242)
-
-
-func _ready() -> void:
-	Session.ensure_loaded()
-	_settle_career_night()
-	size = Vector2(480, 270)
-	theme = PixelSkin.theme()
-	var bg := ColorRect.new()
-	bg.color = PixelSkin.C_ASPHALT
-	bg.size = size
-	add_child(bg)
-	var room := ArtLibrary.ui("workshop")
-	if room != null:
-		var pic := TextureRect.new()
-		pic.texture = room
-		pic.size = size
-		pic.modulate = Color(0.3, 0.3, 0.38)
-		pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		add_child(pic)
-	_build_nav()
-	_top = HBoxContainer.new()
-	_top.position = Vector2(AREA.position.x, 3)
-	_top.size = Vector2(AREA.size.x, 18)
-	_top.add_theme_constant_override("separation", 12)
-	add_child(_top)
-	_build_car_panel()
-	_build_parts_panel()
-	_build_tune_panel()
-	_build_dyno_panel()
-	_build_log_panel()
-	_build_race_panel()
-	_build_friends_panel()
-	_build_service_panel()
-	_build_shop_panel()
-	_build_jobs_panel()
-	_build_career_panel()
-	_build_drivers_panel()
-	_build_style_panel()
-	select_tab("career" if Session.career != null else "car")
-
-
-func _build_nav() -> void:
-	var plate := ColorRect.new()
-	plate.color = Color(PixelSkin.C_ASPHALT, 0.9)
-	plate.size = Vector2(78, 270)
-	add_child(plate)
-	var nav := VBoxContainer.new()
-	nav.name = "Nav"
-	nav.position = Vector2(3, 3)
-	nav.size = Vector2(72, 264)
-	nav.add_theme_constant_override("separation", 0)
-	add_child(nav)
-	for group in NAV_GROUPS:
-		var any := false
-		for t in group:
-			var b := _nav_button(TAB_NAMES[t])
-			b.icon = Icons.get_icon(t)
-			b.pressed.connect(select_tab.bind(t))
-			_nav[t] = b
-			nav.add_child(b)
-			b.visible = Session.career != null or not CAREER_TABS.has(t)
-			any = any or b.visible
-		if any:
-			var gap := HSeparator.new()
-			gap.add_theme_stylebox_override("separator", PixelSkin.flat_box(Color(PixelSkin.C_RAIL, 0.5)))
-			gap.add_theme_constant_override("separation", 7)
-			nav.add_child(gap)
-	var menu := _nav_button("Main menu")
-	menu.icon = Icons.get_icon("menu")
-	menu.pressed.connect(to_title)
-	nav.add_child(menu)
-	for b in nav.get_children():
-		if b is Button and b.visible:
-			b.call_deferred("grab_focus")  # gamepad / keyboard navigation starts here
-			break
-
-
-## A menu line: quiet until chosen, so the chosen one is the only one that stands out.
-func _nav_button(text: String) -> Button:
-	var b := Button.new()
-	b.text = text
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.add_theme_constant_override("h_separation", 5)
-	_mark_nav(b, false)
-	return b
-
-
-func _mark_nav(b: Button, chosen: bool) -> void:
-	var box := PixelSkin.flat_box(Color(PixelSkin.C_ACCENT, 0.16) if chosen else Color.TRANSPARENT)
-	box.content_margin_left = 6
-	box.content_margin_top = 2
-	box.content_margin_bottom = 2
-	if chosen:
-		box.border_color = PixelSkin.C_ACCENT
-		box.border_width_left = 2
-	b.add_theme_stylebox_override("normal", box)
-	var over := box.duplicate() as StyleBoxFlat
-	over.bg_color = Color(PixelSkin.C_ACCENT, 0.24) if chosen else Color(1, 1, 1, 0.08)
-	b.add_theme_stylebox_override("hover", over)
-	b.add_theme_stylebox_override("pressed", over)
-	b.add_theme_color_override("font_color", PixelSkin.C_ACCENT if chosen else PixelSkin.C_TEXT)
-
-
-func select_tab(name: String) -> void:
-	if not TABS.has(name):
-		return
-	FlightLog.mark("tab " + name)
-	if name != tab:
-		_fade_in(_panels[name])
-		if name == "dyno":
-			_dyno_graph.sweep()
-	tab = name
-	for t in _panels:
-		_panels[t].visible = t == name
-	for t in _nav:
-		_mark_nav(_nav[t], t == name)
-	_refresh()
-
-
-## The top bar: which screen this is, then the day, the hours and the money you have left.
-func _refresh_top() -> void:
-	Kit.clear(_top)
-	_top.add_child(Kit.fill(Kit.text(TAB_NAMES[tab], PixelSkin.C_TEXT, PixelSkin.TITLE, "head")))
-	var c := Session.career
-	if c == null or c.over:
-		_top.add_child(Kit.dim("Sandbox: everything is free" if c == null else "Career over"))
-		return
-	_top.add_child(Kit.dim("Day %d, %s" % [c.day, c.weekday()]))
-	_top.add_child(Kit.text("%.1f h left today" % c.hours_left, PixelSkin.C_TEXT if c.hours_left >= 1.0 else PixelSkin.C_BAD))
-	_top.add_child(Kit.text(Career.fmt_money(c.money), PixelSkin.C_ACCENT, PixelSkin.TITLE, "head"))
-
-
-func _panel(name: String) -> Control:
-	var p := Control.new()
-	p.position = AREA.position
-	p.size = AREA.size
-	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(p)
-	_panels[name] = p
-	return p
 
 
 ## A column that scrolls when it has to.
@@ -1769,19 +1633,6 @@ func _page(parent: Control, r: Rect2) -> VBoxContainer:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pad.add_child(box)
 	return box
-
-
-## A screen of several pages with a switch over them. `titles`: [[id, title], ...].
-func _paged(name: String, titles: Array) -> Control:
-	var p := _panel(name)
-	var bar := Kit.row(p, 3)
-	var pg := {"now": titles[0][0], "buttons": {}, "boxes": {}}
-	_pages[name] = pg
-	for t in titles:
-		pg.buttons[t[0]] = Kit.button(bar, t[1], show_section.bind(name, t[0]))
-		pg.boxes[t[0]] = _page(p, Rect2(0, 20, AREA.size.x, AREA.size.y - 20))
-	show_section(name, titles[0][0], false)
-	return p
 
 
 ## The pages of a screen, [] when it is a single one.
@@ -1814,42 +1665,6 @@ static func _narrow(pick: OptionButton, width: float) -> OptionButton:
 	pick.custom_minimum_size.x = width
 	pick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	return pick
-
-
-func _refresh() -> void:
-	_refreshing = true
-	if _top != null:
-		_refresh_top()
-	match tab:
-		"car":
-			_refresh_cars()
-		"parts":
-			_refresh_parts()
-		"tune":
-			_refresh_tune()
-		"dyno":
-			_refresh_dyno()
-		"log":
-			_refresh_log()
-		"friends":
-			_refresh_friends()
-		"service":
-			_refresh_service()
-		"shop":
-			_refresh_shop()
-		"jobs":
-			_refresh_jobs()
-		"drivers":
-			_refresh_drivers()
-		"style":
-			_refresh_style()
-		"career":
-			_refresh_career()
-		"race":
-			_refresh_race()
-	_refreshing = false
-	_pop_money()
-	_show_event()
 
 
 func _label(text: String) -> Label:
@@ -1901,7 +1716,7 @@ func _refresh_career() -> void:
 		var terms: Dictionary = Career.SPONSOR_DEALS[dl.name]
 		Kit.fact(week, dl.name, "%d of %d wins for %s" % [dl.wins, terms.wins, Career.fmt_money(terms.pay)], PixelSkin.C_GO if dl.wins >= terms.wins else PixelSkin.C_TEXT)
 	if c.deals.is_empty():
-		week.add_child(Kit.wrapped("No sponsors yet. Sign one on the Team screen.", PixelSkin.C_DIM))
+		week.add_child(Kit.wrapped("No sponsors yet. They sit in the diner.", PixelSkin.C_DIM))
 	if c.carry_hours > 0.0:
 		Kit.fact(week, "Work for tomorrow", "%.1f h" % c.carry_hours)
 	if not c.owed.is_empty():
@@ -1915,7 +1730,7 @@ func _refresh_career() -> void:
 		r.add_child(Kit.fill(Kit.text(e.text)))
 		r.add_child(Kit.strong(("+" if e.amount > 0 else "") + Career.fmt_money(e.amount), PixelSkin.C_GO if e.amount > 0 else PixelSkin.C_BAD))
 	if shown.is_empty():
-		money.add_child(Kit.wrapped("Nothing yet. Take a customer's job or race for prize money.", PixelSkin.C_DIM))
+		money.add_child(Kit.wrapped("Nothing yet. Take a job from the notice board in the diner, or race for prize money.", PixelSkin.C_DIM))
 
 
 ## Tonight's weather in words, and what it does to a race.
@@ -1993,7 +1808,7 @@ func _refresh_my_car() -> void:
 		_wear_row(state, PartText.slot(slot), float(b.wear.get(slot, 0.0)))
 	var known := b.faults.filter(func(f): return f.diagnosed)
 	if not known.is_empty():
-		state.add_child(Kit.wrapped("Fault: %s. Fix it on the Service screen." % ", ".join(known.map(func(f): return FaultCatalog.get_fault(f.id).display_name)), PixelSkin.C_BAD))
+		state.add_child(Kit.wrapped("Fault: %s. Fix it at the toolbox (Service)." % ", ".join(known.map(func(f): return FaultCatalog.get_fault(f.id).display_name)), PixelSkin.C_BAD))
 	if Session.career != null:
 		Kit.fact(state, "Worth", Career.fmt_money(Career.car_value(b)))
 		if b.warranty_day >= Session.career.day:
@@ -2028,21 +1843,11 @@ func _car_row(parent: Control, d: Dictionary, title := "") -> HBoxContainer:
 
 func _stored_cars(box: VBoxContainer, c: Career) -> void:
 	if c.cars.is_empty():
-		Kit.card(box).add_child(Kit.wrapped("Only the car you drive is here. There is room for %d more: look at New cars or Used cars." % (c.bays() - 1), PixelSkin.C_DIM))
+		Kit.card(box).add_child(Kit.wrapped("Only the car you drive is here. There is room for %d more: try the junkyard, the used car lot or the dealership." % (c.bays() - 1), PixelSkin.C_DIM))
 	for i in c.cars.size():
 		var r := _car_row(box, c.cars[i])
 		Kit.button(r, "Sell " + Career.fmt_money(Career.car_sell_price(CarSave.parse(c.cars[i]))), sell_car.bind(i))
 		Kit.button(r, "Drive", drive_car.bind(i), true)
-
-
-func _used_cars(box: VBoxContainer, c: Career) -> void:
-	box.add_child(Kit.wrapped("Cheaper, but with mileage, worn parts and sometimes hidden faults. An inspection finds the faults and brings the price down.", PixelSkin.C_DIM))
-	for i in c.car_offers.size():
-		var o: Dictionary = c.car_offers[i]
-		var r := _car_row(box, o.car, "%s: " % o.kind.capitalize())
-		var seen: bool = o.get("inspected", false)
-		Kit.button(r, "Inspected" if seen else "Inspect $%d" % Career.INSPECT_COST, inspect_car.bind(i)).disabled = seen
-		Kit.button(r, "Buy %s" % Career.fmt_money(o.price), buy_car.bind(i), true).set_meta("offer", i)
 
 
 ## The dealer: every model new, with what it does and what new means.
@@ -2087,7 +1892,7 @@ func _dealer_card(card: VBoxContainer, m: CarModel, c: Career) -> void:
 		card.add_child(Kit.text("You need %s more" % Career.fmt_money(price - c.money), PixelSkin.C_BAD))
 	elif not c.has_free_bay():
 		buy.disabled = true
-		card.add_child(Kit.wrapped("Your garage is full. Sell a car or buy a bay in the Shop.", PixelSkin.C_BAD))
+		card.add_child(Kit.wrapped("Your garage is full. Sell a car, or buy a bay in the speed shop.", PixelSkin.C_BAD))
 
 
 func _sandbox_cars(box: VBoxContainer) -> void:
@@ -2184,50 +1989,10 @@ func _refresh_parts() -> void:
 			_part_list.select(i)
 	_line_select.visible = Session.career == null
 	_line_select.select(PartLine.ORDER.find(shop_line))
-	_line_hint.text = "Brand: " + PartLine.get_line(shop_line).blurb if Session.career == null else "You can fit the parts you own. Buy more in the Shop."
+	_line_hint.text = "Brand: " + PartLine.get_line(shop_line).blurb if Session.career == null else "You can fit the parts you own. Order more on the computer, or buy them in the speed shop."
 	_remove_button.visible = CarBuild.OPTIONAL_SLOTS.has(slot)
 	_remove_button.disabled = current == null
 	_refresh_part_info()
-
-
-## What the picked part does, under the list.
-func _refresh_part_info() -> void:
-	var sel := _part_list.get_selected_items()
-	_fit_button.disabled = false
-	if sel.is_empty():
-		_part_info.text = "Pick a part to see what it does."
-		return
-	var row: Dictionary = _part_list.get_item_metadata(sel[0])
-	_part_info.text = "What it does: " + PartText.effects(PartCatalog.get_part(row.id))
-	_fit_button.disabled = Session.career != null and row.inv < 0
-
-
-## The parts for a slot: in a career the ones you own first (each one, with its brand and wear), then the catalogue.
-## {"text", "id", "inv": index in storage or -1}
-func part_rows(slot: String) -> Array[Dictionary]:
-	var rows: Array[Dictionary] = []
-	var line := shop_line
-	if Session.career != null:
-		line = PartLine.STANDARD
-		for i in Session.career.inventory.size():
-			var item: Dictionary = Session.career.inventory[i]
-			var own := PartCatalog.get_part(item.part)
-			if own != null and own.slot == slot and own.fits_car(Session.build.model):
-				rows.append({"text": "OWNED %s  %d%% worn   %d h%s" % [_item_name(item), roundi(item.wear), int(own.install_hours), _tool_note(own)], "id": own.id, "inv": i})
-	var current: Part = Session.build.parts.get(slot)
-	for p in PartCatalog.for_car(slot, Session.build.model):
-		var mark := "Fitted: " if current != null and current.id == p.id else ""
-		var price := PartLine.price(p, line)
-		rows.append({"text": "%s%s   %s   %s%s%s" % [mark, p.display_name, "★".repeat(p.quality), Career.fmt_money(price) if price > 0 else "factory part",
-			"   %d h" % int(p.install_hours) if p.install_hours > 0.0 else "", _tool_note(p)], "id": p.id, "inv": -1})
-	return rows
-
-
-## The tool you still lack to fit a part ("" = nothing in the way).
-func _tool_note(p: Part) -> String:
-	if p.required_tool == "" or Session.career == null or Session.career.has_tool(p.required_tool):
-		return ""
-	return "   needs " + PartText.a_tool(p.required_tool)
 
 
 # --- tune screen --------------------------------------------------------------------
@@ -2331,7 +2096,7 @@ func _refresh_dyno() -> void:
 	Kit.clear(_dyno_figures)
 	if Session.career != null and not Session.career.has_tool("dyno"):
 		_dyno_graph.set_series([] as Array[Dictionary])
-		_dyno_peaks.text = "You have no dyno. Buy one in the Shop for %s." % Career.fmt_money(Career.TOOLS.dyno)
+		_dyno_peaks.text = "You have no dyno. The speed shop sells one for %s." % Career.fmt_money(Career.TOOLS.dyno)
 		return
 	var d := dyno_result()
 	var series: Array[Dictionary] = [
@@ -2432,45 +2197,6 @@ func _set_service_result(lines: Array[String]) -> void:
 
 # --- shop screen ------------------------------------------------------------------------
 
-func _build_shop_panel() -> void:
-	_shop_box = _paged("shop", [["new", "New parts"], ["used", "Used and junkyard"], ["tools", "Tools and space"], ["storage", "Your storage"]])
-
-
-func _refresh_shop() -> void:
-	var focus := get_viewport().gui_get_focus_owner()
-	var focus_key: String = focus.get_meta("focus_key", "") if focus != null and _shop_box.is_ancestor_of(focus) else ""
-	var boxes: Dictionary = _pages.shop.boxes
-	for id in boxes:
-		Kit.clear(boxes[id])
-	var c := Session.career
-	if c == null:
-		boxes["new"].add_child(Kit.wrapped("The Shop is for careers. In the sandbox every part is free on the Parts screen."))
-		return
-	_pages.shop.buttons.storage.text = "Your storage (%d)" % c.inventory.size()
-	_shop_new(boxes["new"], c, focus_key)
-	boxes.used.add_child(Kit.heading("Used parts today"))
-	for i in c.used_offers.size():
-		Kit.button(_part_row(boxes.used, c.used_offers[i]), "Buy " + Career.fmt_money(c.used_offers[i].price), buy_used.bind(i), true)
-	boxes.used.add_child(Kit.heading("Junkyard today"))
-	boxes.used.add_child(Kit.wrapped("Cheapest, sold as found: half of them hide a fault.", PixelSkin.C_DIM))
-	for i in c.junk_offers.size():
-		Kit.button(_part_row(boxes.used, c.junk_offers[i]), "Buy " + Career.fmt_money(c.junk_offers[i].price), buy_junk.bind(i), true)
-	for t in Career.TOOLS:
-		var r := Kit.row(Kit.card(boxes.tools), 8)
-		r.add_child(Kit.picture(ArtLibrary.ui("tools/" + t), Vector2(30, 26)))
-		var col := Kit.column(r, 0)
-		col.add_child(Kit.fill(Kit.strong(PartText.tool(t))))
-		col.add_child(Kit.wrapped(PartText.TOOL_USES.get(t, ""), PixelSkin.C_DIM, PixelSkin.SMALL))
-		if c.has_tool(t):
-			r.add_child(Kit.strong("You have it", PixelSkin.C_GO))
-		else:
-			Kit.button(r, "Buy " + Career.fmt_money(Career.TOOLS[t]), buy_tool.bind(t), true).disabled = c.money < Career.TOOLS[t]
-	if c.inventory.is_empty():
-		boxes.storage.add_child(Kit.wrapped("No spare parts. What you buy waits here until you fit it on the Parts screen.", PixelSkin.C_DIM))
-	for i in c.inventory.size():
-		Kit.button(_part_row(boxes.storage, c.inventory[i]), "Sell " + Career.fmt_money(Career.sell_value(c.inventory[i])), sell.bind(i))
-
-
 ## A part that is used, for sale or in storage: picture, name, wear. Returns the row, for its button.
 func _part_row(parent: Control, item: Dictionary) -> HBoxContainer:
 	var p := PartCatalog.get_part(item.part)
@@ -2483,62 +2209,6 @@ func _part_row(parent: Control, item: Dictionary) -> HBoxContainer:
 	r.add_child(Meter.new(float(item.wear) / 100.0, Meter.wear_colour(float(item.wear)), 30))
 	r.add_child(Kit.dim("%d%% worn" % roundi(item.wear)))
 	return r
-
-
-## New parts: choose the brand and the part, see what it does beside what you have now, buy it.
-func _shop_new(box: VBoxContainer, c: Career, focus_key: String) -> void:
-	if c.sale:
-		Kit.note(box, "Supplier clearance: 25% off every new part today.", true)
-	var part_row := Kit.row(box)
-	part_row.add_child(Kit.dim("Part"))
-	var pick := _narrow(OptionButton.new(), 250)
-	var labels := shop_part_labels()
-	var parts := _shop_parts()
-	for i in parts.size():
-		pick.add_item(labels[i])
-		pick.set_item_metadata(i, parts[i].id)
-		if parts[i].id == _shop_part:
-			pick.select(i)
-	pick.set_meta("focus_key", "part")
-	part_row.add_child(pick)
-	var line_row := Kit.row(box)
-	line_row.add_child(Kit.dim("Brand"))
-	var line := _line_picker(line_row)
-	line.set_meta("focus_key", "line")
-	line_row.add_child(Kit.fill(Kit.text(PartLine.get_line(shop_line).blurb)))
-	var card := Kit.card(box)
-	var buy := Kit.button(box, "", func(): buy_new(pick.get_item_metadata(maxi(pick.selected, 0)), shop_line), true)
-	buy.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	buy.set_meta("focus_key", "buy")
-	var show_part := func(i: int) -> void:
-		_shop_part = pick.get_item_metadata(i)
-		_shop_card(card, PartCatalog.get_part(_shop_part))
-		var price := _shop_price(PartCatalog.get_part(_shop_part), shop_line)
-		buy.text = "Buy for %s" % Career.fmt_money(price)
-		buy.disabled = price > c.money
-	pick.item_selected.connect(show_part)
-	if pick.item_count > 0:
-		show_part.call(maxi(pick.selected, 0))
-	for key in [line, pick, buy]:
-		if key.get_meta("focus_key") == focus_key:
-			key.grab_focus()  # the list was rebuilt under the player's cursor
-
-
-func _shop_card(card: VBoxContainer, p: Part) -> void:
-	for ch in card.get_children():
-		card.remove_child(ch)
-		ch.queue_free()
-	var r := Kit.row(card, 10)
-	r.add_child(Kit.picture(ArtLibrary.part(p.id), Vector2(60, 56)))
-	var col := Kit.column(r, 2)
-	col.add_child(Kit.fill(Kit.heading(PartLine.part_name(p, shop_line))))
-	Kit.fact(col, "Goes on", PartText.slot(p.slot))
-	Kit.fact(col, "Quality", "★".repeat(p.quality) + " " + ["", "street", "sport", "race"][clampi(p.quality, 1, 3)])
-	Kit.fact(col, "To fit", "%.1f h" % maxf(0.5, p.install_hours) + ("" if p.required_tool == "" else ", needs " + PartText.a_tool(p.required_tool)),
-		PixelSkin.C_TEXT if p.required_tool == "" or Session.career.has_tool(p.required_tool) else PixelSkin.C_BAD)
-	card.add_child(Kit.wrapped("This one: " + PartText.effects(p)))
-	var now: Part = Session.build.parts.get(p.slot)
-	card.add_child(Kit.wrapped("On the car now: " + ("nothing" if now == null else "%s, %s" % [_fitted_name(p.slot), PartText.effects(now)]), PixelSkin.C_DIM))
 
 
 ## New parts with where they go and their price in the picked line.
@@ -2563,29 +2233,6 @@ func _shop_parts() -> Array[Part]:
 
 func _build_jobs_panel() -> void:
 	_jobs_box = _page(_panel("jobs"), Rect2(0, 0, AREA.size.x, AREA.size.y))
-
-
-func _refresh_jobs() -> void:
-	Kit.clear(_jobs_box)
-	var c := Session.career
-	if c == null:
-		_jobs_box.add_child(Kit.wrapped(job_lines()[0]))
-		return
-	Kit.note(_jobs_box, _jobs_result, _jobs_result.begins_with("Paid") or _jobs_result.begins_with("Found"))
-	if c.jobs.is_empty():
-		Kit.card(_jobs_box).add_child(Kit.wrapped("No customers today. New ones come every morning.", PixelSkin.C_DIM))
-	for j in c.jobs:
-		var card := Kit.card(_jobs_box, "", 4)
-		var head := Kit.row(card, 8)
-		head.add_child(Kit.heading(j.customer.left(1).to_upper() + j.customer.substr(1)))
-		head.add_child(Kit.fill(Kit.text("\"%s\"" % j.complaint)))
-		var left := int(j.due_day) - c.day
-		head.add_child(Kit.dim("due today" if left <= 0 else ("due tomorrow" if left == 1 else "due in %d days" % left)))
-		head.add_child(Kit.strong("pays %s" % Career.fmt_money(j.pay), PixelSkin.C_GO))
-		if not j.accepted:
-			Kit.button(head, "Take the job", accept_job.bind(j.id), true)
-			continue
-		_job_steps(card, j)
 
 
 ## The work on a customer's car, in the order it is done.
@@ -2960,6 +2607,7 @@ func _build_style_panel() -> void:
 	_style_driver = DriverView.new()
 	_style_driver.position = Vector2(270, 48)
 	_style_box.add_child(_style_driver)
+	_pages.style["top"] = 84.0
 	for id in _pages.style.boxes:  # the car stays on show over every page
 		var sc := _scroll_over(_pages.style.boxes[id])
 		sc.position.y = 84
@@ -3153,3 +2801,1037 @@ func _refresh_friends() -> void:
 				var b := Kit.button(_ladder_box, "%s %d.   %.3f s at %.1f mph   %s, %s" % [c, i + 1, r.et, r.mph, r.get("name"), r.get("car")], ask_ghost.bind(str(r.get("name")), c))
 				b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 				b.clip_text = true  # a very long name must not widen the tab
+
+
+const TAB_NAMES := {"career": "Bills and papers", "jobs": "Notice board", "drivers": "At the diner", "race": "Tonight's events", "friends": "Race with friends", "car": "Cars",
+	"shop": "Parts and tools", "style": "Paint and body", "parts": "Fit parts", "tune": "Tune", "dyno": "Dyno", "service": "Service", "log": "Run log", "computer": "Computer",
+	"stats": "Statistics", "challenges": "Challenges", "travel": "Highway", "rival": "Challenge", "offer": "For sale"}
+## Windows with their own title for a page.
+const PAGE_NAMES := {"shop/storage": "Spare parts", "shop/junk": "Parts piles", "shop/new": "New parts", "shop/used": "Used parts", "shop/tools": "Tools and space", "shop/order": "Parts store",
+	"car/mine": "Your car", "car/garage": "Your cars", "car/new": "Price list", "car/used": "Used cars", "car/pick": "Choose a car", "drivers/sponsors": "Sponsors", "drivers/staff": "Looking for work"}
+## What a window covers, and where its contents go.
+const WINDOW := Rect2(36, 22, 408, 248)
+const AREA := Rect2(44, 26, 392, 240)
+
+
+func _ready() -> void:
+	Session.ensure_loaded()
+	_settle_career_night()
+	size = Vector2(480, 270)
+	theme = PixelSkin.theme()
+	place_view = PlaceView.new()
+	place_view.picked.connect(_use_thing)
+	add_child(place_view)
+	_window = Control.new()
+	_window.size = size
+	_window.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_window)
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.035, 0.06, 0.6)
+	dim.size = size
+	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_window.add_child(dim)
+	_plate = Panel.new()
+	_plate.position = WINDOW.position
+	_plate.size = WINDOW.size
+	_window.add_child(_plate)
+	var strip := ColorRect.new()
+	strip.color = Color(PixelSkin.C_ASPHALT, 0.92)
+	strip.size = Vector2(480, 21)
+	add_child(strip)
+	_top = HBoxContainer.new()
+	_top.position = Vector2(8, 2)
+	_top.size = Vector2(464, 18)
+	_top.add_theme_constant_override("separation", 12)
+	add_child(_top)
+	_notices = VBoxContainer.new()
+	_notices.position = Vector2(90, 24)
+	_notices.size = Vector2(300, 10)
+	add_child(_notices)
+	_build_car_panel()
+	_build_parts_panel()
+	_build_tune_panel()
+	_build_dyno_panel()
+	_build_log_panel()
+	_build_race_panel()
+	_build_friends_panel()
+	_build_service_panel()
+	_build_shop_panel()
+	_build_jobs_panel()
+	_build_career_panel()
+	_build_drivers_panel()
+	_build_style_panel()
+	for name in ["computer", "challenges", "travel", "rival", "offer"]:
+		_boxes[name] = _page(_panel(name), Rect2(0, 0, AREA.size.x, AREA.size.y))
+	_paged("stats", [["races", "Races"], ["money", "Money"], ["bests", "Bests"]])
+	tab = "career" if Session.career != null else "car"
+	close_window()
+	go_to(Session.place if Places.ALL.has(Session.place) else Places.START)
+
+
+# --- places ----------------------------------------------------------------------------
+
+## Goes to a place (Places.ALL) and closes whatever window was open.
+func go_to(id: String) -> void:
+	if not Places.ALL.has(id):
+		return
+	place = id
+	Session.place = id
+	FlightLog.mark("go to " + id)
+	close_window()
+	if id == "meet" and Session.career != null and not Session.career.pending_raid.is_empty():
+		open_window("race")  # the police are asking
+
+
+func _use_thing(t: Dictionary) -> void:
+	if t.has("go"):
+		go_to(t.go)
+	elif t.has("offer"):
+		_offer_index = int(t.offer)
+		open_window("offer")
+	elif t.has("rival"):
+		rival_id = t.rival
+		open_window("rival")
+	elif t.get("do", "") == "rest":
+		rest()
+	elif t.has("open"):
+		open_window(t.open, t.get("page", ""))
+
+
+## Fills the place with what is there now: its things, the cars, the signs out.
+func _refresh_place() -> void:
+	var def: Dictionary = Places.ALL[place]
+	var career := Session.career != null
+	var held := place_view.chosen()
+	for b in _venue_signs:
+		b.queue_free()
+	_venue_signs.clear()
+	if place == "meet":
+		_hang_venue()
+	else:
+		place_view.set_picture(Places.art(place))
+	for t in def.things:
+		if not Places.there(t, career):
+			continue
+		var thing: Dictionary = t.duplicate()
+		if thing.has("tool") and career:
+			thing.hint = "You have one" if Session.career.has_tool(thing.tool) else Career.fmt_money(Career.TOOLS[thing.tool]) + ". " + PartText.TOOL_USES[thing.tool]
+		if thing.id == "dyno" and place == "garage" and career and not Session.career.has_tool("dyno"):
+			thing.hint = "You don't have one yet"
+		place_view.add_thing(thing)
+	match place:
+		"garage":
+			var b := Session.build
+			place_view.add_car(b.model.id, Session.livery, Vector2(318, 240), 1.0, {"id": "mine", "name": "Your %s" % b.model.display_name, "hint": "Look it over", "open": "car", "page": "mine"})
+		"junkyard", "car_lot":
+			_park_offers("junkyard" if place == "junkyard" else "classified")
+		"dealership":
+			_turntable()
+		"meet":
+			_park_rivals()
+	for e in def.exits:
+		if Places.there(e, career):
+			var sign := place_view.add_sign(e.name, _use_thing.bind(e))
+			if e.get("do", "") == "rest":
+				PixelSkin.make_primary(sign)
+	if place == "meet":
+		place_view.signs_at = 330.0  # your car stands on the left
+	if place == "dealership":
+		place_view.add_sign("Previous car", _turn.bind(-1))
+		place_view.add_sign("Next car", _turn.bind(1))
+	if not window_open:
+		if held >= 0 and held < place_view.buttons.size():
+			place_view.buttons[held].grab_focus.call_deferred()
+		else:
+			place_view.focus_first.call_deferred()
+
+
+## Cars for sale here, side by side.
+func _park_offers(kind: String) -> void:
+	var c := Session.career
+	if c == null:
+		return
+	var spots := [Vector2(236, 214), Vector2(400, 226), Vector2(250, 246)]
+	var n := 0
+	for i in c.car_offers.size():
+		var o: Dictionary = c.car_offers[i]
+		if o.kind != kind or n >= spots.size():
+			continue
+		var b := CarSave.parse(o.car)
+		var v := place_view.add_car(b.model.id, Livery.from_dict(o.car.get("livery")), spots[n], 1.0,
+			{"id": "offer%d" % i, "name": b.model.display_name, "hint": "%s, %s" % [CarAge.km_text(b.km), Career.fmt_money(o.price)], "offer": i})
+		if kind == "junkyard":
+			v.modulate = Color(0.74, 0.62, 0.54)  # dust and rust
+		n += 1
+
+
+func _turntable() -> void:
+	var models := CarCatalog.all()
+	if CarCatalog.get_model(_dealer_model) == null:
+		_dealer_model = models[0].id
+	var m := CarCatalog.get_model(_dealer_model)
+	var v := place_view.add_car(m.id, CarThumb.factory_paint(m.id), Vector2(296, 192), 1.0,
+		{"id": "turntable", "name": m.display_name, "hint": "%s, new, %s" % [m.category, Career.fmt_money(Career.new_car_price(m))], "open": "car", "page": "new"})
+	var w := v.sprite_rect().size.x
+	v.position.x = 242.0 + w / 2.0
+	place_view.buttons[-1].position.x = 242.0 - w / 2.0
+	place_view.things[-1].at.position.x = 242.0 - w / 2.0
+
+
+func _turn(by: int) -> void:
+	var models := CarCatalog.all()
+	var i := 0
+	for k in models.size():
+		if models[k].id == _dealer_model:
+			i = k
+	_dealer_model = models[posmod(i + by, models.size())].id
+	_refresh_place()
+
+
+## The venue's own picture, moved up so there is ground to park on.
+func _hang_venue() -> void:
+	var v := current_venue()
+	var tex := ArtLibrary.backdrop(v.id) if v != null else null
+	var ground := PixelSkin.C_ASPHALT
+	if tex != null:
+		var img := tex.get_image()
+		ground = img.get_pixel(img.get_width() / 2, img.get_height() - 1)
+	place_view.set_picture(tex, -64.0, ground)
+	if v == null:
+		return
+	place_view.parking.venue_id = v.id
+	var x := 6.0
+	for id in venue_ids():
+		var w := WorldData.venue(id)
+		if Session.career == null and w.region != v.region:
+			continue
+		var b := Kit.button(place_view, w.display_name, select_venue.bind(id))
+		b.add_theme_font_size_override("font_size", PixelSkin.SMALL)
+		b.position = Vector2(x, 25)
+		b.set_meta("venue", id)
+		if id == v.id:
+			b.add_theme_stylebox_override("normal", PixelSkin.button_box("pressed"))
+			b.add_theme_color_override("font_color", PixelSkin.C_ACCENT)
+		x += b.get_combined_minimum_size().x + 4.0
+		_venue_signs.append(b)
+
+
+## Everyone who races here, with their cars: the quickest at the back, yours in front.
+func _park_rivals() -> void:
+	var ids := meet_ids()
+	for i in ids.size():
+		var p := AiProfile.get_profile(ids[i])
+		var back := i >= 4
+		var col := i % 4
+		var at := Vector2(150 + col * 108, 158) if back else Vector2(118 + col * 117, 208)
+		place_view.parking.pools.append(at - Vector2(48, 0))
+		place_view.add_car(p.car_id(), p.look(), at, 0.75 if back else 0.9,
+			{"id": "rival_" + p.id, "name": p.display_name, "hint": "%s, about %d hp" % [skill_word(p), rival_hp(p)], "rival": p.id})
+	place_view.parking.pools.append(Vector2(62, 258))
+	place_view.add_car(Session.build.model.id, Session.livery, Vector2(116, 259), 1.0, {"id": "mine", "name": "You", "hint": "Your car's sheet", "open": "car", "page": "mine"})
+
+
+## Who stands at the meet, weakest first: the region's drivers (not the ones on your team).
+func meet_ids() -> Array:
+	var region := current_venue().region if current_venue() != null else "harlan"
+	var list: Array[AiProfile] = AiProfile.finals_field() if region == "finals" else AiProfile.for_region(region)
+	return list.filter(func(p): return Session.career == null or Session.career.contract(p.id).is_empty()).map(func(p): return p.id).slice(0, 8)
+
+
+static func skill_word(p: AiProfile) -> String:
+	return ["", "Rookie", "Knows the ropes", "Quick", "Very quick", "Legend"][clampi(p.skill, 1, 5)]
+
+
+## Their engine, to the nearest 25 hp: what people at the meet would guess.
+static func rival_hp(p: AiProfile) -> int:
+	if not _hp_cache.has(p.id):
+		_hp_cache[p.id] = roundi(Dyno.run(p.build().to_spec()).peak_hp / 25.0) * 25
+	return _hp_cache[p.id]
+
+
+# --- windows ---------------------------------------------------------------------------
+
+## Opens a window over the place: a screen, and one page of it when it has several.
+func open_window(name: String, page := "") -> void:
+	if not TABS.has(name):
+		return
+	FlightLog.mark("open %s %s" % [name, page])
+	var from_computer := window_open and tab == "computer" and name != "computer"
+	_back_to = "computer" if from_computer else ("" if not window_open or name == "computer" else _back_to)
+	window_open = true
+	_page_only = page
+	if page != "" and sections(name).has(page):
+		show_section(name, page)
+	if _pages.has(name):
+		_pages[name].bar.visible = page == ""
+		for id in _pages[name].boxes:
+			var sc := _scroll_over(_pages[name].boxes[id])
+			var top: float = _pages[name].get("top", 20.0)
+			sc.position.y = top if page == "" or top > 20.0 else 0.0
+			sc.size.y = AREA.size.y - sc.position.y
+	if name != tab or not _window.visible:
+		_fade_in(_panels[name])
+		if name == "dyno":
+			_dyno_graph.sweep()
+	tab = name
+	for t in _panels:
+		_panels[t].visible = t == name
+	_window.visible = true
+	_plate.add_theme_stylebox_override("panel", _screen_box() if name == "computer" or _back_to == "computer" else PixelSkin.panel_box(Color(PixelSkin.C_ASPHALT, 0.97)))
+	_refresh()
+	_focus_window.call_deferred()
+
+
+## A window by name with all its pages (what a tab was).
+func select_tab(name: String) -> void:
+	open_window(name)
+
+
+## The computer's own glass: a beige case round a dark blue screen.
+static func _screen_box() -> StyleBoxFlat:
+	var b := PixelSkin.flat_box(Color("0c1433"))
+	b.border_color = Color("cfc4a4")
+	b.set_border_width_all(5)
+	b.set_corner_radius_all(5)
+	return b
+
+
+func close_window() -> void:
+	window_open = false
+	_window.visible = false
+	for t in _panels:
+		_panels[t].visible = false
+	_refresh()
+
+
+## One step back: the computer's menu, the place, then out of it.
+func go_back() -> void:
+	if event_card != null:
+		return
+	if window_open and _back_to != "":
+		_back_to = ""
+		open_window("computer")
+	elif window_open:
+		close_window()
+	elif place == "garage":
+		to_title()
+	else:
+		go_to("garage" if place in ["office", "town"] else "town")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		go_back()
+
+
+func _focus_window() -> void:
+	if not window_open or not is_inside_tree():
+		return
+	for c in _panels[tab].find_children("*", "Control", true, false):
+		if (c is BaseButton and not c.disabled or c is ItemList or c is LineEdit) and c.is_visible_in_tree() and not c.is_queued_for_deletion():
+			c.grab_focus()
+			return
+
+
+## The bar along the top: the way back and where you are, then the day, the hours and the money.
+func _refresh_top() -> void:
+	Kit.clear(_top)
+	var back := Kit.button(_top, "Main menu" if place == "garage" and not window_open else "Back", go_back)
+	back.focus_mode = Control.FOCUS_NONE
+	var title: String = Places.ALL[place].title
+	if place == "meet" and current_venue() != null:
+		title = current_venue().display_name
+	if window_open:
+		title = PAGE_NAMES.get("%s/%s" % [tab, _page_only], TAB_NAMES[tab])
+	_top.add_child(Kit.fill(Kit.text(title, PixelSkin.C_TEXT, PixelSkin.TITLE, "head")))
+	var c := Session.career
+	if c == null or c.over:
+		_top.add_child(Kit.dim("Sandbox: everything is free" if c == null else "Career over"))
+		return
+	_top.add_child(Kit.dim("Day %d, %s" % [c.day, c.weekday()]))
+	_top.add_child(Kit.text("%.1f h left today" % c.hours_left, PixelSkin.C_TEXT if c.hours_left >= 1.0 else PixelSkin.C_BAD))
+	_top.add_child(Kit.text(Career.fmt_money(c.money), PixelSkin.C_ACCENT, PixelSkin.TITLE, "head"))
+
+
+## What the night brought, over the place, until you do something else.
+func _refresh_notices() -> void:
+	Kit.clear(_notices)
+	if window_open:
+		return
+	if Session.career != null and Session.career.over:
+		Kit.note(_notices, career_lines()[0])
+		return
+	Kit.note(_notices, race_message, race_message.contains("won") or race_message.contains("Qualified"))
+	for n in Session.challenge_news:
+		Kit.note(_notices, "Challenge done: " + n, true)
+
+
+func _panel(name: String) -> Control:
+	var p := Control.new()
+	p.position = AREA.position
+	p.size = AREA.size
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.visible = false
+	_window.add_child(p)
+	_panels[name] = p
+	return p
+
+
+## A screen of several pages with a switch over them. `titles`: [[id, title], ...].
+func _paged(name: String, titles: Array) -> Control:
+	var p := _panel(name)
+	var bar := Kit.row(p, 3)
+	var pg := {"now": titles[0][0], "buttons": {}, "boxes": {}, "bar": bar}
+	_pages[name] = pg
+	for t in titles:
+		pg.buttons[t[0]] = Kit.button(bar, t[1], show_section.bind(name, t[0]))
+		pg.boxes[t[0]] = _page(p, Rect2(0, 20, AREA.size.x, AREA.size.y - 20))
+	show_section(name, titles[0][0], false)
+	return p
+
+
+func _refresh() -> void:
+	_refreshing = true
+	if _top != null:
+		_refresh_top()
+		_refresh_notices()
+	if not window_open:
+		_refresh_place()
+	else:
+		match tab:
+			"car":
+				_refresh_cars()
+			"parts":
+				_refresh_parts()
+			"tune":
+				_refresh_tune()
+			"dyno":
+				_refresh_dyno()
+			"log":
+				_refresh_log()
+			"friends":
+				_refresh_friends()
+			"service":
+				_refresh_service()
+			"shop":
+				_refresh_shop()
+			"jobs":
+				_refresh_jobs()
+			"drivers":
+				_refresh_drivers()
+			"style":
+				_refresh_style()
+			"career":
+				_refresh_career()
+			"race":
+				_refresh_race()
+			"computer":
+				_refresh_computer()
+			"stats":
+				_refresh_stats()
+			"challenges":
+				_refresh_challenges()
+			"travel":
+				_refresh_travel()
+			"rival":
+				_refresh_rival_card()
+			"offer":
+				_refresh_offer()
+	_refreshing = false
+	_pop_money()
+	_show_event()
+
+
+# --- the computer ------------------------------------------------------------------------
+
+func _refresh_computer() -> void:
+	var box: VBoxContainer = _boxes.computer
+	Kit.clear(box)
+	var c := Session.career
+	if c != null and not c.orders.is_empty():
+		Kit.note(box, "On its way: " + ", ".join(c.orders.map(func(o): return PartLine.part_name(PartCatalog.get_part(o.part), o.line))) + ". It comes tomorrow morning.", true)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	box.add_child(grid)
+	for e in [["shop", "order", "Parts store", "New parts 10% cheaper than in town, delivered tomorrow", true], ["career", "", "Bank and bills", "What you owe, loans, money in and out", true],
+			["stats", "", "Statistics", "Every race, every dollar, your best times", true], ["challenges", "", "Challenges", "What people dare you to do", true],
+			["log", "", "Run log", "The data of your last pass", false], ["friends", "", "Race with friends", "Connect, or host on this PC", false]]:
+		if e[4] and c == null:
+			continue
+		var card := Kit.card(grid)
+		var r := Kit.row(card, 8)
+		r.add_child(Kit.picture(Icons.get_icon(e[0])))
+		var col := Kit.column(r, 0)
+		col.add_child(Kit.heading(e[2]))
+		col.add_child(Kit.wrapped(e[3], PixelSkin.C_DIM, PixelSkin.SMALL))
+		Kit.button(r, "Open", open_window.bind(e[0], e[1]), true)
+
+
+# --- statistics ----------------------------------------------------------------------------
+
+func _refresh_stats() -> void:
+	var boxes: Dictionary = _pages.stats.boxes
+	for id in boxes:
+		Kit.clear(boxes[id])
+	var c := Session.career
+	if c == null:
+		boxes.races.add_child(Kit.wrapped("Statistics are kept in a career."))
+		return
+	_stats_races(boxes.races, c)
+	_stats_money(boxes.money, c)
+	_stats_bests(boxes.bests, c)
+
+
+func _stats_races(box: VBoxContainer, c: Career) -> void:
+	var rec := c.records
+	var all := rec.contests()
+	var top := Kit.row(Kit.card(box), 8)
+	Kit.figure(top, str(all.size()), "races")
+	Kit.figure(top, "%d (%d%%)" % [rec.wins(), roundi(100.0 * rec.wins() / maxi(1, all.size()))], "won", PixelSkin.C_GO)
+	Kit.figure(top, "%d, best %d" % rec.streaks(), "wins in a row")
+	Kit.figure(top, str(c.challenges_done), "challenges done", PixelSkin.C_ACCENT)
+	if rec.races.is_empty():
+		Kit.card(box).add_child(Kit.wrapped("No races yet. Go to tonight's meet and challenge someone.", PixelSkin.C_DIM))
+		return
+	var list := Kit.card(box, "", 1)
+	var rows := rec.races.duplicate()
+	rows.reverse()
+	for r in rows.slice(0, 60):
+		var line := Kit.row(list)
+		var day := Kit.dim("Day %d" % r.day)
+		day.custom_minimum_size.x = 30
+		line.add_child(day)
+		var how := Kit.strong("Won" if r.won else ("%d of %d" % [r.place, r.of] if r.place > 0 and r.of > 2 else ("Lost" if r.place > 0 else "Pass")), PixelSkin.C_GO if r.won else (PixelSkin.C_BAD if r.place > 0 else PixelSkin.C_DIM))
+		how.custom_minimum_size.x = 30
+		line.add_child(how)
+		var rival := AiProfile.get_profile(r.rival) if r.rival != "" else null
+		var v := WorldData.venue(r.venue)
+		line.add_child(Kit.fill(Kit.text("%s, %s" % [("against " + rival.display_name) if rival != null else str(r.kind).replace("_", " ").capitalize(), v.display_name if v != null else "?"])))
+		line.add_child(Kit.dim("%.3f s at %d mph" % [r.et, roundi(r.mph)] if r.et > 0.0 else "no time"))
+		var pay := Kit.strong(Career.fmt_money(r.pay) if r.pay > 0 else "", PixelSkin.C_GO)
+		pay.custom_minimum_size.x = 34
+		pay.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		line.add_child(pay)
+
+
+func _stats_money(box: VBoxContainer, c: Career) -> void:
+	var rec := c.records
+	var graph := GraphView.new()
+	graph.custom_minimum_size = Vector2(0, 92)
+	graph.x_unit = "day"
+	box.add_child(graph)
+	var x := PackedFloat32Array()
+	var y := PackedFloat32Array()
+	for d in rec.days:
+		x.append(float(d[0]))
+		y.append(float(d[1]))
+	x.append(float(c.day))
+	y.append(float(c.money))
+	graph.set_series([{"x": x, "y": y, "color": PixelSkin.C_ACCENT, "label": "Money, $"}] as Array[Dictionary])
+	var groups: Array = rec.books.keys()
+	groups.sort_custom(func(a, b): return rec.books[a][0] + rec.books[a][1] > rec.books[b][0] + rec.books[b][1])
+	var most := 1
+	var into := 0
+	var out := 0
+	for g in groups:
+		most = maxi(most, maxi(rec.books[g][0], rec.books[g][1]))
+		into += rec.books[g][0]
+		out += rec.books[g][1]
+	var card := Kit.card(box, "", 2)
+	Kit.fact(card, "Everything together", "+%s, -%s" % [Career.fmt_money(into), Career.fmt_money(out)])
+	for g in groups:
+		var r := Kit.row(card)
+		var name := Kit.dim(g)
+		name.custom_minimum_size.x = 92
+		r.add_child(name)
+		var bars := Kit.column(r, 1)
+		bars.alignment = BoxContainer.ALIGNMENT_CENTER
+		for k in 2:
+			if rec.books[g][k] > 0:
+				var m := Meter.new(float(rec.books[g][k]) / most, PixelSkin.C_GO if k == 0 else PixelSkin.C_BAD, 60)
+				m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				bars.add_child(m)
+		var sum: int = rec.books[g][0] - rec.books[g][1]
+		var total := Kit.strong(("+" if sum > 0 else "") + Career.fmt_money(sum), PixelSkin.C_GO if sum >= 0 else PixelSkin.C_BAD)
+		total.custom_minimum_size.x = 52
+		total.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		r.add_child(total)
+	if groups.is_empty():
+		card.add_child(Kit.wrapped("Nothing earned or spent yet.", PixelSkin.C_DIM))
+
+
+func _stats_bests(box: VBoxContainer, c: Career) -> void:
+	var rec := c.records
+	var cols := Kit.row(box)
+	for d in [["Quarter mile", Timeslip.QUARTER_M], ["Eighth mile", Timeslip.EIGHTH_M]]:
+		var card := Kit.card(cols, d[0])
+		var b := rec.best(d[1])
+		if b.is_empty():
+			card.add_child(Kit.wrapped("No time yet.", PixelSkin.C_DIM))
+			continue
+		Kit.figure(card, "%.3f s" % b.et, "at %.1f mph" % b.mph, PixelSkin.C_ACCENT)
+		var v := WorldData.venue(b.venue)
+		Kit.fact(card, "Car", CarCatalog.get_model(b.car).display_name if CarCatalog.get_model(b.car) != null else "?")
+		Kit.fact(card, "Where", "%s, day %d" % [v.display_name if v != null else "?", b.day])
+	var cars := Kit.card(box, "By car", 2)
+	for r in rec.by_car():
+		var m := CarCatalog.get_model(r.car)
+		var q := rec.best(Timeslip.QUARTER_M, r.car)
+		Kit.fact(cars, m.display_name if m != null else "?", "%d run%s, %d won, %s%s" % [r.runs, "" if r.runs == 1 else "s", r.wins, Career.fmt_money(r.pay), ", best %.3f" % q.et if not q.is_empty() else ""])
+	if rec.races.is_empty():
+		cars.add_child(Kit.wrapped("Nothing raced yet.", PixelSkin.C_DIM))
+	var rivals := Kit.card(box, "By rival", 2)
+	var seen := {}
+	for r in rec.races:
+		if r.rival != "":
+			seen[r.rival] = true
+	for id in seen:
+		var wl := rec.against(id)
+		Kit.fact(rivals, AiProfile.get_profile(id).display_name if AiProfile.get_profile(id) != null else "?", "%d won, %d lost" % wl, PixelSkin.C_GO if wl[0] > wl[1] else PixelSkin.C_TEXT)
+	if seen.is_empty():
+		rivals.add_child(Kit.wrapped("You haven't raced anyone yet.", PixelSkin.C_DIM))
+
+
+# --- challenges, the highway -------------------------------------------------------------------
+
+func _refresh_challenges() -> void:
+	var box: VBoxContainer = _boxes.challenges
+	Kit.clear(box)
+	var c := Session.career
+	if c == null:
+		return
+	box.add_child(Kit.wrapped("People talk, and they dare you. Do it in time and they pay. %d done so far." % c.challenges_done, PixelSkin.C_DIM))
+	for ch in c.challenges:
+		var def: Dictionary = Challenges.ALL[ch.id]
+		var card := Kit.card(box)
+		card.add_child(Kit.wrapped(def.text))
+		var r := Kit.row(card, 8)
+		r.add_child(Kit.strong(Challenges.reward_text(ch.id), PixelSkin.C_GO))
+		if int(def.n) > 1:
+			r.add_child(Meter.new(float(ch.n) / float(def.n), PixelSkin.C_ACCENT, 70))
+			r.add_child(Kit.dim("%d of %d" % [ch.n, def.n]))
+		var left := int(ch.due) - c.day
+		var when := Kit.fill(Kit.text("last day" if left <= 0 else "%d day%s left" % [left, "" if left == 1 else "s"], PixelSkin.C_BAD if left <= 1 else PixelSkin.C_DIM))
+		when.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		r.add_child(when)
+	if c.challenges.is_empty():
+		Kit.card(box).add_child(Kit.wrapped("Nobody has dared you yet. Come back tomorrow.", PixelSkin.C_DIM))
+
+
+func _refresh_travel() -> void:
+	var box: VBoxContainer = _boxes.travel
+	Kit.clear(box)
+	var c := Session.career
+	if c == null:
+		return
+	Kit.note(box, race_message)
+	box.add_child(Kit.wrapped("Another region has other roads, weather and drivers. The drive takes the rest of the day.", PixelSkin.C_DIM))
+	for reg in WorldData.regions():
+		var r := Kit.row(Kit.card(box), 8)
+		var strip := WorldData.legal_venue(reg.id)
+		var tex := ArtLibrary.backdrop(strip.id) if strip != null else null
+		if tex != null:
+			var a := AtlasTexture.new()
+			a.atlas = tex
+			a.region = Rect2(100, 70, 84, 34)
+			r.add_child(Kit.picture(a))
+		var col := Kit.column(r, 0)
+		col.add_child(Kit.heading(reg.display_name))
+		col.add_child(Kit.wrapped(reg.feel, PixelSkin.C_DIM))
+		if c.world.region == reg.id:
+			r.add_child(Kit.strong("You're here", PixelSkin.C_GO))
+		elif c.world.is_unlocked(reg.id):
+			Kit.button(r, "Go, $%d" % (300 * reg.number), travel.bind(reg.id), true).disabled = c.money < 300 * reg.number
+		else:
+			r.add_child(Kit.dim("Not open to you yet"))
+
+
+# --- a rival, a car for sale ---------------------------------------------------------------------
+
+func _refresh_rival_card() -> void:
+	var box: VBoxContainer = _boxes.rival
+	Kit.clear(box)
+	var p := AiProfile.get_profile(rival_id)
+	if p == null:
+		return
+	var c := Session.career
+	var v := current_venue()
+	Kit.note(box, race_message)
+	var head := Kit.row(Kit.card(box), 10)
+	head.add_child(Kit.picture(ArtLibrary.portrait(p.id)))
+	var col := Kit.column(head, 1)
+	col.add_child(Kit.text(p.display_name, PixelSkin.C_TEXT, PixelSkin.TITLE, "head"))
+	if p.personality != "":
+		col.add_child(Kit.wrapped(p.personality, PixelSkin.C_DIM))
+	if c != null:
+		var wl := c.records.against(p.id)
+		col.add_child(Kit.text("You haven't raced each other yet." if wl[0] + wl[1] == 0 else "Against them you won %d and lost %d." % wl))
+	head.add_child(Kit.picture(CarThumb.texture(p.car_id(), p.look())))
+	var cols := Kit.row(box)
+	var them := Kit.card(cols, "What people say")
+	Kit.fact(them, "Driver", "★".repeat(p.skill) + " " + skill_word(p))
+	Kit.fact(them, "At the lights", ["", "half asleep", "fair", "sharp", "very sharp", "like a machine"][clampi(p.skill, 1, 5)])
+	Kit.fact(them, "Car", CarCatalog.get_model(p.car_id()).display_name)
+	Kit.fact(them, "Power", "about %d hp" % rival_hp(p))
+	Kit.fact(them, "Nitrous", "yes" if p.nos_from_gear > 0 else "not seen")
+	var you := Kit.card(cols, "You")
+	var mine: float = Dyno.run(Session.build.to_spec()).peak_hp
+	Kit.fact(you, "Car", Session.build.model.display_name)
+	Kit.fact(you, "Power", "%d hp" % roundi(mine), PixelSkin.C_GO if mine >= rival_hp(p) else PixelSkin.C_BAD)
+	Kit.fact(you, "Weight", "%d kg" % roundi(Session.build.to_spec().mass_kg))
+	Kit.fact(you, "Nitrous", "yes" if Session.build.parts.has("nos") else "no")
+	var deal := Kit.card(box)
+	var callout: bool = c != null and v != null and v.legal and v.region != "finals" and c.world.callout_targets(v.region, c.team_ids()).has(p.id)
+	if c == null:
+		deal.add_child(Kit.wrapped("A race for nothing but the win."))
+	elif v.legal and Session.tonight().wet:
+		deal.add_child(Kit.wrapped("The strip is closed by the rain. Go to a street spot.", PixelSkin.C_BAD))
+	elif callout:
+		deal.add_child(Kit.wrapped("They are right above you on the ladder: beat them, best of three, and their place is yours. Entry %s, win %s." % [_money(Career.ENTRY.heads_up * Career.venue_mult(v.id)), _money(250 * Career.venue_mult(v.id))]))
+	elif v.legal:
+		deal.add_child(Kit.wrapped("They are not next to you on the ladder, so it's a friendly run: nothing to pay, %s to the winner." % _money(Career.FRIENDLY_PRIZE * Career.venue_mult(v.id))))
+	else:
+		deal.add_child(Kit.wrapped("A street race: entry %s, win %s. You can put more on it:" % [_money(Career.ENTRY.heads_up * Career.venue_mult(v.id)), _money(250 * Career.venue_mult(v.id))]))
+		var stakes := HFlowContainer.new()
+		deal.add_child(stakes)
+		for s in STAKES:
+			var b := Kit.button(stakes, _stake_name(s), func(): set_stake(s); _refresh())
+			if s == stake_pick:
+				b.add_theme_stylebox_override("normal", PixelSkin.button_box("pressed"))
+				b.add_theme_color_override("font_color", PixelSkin.C_ACCENT)
+		if stake_pick == "pink":
+			deal.add_child(Kit.text("Loser hands over the keys. Their car is worth %s, yours %s." % [Career.fmt_money(Career.car_value(p.own_car())), Career.fmt_money(Career.car_value(Session.build))], PixelSkin.C_ACCENT))
+		elif stake_pick != "":
+			deal.add_child(Kit.text("If you win, the bet pays x%.2f." % odds_against(p), PixelSkin.C_ACCENT))
+	var go := Kit.button(box, "Challenge %s" % p.display_name, challenge.bind(p.id), true)
+	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	go.disabled = v != null and v.legal and Session.tonight().wet
+
+
+## Races a driver at the meet, whatever kind of race it is between you two here.
+func challenge(id: String) -> String:
+	var c := Session.career
+	var v := current_venue()
+	if c != null and v.legal and v.region != "finals" and not c.world.callout_targets(v.region, c.team_ids()).has(id):
+		return start_friendly(id)
+	return start_heads_up(id)
+
+
+## A run at the strip with someone you can't call out: no entry, a small prize, no place on the ladder.
+func start_friendly(profile_id: String) -> String:
+	var p := AiProfile.get_profile(profile_id)
+	if p == null:
+		return _race_refused("Unknown driver")
+	var v := current_venue()
+	if (v.legal and _rained_out()) or not _career_entry("friendly", v, p.id):
+		return race_message
+	_go_race(_at_venue(RaceEvent.heads_up(_you(), RaceEvent.ai_entrant(p), _seed()), v))
+	return ""
+
+
+func _refresh_offer() -> void:
+	var box: VBoxContainer = _boxes.offer
+	Kit.clear(box)
+	Kit.note(box, cars_message)
+	var c := Session.career
+	if c == null or _offer_index < 0 or _offer_index >= c.car_offers.size():
+		box.add_child(Kit.wrapped("It's gone. There will be others tomorrow.", PixelSkin.C_DIM))
+		return
+	var o: Dictionary = c.car_offers[_offer_index]
+	var b := CarSave.parse(o.car)
+	var top := Kit.row(Kit.card(box), 12)
+	top.add_child(Kit.picture(CarThumb.texture(b.model.id, Livery.from_dict(o.car.get("livery"))), Vector2(150, 56)))
+	var col := Kit.column(top, 2)
+	col.add_child(Kit.text(b.model.display_name, PixelSkin.C_TEXT, PixelSkin.TITLE, "head"))
+	col.add_child(Kit.text("%s, %s" % [b.model.category, CarModel.family_name(b.model.engine_family)], PixelSkin.C_DIM))
+	col.add_child(Kit.text(Career.fmt_money(o.price), PixelSkin.C_ACCENT, PixelSkin.TITLE, "head"))
+	var cols := Kit.row(box)
+	var facts := Kit.card(cols, "The car")
+	Kit.fact(facts, "Mileage", CarAge.km_text(b.km))
+	Kit.fact(facts, "Power now", "%d hp" % roundi(Dyno.run(b.to_spec()).peak_hp))
+	Kit.fact(facts, "Power when new", "%d hp" % roundi(Dyno.run(CarBuild.stock(b.model).to_spec()).peak_hp))
+	var pace := roundi((CarAge.wear_factor(b.km) - 1.0) * 100.0)
+	Kit.fact(facts, "Parts wear out", "as usual" if absi(pace) < 3 else "%d%% %s" % [absi(pace), "slower" if pace < 0 else "faster"], PixelSkin.C_GO if pace < 3 else PixelSkin.C_BAD)
+	var extras := b.parts.keys().filter(func(s): return b.model.stock_parts.get(s) != b.parts[s].id)
+	if not extras.is_empty():
+		facts.add_child(Kit.wrapped("With: " + ", ".join(extras.map(func(s): return PartLine.part_name(b.parts[s], b.line_of(s)))), PixelSkin.C_GO))
+	var state := Kit.card(cols, "What you see")
+	var slots: Array = b.parts.keys()
+	slots.sort_custom(func(x, y): return float(b.wear.get(x, 0.0)) > float(b.wear.get(y, 0.0)))
+	for slot in slots.slice(0, 5):
+		_wear_row(state, PartText.slot(slot), float(b.wear.get(slot, 0.0)))
+	var known := b.faults.filter(func(f): return f.diagnosed)
+	if o.get("inspected", false):
+		state.add_child(Kit.wrapped("Inspected: " + ("no faults." if known.is_empty() else ", ".join(known.map(func(f): return FaultCatalog.get_fault(f.id).display_name)) + "."), PixelSkin.C_GO if known.is_empty() else PixelSkin.C_BAD))
+	else:
+		state.add_child(Kit.wrapped("Nobody has looked under it. It may hide faults.", PixelSkin.C_ACCENT))
+	var acts := Kit.row(box)
+	Kit.button(acts, "Buy it for %s" % Career.fmt_money(o.price), _buy_offered, true).disabled = c.money < int(o.price)
+	if not o.get("inspected", false):
+		Kit.button(acts, "Inspect it, $%d and half an hour" % Career.INSPECT_COST, inspect_car.bind(_offer_index))
+
+
+func _buy_offered() -> void:
+	if buy_car(_offer_index) == "":
+		close_window()
+		race_message = "It's in your garage. Drive it from Other cars."
+		_refresh_notices()
+
+
+func _pop_money() -> void:
+	var now := Session.career.money if Session.career != null else -1
+	if _money_shown >= 0 and now >= 0 and now != _money_shown:
+		var p := MoneyPop.new()
+		p.amount = now - _money_shown
+		p.position = Vector2(352, 34)
+		add_child(p)
+	_money_shown = now
+
+
+# --- notice board ------------------------------------------------------------------------
+
+func _refresh_jobs() -> void:
+	Kit.clear(_jobs_box)
+	var c := Session.career
+	if c == null:
+		_jobs_box.add_child(Kit.wrapped(job_lines()[0]))
+		return
+	Kit.note(_jobs_box, _jobs_result, _jobs_result.begins_with("Paid") or _jobs_result.begins_with("Found"))
+	_jobs_box.add_child(Kit.heading("Something is wrong with it"))
+	for j in c.jobs:
+		var card := Kit.card(_jobs_box, "", 4)
+		var head := Kit.row(card, 8)
+		head.add_child(Kit.strong(j.customer.left(1).to_upper() + j.customer.substr(1)))
+		head.add_child(Kit.fill(Kit.text("\"%s\"" % j.complaint)))
+		head.add_child(Kit.dim(_due(int(j.due_day) - c.day)))
+		head.add_child(Kit.strong("pays %s" % Career.fmt_money(j.pay), PixelSkin.C_GO))
+		if not j.accepted:
+			Kit.button(head, "Take the job", accept_job.bind(j.id), true)
+			continue
+		_job_steps(card, j)
+	if c.jobs.is_empty():
+		Kit.card(_jobs_box).add_child(Kit.wrapped("No broken cars today. New ones come every morning.", PixelSkin.C_DIM))
+	_jobs_box.add_child(Kit.heading("Other work"))
+	for w in c.work:
+		var card := Kit.card(_jobs_box, "", 2)
+		var head := Kit.row(card, 8)
+		head.add_child(Kit.strong(WorkOrders.KINDS[w.kind].title))
+		head.add_child(Kit.fill(Kit.dim(w.who.left(1).to_upper() + w.who.substr(1))))
+		head.add_child(Kit.dim(_due(int(w.due_day) - c.day)))
+		head.add_child(Kit.strong("pays %s" % Career.fmt_money(w.pay), PixelSkin.C_GO))
+		var r := Kit.row(card, 8)
+		r.add_child(Kit.wrapped(w.text + "."))
+		var left := WorkOrders.hours_left(c, w)
+		if float(w.done) > 0.0:
+			r.add_child(Meter.new(float(w.done) / float(w.hours), PixelSkin.C_ACCENT, 40))
+		var slow := WorkOrders.slowdown(c, w) > 1.0
+		r.add_child(Kit.text("%.1f h%s" % [left, " to go" if float(w.done) > 0.0 else ""], PixelSkin.C_BAD if slow else PixelSkin.C_TEXT))
+		if w.accepted:
+			Kit.button(r, "Work on it", work_on.bind(int(w.id)), true).disabled = c.hours_left <= 0.0
+		else:
+			Kit.button(r, "Take it", take_work.bind(int(w.id)), true)
+		if slow:
+			card.add_child(Kit.text("You have no %s, so it takes three times as long." % PartText.tool(w.tool).to_lower(), PixelSkin.C_BAD, PixelSkin.SMALL))
+	if c.work.is_empty():
+		Kit.card(_jobs_box).add_child(Kit.wrapped("Nothing on the board.", PixelSkin.C_DIM))
+
+
+static func _due(days: int) -> String:
+	return "due today" if days <= 0 else ("due tomorrow" if days == 1 else "due in %d days" % days)
+
+
+func take_work(id: int) -> String:
+	return _job_done(WorkOrders.accept(Session.career, id)) if Session.career != null else "Career only"
+
+
+func work_on(id: int) -> String:
+	return _job_done(WorkOrders.work(Session.career, id)) if Session.career != null else "Career only"
+
+
+# --- shop pages --------------------------------------------------------------------------
+
+func _build_shop_panel() -> void:
+	_shop_box = _paged("shop", [["new", "New"], ["order", "Order"], ["used", "Used"], ["junk", "Junkyard"], ["tools", "Tools"], ["storage", "Your storage"]])
+
+
+func _refresh_shop() -> void:
+	var focus := get_viewport().gui_get_focus_owner()
+	var focus_key: String = focus.get_meta("focus_key", "") if focus != null and _shop_box.is_ancestor_of(focus) else ""
+	var boxes: Dictionary = _pages.shop.boxes
+	for id in boxes:
+		Kit.clear(boxes[id])
+	var c := Session.career
+	if c == null:
+		boxes["new"].add_child(Kit.wrapped("The shops are for careers. In the sandbox every part is free: fit it at the bench."))
+		return
+	_pages.shop.buttons.storage.text = "Your storage (%d)" % c.inventory.size()
+	_shop_new(boxes["new"], c, focus_key, false)
+	_shop_new(boxes.order, c, "", true)
+	for i in c.used_offers.size():
+		Kit.button(_part_row(boxes.used, c.used_offers[i]), "Buy " + Career.fmt_money(c.used_offers[i].price), buy_used.bind(i), true)
+	if c.used_offers.is_empty():
+		boxes.used.add_child(Kit.wrapped("The shelves are empty. Come back tomorrow.", PixelSkin.C_DIM))
+	boxes.junk.add_child(Kit.wrapped("Sold as found: half of them hide a fault.", PixelSkin.C_DIM))
+	for i in c.junk_offers.size():
+		Kit.button(_part_row(boxes.junk, c.junk_offers[i]), "Buy " + Career.fmt_money(c.junk_offers[i].price), buy_junk.bind(i), true)
+	boxes.tools.add_child(Kit.wrapped("Any part can be fitted without its tool, but it takes three times as long and never less than a day.", PixelSkin.C_DIM))
+	for t in Career.TOOLS:
+		var r := Kit.row(Kit.card(boxes.tools), 8)
+		r.add_child(Kit.picture(ArtLibrary.ui("tools/" + t), Vector2(30, 26)))
+		var col := Kit.column(r, 0)
+		col.add_child(Kit.fill(Kit.strong(PartText.tool(t))))
+		col.add_child(Kit.wrapped(PartText.TOOL_USES.get(t, ""), PixelSkin.C_DIM, PixelSkin.SMALL))
+		if c.has_tool(t):
+			r.add_child(Kit.strong("You have it", PixelSkin.C_GO))
+		else:
+			Kit.button(r, "Buy " + Career.fmt_money(Career.TOOLS[t]), buy_tool.bind(t), true).disabled = c.money < Career.TOOLS[t]
+	if not c.orders.is_empty():
+		boxes.storage.add_child(Kit.wrapped("Coming tomorrow: " + ", ".join(c.orders.map(func(o): return PartLine.part_name(PartCatalog.get_part(o.part), o.line))), PixelSkin.C_ACCENT))
+	if c.inventory.is_empty():
+		boxes.storage.add_child(Kit.wrapped("No spare parts. What you buy waits here until you fit it at the bench.", PixelSkin.C_DIM))
+	for i in c.inventory.size():
+		Kit.button(_part_row(boxes.storage, c.inventory[i]), "Sell " + Career.fmt_money(Career.sell_value(c.inventory[i])), sell.bind(i))
+
+
+## New parts: choose the part and the brand, see what it does beside what you have now, buy it. `order`: on the
+## computer, cheaper and delivered tomorrow; else over the counter, today.
+func _shop_new(box: VBoxContainer, c: Career, focus_key: String, order: bool) -> void:
+	Kit.note(box, _shop_message, not _shop_message.begins_with("Not"))
+	if c.sale:
+		Kit.note(box, "Supplier clearance: 25% off every new part today.", true)
+	var part_row := Kit.row(box)
+	part_row.add_child(Kit.dim("Part"))
+	var pick := _narrow(OptionButton.new(), 250)
+	var labels := shop_part_labels()
+	var parts := _shop_parts()
+	for i in parts.size():
+		pick.add_item(labels[i])
+		pick.set_item_metadata(i, parts[i].id)
+		if parts[i].id == _shop_part:
+			pick.select(i)
+	part_row.add_child(pick)
+	var line_row := Kit.row(box)
+	line_row.add_child(Kit.dim("Brand"))
+	var line := _line_picker(line_row)
+	line_row.add_child(Kit.fill(Kit.text(PartLine.get_line(shop_line).blurb)))
+	var card := Kit.card(box)
+	var acts := Kit.row(box)
+	var buy := Kit.button(acts, "", func():
+		var id: String = pick.get_item_metadata(maxi(pick.selected, 0))
+		if order:
+			order_new(id, shop_line)
+		else:
+			buy_new(id, shop_line), true)
+	acts.add_child(Kit.dim("10% off, in your storage tomorrow morning" if order else "Yours now. On your computer it's 10% cheaper, but comes tomorrow"))
+	if not order:
+		pick.set_meta("focus_key", "part")
+		line.set_meta("focus_key", "line")
+		buy.set_meta("focus_key", "buy")
+	var show_part := func(i: int) -> void:
+		_shop_part = pick.get_item_metadata(i)
+		_shop_card(card, PartCatalog.get_part(_shop_part))
+		var price := _shop_price(PartCatalog.get_part(_shop_part), shop_line)
+		if order:
+			price = roundi(price * Career.ORDER_RATE)
+		buy.text = "%s for %s" % ["Order" if order else "Buy", Career.fmt_money(price)]
+		buy.disabled = price > c.money
+	pick.item_selected.connect(show_part)
+	if pick.item_count > 0:
+		show_part.call(maxi(pick.selected, 0))
+	if order:
+		return
+	for key in [line, pick, buy]:
+		if key.get_meta("focus_key") == focus_key and key.is_visible_in_tree():
+			key.grab_focus()  # the list was rebuilt under the player's cursor
+
+
+## Orders a new part on the computer.
+func order_new(id: String, line := PartLine.STANDARD) -> String:
+	if Session.career == null:
+		return "Career only"
+	var p := PartCatalog.get_part(id)
+	if p == null:
+		return "Unknown part"
+	if not p.fits_car(Session.build.model):
+		return p.misfit(Session.build.model)
+	var price := roundi(_shop_price(p, line) * Career.ORDER_RATE)
+	var why := Session.can_work(0.0, price)
+	if why == "":
+		why = Session.career.order_part(p, line, price)
+	_shop_message = why if why != "" else "Ordered: %s. It comes tomorrow morning." % PartLine.part_name(p, line)
+	if why == "":
+		Session.save_build()
+	_refresh()
+	_shop_message = ""
+	return why
+
+
+func _shop_card(card: VBoxContainer, p: Part) -> void:
+	for ch in card.get_children():
+		card.remove_child(ch)
+		ch.queue_free()
+	var c := Session.career
+	var r := Kit.row(card, 10)
+	r.add_child(Kit.picture(ArtLibrary.part(p.id), Vector2(60, 56)))
+	var col := Kit.column(r, 2)
+	col.add_child(Kit.fill(Kit.heading(PartLine.part_name(p, shop_line))))
+	Kit.fact(col, "Goes on", PartText.slot(p.slot))
+	Kit.fact(col, "Quality", "★".repeat(p.quality) + " " + ["", "street", "sport", "race"][clampi(p.quality, 1, 3)])
+	Kit.fact(col, "To fit", _fit_text(p), PixelSkin.C_BAD if c.fit_hours(p) > maxf(0.5, p.install_hours) else PixelSkin.C_TEXT)
+	card.add_child(Kit.wrapped("This one: " + PartText.effects(p)))
+	var now: Part = Session.build.parts.get(p.slot)
+	card.add_child(Kit.wrapped("On the car now: " + ("nothing" if now == null else "%s, %s" % [_fitted_name(p.slot), PartText.effects(now)]), PixelSkin.C_DIM))
+
+
+## "3.0 h", or what it takes without the tool: "10 h, 3 h with a car lift".
+func _fit_text(p: Part) -> String:
+	var h := maxf(0.5, p.install_hours)
+	var real := Session.career.fit_hours(p) if Session.career != null else h
+	return "%.1f h" % h if real <= h else "%d h, or %.1f h with %s" % [roundi(real), h, PartText.a_tool(p.required_tool)]
+
+
+func part_rows(slot: String) -> Array[Dictionary]:
+	var rows: Array[Dictionary] = []
+	var line := shop_line
+	if Session.career != null:
+		line = PartLine.STANDARD
+		for i in Session.career.inventory.size():
+			var item: Dictionary = Session.career.inventory[i]
+			var own := PartCatalog.get_part(item.part)
+			if own != null and own.slot == slot and own.fits_car(Session.build.model):
+				rows.append({"text": "OWNED %s  %d%% worn   %s" % [_item_name(item), roundi(item.wear), _fit_text(own)], "id": own.id, "inv": i})
+	var current: Part = Session.build.parts.get(slot)
+	for p in PartCatalog.for_car(slot, Session.build.model):
+		var mark := "Fitted: " if current != null and current.id == p.id else ""
+		var price := PartLine.price(p, line)
+		rows.append({"text": "%s%s   %s   %s%s" % [mark, p.display_name, "★".repeat(p.quality), Career.fmt_money(price) if price > 0 else "factory part",
+			"   " + _fit_text(p) if p.install_hours > 0.0 else ""], "id": p.id, "inv": -1})
+	return rows
+
+
+## What the picked part does, under the list, and how long it takes to fit.
+func _refresh_part_info() -> void:
+	var sel := _part_list.get_selected_items()
+	_fit_button.disabled = false
+	_fit_button.text = "Fit this part"
+	if sel.is_empty():
+		_part_info.text = "Pick a part to see what it does."
+		return
+	var row: Dictionary = _part_list.get_item_metadata(sel[0])
+	var p := PartCatalog.get_part(row.id)
+	_part_info.text = "What it does: " + PartText.effects(p)
+	_fit_button.disabled = Session.career != null and row.inv < 0
+	if Session.career != null and row.inv >= 0:
+		_fit_button.text = "Fit it, %d h" % ceili(Session.career.fit_hours(p))
+
+
+## The menu of cars; from a place only one page shows.
+func _used_cars(box: VBoxContainer, c: Career) -> void:
+	box.add_child(Kit.wrapped("Cheaper, but with mileage, worn parts and sometimes hidden faults. An inspection finds the faults and brings the price down.", PixelSkin.C_DIM))
+	for i in c.car_offers.size():
+		var o: Dictionary = c.car_offers[i]
+		var r := _car_row(box, o.car, "%s: " % o.kind.capitalize())
+		var seen: bool = o.get("inspected", false)
+		Kit.button(r, "Inspected" if seen else "Inspect $%d" % Career.INSPECT_COST, inspect_car.bind(i)).disabled = seen
+		Kit.button(r, "Buy %s" % Career.fmt_money(o.price), buy_car.bind(i), true).set_meta("offer", i)

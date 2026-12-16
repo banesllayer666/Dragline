@@ -35,7 +35,9 @@ func test_refuse_unowned():
 
 func test_refuse_without_tool():
 	_own("t61_turbo")
-	assert_eq(garage.install_part_id("t61_turbo"), "Needs a lift")
+	var day := Session.career.hours_left
+	assert_eq(Session.career.fit_hours(PartCatalog.get_part("t61_turbo")), maxf(10.0, PartCatalog.get_part("t61_turbo").install_hours * 3.0), "no lift: a day or more")
+	assert_eq(day, Session.career.hours_left)
 	Session.career.tools.append("lift")
 	assert_eq(garage.install_part_id("t61_turbo"), "")
 
