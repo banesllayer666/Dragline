@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_x1j1p"]
+
+[resource]
+script = ExtResource("1_x1j1p")
+display_name = "Ashdown Requiem"
+mass_kg = 2250.0
+torque_curve = PackedVector2Array(814, 459, 1629, 577, 2443, 620, 3257, 601, 4071, 521, 4886, 422, 5537, 335, 5700, 310)
+rev_limiter_rpm = 5700.0
+shift_light_rpm = 5300.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(2.46, 1.46, 1)
+final_drive = 3.3
+shift_time_s = 0.34
+tyre_grip = 1.45
+rear_weight_fraction = 0.52
+cg_height_m = 0.62
+wheelbase_m = 3.6
+drag_area_m2 = 1.02
+nos_hp = 75.0
+nos_capacity_s = 10.0
+handling = 0.15
+nos_hp_by_gear = PackedFloat32Array()

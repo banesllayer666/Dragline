@@ -10,7 +10,8 @@ slot = "clutch"
 engine_families = PackedStringArray()
 chassis = PackedStringArray()
 effects = {
-"clutch_lock_rpm_s": 5500.0
+"clutch_holds": 2.6,
+"clutch_lock_rpm_s": 2700.0
 }
 price = 1100
 install_hours = 5.0

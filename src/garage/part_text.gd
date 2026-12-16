@@ -4,7 +4,9 @@ extends RefCounted
 
 const SLOT_NAMES := {"short_block": "Engine block", "cams": "Camshafts", "heads": "Cylinder heads", "intake": "Intake", "fuel_system": "Fuel system",
 	"ignition": "Ignition", "power_adder": "Turbo / blower", "nos": "Nitrous", "gearbox": "Gearbox", "differential": "Differential", "clutch": "Clutch",
-	"suspension_front": "Front suspension", "suspension_rear": "Rear suspension", "wheelie_bars": "Wheelie bars", "tyres": "Tyres"}
+	"suspension_front": "Front suspension", "suspension_rear": "Rear suspension", "wheelie_bars": "Wheelie bars", "tyres": "Tyres", "body": "Bodywork"}
+## The same places on an electric car.
+const ELECTRIC_NAMES := {"short_block": "Motor", "cams": "Controller", "heads": "Inverter", "intake": "Cooling", "gearbox": "Reduction gear", "fuel_system": "Battery", "ignition": "Software"}
 const TOOL_NAMES := {"lift": "Car lift", "welder": "Welder", "engine_hoist": "Engine hoist", "dyno": "Dyno", "bay_3": "Garage bay 3", "bay_4": "Garage bay 4"}
 const TOOL_USES := {"lift": "Work under the car: gearbox, differential, suspension", "welder": "Fit parts that have to be welded in",
 	"engine_hoist": "Take the engine out to change the block", "dyno": "Measure your engine's power", "bay_3": "Room for one more car", "bay_4": "Room for one more car"}
@@ -61,6 +63,12 @@ static func effects(p: Part) -> String:
 			"wheelie_bars":
 				if v:
 					out.append("stops wheelies")
-			"clutch_lock_rpm_s":
-				out.append("bites at %d rpm/s" % int(v))
+			"clutch_holds":
+				out.append("holds %.1f times the factory torque" % float(v))
+			"handling_add":
+				out.append("%+d handling" % roundi(float(v) * 100.0))
+			"efficiency_add":
+				out.append("%.1f%% less lost on the way to the wheels" % (float(v) * 100.0))
+			"drag_area_m2":
+				out.append("%d%% %s drag" % [absi(roundi(float(v) / 0.7 * 100.0)), "less" if float(v) < 0.0 else "more"])
 	return ", ".join(out) if not out.is_empty() else "as the factory made it"

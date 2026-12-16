@@ -1,0 +1,248 @@
+{
+    "kanzai_pixel":  [
+                         {
+                             "shape":  "rect",
+                             "x":  883,
+                             "y":  532,
+                             "w":  103,
+                             "h":  101
+                         },
+                         {
+                             "shape":  "rect",
+                             "x":  1023,
+                             "y":  532,
+                             "w":  105,
+                             "h":  101
+                         },
+                         {
+                             "shape":  "round",
+                             "x":  1271,
+                             "y":  482,
+                             "r":  35
+                         }
+                     ],
+    "kanzai_mame":  [
+                        {
+                            "shape":  "round",
+                            "x":  913,
+                            "y":  636,
+                            "r":  65
+                        },
+                        {
+                            "shape":  "round",
+                            "x":  1077,
+                            "y":  636,
+                            "r":  65
+                        }
+                    ],
+    "kanzai_raijin":  [
+                          {
+                              "shape":  "round",
+                              "x":  1034,
+                              "y":  601,
+                              "r":  59
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  917,
+                              "y":  617,
+                              "r":  34
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  1151,
+                              "y":  617,
+                              "r":  34
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  555,
+                              "y":  552,
+                              "r":  29
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  644,
+                              "y":  552,
+                              "r":  29
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  732,
+                              "y":  552,
+                              "r":  29
+                          }
+                      ],
+    "kanzai_tabi":  [
+                        {
+                            "shape":  "round",
+                            "x":  977,
+                            "y":  653,
+                            "r":  56
+                        },
+                        {
+                            "shape":  "round",
+                            "x":  1118,
+                            "y":  653,
+                            "r":  56
+                        }
+                    ],
+    "kanzai_oni":  [
+                       {
+                           "shape":  "round",
+                           "x":  1042,
+                           "y":  618,
+                           "r":  64
+                       },
+                       {
+                           "shape":  "round",
+                           "x":  915,
+                           "y":  651,
+                           "r":  40
+                       },
+                       {
+                           "shape":  "round",
+                           "x":  1168,
+                           "y":  651,
+                           "r":  40
+                       }
+                   ],
+    "kanzai_kaminari":  [
+                            {
+                                "shape":  "rect",
+                                "x":  905,
+                                "y":  594,
+                                "w":  239,
+                                "h":  89
+                            }
+                        ],
+    "ashdown_meteor":  [
+                           {
+                               "shape":  "rect",
+                               "x":  581,
+                               "y":  647,
+                               "w":  374,
+                               "h":  126
+                           }
+                       ],
+    "brennwald_rakete":  [
+                             {
+                                 "shape":  "round",
+                                 "x":  534,
+                                 "y":  628,
+                                 "r":  65
+                             },
+                             {
+                                 "shape":  "round",
+                                 "x":  405,
+                                 "y":  650,
+                                 "r":  40
+                             },
+                             {
+                                 "shape":  "round",
+                                 "x":  661,
+                                 "y":  650,
+                                 "r":  40
+                             }
+                         ],
+    "ashdown_paragon":  [
+                            {
+                                "shape":  "round",
+                                "x":  769,
+                                "y":  650,
+                                "r":  77
+                            },
+                            {
+                                "shape":  "round",
+                                "x":  617,
+                                "y":  681,
+                                "r":  45
+                            },
+                            {
+                                "shape":  "round",
+                                "x":  919,
+                                "y":  681,
+                                "r":  45
+                            }
+                        ],
+    "corvara_pulce":  [
+                          {
+                              "shape":  "round",
+                              "x":  549,
+                              "y":  661,
+                              "r":  55
+                          }
+                      ],
+    "vortek_interceptor":  [
+                               {
+                                   "shape":  "round",
+                                   "x":  431,
+                                   "y":  646,
+                                   "r":  58
+                               },
+                               {
+                                   "shape":  "round",
+                                   "x":  574,
+                                   "y":  646,
+                                   "r":  58
+                               }
+                           ],
+    "vortek_ox":  [
+                      {
+                          "shape":  "round",
+                          "x":  457,
+                          "y":  652,
+                          "r":  57
+                      },
+                      {
+                          "shape":  "round",
+                          "x":  602,
+                          "y":  652,
+                          "r":  57
+                      },
+                      {
+                          "shape":  "round",
+                          "x":  346,
+                          "y":  673,
+                          "r":  31
+                      },
+                      {
+                          "shape":  "round",
+                          "x":  712,
+                          "y":  673,
+                          "r":  31
+                      }
+                  ],
+    "ashdown_bluebird":  [
+                             {
+                                 "shape":  "round",
+                                 "x":  945,
+                                 "y":  666,
+                                 "r":  60
+                             },
+                             {
+                                 "shape":  "round",
+                                 "x":  819,
+                                 "y":  650,
+                                 "r":  30
+                             },
+                             {
+                                 "shape":  "round",
+                                 "x":  1072,
+                                 "y":  650,
+                                 "r":  30
+                             },
+                             {
+                                 "shape":  "round",
+                                 "x":  843,
+                                 "y":  733,
+                                 "r":  30
+                             },
+                             {
+                                 "shape":  "round",
+                                 "x":  1049,
+                                 "y":  733,
+                                 "r":  30
+                             }
+                         ]
+}

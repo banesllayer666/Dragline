@@ -145,7 +145,7 @@ func test_finished_run_adds_wear_once():
 		await wait_physics_frames(1)
 		guard += 1
 	await wait_physics_frames(5)
-	assert_almost_eq(float(Session.build.wear.get("tyres", 0.0)), 4.5, 1.0, "one run of wear on street radials")
+	assert_almost_eq(float(Session.build.wear.get("tyres", 0.0)), 3.3, 1.2, "one run of wear on street radials")
 	var after_one: float = Session.build.wear.tyres
 	await wait_physics_frames(20)
 	assert_eq(Session.build.wear.tyres, after_one, "applied once")

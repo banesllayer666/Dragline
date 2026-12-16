@@ -10,6 +10,7 @@ slot = "gearbox"
 engine_families = PackedStringArray()
 chassis = PackedStringArray()
 effects = {
+"efficiency_add": 0.014,
 "gear_ratios": [2.97, 2.07, 1.53, 1.21, 1.0, 0.82],
 "shift_time_s": 0.16
 }

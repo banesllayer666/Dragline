@@ -51,7 +51,7 @@ func test_stock_unchanged():
 
 
 func test_bolt_on_street_build():
-	assert_between(_quarter(_build(STREET)).et, 12.3, 12.9)
+	assert_between(_quarter(_build(STREET)).et, 12.0, 12.6)
 
 
 func test_turbo_street_build():

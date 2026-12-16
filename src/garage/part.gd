@@ -5,13 +5,13 @@ extends Resource
 
 const SLOTS: PackedStringArray = ["short_block", "cams", "heads", "intake", "fuel_system", "ignition",
 	"power_adder", "nos", "gearbox", "differential", "clutch", "suspension_front", "suspension_rear",
-	"wheelie_bars", "tyres"]
+	"wheelie_bars", "tyres", "body"]
 
 const EFFECT_KEYS: PackedStringArray = ["torque_mult", "rpm_shift", "rev_limiter_max", "mass_kg",
 	"drag_area_m2", "fuel_support_hp", "boost_max_psi", "spool_rpm", "nos_stages", "nos_max_jet_hp",
 	"nos_capacity_s", "gear_ratios", "shift_time_s", "final_drive_default", "final_drive_min",
 	"final_drive_max", "efficiency_add", "clutch_lock_rpm_s", "weight_transfer_add", "wheelie_bars",
-	"tyre_grip", "tyre_radius_m", "tyre_opt_psi"]
+	"tyre_grip", "tyre_radius_m", "tyre_opt_psi", "handling_add", "clutch_holds"]
 
 @export var id: String = ""
 @export var display_name: String = ""
@@ -44,6 +44,8 @@ func fits(engine_family: String) -> bool:
 
 ## Whether it goes on that car: its engine family and its rear suspension.
 func fits_car(model: CarModel) -> bool:
+	if model.is_electric() and price > 0 and CarModel.NOT_ELECTRIC.has(slot):
+		return false
 	return fits(model.engine_family) and (chassis.is_empty() or chassis.has(model.chassis))
 
 
@@ -51,6 +53,8 @@ func fits_car(model: CarModel) -> bool:
 func misfit(model: CarModel) -> String:
 	if not fits(model.engine_family):
 		return "Made for the %s - the %s has a %s" % [CarModel.family_name(engine_families[0]), model.display_name, CarModel.family_name(model.engine_family)]
+	if model.is_electric() and CarModel.NOT_ELECTRIC.has(slot):
+		return "The %s is electric: there is nothing to put it on" % model.display_name
 	if not fits_car(model):
 		return "Needs %s - the %s hasn't one" % ["a live rear axle" if chassis[0] == "live_axle" else "independent rear suspension", model.display_name]
 	return ""

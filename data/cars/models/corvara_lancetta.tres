@@ -20,12 +20,16 @@ price = 15500
 engine_family = "euro_six"
 chassis = "independent"
 base_spec = ExtResource("1_tnt5c")
+durability = 0.6
+tyre_width = 1.02
+afr_bias = -0.25
+adv_bias = 2.0
 stock_parts = {
 "cams": "e6_cams",
 "clutch": "stock_clutch",
 "differential": "stock_diff",
 "fuel_system": "high_flow_fuel",
-"gearbox": "close_ratio_5",
+"gearbox": "stock_5spd",
 "heads": "e6_heads",
 "ignition": "stock_ignition",
 "intake": "e6_intake",

@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_053vc")
 id = "stock_5spd"
-display_name = "Stock 5-speed"
+display_name = "Factory gearbox"
 slot = "gearbox"
 engine_families = PackedStringArray()
 chassis = PackedStringArray()

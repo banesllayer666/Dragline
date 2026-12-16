@@ -12,7 +12,7 @@ chassis = PackedStringArray()
 effects = {
 "rev_limiter_max": 7800.0,
 "rpm_shift": 700.0,
-"torque_mult": 1.06
+"torque_mult": 1.07
 }
 price = 900
 install_hours = 6.0

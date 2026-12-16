@@ -34,7 +34,7 @@ const ALL := {
 	"new_region": {"icon": "race", "title": "Number one here", "text": "Nobody on this ladder is quicker than you any more. They talk about you in {name} already: the road there is open.",
 		"choices": [["On to the next", "the highway is in town"]]},
 	"champion": {"icon": "race", "title": "Grand Finals champion", "text": "You won the Grand Finals. From a one-car garage in Harlan County to the quickest of them all: number one, everywhere.",
-		"choices": [["Take it all in", "the garage, the cars and the money are yours to keep racing with"]]},
+		"choices": [["Take it all in", "keep racing, or start New Game+ from the main menu"]]},
 	"tv_crew": {"icon": "friends", "title": "Local TV", "text": "A crew wants to film a real racing garage for the evening news.",
 		"choices": [["Show them round", "2 h, good for your name"], ["No time", ""]]},
 	"collector": {"icon": "car", "title": "A collector calls", "text": "Someone saw your {name} from the road and offers {n} for it, cash, more than it's worth.",

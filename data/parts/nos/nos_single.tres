@@ -10,7 +10,7 @@ slot = "nos"
 engine_families = PackedStringArray()
 chassis = PackedStringArray()
 effects = {
-"nos_capacity_s": 10.0,
+"nos_capacity_s": 8.0,
 "nos_max_jet_hp": 100.0,
 "nos_stages": 1
 }

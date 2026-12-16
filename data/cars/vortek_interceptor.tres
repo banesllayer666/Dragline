@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_mxwtc"]
+
+[resource]
+script = ExtResource("1_mxwtc")
+display_name = "Vortek Interceptor"
+mass_kg = 1830.0
+torque_curve = PackedVector2Array(943, 397, 1886, 506, 2829, 595, 3771, 640, 4714, 627, 5657, 570, 6411, 499, 6600, 474)
+rev_limiter_rpm = 6600.0
+shift_light_rpm = 6200.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(2.52, 1.88, 1.46, 1)
+final_drive = 3.4
+shift_time_s = 0.28
+tyre_grip = 1.45
+rear_weight_fraction = 0.46
+cg_height_m = 0.53
+wheelbase_m = 2.95
+drag_area_m2 = 0.82
+nos_hp = 75.0
+nos_capacity_s = 10.0
+handling = 0.58
+nos_hp_by_gear = PackedFloat32Array()

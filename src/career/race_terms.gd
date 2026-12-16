@@ -20,7 +20,7 @@ static func prize(c: Career, kind: String, v: Venue, place := 1) -> int:
 	var mult := Career.venue_mult(v.id if v != null else "")
 	if c != null:
 		mult = minf(Career.MULT_MAX, mult * c.purse_mult)
-	return roundi(Career.payout(kind, place, RaceEvent.MAX_ENTRANTS if kind in ["wide", "bracket", "dial_in", "main_event"] else 2) * mult)
+	return roundi(Career.payout(kind, place, RaceEvent.MAX_ENTRANTS if kind in ["wide", "bracket", "dial_in", "main_event"] else 2, v != null and Career.is_ladder(v.id)) * mult)
 
 
 ## The most a driver puts on a race against you: who loses often bets little.

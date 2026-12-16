@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_5i6dc"]
+
+[resource]
+script = ExtResource("1_5i6dc")
+display_name = "Kanzai Shogun"
+mass_kg = 2100.0
+torque_curve = PackedVector2Array(971, 626, 1943, 798, 2914, 939, 3886, 1010, 4857, 990, 5829, 899, 6606, 788, 6800, 747)
+rev_limiter_rpm = 6800.0
+shift_light_rpm = 6400.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.4, 2.18, 1.59, 1.23, 0.99, 0.8)
+final_drive = 3.5
+drivetrain_efficiency = 0.8
+shift_time_s = 0.12
+tyre_grip = 1.45
+cg_height_m = 0.52
+wheelbase_m = 3.1
+drag_area_m2 = 0.74
+nos_hp = 75.0
+nos_capacity_s = 10.0
+drive = 2.0
+handling = 0.48
+nos_hp_by_gear = PackedFloat32Array()

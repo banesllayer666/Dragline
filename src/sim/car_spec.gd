@@ -27,6 +27,12 @@ extends Resource
 @export var nos_min_rpm: float = 3000.0
 ## Engine rpm drop per second while the clutch slips at launch (higher = harder bite).
 @export var clutch_lock_rpm_s: float = 3500.0
+## Driven wheels: 0 = rear, 1 = front, 2 = all four.
+@export var drive: float = 0.0
+## 0..1: how much the tyres still hold when they spin, and how well the driver keeps a car with its front wheels up. 0.5 is average.
+@export var handling: float = 0.5
+## Torque the clutch holds: what the engine makes beyond it is mostly lost in slip.
+@export var clutch_nm: float = 1000000.0
 ## Scales the weight transferred to the rear under acceleration (suspension).
 @export var weight_transfer_mult: float = 1.0
 ## NOS hp per gear (index 0 = 1st). Empty = nos_hp in every gear.

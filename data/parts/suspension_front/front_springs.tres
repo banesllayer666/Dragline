@@ -10,7 +10,8 @@ slot = "suspension_front"
 engine_families = PackedStringArray()
 chassis = PackedStringArray()
 effects = {
-"weight_transfer_add": 0.03
+"handling_add": 0.02,
+"weight_transfer_add": 0.04
 }
 price = 250
 install_hours = 3.0

@@ -10,8 +10,9 @@ slot = "suspension_rear"
 engine_families = PackedStringArray()
 chassis = PackedStringArray("live_axle")
 effects = {
+"handling_add": 0.11,
 "mass_kg": 8.0,
-"weight_transfer_add": 0.28
+"weight_transfer_add": 0.36
 }
 price = 3600
 install_hours = 12.0

@@ -86,9 +86,9 @@ func test_tune_spinbox_respects_clamp():
 func test_nos_jets_editable_per_stage():
 	_open_garage()
 	garage.install_part_id("nos_dual")
-	garage.set_tune("nos_jet_2", 120.0)
+	garage.set_tune("nos_jet_2", 60.0)
 	garage.set_tune("nos_from_2", 3)
-	assert_eq(Session.build.tune.nos_jets_hp, PackedFloat32Array([75.0, 120.0]))
+	assert_eq(Session.build.tune.nos_jets_hp, PackedFloat32Array([75.0, 60.0]))
 	assert_eq(Session.build.tune.nos_stage_from_gear, PackedInt32Array([1, 3]))
 
 
@@ -118,7 +118,7 @@ func test_start_race_saves_and_switches():
 func test_race_uses_session_build():
 	Session.build.install(PartCatalog.get_part("et_slick"))
 	var race = add_child_autofree(load(RACE).instantiate())
-	assert_eq(race.run.car.spec.tyre_grip, 2.0)
+	assert_almost_eq(float(race.run.car.spec.tyre_grip), 2.02, 0.0001)
 
 
 func test_garage_action_returns_from_race():

@@ -10,7 +10,7 @@ slot = "tyres"
 engine_families = PackedStringArray()
 chassis = PackedStringArray()
 effects = {
-"tyre_grip": 2.08,
+"tyre_grip": 2.2,
 "tyre_opt_psi": 11.0,
 "tyre_radius_m": 0.34
 }

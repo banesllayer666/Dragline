@@ -13,7 +13,7 @@ func before_each():
 ## Asserts every script variable of two CarSpecs is equal.
 func assert_specs_equal(a: CarSpec, b: CarSpec) -> void:
 	for p in a.get_property_list():
-		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name not in ["clutch_nm", "nos_capacity_s"]:  # those two come with parts
 			var va = a.get(p.name)
 			var vb = b.get(p.name)
 			if typeof(va) == TYPE_FLOAT:

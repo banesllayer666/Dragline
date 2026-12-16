@@ -49,6 +49,8 @@ func test_catalog_complete():
 	assert_eq(all.size(), Boot.PARTS)
 	for m in CarCatalog.all():
 		for slot in Part.SLOTS:
+			if m.is_electric() and CarModel.NOT_ELECTRIC.has(slot):
+				continue
 			assert_gte(PartCatalog.for_car(slot, m).size(), 5, "%s: choices for %s" % [m.id, slot])
 	for p in all:
 		assert_true(p.resource_path.ends_with("/%s/%s.tres" % [p.slot, p.id]), p.resource_path)

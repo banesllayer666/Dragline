@@ -10,6 +10,8 @@ nos_jets_hp = PackedFloat32Array(75)
 nos_stage_from_gear = PackedInt32Array(1)
 gear_ratios = PackedFloat32Array()
 launch_rpm = 6000.0
+rev_limiter_rpm = 7900.0
+shift_light_rpm = 7500.0
 
 [resource]
 script = ExtResource("2_4uwbi")
@@ -20,12 +22,17 @@ price = 18000
 engine_family = "euro_six"
 chassis = "independent"
 base_spec = ExtResource("1_0ofvu")
+durability = 1.2
+tyre_width = 1.08
+rev_add = 900.0
+afr_bias = 0.05
+adv_bias = -1.0
 stock_parts = {
 "cams": "e6_cams",
 "clutch": "stock_clutch",
 "differential": "stock_diff",
 "fuel_system": "high_flow_fuel",
-"gearbox": "close_ratio_5",
+"gearbox": "stock_5spd",
 "heads": "e6_heads",
 "ignition": "stock_ignition",
 "intake": "e6_intake",

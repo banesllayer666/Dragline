@@ -6,9 +6,13 @@
 script = ExtResource("1_5b12m")
 display_name = "Vortek Warden"
 mass_kg = 1580.0
-torque_curve = PackedVector2Array(1000, 360, 2000, 458, 3000, 539, 4000, 580, 5000, 568, 6000, 516, 6800, 452, 7000, 429)
+torque_curve = PackedVector2Array(957, 360, 1914, 458, 2871, 539, 3829, 580, 4786, 568, 5743, 516, 6509, 452, 6700, 429)
+rev_limiter_rpm = 6700.0
+shift_light_rpm = 6300.0
 launch_rpm = 5500.0
-gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+gear_ratios = PackedFloat32Array(3.6, 2.2, 1.57, 1.21, 0.97, 0.76)
+final_drive = 3.6
+shift_time_s = 0.2
 tyre_grip = 1.45
 cg_height_m = 0.52
 wheelbase_m = 2.75

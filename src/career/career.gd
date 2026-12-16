@@ -9,7 +9,7 @@ const HOURS_PER_DAY := 10.0
 const RENT := 350
 const UTILITIES := 60
 const LOAN_STEP := 500
-const LOAN_LIMIT := {"normal": 8000, "hardcore": 4000}
+const LOAN_LIMIT := {"normal": 8000, "hardcore": 4000, "legend": 2000}
 const LOAN_INTEREST := 0.02
 const LOAN_PAYMENT := 0.10
 const LOAN_MIN_PAYMENT := 50
@@ -61,8 +61,12 @@ const BET_WAIT_DAYS := 4
 const YOUR_REACTION := 0.07
 const BET_MIN := 100
 const BET_MAX := 2000
-## A rival risks their car only against one worth at least this share of it.
+## A rival risks their car only against one worth at least this share of it, and never when the odds say you're this much quicker.
 const PINK_MIN_VALUE := 0.5
+const PINK_MIN_ODDS := 0.85
+## Beating somebody above you at the strip pays more than a street race: it is what the car is built for.
+const CALLOUT_PRIZE := 800
+const STREET_PRIZE := 250
 const PINK_WAIT_DAYS := 14
 
 ## Sponsor -> reputation to sign, weekly pay, race wins a week with their decal on the car.
@@ -89,6 +93,8 @@ const MARKET_COMMON_PRICE := 9000.0
 const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300, "dial_in": 100, "qualifying": 300, "main_event": 0, "friendly": 0}
 ## Entry fees and prize money grow with the region.
 const REGION_MULT := {1: 1.0, 2: 1.5, 3: 2.0, 4: 3.0, 5: 5.0}
+## Customers pay better there too.
+const WORK_MULT := {1: 1.0, 2: 1.3, 3: 1.7, 4: 2.2, 5: 2.5}
 ## Street heat added by a night there.
 const HEAT_ADD := {"heads_up": 20.0, "wide": 30.0}
 ## start_night() result when the police show up (the night is over; pay the fine or run).
@@ -113,6 +119,8 @@ const CUSTOMERS: PackedStringArray = ["Mrs. Okafor", "Dale from the diner", "Coa
 	"the Romero twins", "Old Man Hutch", "Nadia (delivery van)", "Sheriff's nephew", "Marisol", "Teddy Vance"]
 
 var difficulty := "normal"
+## Which New Game+ this is (0 = the first career).
+var round_no := 0
 var money := START_MONEY
 var day := 1
 var hours_left := HOURS_PER_DAY
@@ -198,6 +206,13 @@ static func create(p_difficulty: String, seed: int) -> Career:
 	c.rng.seed = seed
 	c._start_day()
 	return c
+
+
+## "Normal", "Hardcore", "New Game+" or "New Game+ 2".
+func mode_name() -> String:
+	if difficulty == Legend.DIFFICULTY:
+		return "New Game+" + (" %d" % round_no if round_no > 1 else "")
+	return difficulty.capitalize()
 
 
 func weekday() -> String:
@@ -390,7 +405,7 @@ func _pay_bills() -> void:
 	if money >= 0:
 		return
 	var deficit := -money
-	if difficulty == "hardcore" and loan + deficit > loan_limit():
+	if difficulty in ["hardcore", Legend.DIFFICULTY] and loan + deficit > loan_limit():
 		over = true
 		_log("Can't pay the bills - career over", 0)
 		return
@@ -419,7 +434,7 @@ func _log(text: String, amount: int) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
+	return {"difficulty": difficulty, "round_no": round_no, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
 		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "bet_wait": bet_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "staff_since": staff_since.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
 		"challenges_done": challenges_done, "orders": orders.duplicate(true), "records": records.to_dict(), "event": event.duplicate(), "last_event": last_event, "sale": sale, "purse_mult": purse_mult, "owed": owed.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
@@ -435,6 +450,7 @@ static func from_dict(d) -> Career:
 		return null
 	var c := Career.new()
 	c.difficulty = d.difficulty
+	c.round_no = clampi(int(d.round_no), 0, 99) if _num(d.get("round_no")) else 0
 	c.money = int(d.money)
 	c.day = maxi(1, int(d.day))
 	if d.get("staff") is Array:
@@ -574,9 +590,21 @@ static func clean_item(item) -> Dictionary:
 	return make_item(part.id, wear, fault, item.get("line"), also)
 
 
+## Making a fitted part as good as new: a factory part is simply changed, a dear one is rebuilt for a share of its price. Tyres are always bought.
+const REBUILD := 0.35
+
+
+static func renew_cost(p: Part, line: String, m: CarModel) -> int:
+	if p.price <= 0:
+		return PartLine.scale_price(stock_part_cost(m), line)
+	if p.slot == "tyres":
+		return PartLine.price(p, line)
+	return maxi(PartLine.scale_price(mini(stock_part_cost(m), p.price), line), roundi(PartLine.price(p, line) * REBUILD / 10.0) * 10)
+
+
 ## What a factory part costs for a car: dear cars have dear parts.
 static func stock_part_cost(m: CarModel) -> int:
-	return maxi(JOB_PART_COST, roundi(m.price * 0.015 / 10.0) * 10)
+	return maxi(JOB_PART_COST, roundi(m.price * (0.015 if not m.is_electric() else 0.03) / 10.0) * 10)
 
 
 ## A part in storage or for sale; "line" is only there when it isn't the standard one.
@@ -696,7 +724,7 @@ func roll_jobs() -> void:
 		var f: Fault = pool[rng.randi_range(0, pool.size() - 1)]
 		var pay_range: Array = JOB_PAY.get(f.test, [60, 110])
 		jobs.append({"id": next_job_id, "customer": CUSTOMERS[rng.randi_range(0, CUSTOMERS.size() - 1)],
-			"complaint": complaint_for(f), "fault": f.id, "pay": rng.randi_range(pay_range[0], pay_range[1]),
+			"complaint": complaint_for(f), "fault": f.id, "pay": roundi(rng.randi_range(pay_range[0], pay_range[1]) * WORK_MULT.get(WorldData.region(world.region).number, 1.0)),
 			"due_day": day + JOB_DAYS, "accepted": false, "diagnosed": false, "fixed": false})
 		next_job_id += 1
 
@@ -860,14 +888,14 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 
 
 ## Prize money for finishing `place` (1 = won, 0 = left early) of `field` cars.
-static func payout(kind: String, place: int, field: int) -> int:
+static func payout(kind: String, place: int, field: int, ladder := false) -> int:
 	if place < 1:
 		return 0
 	match kind:
 		"friendly":
 			return FRIENDLY_PRIZE if place == 1 else 0
 		"heads_up":
-			return 250 if place == 1 else 0
+			return (CALLOUT_PRIZE if ladder else STREET_PRIZE) if place == 1 else 0
 		"bracket":
 			return [0, 1500, 700, 300, 300][place] if place <= 4 else 0
 		"main_event":
@@ -880,12 +908,18 @@ static func payout(kind: String, place: int, field: int) -> int:
 	return 0
 
 
+## Whether one-against-one races there are for a place on the ladder.
+static func is_ladder(venue_id: String) -> bool:
+	var v := WorldData.venue(venue_id)
+	return v != null and v.legal and v.region != "finals"
+
+
 ## Ends tonight's race night: prize money by the result, then the day ends. Returns what was paid.
 ## `decals`: the sponsors on the car that raced.
 func finish_night(place: int, field: int, race_wins := 0, broke := false, driver_id := "", decals: Array = []) -> int:
 	if night.is_empty():
 		return 0
-	var pay := roundi(payout(night.kind, place, field) * float(night.get("mult", 1.0)))
+	var pay := roundi(payout(night.kind, place, field, is_ladder(str(night.get("venue", "")))) * float(night.get("mult", 1.0)))
 	_night_results(place)
 	if night.kind == "qualifying":
 		_finish_qualifying()
@@ -1212,7 +1246,7 @@ static func bet_odds(my_et: float, rival_et: float) -> float:
 
 
 ## "" when `rival` takes this stake against your car `mine` at the venue, else why not.
-func stake_refusal(stake: Dictionary, venue_id: String, rival: AiProfile, mine: CarBuild) -> String:
+func stake_refusal(stake: Dictionary, venue_id: String, rival: AiProfile, mine: CarBuild, odds := -1.0) -> String:
 	if stake.is_empty():
 		return ""
 	var v := WorldData.venue(venue_id)
@@ -1232,6 +1266,8 @@ func stake_refusal(stake: Dictionary, venue_id: String, rival: AiProfile, mine: 
 		return "No free garage place for their car"
 	if int(pink_wait.get(rival.id, 0)) > day:
 		return "%s won't race for pinks before day %d" % [rival.display_name, pink_wait[rival.id]]
+	if odds >= 0.0 and odds < PINK_MIN_ODDS:
+		return "%s knows your car is quicker and keeps theirs" % rival.display_name
 	if car_value(mine) < car_value(rival.own_car()) * PINK_MIN_VALUE:
 		return "%s laughs: your car isn't worth enough" % rival.display_name
 	return ""

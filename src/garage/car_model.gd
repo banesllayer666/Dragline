@@ -13,11 +13,27 @@ extends Resource
 ## Rear suspension: "live_axle" (classics, muscle, trucks) or "independent".
 @export var chassis: String = "live_axle"
 @export var base_spec: CarSpec
+## How long it lasts: 1 is average, 2 wears half as fast and breaks half as often.
+@export var durability: float = 1.0
+## Grip of its wheels with any tyre, against the average car's (wide ones more than 1).
+@export var tyre_width: float = 1.0
+## How much higher (or lower) than the usual 7,000 its factory engine revs.
+@export var rev_add: float = 0.0
+## Where this engine makes its best power, away from the usual mixture and ignition: found on the dyno.
+@export var afr_bias: float = 0.0
+@export var adv_bias: float = 0.0
 ## slot -> part id. Optional slots (power_adder, nos, wheelie_bars) may be absent.
 @export var stock_parts: Dictionary = {}
 @export var stock_tune: Tune
 
-const FAMILY_NAMES := {"vortek_v8": "Vortek V8", "kanzai_i6": "Kanzai straight-six", "euro_six": "European six", "exotic_v12": "exotic V12"}
+const FAMILY_NAMES := {"vortek_v8": "Vortek V8", "kanzai_i6": "Kanzai straight-six", "euro_six": "European six", "exotic_v12": "exotic V12", "electric": "electric motor"}
+const DRIVES := ["Rear-wheel drive", "Front-wheel drive", "All-wheel drive"]
+## What an electric car hasn't got.
+const NOT_ELECTRIC: PackedStringArray = ["gearbox", "fuel_system", "ignition", "power_adder", "nos"]
+
+
+func is_electric() -> bool:
+	return engine_family == "electric"
 
 
 static func family_name(id: String) -> String:

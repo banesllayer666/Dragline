@@ -9,6 +9,9 @@ script = ExtResource("3_p5mcb")
 nos_jets_hp = PackedFloat32Array(75)
 nos_stage_from_gear = PackedInt32Array(1)
 gear_ratios = PackedFloat32Array()
+launch_rpm = 6000.0
+rev_limiter_rpm = 6700.0
+shift_light_rpm = 6300.0
 
 [resource]
 script = ExtResource("2_a5adt")
@@ -18,6 +21,11 @@ category = "Classic"
 price = 9000
 engine_family = "vortek_v8"
 base_spec = ExtResource("1_ygv00")
+durability = 0.65
+tyre_width = 1.02
+rev_add = -300.0
+afr_bias = -0.25
+adv_bias = 1.0
 stock_parts = {
 "cams": "stock_cams",
 "clutch": "stock_clutch",

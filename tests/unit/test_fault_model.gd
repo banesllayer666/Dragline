@@ -21,12 +21,12 @@ func test_tests_use_their_own_user_folder():
 func test_wear_added_by_slot_and_quality():
 	var b := _stock()
 	FaultModel.after_run(b, DataLog.new(), _rng(1))
-	assert_almost_eq(b.wear.tyres, 3.0 * 1.5, 1e-6, "street radials are quality 1")
-	assert_almost_eq(b.wear.clutch, 2.0 * 1.5, 1e-6)
+	assert_almost_eq(b.wear.tyres, FaultModel.SLOT_WEAR.tyres * 1.5, 1e-6, "street radials are quality 1")
+	assert_almost_eq(b.wear.clutch, FaultModel.SLOT_WEAR.clutch * 1.5, 1e-6)
 	var b2 := _stock()
 	b2.install(PartCatalog.get_part("drag_radial"))
 	FaultModel.after_run(b2, DataLog.new(), _rng(1))
-	assert_almost_eq(b2.wear.tyres, 3.0, 1e-6, "quality 2")
+	assert_almost_eq(b2.wear.tyres, FaultModel.SLOT_WEAR.tyres, 1e-6, "quality 2")
 
 
 func test_stress_grows_with_nos_and_spin():

@@ -10,7 +10,7 @@ slot = "ignition"
 engine_families = PackedStringArray()
 chassis = PackedStringArray()
 effects = {
-"torque_mult": 1.03
+"torque_mult": 1.04
 }
 price = 700
 install_hours = 3.0

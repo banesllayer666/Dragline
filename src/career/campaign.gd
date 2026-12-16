@@ -1,0 +1,314 @@
+class_name Campaign
+extends RefCounted
+## Plays a career by itself, by the game's real rules, to see whether it holds: every morning it repairs, works and buys like a
+## sensible player, every evening it races the one who gets it furthest. Races are simulated, not driven. For tests and
+## tools/campaign.gd; the game never runs it.
+
+## How good the player is: reaction (mean, spread), shift error, share of the best tune they find, jobs they get right.
+const PLAYERS := {
+	"new": {"react": 0.14, "spread": 0.06, "shift": 260.0, "tune": 0.0, "jobs": 0.6},
+	"decent": {"react": 0.07, "spread": 0.035, "shift": 130.0, "tune": 0.6, "jobs": 0.85},
+	"good": {"react": 0.035, "spread": 0.015, "shift": 50.0, "tune": 1.0, "jobs": 0.95},
+	"perfect": {"react": 0.022, "spread": 0.006, "shift": 12.0, "tune": 1.0, "jobs": 1.0},
+}
+## What to buy, in order; each is fitted where it goes. [part, only worth it once another is there]
+const SHOPPING: PackedStringArray = ["perf_ignition", "drag_radial", "street_cam", "drag_shocks", "long_runner", "front_coilovers", "ported_heads", "short_throw_5", "high_flow_fuel",
+	"t61_turbo", "street_clutch", "close_ratio_5", "stripped", "limited_slip", "nos_dual", "race_cam", "light_panels", "twin_pump_fuel", "et_slick", "wheelie_short", "forged_54", "race_heads",
+	"coil_on_plug", "twin_disc", "t76_turbo", "race_fuel", "single_plane", "ladder_bar", "drag_struts", "drag_4spd", "spool_diff", "roller_cam", "nos_triple", "stroker_58", "carbon_panels", "magneto", "cnc_heads", "tunnel_ram",
+	"prog_ignition", "four_link", "pro_slick", "alloy_58", "twin_t58", "methanol_fuel", "triple_disc", "sequential", "slippery"]
+
+var c: Career
+var build: CarBuild
+var who: Dictionary
+var player := AiProfile.new()
+var log: Array[Dictionary] = []
+## Money by where it came from and went to.
+var books := {}
+var nos_from := 1
+var my_et := {}
+var _dice := RandomNumberGenerator.new()
+var _tuned := ""
+var _won_today := false
+
+
+func _init(kind := "decent", difficulty := "normal", seed := 1) -> void:
+	who = PLAYERS[kind]
+	_dice.seed = seed
+	Session.start_career(difficulty, seed)
+	c = Session.career
+	build = Session.build
+	player.reaction_mean_s = who.react
+	player.reaction_spread_s = who.spread
+	player.shift_error_rpm = who.shift
+
+
+## Plays until the finals are won, the career ends or `days` pass.
+func run(days := 400) -> void:
+	note("start")
+	while c.day <= days and not c.over and not c.world.won:
+		_morning()
+		_evening()
+
+
+func note(what: String) -> void:
+	log.append({"day": c.day, "what": what, "money": c.money, "loan": c.loan, "region": c.world.region, "rank": c.world.rank_of_player(c.world.region) if c.world.region != "finals" else 0,
+		"et": snappedf(best_et(), 0.01), "rep": c.reputation})
+
+
+func _book(what: String, before: int) -> void:
+	books[what] = int(books.get(what, 0)) + c.money - before
+
+
+func best_et(finish := Timeslip.QUARTER_M) -> float:
+	var key := "%s %.0f" % [_key(), finish]
+	if not my_et.has(key):
+		my_et[key] = Tuner.pass_of(build.to_spec(), finish, nos_from).et
+	return my_et[key]
+
+
+func _key() -> String:
+	return str(hash([build.parts.values().map(func(p): return p.id), build.tune.to_dict(), build.faults.size(), build.wear.values().map(func(w): return int(w / 10.0))]))
+
+
+func _morning() -> void:
+	for s in Career.SPONSOR_DEALS:  # the best two who want them
+		if c.reputation >= int(Career.SPONSOR_DEALS[s].rep) and c.deal(s).is_empty():
+			if c.deals.size() >= Career.MAX_DEALS and int(c.deals[0].get("pay", Career.SPONSOR_DEALS[c.deals[0].name].pay)) < int(Career.SPONSOR_DEALS[s].pay):
+				c.deals.remove_at(0)
+			c.sign_sponsor(s)
+	_repair()
+	_shop()
+	_work()
+	_tune()
+
+
+## Customers first: they pay best by the hour.
+func _work() -> void:
+	var before := c.money
+	for j in c.jobs.duplicate():
+		if j.accepted or c.jobs.filter(func(x): return x.accepted).size() >= Career.JOB_BAY:
+			continue
+		var f := FaultCatalog.get_fault(j.fault)
+		if c.hours_left < Career.JOB_TEST_HOURS[f.test] + Career.JOB_REPLACE_HOURS + 0.5 or not c.can_afford(Career.JOB_PART_COST):
+			continue
+		c.accept_job(j.id)
+		var tries := 0
+		while not j.diagnosed and tries < 3 and c.hours_left > 1.0:
+			tries += 1
+			c.job_test(j.id, f.test if _dice.randf() < who.jobs else Career.JOB_TEST_HOURS.keys()[_dice.randi_range(0, 3)])
+		if j.diagnosed and c.job_replace(j.id, f.slot) == "":
+			c.deliver(j.id)
+	_book("jobs", before)
+	before = c.money
+	for w in c.work.duplicate():
+		if not w.accepted and c.work.filter(func(x): return x.accepted).size() < 1 and c.hours_left > 3.0:
+			WorkOrders.accept(c, int(w.id))
+	for w in c.work.duplicate():
+		if w.accepted and c.hours_left > 1.5:
+			WorkOrders.work(c, int(w.id))
+	_book("other work", before)
+
+
+## Faults on the own car are found and mended, worn parts changed when they cost time.
+func _repair() -> void:
+	var before := c.money
+	for f in build.faults.duplicate():
+		var fault := FaultCatalog.get_fault(f.id)
+		if fault != null:
+			_replace(fault.slot)
+	for slot in build.parts.keys():
+		if float(build.wear.get(slot, 0.0)) > (55.0 if slot in ["tyres", "clutch"] else 75.0):
+			_replace(slot)
+	_book("repairs", before)
+
+
+func _replace(slot: String) -> void:
+	var p: Part = build.parts[slot]
+	var cost := Career.renew_cost(p, build.line_of(slot), build.model)
+	if c.money >= cost + 100 and c.hours_left > 0.0 and c.spend(cost, "Replace"):
+		build.replace_part(slot)
+		c.use_hours_spanning(c.fit_hours(p))
+		build.apart = build.apart or c.carry_hours > 0.0
+
+
+## The next part on the list, with its tool when the tool pays for itself.
+func _shop() -> void:
+	if c.hours_left <= 0.0 or c.carry_hours > 0.0:
+		return
+	var before := c.money
+	for id in SHOPPING:
+		var p := PartCatalog.equivalent(PartCatalog.get_part(id), build.model)
+		if p == null or p.price == 0:
+			continue
+		var now: Part = build.parts.get(p.slot)
+		if now != null and now.price >= p.price:
+			continue
+		var keep := 500 + c.bills_due()
+		var tool: int = Career.TOOLS.get(p.required_tool, 0) if p.required_tool != "" and not c.has_tool(p.required_tool) else 0
+		if tool > 0 and c.money >= p.price + tool + keep:
+			c.spend(tool, "Bought a tool")
+			c.tools.append(p.required_tool)
+		if c.money < p.price + keep:
+			return  # save up for it
+		c.spend(p.price, "Bought " + p.display_name)
+		if now != null:
+			c.earn(Career.sell_value(Career.make_item(now.id, float(build.wear.get(p.slot, 0.0)), "")), "Sold")
+		c.use_hours_spanning(c.fit_hours(p))
+		build.apart = build.apart or c.carry_hours > 0.0
+		build.install(p)
+		build.replace_part(p.slot)
+		if p.slot == "power_adder":
+			build.tune.boost_psi = float(p.effects.boost_max_psi) * 0.8
+			build.apply_clamp()
+		_tuned = ""
+		break
+	_book("parts and tools", before)
+
+
+## A tune as good as this player finds.
+func _tune() -> void:
+	var key := str(build.parts.values().map(func(p): return p.id))
+	if key == _tuned or who.tune <= 0.0:
+		return
+	_tuned = key
+	var best := Tuner.best(build, Timeslip.QUARTER_M, null, 2)
+	nos_from = int(best.nos_from)
+	var t: Tune = best.tune
+	var part := float(who.tune)
+	for f in ["afr", "ignition_adv_deg", "boost_psi", "launch_rpm", "shift_light_rpm", "final_drive"]:
+		build.tune.set(f, lerpf(float(build.tune.get(f)), float(t.get(f)), part))
+	build.tune.rev_limiter_rpm = t.rev_limiter_rpm
+	if part >= 0.9:
+		build.tune = t.copy()
+	build.apply_clamp()
+
+
+## The race that gets them furthest tonight, if the car is whole.
+func _evening() -> void:
+	var day := c.day
+	if c.impounded() or (c.carry_hours > 0.0 and build.apart) or not c.pending_raid.is_empty():
+		_end()
+		return
+	var region := c.world.region
+	if region != "finals" and c.world.rank_of_player(region) == 1:
+		var next: String = WorldState.ORDER[WorldState.ORDER.find(region) + 1]
+		var cost := 300 * WorldData.region(next).number
+		if c.money > cost + 300:
+			note("number 1 in " + region)
+			c.travel(next)
+			note("arrives in " + next)
+			return
+	var strip := WorldData.legal_venue(region)
+	if strip != null and not c.conditions.wet:
+		if region == "finals":
+			_race("bracket", strip, "")
+		else:
+			var targets: Array = c.world.callout_targets(region, [])
+			# The one two places up if the car is good for it, else the nearer one.
+			for id in targets:
+				if _chance(id, strip.finish_m) > (0.45 if id != targets[-1] else 0.25):
+					_race("heads_up", strip, id)
+					break
+	if c.day == day:
+		var spots := WorldData.venues_in(region).filter(func(v): return not v.legal)
+		spots.sort_custom(func(a, b): return c.world.heat_at(a.id) < c.world.heat_at(b.id))
+		var drivers: Array = _drivers(region).filter(func(p): return _chance(p.id, spots[0].finish_m) > 0.5) if not spots.is_empty() else []
+		if not drivers.is_empty() and c.world.heat_at(spots[0].id) < 45.0 and c.money > 150:
+			_race("heads_up", spots[0], drivers[0].id)
+	if c.day == day:
+		_end()
+
+
+func _end() -> void:
+	if not c.pending_raid.is_empty():
+		if c.raid_pay_fine() != "":
+			c.raid_run()
+		return
+	var before := c.money
+	c.end_day()
+	_book("bills and interest", before)
+
+
+func _drivers(region: String) -> Array:
+	return (AiProfile.finals_field() if region == "finals" else AiProfile.for_region(region)) as Array
+
+
+## The share of races won against a driver, from both cars' times and both drivers' hands.
+func _chance(id: String, finish: float) -> float:
+	var p := AiProfile.get_profile(id)
+	var gap: float = rival_et(p, finish) + p.reaction_mean_s - best_et(finish) - who.react - float(who.shift) * 0.0001
+	var spread: float = sqrt(pow(p.reaction_spread_s, 2.0) + pow(who.spread, 2.0) + 0.0016)
+	return clampf(0.5 + 0.5 * tanh(gap / spread / 1.25), 0.01, 0.99)
+
+
+static var _rivals := {}
+
+
+static func rival_et(p: AiProfile, finish: float) -> float:
+	var key := "%s %.0f" % [p.id, finish]
+	if not _rivals.has(key):
+		_rivals[key] = AiDriver.typical_et(p, p.build().to_spec(), finish)
+	return _rivals[key]
+
+
+func _race(kind: String, v: Venue, id: String) -> void:
+	var before := c.money
+	if c.start_night(kind, v.id, id) != "":
+		if not c.pending_raid.is_empty():
+			_end()
+			_book("police", before)
+		return
+	_book("entries", before)
+	var runs := 1
+	var won := true
+	var place := 1
+	var field := 2
+	if kind == "heads_up" and Career.is_ladder(v.id):
+		var mine := 0
+		var theirs := 0
+		while mine < 2 and theirs < 2:
+			if _dice.randf() < _chance(id, v.finish_m):
+				mine += 1
+			else:
+				theirs += 1
+		runs = mine + theirs
+		won = mine == 2
+		place = 1 if won else 2
+	elif kind == "bracket":
+		field = 8
+		runs = 0
+		var rivals: Array = _drivers(v.region).duplicate()
+		for r in 3:
+			runs += 1
+			var p: AiProfile = rivals[_dice.randi_range(0, rivals.size() - 1)] if r < 2 else rivals[-1]
+			if _dice.randf() >= _chance(p.id, v.finish_m):
+				won = false
+				place = [5, 3, 2][r]
+				break
+	else:
+		won = _dice.randf() < _chance(id, v.finish_m)
+		place = 1 if won else 2
+	var spec := build.to_spec()
+	var pass_log: Dictionary = Tuner.pass_of(spec, v.finish_m, nos_from, 0.0, true)
+	for r in runs:
+		FaultModel.after_run(build, pass_log.log, _dice)
+	before = c.money
+	var bills := c.bills_due() if c.day % 7 == 0 else 0
+	var rank := c.world.rank_of_player(v.region) if v.region != "finals" else 0
+	c.finish_night(place, field, runs if won else 0, false, "", c.deals.map(func(d): return d.name))
+	_book("prizes on the ladder" if v.legal else "prizes on the street", before - bills)
+	books["bills and interest"] = int(books.get("bills and interest", 0)) - bills
+	if c.world.won:
+		note("WINS THE FINALS")
+	elif v.region != "finals" and c.world.rank_of_player(v.region) < rank:
+		note("up to number %d in %s" % [c.world.rank_of_player(v.region), v.region])
+
+
+## The longest time without moving up, in days.
+func longest_wait() -> int:
+	var most := 0
+	var last := 1
+	for e in log:
+		most = maxi(most, int(e.day) - last)
+		last = int(e.day)
+	return most

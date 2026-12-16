@@ -20,12 +20,16 @@ price = 13000
 engine_family = "kanzai_i6"
 chassis = "independent"
 base_spec = ExtResource("1_3oylh")
+durability = 1.3
+tyre_width = 1.02
+afr_bias = 0.30000000000000004
+adv_bias = 1.0
 stock_parts = {
 "cams": "k6_cams",
 "clutch": "stock_clutch",
 "differential": "stock_diff",
 "fuel_system": "high_flow_fuel",
-"gearbox": "close_ratio_5",
+"gearbox": "stock_5spd",
 "heads": "k6_heads",
 "ignition": "stock_ignition",
 "intake": "k6_intake",

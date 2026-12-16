@@ -8,6 +8,7 @@ const REV_UP_RPM_S := 9000.0
 const REV_DOWN_RPM_S := 6000.0
 const CLUTCH_SLIP_EPS_RPM := 30.0
 const SLIP_PEAK_MPS := 1.0
+const CLUTCH_SLIP_PASSES := 0.3
 const SPIN_GRIP_FACTOR := 0.8
 const WHEEL_EQUIV_MASS_KG := 150.0
 const HP_TO_W := 745.7
@@ -74,7 +75,7 @@ func step(input: RunInput, dt: float) -> void:
 	tyre_heat = maxf(0.0, tyre_heat - dt / TYRE_HEAT_FADE_S)
 	var driver_thr := clampf(input.throttle, 0.0, 1.0)
 	# Front wheels up: the driver pedals it. NOS still follows the driver's foot.
-	var thr := driver_thr * (WHEELIE_THROTTLE_FACTOR if wheelie else 1.0)
+	var thr := driver_thr * (WHEELIE_THROTTLE_FACTOR + (spec.handling - 0.5) * 0.3 if wheelie else 1.0)
 
 	if input.transbrake:
 		var target := spec.idle_rpm + thr * (spec.launch_rpm - spec.idle_rpm)
@@ -110,6 +111,8 @@ func step(input: RunInput, dt: float) -> void:
 	if broken:
 		nos_active = false
 
+	if eng_t > spec.clutch_nm:
+		eng_t = spec.clutch_nm + (eng_t - spec.clutch_nm) * CLUTCH_SLIP_PASSES
 	var drive_t := 0.0
 	if is_shifting:
 		engine_rpm = move_toward(engine_rpm, maxf(_rpm_for(_pending_gear), spec.idle_rpm),
@@ -174,11 +177,15 @@ func burnout(dt: float) -> void:
 
 func _integrate_traction(drive_f: float, h: float) -> void:
 	var weight := spec.mass_kg * G
-	# Weight transfer to the rear; it can never exceed the whole car (front wheels up).
-	var raw_rear := weight * spec.rear_weight_fraction \
-		+ spec.mass_kg * accel_mps2 * spec.cg_height_m / spec.wheelbase_m * spec.weight_transfer_mult
+	# Weight moves to the rear under power; it can never exceed the whole car (front wheels up).
+	var moved := spec.mass_kg * accel_mps2 * spec.cg_height_m / spec.wheelbase_m
+	var raw_rear := weight * spec.rear_weight_fraction + moved * spec.weight_transfer_mult
 	var rear_load := clampf(raw_rear, 0.0, weight)
-	if raw_rear > weight and not spec.wheelie_bars:
+	if spec.drive == 1.0:  # front-wheel drive: what moves back is lost, and good suspension keeps it in front
+		rear_load = clampf(weight * (1.0 - spec.rear_weight_fraction) - moved * maxf(0.2, 2.0 - spec.weight_transfer_mult), weight * 0.15, weight)
+	elif spec.drive == 2.0:
+		rear_load = weight
+	if raw_rear > weight and not spec.wheelie_bars and spec.drive == 0.0:
 		wheelie = true
 		_wheelie_hold_s = WHEELIE_MIN_S
 	elif _wheelie_hold_s > 0.0:
@@ -191,7 +198,7 @@ func _integrate_traction(drive_f: float, h: float) -> void:
 	if slip <= SLIP_PEAK_MPS:
 		traction = max_tr * clampf(slip / SLIP_PEAK_MPS, -1.0, 1.0)
 	else:
-		traction = max_tr * SPIN_GRIP_FACTOR
+		traction = max_tr * (SPIN_GRIP_FACTOR + (spec.handling - 0.5) * 0.3)
 	wheelspin = slip > SLIP_PEAK_MPS
 
 	var resist := 0.5 * spec.air_density * spec.drag_area_m2 * speed_mps * speed_mps

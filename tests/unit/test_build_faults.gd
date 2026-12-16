@@ -20,7 +20,12 @@ func after_each():
 
 func test_fresh_build_spec_unchanged():
 	var s := _stock().to_spec()
-	assert_eq(NetProtocol.spec_to_dict(s), NetProtocol.spec_to_dict(load(BASE)))
+	var mine := NetProtocol.spec_to_dict(s)
+	var base := NetProtocol.spec_to_dict(load(BASE))
+	for k in ["clutch_nm", "nos_capacity_s"]:  # the clutch and the bottle are parts
+		mine.erase(k)
+		base.erase(k)
+	assert_eq(mine, base)
 	assert_eq(s.misfire_rpm, 0.0)
 	assert_eq(s.cutout_at_m, -1.0)
 	assert_eq(s.break_at_m, -1.0)

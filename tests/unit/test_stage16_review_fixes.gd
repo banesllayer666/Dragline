@@ -123,7 +123,7 @@ func test_cards_and_bills_agree_everywhere():
 				c.pending_raid = {}
 				assert_eq(g.challenge(rival), "", v.id)
 				assert_eq(50000 - c.money, said, "%s: what the card said is what it costs" % v.id)
-				assert_eq(roundi(Career.payout(c.night.kind, 1, 2) * float(c.night.mult)), win, "%s: and what it pays" % v.id)
+				assert_eq(roundi(Career.payout(c.night.kind, 1, 2, Career.is_ladder(v.id)) * float(c.night.mult)), win, "%s: and what it pays" % v.id)
 
 
 # M6

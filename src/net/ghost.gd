@@ -7,8 +7,8 @@ extends RefCounted
 
 const CLASSES: PackedStringArray = ["Street", "Sport", "Open"]
 ## Upper limits in hp per tonne; anything above is Open.
-const STREET_MAX := 350.0  ## every car is Street as it leaves the factory
-const SPORT_MAX := 500.0
+const STREET_MAX := 375.0  ## every everyday car is Street as it leaves the factory
+const SPORT_MAX := 520.0
 const MAX_SAMPLES := 1300
 
 

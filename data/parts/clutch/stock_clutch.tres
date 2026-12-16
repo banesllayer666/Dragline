@@ -10,5 +10,6 @@ slot = "clutch"
 engine_families = PackedStringArray()
 chassis = PackedStringArray()
 effects = {
+"clutch_holds": 1.25,
 "clutch_lock_rpm_s": 3500.0
 }

@@ -8,6 +8,8 @@ extends SceneTree
 const PITCH := 3.0
 const FROM := Vector2(48, 100)
 const SIZE := Vector2i(480, 270)
+## Things painted over after the import: plain dashboard copied from beside them. [what, where to]
+const PATCHES := {"kanzai_shiro": [[Rect2i(112, 199, 26, 26), Vector2i(56, 199)], [Rect2i(114, 199, 15, 26), Vector2i(81, 199)], [Rect2i(114, 209, 14, 16), Vector2i(95, 209)]]}
 const REAR_W := 120
 const REARS := [
 	["vortek_regent", "brennwald_perle", "vortek_hopper", "ashdown_falconer", "vortek_rattler", "vortek_kestrel"],
@@ -18,6 +20,9 @@ const REARS := [
 	["kanzai_arashi", "brennwald_sturm", "kanzai_oni", "nordvik_volt", "ashdown_wisp", "kanzai_kaminari"],
 	["brennwald_blitz", "vortek_reaper", "ashdown_meteor", "corvara_fulmine", "corvara_cuneo", "brennwald_rakete"],
 	["corvara_tempesta", "vortek_spectre", "ashdown_paragon", "nordvik_skoll", "corvara_zenit", ""],
+	[],
+	["corvara_pulce", "corvara_gelato", "ashdown_requiem", "vortek_interceptor", "nordvik_elk", "kanzai_rotor"],
+	["vortek_ox", "nordvik_lyn", "kanzai_shogun", "ashdown_bluebird", "vortek_rail", "vortek_outlaw"],
 ]
 
 
@@ -39,7 +44,7 @@ func _initialize() -> void:
 			continue
 		var img := Image.load_from_file(path)
 		img.convert(Image.FORMAT_RGBA8)
-		_save(_keyed(_small(img.get_region(Rect2i(Vector2i(FROM), Vector2i(SIZE * PITCH))), SIZE)), "res://art/cockpits/" + id)
+		_save(_keyed(_only_bonnet(_small(img.get_region(Rect2i(Vector2i(FROM), Vector2i(SIZE * PITCH))), SIZE))), "res://art/cockpits/" + id)
 		n += 1
 	var f := FileAccess.open("res://data/cockpits.json", FileAccess.WRITE)
 	f.store_string(JSON.stringify(out, "\t"))
@@ -59,8 +64,8 @@ func _gauge(g: Dictionary) -> Dictionary:
 
 func _rears() -> void:
 	for k in REARS.size():
-		var path := "res://art_src/cockpits/rears%d.png" % (k + 1)
-		if not FileAccess.file_exists(path):
+		var path := "res://art_src/cockpits/rears%d.png" % (k + 1 if k < 8 else k)
+		if REARS[k].is_empty() or not FileAccess.file_exists(path):
 			continue
 		var img := Image.load_from_file(path)
 		img.convert(Image.FORMAT_RGBA8)
@@ -131,6 +136,40 @@ func _keyed(img: Image) -> Array:
 	return [img, paint]
 
 
+## Some interiors have green trim of their own: only the biggest green thing, the bonnet, is paint. The rest keeps its colour by turning a
+## little towards yellow, which the key leaves alone.
+func _only_bonnet(img: Image) -> Image:
+	var w := img.get_width()
+	var h := img.get_height()
+	var label := PackedInt32Array()
+	label.resize(w * h)
+	var sizes := [0]
+	for y in h:
+		for x in w:
+			if label[y * w + x] != 0 or not _green(img.get_pixel(x, y)):
+				continue
+			sizes.append(0)
+			var me := sizes.size() - 1
+			var todo := [Vector2i(x, y)]
+			label[y * w + x] = me
+			while not todo.is_empty():
+				var p: Vector2i = todo.pop_back()
+				sizes[me] += 1
+				for j in range(maxi(0, p.y - 3), mini(h, p.y + 4)):  # over a wiper or a strap
+					for i in range(maxi(0, p.x - 3), mini(w, p.x + 4)):
+						if label[j * w + i] == 0 and _green(img.get_pixel(i, j)):
+							label[j * w + i] = me
+							todo.append(Vector2i(i, j))
+	var most: int = sizes.max()
+	for y in h:
+		for x in w:
+			var me := label[y * w + x]
+			if me != 0 and sizes[me] < most * 0.06:
+				var c := img.get_pixel(x, y)
+				img.set_pixel(x, y, Color.from_hsv(0.215, c.s * 0.9, c.v))
+	return img
+
+
 static func _near(img: Image, x: int, y: int, what: Callable) -> bool:
 	for j in range(maxi(0, y - 1), mini(img.get_height(), y + 2)):
 		for i in range(maxi(0, x - 1), mini(img.get_width(), x + 2)):
@@ -140,6 +179,8 @@ static func _near(img: Image, x: int, y: int, what: Callable) -> bool:
 
 
 func _save(layers: Array, dir: String) -> void:
+	for p in PATCHES.get(dir.get_file(), []) if dir.contains("cockpits") else []:
+		layers[0].blit_rect(layers[0].get_region(p[0]), Rect2i(Vector2i.ZERO, p[0].size), p[1])
 	DirAccess.make_dir_recursive_absolute(dir)
 	layers[0].save_png(dir + "/shell.png")
 	layers[1].save_png(dir + "/paint.png")

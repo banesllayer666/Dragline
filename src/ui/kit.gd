@@ -87,6 +87,29 @@ static func fact(parent: Control, what: String, value: String, colour := PixelSk
 	r.add_child(v)
 
 
+## Figures out of 100 as bars, in two columns; with `other`, what they would become ({"power": 60, ...}).
+static func bars(parent: Control, figures: Dictionary, names: Dictionary, other := {}) -> void:
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 10)
+	g.add_theme_constant_override("v_separation", 1)
+	parent.add_child(g)
+	for k in names:
+		var r := row(g, 3)
+		var l := dim(names[k], PixelSkin.SMALL)
+		l.custom_minimum_size.x = 46
+		r.add_child(l)
+		var now := int(figures[k])
+		var then := int(other.get(k, now))
+		var m := Meter.new(maxi(now, then) / 100.0, PixelSkin.C_GO if then > now else (PixelSkin.C_BAD if then < now else PixelSkin.C_ACCENT), 44)
+		m.inner = mini(now, then) / 100.0 if then != now else -1.0
+		r.add_child(m)
+		var v := strong(str(now) if then == now else "%+d" % (then - now), PixelSkin.C_TEXT if then == now else (PixelSkin.C_GO if then > now else PixelSkin.C_BAD), PixelSkin.SMALL)
+		v.custom_minimum_size.x = 16
+		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		r.add_child(v)
+
+
 ## A number worth reading first, with what it is under it.
 static func figure(parent: Control, value: String, what: String, colour := PixelSkin.C_TEXT) -> VBoxContainer:
 	var c := column(parent, -1)

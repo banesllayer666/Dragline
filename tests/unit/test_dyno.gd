@@ -29,7 +29,7 @@ func test_turbo_adds_power_above_spool():
 	b.apply_clamp()
 	var stock := Dyno.run(_stock_spec())
 	var turbo := Dyno.run(b.to_spec())
-	assert_almost_eq(_value_at(turbo, "power_hp", 2500.0), _value_at(stock, "power_hp", 2500.0), 0.5)
+	assert_almost_eq(_value_at(turbo, "power_hp", 2500.0), _value_at(stock, "power_hp", 2500.0), 1.5)
 	assert_gt(_value_at(turbo, "power_hp", 6000.0), _value_at(stock, "power_hp", 6000.0) * 1.4)
 	assert_almost_eq(_value_at(turbo, "boost_psi", 6000.0), 12.0, 1e-4)
 

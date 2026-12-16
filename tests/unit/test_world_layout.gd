@@ -71,7 +71,7 @@ func test_nobody_stands_in_the_way_at_a_meet():
 func test_cars_have_their_real_size():
 	for m in CarCatalog.all():
 		assert_true(CarSize.LENGTH_M.has(m.id), m.id)
-		assert_between(CarSize.length_m(m.id), 3.2, 5.8, m.id)
+		assert_between(CarSize.length_m(m.id), 2.8, 6.9, m.id)
 	var view: PlaceView = g.place_view
 	view.set_picture(null)
 	for id in ["kanzai_mame", "vortek_bullnose"]:
@@ -86,4 +86,4 @@ func test_your_car_fits_your_garage():
 	assert_almost_eq(CarSize.PX_PER_M * g.GARAGE_SCALE / bench, 1.0, 0.15)
 	for m in CarCatalog.all():
 		var w := CarSize.width(m.id, g.GARAGE_SCALE)
-		assert_lt(w, 290.0, m.id)
+		assert_lt(w, 330.0, m.id)

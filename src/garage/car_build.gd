@@ -3,7 +3,7 @@ extends RefCounted
 ## A car as the player has built it: model + installed parts + tune.
 ## to_spec() is the single, pure place where parts and tune become the CarSpec that races.
 
-const OPTIONAL_SLOTS: PackedStringArray = ["power_adder", "nos", "wheelie_bars"]
+const OPTIONAL_SLOTS: PackedStringArray = ["power_adder", "nos", "wheelie_bars", "body"]
 
 var model: CarModel
 var parts: Dictionary = {}  ## slot -> Part
@@ -16,6 +16,8 @@ var wear: Dictionary = {}
 var km := CarAge.NEUTRAL_KM
 ## Last day of the dealer's warranty (career; 0 = none).
 var warranty_day := 0
+## Power against what its parts make: how a New Game+ rival's car is matched to yours (Legend). Never saved.
+var power_tweak := 1.0
 ## Long work on it isn't finished yet (Career.carry_hours): it can't race.
 var apart := false
 ## Where it came from: "new", "classified", "junkyard" or "" (your first car, won ones, old saves).
@@ -107,6 +109,8 @@ func apply_clamp() -> void:
 	tune = clamped_tune()
 
 
+const USUAL_FINAL_DRIVE := 3.73
+const STARVED := 0.35
 const HP_PER_NM_RPM := 1.0 / 7120.9
 const DEFAULT_JET_HP := 75.0
 
@@ -147,7 +151,7 @@ func clamped_tune() -> Tune:
 	t.final_drive = clampf(t.final_drive, float(fx.get("final_drive_min", fd_default)),
 		float(fx.get("final_drive_max", fd_default)))
 
-	var limiter_max := minf(fx.rev_limiter_max, 9000.0)
+	var limiter_max := minf(fx.rev_limiter_max, 10500.0)
 	t.rev_limiter_rpm = clampf(t.rev_limiter_rpm, 4000.0, limiter_max)
 	t.shift_light_rpm = clampf(t.shift_light_rpm, 3000.0, t.rev_limiter_rpm)
 	t.launch_rpm = clampf(t.launch_rpm, base.idle_rpm + 500.0, t.rev_limiter_rpm)
@@ -161,14 +165,27 @@ func clamped_tune() -> Tune:
 	return t
 
 
-## Power factor of the air/fuel ratio; 1.0 at the stock 12.8, best at 12.5.
-static func afr_factor(afr: float) -> float:
-	return (1.0 - 0.04 * pow(afr - 12.5, 2.0)) / (1.0 - 0.04 * 0.09)
+const BEST_AFR := 12.5
+const BEST_ADV := 5.0
 
 
-## Power factor of ignition advance in degrees from stock; best around +5.
-static func ignition_factor(adv: float) -> float:
-	return 1.0 + 0.006 * adv - 0.0006 * adv * adv
+## Power factor of the air/fuel ratio; 1.0 at the stock 12.8 when `best` is the usual 12.5.
+static func afr_factor(afr: float, best := BEST_AFR) -> float:
+	return (1.0 - 0.04 * pow(afr - best, 2.0)) / (1.0 - 0.04 * 0.09)
+
+
+## Power factor of ignition advance in degrees from stock; 1.0 at 0 when `best` is the usual 5.
+static func ignition_factor(adv: float, best := BEST_ADV) -> float:
+	return 1.015 - 0.0006 * pow(adv - best, 2.0)
+
+
+## The mixture and the advance this engine likes best: richer and later with boost, and a little different in every model.
+func best_afr() -> float:
+	return BEST_AFR + model.afr_bias - 0.035 * (tune.boost_psi if parts.has("power_adder") else 0.0)
+
+
+func best_adv() -> float:
+	return clampf(BEST_ADV + model.adv_bias - 0.25 * (tune.boost_psi if parts.has("power_adder") else 0.0), -5.5, 5.5)
 
 
 ## Combined part effects: products, sums, minimums and per-slot values.
@@ -183,7 +200,7 @@ func line_perf(slot: String) -> float:
 
 func effects() -> Dictionary:
 	var fx := {"torque_mult": 1.0, "rpm_shift": 0.0, "mass_kg": 0.0, "drag_area_m2": 0.0,
-		"efficiency_add": 0.0, "weight_transfer_add": 0.0, "rev_limiter_max": INF}
+		"efficiency_add": 0.0, "weight_transfer_add": 0.0, "handling_add": 0.0, "rev_limiter_max": INF}
 	for slot in Part.SLOTS:
 		if not parts.has(slot):
 			continue
@@ -193,7 +210,7 @@ func effects() -> Dictionary:
 			match k:
 				"torque_mult":
 					fx[k] *= float(v)
-				"rpm_shift", "mass_kg", "drag_area_m2", "efficiency_add", "weight_transfer_add":
+				"rpm_shift", "mass_kg", "drag_area_m2", "efficiency_add", "weight_transfer_add", "handling_add":
 					fx[k] += float(v)
 				"rev_limiter_max":
 					fx[k] = minf(fx[k], float(v))
@@ -202,7 +219,21 @@ func effects() -> Dictionary:
 	# Engine and chassis lines add half their figure per part, as there are many of them.
 	for slot in ENGINE_SLOTS:
 		fx.torque_mult *= 1.0 + line_perf(slot) * 0.5
+	_factory(fx)
 	return fx
+
+
+## The factory gearbox and axle are the car's own, and its engine's rev range moves every cam's limit.
+func _factory(fx: Dictionary) -> void:
+	var base := model.base_spec
+	if parts.has("gearbox") and parts.gearbox.price == 0 and not base.gear_ratios.is_empty():
+		fx["gear_ratios"] = Array(base.gear_ratios)
+		fx["shift_time_s"] = base.shift_time_s
+	if fx.has("final_drive_default"):
+		for k in ["final_drive_default", "final_drive_min", "final_drive_max"]:
+			fx[k] = float(fx[k]) * base.final_drive / USUAL_FINAL_DRIVE
+	if fx.rev_limiter_max < INF:
+		fx.rev_limiter_max += model.rev_add
 
 
 func to_spec(with_faults := true) -> CarSpec:
@@ -216,6 +247,7 @@ func to_spec(with_faults := true) -> CarSpec:
 	s.drag_area_m2 += fx.drag_area_m2
 	s.drivetrain_efficiency += fx.efficiency_add
 	s.weight_transfer_mult = 1.0 + fx.weight_transfer_add
+	s.handling = clampf(s.handling + fx.handling_add, 0.0, 1.0)
 	if fx.rev_limiter_max < INF:
 		s.rev_limiter_rpm = minf(s.rev_limiter_rpm, fx.rev_limiter_max)
 	if fx.has("gear_ratios"):
@@ -226,8 +258,13 @@ func to_spec(with_faults := true) -> CarSpec:
 		s.final_drive = fx.final_drive_default
 	if fx.has("clutch_lock_rpm_s"):
 		s.clutch_lock_rpm_s = fx.clutch_lock_rpm_s
+	if fx.has("clutch_holds"):
+		var factory := 0.0
+		for p in model.base_spec.torque_curve:
+			factory = maxf(factory, p.y)
+		s.clutch_nm = factory * float(fx.clutch_holds)
 	if fx.has("tyre_grip"):
-		s.tyre_grip = fx.tyre_grip
+		s.tyre_grip = fx.tyre_grip * model.tyre_width
 	if fx.has("tyre_radius_m"):
 		s.tyre_radius_m = fx.tyre_radius_m
 	if fx.has("spool_rpm"):
@@ -237,6 +274,7 @@ func to_spec(with_faults := true) -> CarSpec:
 	s.wheelie_bars = bool(fx.get("wheelie_bars", false))
 	_apply_tune(s, fx, clamped_tune())
 	_apply_lines(s)
+	_scale_curve(s, power_tweak)
 	if with_faults:
 		CarAge.apply(self, s)
 		_apply_faults(s)
@@ -262,12 +300,12 @@ func _apply_tune(s: CarSpec, fx: Dictionary, t: Tune) -> void:
 		s.spool_rpm = 0.0
 	# Limiter first: the fuel cap below has to see the whole rev range.
 	s.rev_limiter_rpm = t.rev_limiter_rpm
-	var factor := afr_factor(t.afr) * ignition_factor(t.ignition_adv_deg)
+	var factor := afr_factor(t.afr, best_afr()) * ignition_factor(t.ignition_adv_deg, best_adv())
 	_scale_curve(s, factor)
-	var fuel_hp := float(fx.get("fuel_support_hp", INF)) * (1.0 + line_perf("fuel_system"))
+	var fuel_hp := float(fx.get("fuel_support_hp", INF)) * (1.0 + line_perf("fuel_system")) if not model.is_electric() else INF
 	var peak := peak_hp(s)
-	if peak > fuel_hp:
-		_scale_curve(s, fuel_hp / peak)
+	if peak > fuel_hp:  # starved: what comes after the pump's limit counts for little
+		_scale_curve(s, (fuel_hp + (peak - fuel_hp) * STARVED) / peak)
 
 	s.rev_limiter_rpm = t.rev_limiter_rpm
 	s.shift_light_rpm = t.shift_light_rpm
@@ -284,6 +322,7 @@ func _apply_tune(s: CarSpec, fx: Dictionary, t: Tune) -> void:
 		s.rear_weight_fraction = (s.mass_kg * s.rear_weight_fraction + t.ballast_kg) / (s.mass_kg + t.ballast_kg)
 		s.mass_kg += t.ballast_kg
 	s.weight_transfer_mult *= 0.9 + 0.01 * (t.front_shock + t.rear_shock)
+	s.handling = clampf(s.handling - 0.012 * (t.front_shock + t.rear_shock - 10), 0.0, 1.0)  # more weight on the tyres, but harder to catch
 
 	var by_gear := PackedFloat32Array()
 	for g in range(1, s.gear_count() + 1):

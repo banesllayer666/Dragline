@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_v03wh"]
+
+[resource]
+script = ExtResource("1_v03wh")
+display_name = "Vortek Rail"
+mass_kg = 640.0
+torque_curve = PackedVector2Array(1086, 471, 2171, 600, 3257, 707, 4343, 760, 5429, 745, 6514, 676, 7383, 593, 7600, 562)
+rev_limiter_rpm = 7600.0
+shift_light_rpm = 7200.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(1.76, 1)
+final_drive = 3.4
+shift_time_s = 0.14
+tyre_grip = 1.45
+rear_weight_fraction = 0.72
+cg_height_m = 0.34
+wheelbase_m = 4.6
+drag_area_m2 = 0.8
+nos_hp = 75.0
+nos_capacity_s = 10.0
+handling = 0.3
+nos_hp_by_gear = PackedFloat32Array()

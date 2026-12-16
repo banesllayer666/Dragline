@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="CarModel" format=3]
+
+[ext_resource type="Resource" path="res://data/cars/kanzai_rotor.tres" id="1_vtfmx"]
+[ext_resource type="Script" path="res://src/garage/car_model.gd" id="2_qrijh"]
+[ext_resource type="Script" path="res://src/garage/tune.gd" id="3_qjcyq"]
+
+[sub_resource type="Resource" id="Resource_jiyaf"]
+script = ExtResource("3_qjcyq")
+nos_jets_hp = PackedFloat32Array(75)
+nos_stage_from_gear = PackedInt32Array(1)
+gear_ratios = PackedFloat32Array()
+launch_rpm = 6000.0
+rev_limiter_rpm = 9300.0
+shift_light_rpm = 8900.0
+
+[resource]
+script = ExtResource("2_qrijh")
+id = "kanzai_rotor"
+display_name = "Kanzai Rotor"
+category = "Sports"
+price = 15800
+engine_family = "kanzai_i6"
+chassis = "independent"
+base_spec = ExtResource("1_vtfmx")
+durability = 0.5
+tyre_width = 1.03
+rev_add = 2300.0
+afr_bias = -0.05
+adv_bias = -2.0
+stock_parts = {
+"cams": "k6_cams",
+"clutch": "stock_clutch",
+"differential": "stock_diff",
+"fuel_system": "high_flow_fuel",
+"gearbox": "stock_5spd",
+"heads": "k6_heads",
+"ignition": "stock_ignition",
+"intake": "k6_intake",
+"nos": "nos_single",
+"short_block": "k6_short_block",
+"suspension_front": "stock_front",
+"suspension_rear": "stock_rear",
+"tyres": "drag_radial"
+}
+stock_tune = SubResource("Resource_jiyaf")

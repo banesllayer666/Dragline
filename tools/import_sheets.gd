@@ -29,6 +29,7 @@ const PARTS := {
 	"wheelie_carbon": "parts7:3*707078",
 	"street_radial": "parts7:0", "sport_radial": "parts7:1", "semi_slick": "parts7:1" + GOLD, "drag_radial": "parts7:1" + BLUE, "et_slick": "parts7:2",
 	"pro_slick": "parts7:2" + GOLD,
+	"stripped": "parts8:4", "light_panels": "parts8:5", "aero_kit": "parts8:6", "carbon_panels": "parts8:7", "slippery": "parts8:7" + BLUE,
 }
 ## The other engine families: five pictures a slot, in the family's own metal.
 const FAMILY_CELLS := {"short_block": ["parts1:0", "parts1:5", "parts1:4", "parts1:6", "parts1:1"], "cams": ["parts6:7", "parts6:7", "parts2:1", "parts6:7", "parts2:1"],
@@ -56,6 +57,9 @@ var _failures := 0
 
 func _initialize() -> void:
 	var parts := PARTS.duplicate()
+	for i in 5:  # the electric family has pictures of its own
+		for k in 4:
+			parts["ev_%s" % ["short_block", "cams", "heads", "intake"][k] + ("" if i == 0 else "_%d" % i)] = "parts8:%d" % k + ["", BLUE, GOLD, RED, "*a0ffc8"][i]
 	for prefix in FAMILY_TINTS:
 		for slot in FAMILY_CELLS:
 			for i in 5:
@@ -96,7 +100,7 @@ func _write(pictures: Dictionary, dir: String) -> void:
 
 func _cells(sheet: String) -> Array[Image]:
 	if not _sheets.has(sheet):
-		var img := Image.load_from_file("res://art_src/sheets/%s.jpeg" % sheet)
+		var img := Image.load_from_file(("res://art_src/sheets/%s.png" if FileAccess.file_exists("res://art_src/sheets/%s.png" % sheet) else "res://art_src/sheets/%s.jpeg") % sheet)
 		img.convert(Image.FORMAT_RGBA8)
 		var p := PixelPipeline.estimate_pitch(img)
 		# Finely shaded sheets can hide the grid: 256 art pixels across is how these come out.

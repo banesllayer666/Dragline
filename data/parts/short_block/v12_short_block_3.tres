@@ -11,9 +11,9 @@ engine_families = PackedStringArray("exotic_v12")
 chassis = PackedStringArray()
 effects = {
 "mass_kg": 5.0,
-"rev_limiter_max": 7400.0,
+"rev_limiter_max": 7500.0,
 "rpm_shift": -34.375,
-"torque_mult": 1.12
+"torque_mult": 1.18
 }
 price = 16550
 install_hours = 16.0

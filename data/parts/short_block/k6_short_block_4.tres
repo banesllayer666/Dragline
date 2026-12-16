@@ -13,7 +13,7 @@ effects = {
 "mass_kg": -8.0,
 "rev_limiter_max": 7900.0,
 "rpm_shift": 62.5,
-"torque_mult": 1.15
+"torque_mult": 1.26
 }
 price = 12650
 install_hours = 16.0

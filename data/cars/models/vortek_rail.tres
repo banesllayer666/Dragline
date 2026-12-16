@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="CarModel" format=3]
+
+[ext_resource type="Resource" path="res://data/cars/vortek_rail.tres" id="1_e6np8"]
+[ext_resource type="Script" path="res://src/garage/car_model.gd" id="2_mtoto"]
+[ext_resource type="Script" path="res://src/garage/tune.gd" id="3_1fm5q"]
+
+[sub_resource type="Resource" id="Resource_w2lvm"]
+script = ExtResource("3_1fm5q")
+nos_jets_hp = PackedFloat32Array(75)
+nos_stage_from_gear = PackedInt32Array(1)
+gear_ratios = PackedFloat32Array()
+launch_rpm = 6000.0
+rev_limiter_rpm = 7600.0
+shift_light_rpm = 7200.0
+
+[resource]
+script = ExtResource("2_mtoto")
+id = "vortek_rail"
+display_name = "Vortek Rail"
+category = "Track"
+price = 68000
+engine_family = "vortek_v8"
+base_spec = ExtResource("1_e6np8")
+durability = 0.35
+tyre_width = 1.3
+rev_add = 600.0
+afr_bias = 0.25
+adv_bias = -1.0
+stock_parts = {
+"cams": "stock_cams",
+"clutch": "twin_disc",
+"differential": "stock_diff",
+"fuel_system": "race_fuel",
+"gearbox": "stock_5spd",
+"heads": "stock_heads",
+"ignition": "stock_ignition",
+"intake": "stock_intake",
+"nos": "nos_single",
+"short_block": "stock_short_block",
+"suspension_front": "drag_struts",
+"suspension_rear": "ladder_bar",
+"tyres": "et_slick"
+}
+stock_tune = SubResource("Resource_w2lvm")

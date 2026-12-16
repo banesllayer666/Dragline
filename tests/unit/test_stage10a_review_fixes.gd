@@ -90,9 +90,9 @@ func _line_on(slots: Array, line: String, parts := []) -> CarBuild:
 func test_a_better_fuel_system_line_supports_more_power():
 	var strong := ["stroker_58", "race_cam", "race_heads", "single_plane"]
 	var std := CarBuild.peak_hp(_line_on([], "standard", strong).to_spec())
-	assert_almost_eq(std, 380.0, 1.0, "held back by the stock fuel system")
-	assert_almost_eq(CarBuild.peak_hp(_line_on(["fuel_system"], "apex", strong).to_spec()), std * 1.02, 1.0)
-	assert_almost_eq(CarBuild.peak_hp(_line_on(["fuel_system"], "rusk", strong).to_spec()), std * 0.98, 1.0)
+	assert_gt(std, 420.0, "held back by the stock fuel system")
+	assert_gt(CarBuild.peak_hp(_line_on(["fuel_system"], "apex", strong).to_spec()), std + 3.0)
+	assert_lt(CarBuild.peak_hp(_line_on(["fuel_system"], "rusk", strong).to_spec()), std - 3.0)
 
 
 func test_every_engine_and_chassis_slot_counts_in_the_finished_car():

@@ -11,7 +11,7 @@ engine_families = PackedStringArray("euro_six")
 chassis = PackedStringArray()
 effects = {
 "rpm_shift": 118.75,
-"torque_mult": 1.04
+"torque_mult": 1.05
 }
 price = 850
 install_hours = 3.0

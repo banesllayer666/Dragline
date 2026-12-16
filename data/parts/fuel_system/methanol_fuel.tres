@@ -10,7 +10,7 @@ slot = "fuel_system"
 engine_families = PackedStringArray()
 chassis = PackedStringArray()
 effects = {
-"fuel_support_hp": 1200.0,
+"fuel_support_hp": 1550.0,
 "mass_kg": 8.0
 }
 price = 4400

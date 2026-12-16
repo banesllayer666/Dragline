@@ -19,6 +19,10 @@ const WHEELS := {
 	"ashdown_meteor": [Vector3(18.5, 20.7, 9.0), Vector3(86.7, 20.7, 9.0)], "nordvik_volt": [Vector3(22, 25.7, 8.3), Vector3(88, 25.7, 8.3)],
 	"kanzai_mame": [Vector3(23.5, 33.5, 10.5), Vector3(88.5, 33.5, 10.5)],
 	"brennwald_kasten": [Vector3(20.5, 41.7, 9.2), Vector3(73, 41.7, 9.2)], "vortek_deuce": [Vector3(16, 33, 11), Vector3(91.3, 35, 9)],
+	"kanzai_shogun": [Vector3(23, 30, 8.8), Vector3(102, 30, 8.8)], "ashdown_bluebird": [Vector3(15, 24, 12.5), Vector3(97.5, 24, 12.5)],
+	"vortek_rail": [Vector3(14, 22.5, 14), Vector3(111, 26.5, 9)], "vortek_outlaw": [Vector3(31, 27.5, 10.5), Vector3(97.5, 29, 8.5)],
+	"nordvik_elk": [Vector3(28.3, 36.7, 9), Vector3(95, 36.7, 9)], "nordvik_lyn": [Vector3(17, 36.8, 9.4), Vector3(81.7, 36.8, 9.4)],
+	"vortek_interceptor": [Vector3(26, 41, 8.8), Vector3(91, 41, 8.8)], "ashdown_requiem": [Vector3(28, 39.3, 8.2), Vector3(99.3, 39.3, 8.2)],
 }
 
 

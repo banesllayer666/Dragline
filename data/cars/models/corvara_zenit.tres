@@ -10,6 +10,8 @@ nos_jets_hp = PackedFloat32Array(75)
 nos_stage_from_gear = PackedInt32Array(1)
 gear_ratios = PackedFloat32Array()
 launch_rpm = 6000.0
+rev_limiter_rpm = 8500.0
+shift_light_rpm = 8100.0
 
 [resource]
 script = ExtResource("2_nvlo7")
@@ -20,12 +22,16 @@ price = 165000
 engine_family = "exotic_v12"
 chassis = "independent"
 base_spec = ExtResource("1_pg6p6")
+durability = 0.55
+tyre_width = 1.16
+rev_add = 1500.0
+adv_bias = -1.0
 stock_parts = {
 "cams": "v12_cams",
 "clutch": "twin_disc",
 "differential": "stock_diff",
 "fuel_system": "race_fuel",
-"gearbox": "drag_4spd",
+"gearbox": "stock_5spd",
 "heads": "v12_heads",
 "ignition": "stock_ignition",
 "intake": "v12_intake",

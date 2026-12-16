@@ -50,7 +50,7 @@ func test_new_tyres_start_at_their_optimum_pressure():
 	b.tune.tyre_pressure_psi = 18.0
 	b.install(PartCatalog.get_part("et_slick"))
 	assert_eq(b.tune.tyre_pressure_psi, 0.0)
-	assert_almost_eq(b.to_spec().tyre_grip, 2.0, 1e-5)
+	assert_almost_eq(b.to_spec().tyre_grip, 2.02, 1e-5)
 
 
 func test_ratios_never_below_floor():
@@ -80,7 +80,9 @@ func test_fuel_cap_holds_with_a_raised_limiter():
 	b.tune.boost_psi = 22.0
 	b.tune.rev_limiter_rpm = 7600.0
 	b.apply_clamp()
-	assert_lte(Dyno.run(b.to_spec()).peak_hp, 380.5)
+	var held: float = Dyno.run(b.to_spec()).peak_hp
+	b.install(PartCatalog.get_part("methanol_fuel"))
+	assert_lt(held, Dyno.run(b.to_spec()).peak_hp * 0.75, "starved")
 
 
 func _wheelie_car() -> CarSim:

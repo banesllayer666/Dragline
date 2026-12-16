@@ -9,7 +9,9 @@ script = ExtResource("3_r7lsk")
 nos_jets_hp = PackedFloat32Array(75)
 nos_stage_from_gear = PackedInt32Array(1)
 gear_ratios = PackedFloat32Array()
-launch_rpm = 6000.0
+launch_rpm = 2500.0
+rev_limiter_rpm = 9500.0
+shift_light_rpm = 9100.0
 
 [resource]
 script = ExtResource("2_7xh6s")
@@ -17,20 +19,24 @@ id = "nordvik_volt"
 display_name = "Nordvik Volt"
 category = "Modern"
 price = 60000
-engine_family = "euro_six"
+engine_family = "electric"
 chassis = "independent"
 base_spec = ExtResource("1_ri5ai")
+durability = 1.6
+tyre_width = 1.05
+rev_add = 2500.0
+afr_bias = -0.25
+adv_bias = -1.0
 stock_parts = {
-"cams": "e6_cams",
+"cams": "ev_cams",
 "clutch": "twin_disc",
 "differential": "stock_diff",
-"fuel_system": "race_fuel",
-"gearbox": "close_ratio_5",
-"heads": "e6_heads",
+"fuel_system": "stock_fuel",
+"gearbox": "stock_5spd",
+"heads": "ev_heads",
 "ignition": "stock_ignition",
-"intake": "e6_intake",
-"nos": "nos_single",
-"short_block": "e6_short_block",
+"intake": "ev_intake",
+"short_block": "ev_short_block",
 "suspension_front": "stock_front",
 "suspension_rear": "drag_shocks",
 "tyres": "drag_radial"

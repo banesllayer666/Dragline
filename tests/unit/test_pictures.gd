@@ -17,7 +17,7 @@ func _fits(tex: Texture2D, what: String, w: int, h: int) -> void:
 
 func test_every_part_driver_tool_and_sponsor_has_a_picture():
 	for p in PartCatalog.all():
-		_fits(ArtLibrary.part(p.id), p.id, 60, 56)
+		_fits(ArtLibrary.part(p.id), p.id, 64, 60)
 	for rid in ["harlan", "sundown", "minato", "alpenfeld"]:
 		for d in AiProfile.for_region(rid):
 			_fits(ArtLibrary.portrait(d.id), d.id, 64, 64)

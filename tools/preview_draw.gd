@@ -113,7 +113,7 @@ func _race(cv: Canvas, venue: String, mine: String, rival: String, lanes: int) -
 
 ## Views that draw themselves, and what has to be copied onto their stand-in.
 const DRAWN := ["CarView", "DriverView", "TitleLogo", "Meter", "GraphView", "CarStage", "TitleFx", "PlaceFrame", "MeetGround"]
-const COPIED := ["place", "venue_id", "shadows", "bays", "model_id", "livery", "look", "driver_id", "label", "share", "colour", "_series", "_markers", "_bands", "x_unit", "pitch", "_t"]
+const COPIED := ["place", "venue_id", "shadows", "bays", "model_id", "livery", "look", "driver_id", "label", "share", "inner", "colour", "_series", "_markers", "_bands", "x_unit", "pitch", "_t"]
 
 
 ## The driver's seat: venue, model, metres from the start, picture.

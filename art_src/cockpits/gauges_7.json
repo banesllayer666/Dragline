@@ -1,0 +1,275 @@
+{
+    "kanzai_kite":  [
+                        {
+                            "shape":  "round",
+                            "x":  948,
+                            "y":  582,
+                            "r":  64
+                        },
+                        {
+                            "shape":  "round",
+                            "x":  1105,
+                            "y":  582,
+                            "r":  64
+                        }
+                    ],
+    "kanzai_shiro":  [
+                         {
+                             "shape":  "round",
+                             "x":  956,
+                             "y":  604,
+                             "r":  58
+                         },
+                         {
+                             "shape":  "round",
+                             "x":  1107,
+                             "y":  604,
+                             "r":  58
+                         },
+                         {
+                             "shape":  "round",
+                             "x":  735,
+                             "y":  516,
+                             "r":  33
+                         }
+                     ],
+    "kanzai_gale":  [
+                        {
+                            "shape":  "round",
+                            "x":  977,
+                            "y":  632,
+                            "r":  59
+                        },
+                        {
+                            "shape":  "round",
+                            "x":  1125,
+                            "y":  632,
+                            "r":  59
+                        },
+                        {
+                            "shape":  "round",
+                            "x":  1288,
+                            "y":  516,
+                            "r":  32
+                        }
+                    ],
+    "brennwald_sturm":  [
+                            {
+                                "shape":  "rect",
+                                "x":  414,
+                                "y":  571,
+                                "w":  245,
+                                "h":  98
+                            }
+                        ],
+    "ashdown_wisp":  [
+                         {
+                             "shape":  "round",
+                             "x":  976,
+                             "y":  654,
+                             "r":  61
+                         },
+                         {
+                             "shape":  "round",
+                             "x":  841,
+                             "y":  685,
+                             "r":  33
+                         },
+                         {
+                             "shape":  "round",
+                             "x":  1110,
+                             "y":  685,
+                             "r":  33
+                         }
+                     ],
+    "vortek_reaper":  [
+                          {
+                              "shape":  "round",
+                              "x":  525,
+                              "y":  632,
+                              "r":  77
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  379,
+                              "y":  649,
+                              "r":  33
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  672,
+                              "y":  649,
+                              "r":  33
+                          }
+                      ],
+    "corvara_cuneo":  [
+                          {
+                              "shape":  "round",
+                              "x":  464,
+                              "y":  614,
+                              "r":  50
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  606,
+                              "y":  614,
+                              "r":  50
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  420,
+                              "y":  710,
+                              "r":  26
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  493,
+                              "y":  710,
+                              "r":  26
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  568,
+                              "y":  710,
+                              "r":  26
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  641,
+                              "y":  710,
+                              "r":  26
+                          }
+                      ],
+    "vortek_spectre":  [
+                           {
+                               "shape":  "round",
+                               "x":  457,
+                               "y":  633,
+                               "r":  65
+                           },
+                           {
+                               "shape":  "round",
+                               "x":  623,
+                               "y":  633,
+                               "r":  65
+                           },
+                           {
+                               "shape":  "round",
+                               "x":  843,
+                               "y":  627,
+                               "r":  32
+                           },
+                           {
+                               "shape":  "round",
+                               "x":  942,
+                               "y":  627,
+                               "r":  32
+                           },
+                           {
+                               "shape":  "round",
+                               "x":  1040,
+                               "y":  627,
+                               "r":  32
+                           }
+                       ],
+    "corvara_zenit":  [
+                          {
+                              "shape":  "round",
+                              "x":  458,
+                              "y":  634,
+                              "r":  65
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  623,
+                              "y":  634,
+                              "r":  65
+                          }
+                      ],
+    "ashdown_requiem":  [
+                            {
+                                "shape":  "round",
+                                "x":  462,
+                                "y":  644,
+                                "r":  58
+                            },
+                            {
+                                "shape":  "round",
+                                "x":  609,
+                                "y":  644,
+                                "r":  57
+                            }
+                        ],
+    "kanzai_rotor":  [
+                         {
+                             "shape":  "round",
+                             "x":  1019,
+                             "y":  608,
+                             "r":  65
+                         },
+                         {
+                             "shape":  "round",
+                             "x":  894,
+                             "y":  592,
+                             "r":  28
+                         },
+                         {
+                             "shape":  "round",
+                             "x":  894,
+                             "y":  666,
+                             "r":  28
+                         },
+                         {
+                             "shape":  "round",
+                             "x":  1143,
+                             "y":  592,
+                             "r":  28
+                         },
+                         {
+                             "shape":  "round",
+                             "x":  1143,
+                             "y":  666,
+                             "r":  28
+                         }
+                     ],
+    "kanzai_shogun":  [
+                          {
+                              "shape":  "round",
+                              "x":  937,
+                              "y":  618,
+                              "r":  63
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  1096,
+                              "y":  618,
+                              "r":  63
+                          }
+                      ],
+    "vortek_outlaw":  [
+                          {
+                              "shape":  "round",
+                              "x":  487,
+                              "y":  383,
+                              "r":  82
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  788,
+                              "y":  629,
+                              "r":  31
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  875,
+                              "y":  629,
+                              "r":  31
+                          },
+                          {
+                              "shape":  "round",
+                              "x":  961,
+                              "y":  629,
+                              "r":  31
+                          }
+                      ]
+}

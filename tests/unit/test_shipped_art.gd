@@ -34,7 +34,8 @@ func test_every_car_model_has_art_the_style_options_fit_on():
 			assert_between(wheels[0].y + wheels[0].z, h - 1.5, h + 0.5, m.id + " stands on the ground")
 			assert_gt(wheels[1].x - wheels[0].x, 45.0, m.id)
 		var glass: Image = a.get("glass")
-		assert_gt(glass.get_used_rect().size.x, 15, m.id + " glass")
+		if m.id not in ["ashdown_bluebird", "vortek_rail"]:  # open cars
+			assert_gt(glass.get_used_rect().size.x, 15, m.id + " glass")
 
 
 func test_every_venue_has_a_backdrop():

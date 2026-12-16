@@ -7,6 +7,8 @@ var share := 0.0:
 		share = clampf(v, 0.0, 1.0)
 		queue_redraw()
 var colour := PixelSkin.C_ACCENT
+## Where it stands now, when the bar shows a change (-1 = it doesn't).
+var inner := -1.0
 
 
 func _init(p_share := 0.0, p_colour := PixelSkin.C_ACCENT, width := 60.0) -> void:
@@ -26,3 +28,5 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.45))
 	if share > 0.0:
 		draw_rect(Rect2(0, 0, maxf(1.0, size.x * share), size.y), colour)
+	if inner >= 0.0:
+		draw_rect(Rect2(0, 0, size.x * inner, size.y), PixelSkin.C_ACCENT)

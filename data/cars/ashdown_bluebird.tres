@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_b6g63"]
+
+[resource]
+script = ExtResource("1_b6g63")
+display_name = "Ashdown Bluebird"
+mass_kg = 1650.0
+torque_curve = PackedVector2Array(686, 814, 1371, 1023, 2057, 1100, 2743, 1067, 3429, 924, 4114, 748, 4663, 594, 4800, 550)
+rev_limiter_rpm = 4800.0
+shift_light_rpm = 4400.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3, 1.95, 1.35, 1)
+final_drive = 3.2
+shift_time_s = 0.3
+tyre_grip = 1.45
+rear_weight_fraction = 0.55
+cg_height_m = 0.6
+wheelbase_m = 3.3
+drag_area_m2 = 1.15
+nos_hp = 75.0
+nos_capacity_s = 10.0
+handling = 0.28
+nos_hp_by_gear = PackedFloat32Array()

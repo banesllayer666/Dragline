@@ -1,0 +1,41 @@
+[gd_resource type="Resource" script_class="CarModel" format=3]
+
+[ext_resource type="Resource" path="res://data/cars/corvara_pulce.tres" id="1_a0av6"]
+[ext_resource type="Script" path="res://src/garage/car_model.gd" id="2_1k67t"]
+[ext_resource type="Script" path="res://src/garage/tune.gd" id="3_f1udr"]
+
+[sub_resource type="Resource" id="Resource_y4o8m"]
+script = ExtResource("3_f1udr")
+nos_jets_hp = PackedFloat32Array(75)
+nos_stage_from_gear = PackedInt32Array(1)
+gear_ratios = PackedFloat32Array()
+rev_limiter_rpm = 6600.0
+shift_light_rpm = 6200.0
+
+[resource]
+script = ExtResource("2_1k67t")
+id = "corvara_pulce"
+display_name = "Corvara Pulce"
+category = "Classic"
+price = 2200
+engine_family = "euro_six"
+base_spec = ExtResource("1_a0av6")
+tyre_width = 0.86
+rev_add = -400.0
+afr_bias = -0.1
+stock_parts = {
+"cams": "e6_cams",
+"clutch": "stock_clutch",
+"differential": "stock_diff",
+"fuel_system": "stock_fuel",
+"gearbox": "stock_5spd",
+"heads": "e6_heads",
+"ignition": "stock_ignition",
+"intake": "e6_intake",
+"nos": "nos_single",
+"short_block": "e6_short_block",
+"suspension_front": "stock_front",
+"suspension_rear": "stock_rear",
+"tyres": "street_radial"
+}
+stock_tune = SubResource("Resource_y4o8m")

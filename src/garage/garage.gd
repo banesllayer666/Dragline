@@ -244,15 +244,15 @@ func start_heads_up(profile_id: String) -> String:
 	if not stake.is_empty():
 		if not Net.my_room().is_empty():
 			return _race_refused("Leave the friends room before racing for stakes")
-		var no := Session.career.stake_refusal(stake, v.id, p, Session.build)
+		var no := Session.career.stake_refusal(stake, v.id, p, Session.build, odds_against(p) if stake.type == "pink" else -1.0)
 		if no != "":
 			return _race_refused(no)
 	if (v.legal and _rained_out()) or not _career_entry("heads_up", v, p.id, stake):
 		return race_message
 	# A call-out at a career strip is a best-of-3 series (the night's three runs).
 	var callout := Session.career != null and v.legal and v.region != "finals"
-	var ev := RaceEvent.best_of_3(_you(), RaceEvent.ai_entrant(p), _seed()) if callout \
-		else RaceEvent.heads_up(_you(), RaceEvent.ai_entrant(p), _seed())
+	var ev := RaceEvent.best_of_3(_you(), _rival(p), _seed()) if callout \
+		else RaceEvent.heads_up(_you(), _rival(p), _seed())
 	_go_race(_at_venue(ev, v))
 	return ""
 
@@ -297,7 +297,7 @@ func start_main_event() -> String:
 	for id in Session.career.meet.order:
 		if not Session.career.contract(id).is_empty():
 			continue  # signed for you since: not a rival any more
-		field.append(_you() if id == "player" else RaceEvent.ai_entrant(AiProfile.get_profile(id)))
+		field.append(_you() if id == "player" else _rival(AiProfile.get_profile(id)))
 	if not _career_entry("main_event", v):
 		return race_message
 	_go_race(_at_venue(RaceEvent.bracket(field, _seed()), v))
@@ -406,6 +406,19 @@ func set_driver(id: String) -> String:
 
 ## Strongest drivers first: the top seeds, so you (seed 1) open against the weakest.
 ## A career races its region's drivers (the finals: the best of every region).
+## The driver as they turn up tonight: with their own car, or in New Game+ with one matched to yours.
+func _rival(p: AiProfile) -> Dictionary:
+	var v := current_venue()
+	if not Legend.on() or v == null:
+		return RaceEvent.ai_entrant(p)
+	return Legend.entrant(p, v.region, Session.career.round_no, Session.build, _night_at(v), v.finish_m)
+
+
+## Tonight's weather as it is at a venue.
+func _night_at(v: Venue) -> Conditions:
+	return Session.tonight() if v.legal else Session.tonight().street()
+
+
 func _field() -> Array:
 	var field := [_you()]
 	var drivers: Array[AiProfile] = AiProfile.all()
@@ -417,7 +430,7 @@ func _field() -> Array:
 	drivers.reverse()
 	for p in drivers:
 		if field.size() < RaceEvent.MAX_ENTRANTS and (Session.career == null or Session.career.contract(p.id).is_empty()):
-			field.append(RaceEvent.ai_entrant(p))
+			field.append(_rival(p))
 	return field
 
 
@@ -862,7 +875,7 @@ func replace_part(slot: String) -> String:
 		return "Nothing fitted there"
 	var line := Session.build.line_of(slot)
 	var free := Session.under_warranty(slot)
-	var cost := 0 if free else PartLine.scale_price(part.price if part.price > 0 else Career.stock_part_cost(Session.build.model), line)
+	var cost := 0 if free else Career.renew_cost(part, line, Session.build.model)
 	var title := PartLine.part_name(part, line)
 	var hours := Session.career.fit_hours(part) if Session.career != null else maxf(0.5, part.install_hours)
 	var why := Session.can_work(hours, cost, true)
@@ -974,7 +987,7 @@ func header_text() -> String:
 		return "Career over"
 	var who := Session.driver_look.nickname + " - " if Session.driver_look.nickname != "You" else ""
 	return who + "Day %d %s   %s   %.1f h left   %s" % [c.day, c.weekday(), Career.fmt_money(c.money), c.hours_left,
-		c.difficulty.capitalize()]
+		c.mode_name()]
 
 
 # --- career: owned parts ------------------------------------------------------
@@ -1287,7 +1300,7 @@ func career_lines() -> Array[String]:
 	lines.append("Loan: %s of %s   (2%% a week, 10%% repaid with the bills)" % [Career.fmt_money(c.loan),
 		Career.fmt_money(c.loan_limit())])
 	lines.append("Tonight: " + c.conditions.summary() + ("   racing: " + c.night.kind if not c.night.is_empty() else ""))
-	lines.append("%s mode%s" % [c.difficulty.capitalize(), "  - losing everything ends the career" if c.difficulty == "hardcore" else ""])
+	lines.append("%s mode%s" % [c.mode_name(), "  - losing everything ends the career" if c.difficulty == "hardcore" else ""])
 	for dl in c.deals:
 		lines.append("Sponsor %s: %d of %d wins this week for %s" % [dl.name, dl.wins, Career.SPONSOR_DEALS[dl.name].wins,
 			Career.fmt_money(Career.SPONSOR_DEALS[dl.name].pay)])
@@ -1648,6 +1661,8 @@ func odds_against(p: AiProfile) -> float:
 	var key := hash([p.id, v.id if v != null else "", _sent_driver(), CarSave.to_dict(Session.build, Session.livery), Session.tonight().to_dict()])
 	if key == _odds_key:
 		return _odds
+	if Legend.on():
+		return 1.0  # their car is matched to yours: it's up to the two of you
 	var theirs := Session.tonight().street().apply(p.build().to_spec())
 	_odds_key = key
 	var sent := AiProfile.get_profile(_sent_driver())
@@ -1844,7 +1859,7 @@ func _refresh_career() -> void:
 		Kit.fact(week, "Work for tomorrow", "%.1f h" % c.carry_hours)
 	if not c.owed.is_empty():
 		Kit.fact(week, "Your friend pays you back", "day %d" % int(c.owed.day))
-	Kit.fact(week, "Mode", c.difficulty.capitalize())
+	Kit.fact(week, "Mode", c.mode_name())
 	var money := Kit.card(right, "Money in and out", 1)
 	var shown := c.ledger.filter(func(e): return e.amount != 0)
 	for e in shown.slice(maxi(0, shown.size() - 11)):
@@ -1909,6 +1924,7 @@ func _refresh_my_car() -> void:
 	var s := b.to_spec()
 	var d := Dyno.run(s)
 	Kit.note(_my_box, Session.load_warning)
+	_figures(Kit.card(_my_box, ""), b)
 	var cols := Kit.row(_my_box)
 	var sheet := Kit.card(cols, "", 2, PixelSkin.paper_box())
 	sheet.add_child(Kit.text(b.model.display_name, PixelSkin.C_INK, PixelSkin.TITLE, "head"))
@@ -1936,6 +1952,13 @@ func _refresh_my_car() -> void:
 		Kit.fact(state, "Worth", Career.fmt_money(Career.car_value(b)))
 		if b.warranty_day >= Session.career.day:
 			Kit.fact(state, "Warranty", "to day %d" % b.warranty_day, PixelSkin.C_GO)
+
+
+## A car's nine figures, and what they mean on the strip.
+func _figures(parent: Control, b: CarBuild) -> void:
+	var st := CarStats.of(b)
+	Kit.bars(parent, st.figures, CarStats.NAMES)
+	parent.add_child(Kit.wrapped("%s, %d gear%s. Quarter mile about %.1f s, top speed about %d mph." % [st.drive, st.gears, "" if st.gears == 1 else "s", st.et, roundi(st.top)], PixelSkin.C_DIM, PixelSkin.SMALL))
 
 
 func _wear_row(parent: Control, what: String, wear: float) -> HBoxContainer:
@@ -2003,10 +2026,8 @@ func _dealer_card(card: VBoxContainer, m: CarModel, c: Career) -> void:
 	card.add_child(Kit.picture(CarThumb.texture(m.id), Vector2(140, 46)))
 	card.add_child(Kit.text(m.display_name, PixelSkin.C_TEXT, PixelSkin.TITLE, "head"))
 	var s := CarBuild.brand_new(m).to_spec()
-	Kit.fact(card, "Kind", m.category)
-	Kit.fact(card, "Power", "%d hp" % roundi(Dyno.run(s).peak_hp))
-	Kit.fact(card, "Weight", "%d kg" % roundi(s.mass_kg))
-	Kit.fact(card, "Engine", CarModel.family_name(m.engine_family))
+	card.add_child(Kit.wrapped("%s, %s. %d hp, %d kg." % [m.category, CarModel.family_name(m.engine_family), roundi(Dyno.run(s).peak_hp), roundi(s.mass_kg)], PixelSkin.C_DIM))
+	_figures(card, CarBuild.brand_new(m))
 	card.add_child(Kit.wrapped("New: full power, parts wear 20%% slower, %d-day warranty on factory parts." % Career.WARRANTY_DAYS, PixelSkin.C_DIM))
 	var price := Career.new_car_price(m)
 	var buy := Kit.button(card, "Buy new %s" % Career.fmt_money(price), _buy_from_dealer.bind(m.id), true)
@@ -2062,13 +2083,13 @@ func _build_parts_panel() -> void:
 	p.add_child(_installed)
 	_part_list = ItemList.new()
 	_part_list.position = Vector2(118, 21)
-	_part_list.size = Vector2(274, 151)
+	_part_list.size = Vector2(274, 136)
 	_part_list.fixed_icon_size = Vector2i(28, 24)
 	_part_list.item_selected.connect(func(_i): _refresh_part_info())
 	p.add_child(_part_list)
-	_part_info = Kit.wrapped("")
-	_part_info.position = Vector2(118, 175)
-	_part_info.size = Vector2(274, 24)
+	_part_info = Kit.wrapped("", PixelSkin.C_TEXT, PixelSkin.SMALL)
+	_part_info.position = Vector2(118, 160)
+	_part_info.size = Vector2(274, 40)
 	p.add_child(_part_info)
 	var row := Kit.row(p)
 	row.position = Vector2(118, 204)
@@ -2294,7 +2315,7 @@ func _refresh_service() -> void:
 	var list := Kit.card(_service_box, "", 2)
 	var head := Kit.row(list)
 	head.add_child(Kit.fill(Kit.heading("Wear")))
-	head.add_child(Kit.dim("A new one:"))
+	head.add_child(Kit.dim("As new for:"))
 	for slot in Part.SLOTS:
 		if not b.parts.has(slot):
 			continue
@@ -2312,7 +2333,7 @@ func _refresh_service() -> void:
 func _replace_price(slot: String) -> String:
 	var p: Part = Session.build.parts[slot]
 	var hours := Session.career.fit_hours(p) if Session.career != null else maxf(0.5, p.install_hours)
-	return "%s, %s" % ["free" if Session.under_warranty(slot) else Career.fmt_money(PartLine.scale_price(p.price if p.price > 0 else Career.stock_part_cost(Session.build.model), Session.build.line_of(slot))), _hours(hours)]
+	return "%s, %s" % ["free" if Session.under_warranty(slot) else Career.fmt_money(Career.renew_cost(p, Session.build.line_of(slot), Session.build.model)), _hours(hours)]
 
 
 static func _hours(h: float) -> String:
@@ -3105,6 +3126,8 @@ func _refresh_place() -> void:
 			_turntable()
 		"meet":
 			_park_rivals()
+			if Legend.on() and current_venue() != null:
+				Legend.prepare(Session.build, _night_at(current_venue()), current_venue().finish_m)
 	for e in def.exits:
 		if e.get("page", "") == "bay" and not _has_customers():
 			continue
@@ -3217,7 +3240,7 @@ func _park_rivals() -> void:
 			if p.id == (above[-1] if not above.is_empty() else ""):  # the nearest of them
 				_meet_first = place_view.things.size()
 			place_view.add_car(models[i], p.look(), at, spots.scale,
-				{"id": "rival_" + p.id, "name": p.display_name, "hint": "%s, about %d hp%s" % [skill_word(p), rival_hp(p), ". Above you on the ladder" if next else ""], "rival": p.id, "under": true, "mark": next})
+				{"id": "rival_" + p.id, "name": p.display_name, "hint": "%s, %s%s" % [skill_word(p), "a car to match yours" if Legend.on() else "about %d hp" % rival_hp(p), ". Above you on the ladder" if next else ""], "rival": p.id, "under": true, "mark": next})
 
 
 ## Who stands at the meet, weakest first: the region's drivers (not the ones on your team).
@@ -3429,7 +3452,7 @@ func next_step() -> String:
 		return "Something on your car is broken: see Service."
 	var r := c.world.region
 	if r == "finals":
-		return "" if c.world.won else "Win the bracket here and you are number 1 everywhere."
+		return "You are number 1. New Game+ waits in the main menu: the same car, and rivals who match it." if c.world.won else "Win the bracket here and you are number 1 everywhere."
 	var place_now := c.world.rank_of_player(r)
 	var open: Array = c.world.unlocked
 	if place_now == 1:
@@ -3442,6 +3465,9 @@ func next_step() -> String:
 	if targets.is_empty():
 		return ""
 	var p := AiProfile.get_profile(targets[-1])
+	if Legend.on():
+		return "You're number %d of %d in %s. %s matches your car and leaves you %.2f s. Find its best tune on the dyno, then drive it without a fault." % [place_now, c.world.ladders[r].size(),
+			WorldData.region(r).display_name, p.display_name, Legend.margin(p, r, c.round_no)]
 	return "You're number %d of %d in %s. Beat %s (about %d hp) at the strip to move up. Number 1 in all four regions leads to the Grand Finals." % [place_now, c.world.ladders[r].size(),
 		WorldData.region(r).display_name, p.display_name, rival_hp(p)]
 
@@ -3785,8 +3811,12 @@ func _refresh_rival_card() -> void:
 	Kit.fact(them, "Driver", "%s, skill %s" % [skill_word(p), Kit.of_five(p.skill)])
 	Kit.fact(them, "At the lights", ["", "half asleep", "fair", "sharp", "very sharp", "like a machine"][clampi(p.skill, 1, 5)])
 	Kit.fact(them, "Car", CarCatalog.get_model(p.car_id()).display_name)
-	Kit.fact(them, "Power", "about %d hp" % rival_hp(p))
-	Kit.fact(them, "Nitrous", "yes" if p.nos_from_gear > 0 else "not seen")
+	if Legend.on():
+		Kit.fact(them, "Power", "matched to yours")
+		Kit.fact(them, "What they leave you", "%.2f s over a perfect pass" % Legend.margin(p, v.region if v != null else "harlan", c.round_no), PixelSkin.C_ACCENT)
+	else:
+		Kit.fact(them, "Power", "about %d hp" % rival_hp(p))
+		Kit.fact(them, "Nitrous", "yes" if p.nos_from_gear > 0 else "not seen")
 	var you := Kit.card(cols, "You")
 	var mine: float = Dyno.run(Session.build.to_spec()).peak_hp
 	Kit.fact(you, "Car", Session.build.model.display_name)
@@ -3825,7 +3855,7 @@ func _refresh_rival_card() -> void:
 		var sent := _sent_driver()
 		deal.add_child(Kit.wrapped("%sRacing takes the evening: the day ends after it." % (AiProfile.get_profile(sent).display_name + " drives your car tonight (change it in Tonight's events). " if sent != "" else ""), PixelSkin.C_DIM))
 		if stake_pick != "" and not v.legal:
-			var no := c.stake_refusal(_stake_against(p), v.id, p, Session.build)
+			var no := c.stake_refusal(_stake_against(p), v.id, p, Session.build, odds_against(p) if stake_pick == "pink" else -1.0)
 			if no != "":
 				deal.add_child(Kit.wrapped(no + ".", PixelSkin.C_BAD))
 	var go := Kit.button(box, "Challenge %s" % p.display_name, challenge.bind(p.id), true)
@@ -3848,7 +3878,7 @@ func start_friendly(profile_id: String) -> String:
 	var v := current_venue()
 	if (v.legal and _rained_out()) or not _career_entry("friendly", v, p.id):
 		return race_message
-	_go_race(_at_venue(RaceEvent.heads_up(_you(), RaceEvent.ai_entrant(p), _seed()), v))
+	_go_race(_at_venue(RaceEvent.heads_up(_you(), _rival(p), _seed()), v))
 	return ""
 
 
@@ -3888,6 +3918,7 @@ func _refresh_offer() -> void:
 		state.add_child(Kit.wrapped("Inspected: " + ("no faults." if known.is_empty() else ", ".join(known.map(func(f): return FaultCatalog.get_fault(f.id).display_name)) + "."), PixelSkin.C_GO if known.is_empty() else PixelSkin.C_BAD))
 	else:
 		state.add_child(Kit.wrapped("Nobody has looked under it. It may hide faults.", PixelSkin.C_ACCENT))
+	_figures(Kit.card(box, "What it's good at"), b)
 	var acts := Kit.row(box)
 	Kit.button(acts, "Buy it for %s" % Career.fmt_money(o.price), _buy_offered, true).disabled = c.money < int(o.price)
 	if not o.get("inspected", false):
@@ -4153,8 +4184,19 @@ func _shop_card(card: VBoxContainer, p: Part) -> void:
 	Kit.fact(col, "Quality", ["", "Street", "Sport", "Race"][clampi(p.quality, 1, 3)])
 	Kit.fact(col, "To fit", _fit_text(p), PixelSkin.C_BAD if c.fit_hours(p) > maxf(0.5, p.install_hours) else PixelSkin.C_TEXT)
 	card.add_child(Kit.wrapped("This one: " + PartText.effects(p)))
+	_part_gains(card, p)
 	var now: Part = Session.build.parts.get(p.slot)
 	card.add_child(Kit.wrapped("On the car now: " + ("nothing" if now == null else "%s, %s" % [_fitted_name(p.slot), PartText.effects(now)]), PixelSkin.C_DIM))
+
+
+## What a part would do on your car: bars that move, and the words.
+func _part_gains(parent: Control, p: Part) -> void:
+	if Session.build.parts.get(p.slot) == p and Session.build.line_of(p.slot) == shop_line:
+		return
+	var d := CarStats.with_part(Session.build, p, shop_line)
+	Kit.bars(parent, d.before.figures, CarStats.NAMES, d.after.figures)
+	var said := CarStats.gains(d)
+	parent.add_child(Kit.wrapped("On your car: " + ", ".join(said) + ".", PixelSkin.C_GO if d.after.et < d.before.et - 0.005 else PixelSkin.C_TEXT))
 
 
 ## "3.0 h", or what it takes without the tool: "10 h, 3 h with a car lift".
@@ -4194,6 +4236,8 @@ func _refresh_part_info() -> void:
 	var row: Dictionary = _part_list.get_item_metadata(sel[0])
 	var p := PartCatalog.get_part(row.id)
 	_part_info.text = "What it does: " + PartText.effects(p)
+	if Session.build.parts.get(p.slot) != p:
+		_part_info.text += ". On your car: " + ", ".join(CarStats.gains(CarStats.with_part(Session.build, p, shop_line)).slice(0, 4))
 	_fit_button.disabled = Session.career != null and row.inv < 0
 	if Session.career != null and row.inv >= 0:
 		_fit_button.text = "Fit it, %d h" % ceili(Session.career.fit_hours(p))

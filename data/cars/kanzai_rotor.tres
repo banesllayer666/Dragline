@@ -1,0 +1,24 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_kxlxt"]
+
+[resource]
+script = ExtResource("1_kxlxt")
+display_name = "Kanzai Rotor"
+mass_kg = 1230.0
+torque_curve = PackedVector2Array(1329, 210, 2657, 286, 3986, 349, 5314, 395, 6643, 420, 7971, 412, 9034, 386, 9300, 374)
+rev_limiter_rpm = 9300.0
+shift_light_rpm = 8900.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.17, 2.05, 1.48, 1.16, 0.97)
+final_drive = 4.2
+shift_time_s = 0.22
+tyre_grip = 1.45
+rear_weight_fraction = 0.5
+cg_height_m = 0.44
+wheelbase_m = 2.43
+drag_area_m2 = 0.58
+nos_hp = 75.0
+nos_capacity_s = 10.0
+handling = 0.84
+nos_hp_by_gear = PackedFloat32Array()

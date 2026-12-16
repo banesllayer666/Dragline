@@ -10,10 +10,11 @@ slot = "differential"
 engine_families = PackedStringArray()
 chassis = PackedStringArray()
 effects = {
-"efficiency_add": 0.008,
+"efficiency_add": 0.038,
 "final_drive_default": 3.73,
 "final_drive_max": 5.0,
-"final_drive_min": 2.9
+"final_drive_min": 2.9,
+"handling_add": 0.06
 }
 price = 2700
 install_hours = 6.0

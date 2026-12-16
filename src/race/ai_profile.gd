@@ -27,6 +27,12 @@ const MODEL := "res://data/cars/models/vortek_stinger_gt.tres"
 ## Can be signed by a mechanic, and their weekly salary.
 @export var hireable: bool = false
 @export var salary: int = 0
+## Power against what their parts make, so that they run their place's time (tools/gen_drivers.gd), and the same in the Grand Finals.
+@export var tweak: float = 1.0
+@export var tweak_finals: float = 1.0
+## How they set their car up (0 = as it comes).
+@export var launch_rpm: float = 0.0
+@export var final_drive: float = 0.0
 ## The car they turn up in (a model id; "" = Stinger GT). It is what you see and win: their race pace stays
 ## the tuned Stinger's, so the ladders keep their balance.
 @export var car: String = ""
@@ -44,7 +50,9 @@ func car_id() -> String:
 
 
 func build() -> CarBuild:
-	return _built(load(MODEL))
+	var b := _built(load(MODEL))
+	b.power_tweak = tweak
+	return b
 
 
 ## The car they hand over when they lose it: the model they drive, with their parts.
@@ -59,6 +67,9 @@ func _built(model: CarModel) -> CarBuild:
 		if p != null:
 			b.install(p)
 	b.tune.boost_psi = boost_psi
+	if launch_rpm > 0.0:
+		b.tune.launch_rpm = launch_rpm
+		b.tune.final_drive = final_drive
 	b.apply_clamp()
 	return b
 
@@ -100,6 +111,15 @@ static func for_region(region_id: String) -> Array[AiProfile]:
 
 ## The Grand Finals field: each region's strongest driver, then the strongest of the rest (7 in all).
 static func finals_field() -> Array[AiProfile]:
+	var out: Array[AiProfile] = []
+	for p in _finalists():
+		var q: AiProfile = p.duplicate()  # they come with everything they have
+		q.tweak = p.tweak_finals
+		out.append(q)
+	return out
+
+
+static func _finalists() -> Array[AiProfile]:
 	var out: Array[AiProfile] = []
 	var rest: Array[AiProfile] = []
 	for rid in ["harlan", "sundown", "minato", "alpenfeld"]:

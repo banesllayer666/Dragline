@@ -12,7 +12,7 @@ chassis = PackedStringArray()
 effects = {
 "mass_kg": -4.0,
 "rpm_shift": 346.875,
-"torque_mult": 1.09
+"torque_mult": 1.11
 }
 price = 3500
 install_hours = 9.0

@@ -37,7 +37,7 @@ static func make(kind: String, c: Career, dice: RandomNumberGenerator) -> Dictio
 		"service":
 			w.text = SERVICES[dice.randi_range(0, SERVICES.size() - 1)]
 			w.hours = dice.randi_range(3, 7) * 0.5
-			w.pay = roundi(w.hours * dice.randi_range(22, 32) / 5.0) * 5
+			w.pay = roundi(w.hours * dice.randi_range(36, 50) / 5.0) * 5
 		"fit":
 			var pool := PartCatalog.all().filter(func(p): return p.price > 0 and p.install_hours >= 2.0)
 			var p: Part = pool[dice.randi_range(0, pool.size() - 1)]
@@ -45,7 +45,7 @@ static func make(kind: String, c: Career, dice: RandomNumberGenerator) -> Dictio
 			w.text = "Brings a %s and wants it on the car" % p.display_name
 			w.hours = p.install_hours
 			w.tool = p.required_tool
-			w.pay = roundi((40 + w.hours * dice.randi_range(22, 32)) / 10.0) * 10
+			w.pay = roundi((40 + w.hours * dice.randi_range(28, 40)) / 10.0) * 10
 		"tow":
 			w.text = TOWS[dice.randi_range(0, TOWS.size() - 1)]
 			w.hours = 2.0
@@ -55,7 +55,8 @@ static func make(kind: String, c: Career, dice: RandomNumberGenerator) -> Dictio
 			w.text = "A %s, rusty but complete. Make it new" % old[dice.randi_range(0, old.size() - 1)].display_name
 			w.hours = float(dice.randi_range(16, 26))
 			w.tool = "welder"
-			w.pay = roundi((200 + w.hours * dice.randi_range(26, 36)) / 50.0) * 50
+			w.pay = roundi((200 + w.hours * dice.randi_range(30, 42)) / 50.0) * 50
+	w.pay = roundi(int(w.pay) * float(Career.WORK_MULT.get(WorldData.region(c.world.region).number, 1.0)) / 5.0) * 5
 	return w
 
 

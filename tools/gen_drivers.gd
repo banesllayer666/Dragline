@@ -3,7 +3,7 @@ extends SceneTree
 ## Run headless:  godot --headless --path . -s tools/gen_drivers.gd
 
 const STREET := ["street_cam", "ported_heads", "long_runner", "perf_ignition"]
-const TURBO := ["street_cam", "ported_heads", "perf_ignition", "t61_turbo", "high_flow_fuel", "drag_radial", "drag_shocks"]
+const TURBO := ["street_cam", "ported_heads", "perf_ignition", "t61_turbo", "high_flow_fuel", "drag_radial", "drag_shocks", "ceramic_clutch"]
 
 # [id, name, reaction mean, spread, shift error rpm, nos from gear, parts, boost, skill]
 const DRIVERS := [
@@ -14,18 +14,18 @@ const DRIVERS := [
 	["hothead", "Jax Rourke", 0.02, 0.03, 200.0, 2, TURBO, 12.0, 3],
 	["veteran", "Old Man Pike", 0.04, 0.01, 60.0, 3, STREET + ["drag_radial", "forged_54"], 0.0, 4],
 	["pro", "Dana Voss", 0.03, 0.012, 80.0, 3, TURBO, 12.0, 4],
-	["champ", "Ren Takeda", 0.025, 0.01, 50.0, 0, ["forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "et_slick"], 22.0, 5],
+	["champ", "Ren Takeda", 0.025, 0.01, 50.0, 0, ["forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "et_slick", "twin_disc"], 22.0, 5],
 ]
 
 
 const B_STREET := STREET + ["drag_radial"]
 const B_BLOWER := ["roots_blower", "high_flow_fuel", "drag_radial"]
 const B_T61N := TURBO + ["nos_dual"]
-const B_T76 := ["street_cam", "ported_heads", "perf_ignition", "t76_turbo", "race_fuel", "drag_radial", "drag_shocks"]
+const B_T76 := ["street_cam", "ported_heads", "perf_ignition", "t76_turbo", "race_fuel", "et_slick", "drag_shocks", "twin_disc"]
 const B_T76S := ["forged_54", "street_cam", "ported_heads", "perf_ignition", "t76_turbo", "race_fuel", "et_slick", "ladder_bar", "drag_struts", "wheelie_bars", "twin_disc"]
-const B_RACE := ["forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "et_slick", "twin_disc"]
+const B_RACE := ["forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "et_slick", "triple_disc"]
 ## Region bosses: Ren Takeda's race build (no twin-disc) with nitrous.
-const B_BOSS := ["forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "et_slick"]
+const B_BOSS := ["forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "pro_slick", "triple_disc", "sequential"]
 
 # Regional rosters: [id, name, reaction mean, spread, shift error, nos from, parts, boost, skill, personality]
 const REGIONAL := {
@@ -62,6 +62,34 @@ const REGIONAL := {
 }
 
 
+## What everyone runs over the quarter mile, weakest first: an even climb, each region starting a little easier than the last one ended.
+const PACE := {
+	"harlan": [13.1, 12.6, 12.2, 11.9, 11.65, 11.48, 11.32, 11.17],
+	"sundown": [11.2, 11.07, 10.95, 10.83, 10.72, 10.61, 10.5, 10.4],
+	"minato": [10.55, 10.43, 10.32, 10.21, 10.13, 10.05, 9.97, 9.9],
+	"alpenfeld": [9.95, 9.85, 9.75, 9.65, 9.55, 9.46, 9.38, 9.3],
+}
+## And the seven of the Grand Finals, in the order of AiProfile.finals_field().
+const FINALS_PACE := [9.35, 9.3, 9.2, 9.0, 9.1, 9.25, 9.35]
+
+
+## The power that makes this driver run `et` in their car, shifting and launching as they do.
+static func _tweak_for(p: AiProfile, et: float) -> float:
+	if p.launch_rpm == 0.0:
+		var best := Tuner.best(p.build(), Timeslip.QUARTER_M, null, 1)
+		p.launch_rpm = roundf(best.tune.launch_rpm / 100.0) * 100.0
+		p.final_drive = snappedf(best.tune.final_drive, 0.01)
+	var lo := 0.4
+	var hi := 1.9
+	for i in 14:
+		p.tweak = (lo + hi) / 2.0
+		if AiDriver.typical_et(p, p.build().to_spec()) > et:
+			lo = p.tweak
+		else:
+			hi = p.tweak
+	return snappedf((lo + hi) / 2.0, 0.001)
+
+
 func _init() -> void:
 	DirAccess.make_dir_recursive_absolute("res://data/drivers")
 	var failures := 0
@@ -80,6 +108,7 @@ func _init() -> void:
 		p.hireable = p.rank < 5
 		p.salary = 150 + 60 * p.skill
 		p.car = _car_now("res://data/drivers/%s.tres" % p.id)
+		p.tweak = _tweak_for(p, PACE.harlan[p.rank])
 		if ResourceSaver.save(p, "res://data/drivers/%s.tres" % p.id) != OK:
 			failures += 1
 	for region in REGIONAL:
@@ -101,8 +130,22 @@ func _init() -> void:
 			p.hireable = p.rank < 5
 			p.salary = 150 + 60 * p.skill
 			p.car = _car_now("res://data/drivers/%s/%s.tres" % [region, p.id])
+			p.tweak = _tweak_for(p, PACE[region][p.rank])
 			if ResourceSaver.save(p, "res://data/drivers/%s/%s.tres" % [region, p.id]) != OK:
 				failures += 1
+	var field := AiProfile._finalists()
+	for i in field.size():
+		var q: AiProfile = ResourceLoader.load(field[i].resource_path, "", ResourceLoader.CACHE_MODE_REPLACE)
+		var keep := q.tweak
+		q.tweak_finals = _tweak_for(q, FINALS_PACE[i])
+		q.tweak = keep
+		failures += int(ResourceSaver.save(q, q.resource_path) != OK)
+		print("  finals: %s %.2f s (x%.2f)" % [q.display_name, FINALS_PACE[i], q.tweak_finals])
+	for region in PACE:
+		print("  %s: %s" % [region, ", ".join(AiProfile.for_region(region).map(func(x): return "%s x%.2f" % [x.display_name, x.tweak]))])
+	for region in PACE:
+		print("  runs %s: %s" % [region, ", ".join(AiProfile.for_region(region).map(func(x): return "%.2f" % AiDriver.typical_et(x, x.build().to_spec())))])
+	print("  runs finals: %s" % ", ".join(AiProfile.finals_field().map(func(x): return "%.2f" % AiDriver.typical_et(x, x.build().to_spec()))))
 	print("gen_drivers: %d drivers, %d failures" % [DRIVERS.size(), failures])
 	quit(1 if failures > 0 else 0)
 

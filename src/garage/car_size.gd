@@ -15,6 +15,8 @@ const LENGTH_M := {
 	"kanzai_arashi": 4.4, "brennwald_sturm": 4.7, "kanzai_oni": 4.7, "nordvik_volt": 4.75, "ashdown_wisp": 3.5, "kanzai_kaminari": 4.6,
 	"brennwald_blitz": 4.55, "vortek_reaper": 4.8, "ashdown_meteor": 4.65, "corvara_fulmine": 4.4, "corvara_cuneo": 4.15, "brennwald_rakete": 4.6,
 	"corvara_tempesta": 4.8, "vortek_spectre": 4.75, "ashdown_paragon": 4.3, "nordvik_skoll": 4.6, "corvara_zenit": 4.55,
+	"corvara_pulce": 2.9, "corvara_gelato": 4.4, "ashdown_requiem": 6.2, "vortek_interceptor": 5.4, "nordvik_elk": 4.75, "kanzai_rotor": 4.3,
+	"vortek_ox": 6.4, "nordvik_lyn": 4.0, "kanzai_shogun": 5.3, "ashdown_bluebird": 4.6, "vortek_rail": 6.8, "vortek_outlaw": 4.7,
 }
 
 

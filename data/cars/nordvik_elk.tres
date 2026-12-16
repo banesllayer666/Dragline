@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_n1tgs"]
+
+[resource]
+script = ExtResource("1_n1tgs")
+display_name = "Nordvik Elk"
+mass_kg = 1480.0
+torque_curve = PackedVector2Array(914, 224, 1829, 347, 2743, 493, 3657, 560, 4571, 560, 5486, 532, 6217, 482, 6400, 459)
+rev_limiter_rpm = 6400.0
+shift_light_rpm = 6000.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+final_drive = 3.8
+tyre_grip = 1.45
+rear_weight_fraction = 0.42
+cg_height_m = 0.54
+wheelbase_m = 2.66
+drag_area_m2 = 0.76
+nos_hp = 75.0
+nos_capacity_s = 10.0
+drive = 1.0
+nos_hp_by_gear = PackedFloat32Array()

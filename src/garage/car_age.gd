@@ -64,7 +64,7 @@ static func apply(b: CarBuild, s: CarSpec) -> void:
 	var t := func(slot: String) -> float: return tired(float(b.wear.get(slot, 0.0))) if b.parts.has(slot) else 0.0
 	s.tyre_grip *= 1.0 - TYRE_LOSS * t.call("tyres")
 	s.shift_time_s *= 1.0 + SHIFT_LOSS * t.call("gearbox")
-	s.clutch_lock_rpm_s *= 1.0 - CLUTCH_LOSS * t.call("clutch")
+	s.clutch_nm *= 1.0 - CLUTCH_LOSS * t.call("clutch")
 	s.drivetrain_efficiency -= DIFF_LOSS * t.call("differential")
 	for slot in ["suspension_front", "suspension_rear"]:
 		s.weight_transfer_mult *= 1.0 - SUSPENSION_LOSS * t.call(slot)

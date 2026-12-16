@@ -11,7 +11,7 @@ engine_families = PackedStringArray("kanzai_i6")
 chassis = PackedStringArray()
 effects = {
 "rpm_shift": 296.875,
-"torque_mult": 1.05
+"torque_mult": 1.065
 }
 price = 1050
 install_hours = 3.0

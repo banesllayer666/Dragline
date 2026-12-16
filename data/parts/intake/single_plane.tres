@@ -11,7 +11,7 @@ engine_families = PackedStringArray("vortek_v8")
 chassis = PackedStringArray()
 effects = {
 "rpm_shift": 400.0,
-"torque_mult": 1.05
+"torque_mult": 1.06
 }
 price = 850
 install_hours = 3.0

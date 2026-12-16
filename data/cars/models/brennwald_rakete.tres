@@ -9,7 +9,9 @@ script = ExtResource("3_pn7mk")
 nos_jets_hp = PackedFloat32Array(75)
 nos_stage_from_gear = PackedInt32Array(1)
 gear_ratios = PackedFloat32Array()
-launch_rpm = 3000.0
+launch_rpm = 6000.0
+rev_limiter_rpm = 8800.0
+shift_light_rpm = 8400.0
 
 [resource]
 script = ExtResource("2_k8kvj")
@@ -20,12 +22,17 @@ price = 56000
 engine_family = "exotic_v12"
 chassis = "independent"
 base_spec = ExtResource("1_levte")
+durability = 0.8
+tyre_width = 1.13
+rev_add = 1800.0
+afr_bias = -0.2
+adv_bias = -1.0
 stock_parts = {
 "cams": "v12_cams",
 "clutch": "twin_disc",
 "differential": "stock_diff",
 "fuel_system": "race_fuel",
-"gearbox": "close_ratio_5",
+"gearbox": "stock_5spd",
 "heads": "v12_heads",
 "ignition": "stock_ignition",
 "intake": "v12_intake",

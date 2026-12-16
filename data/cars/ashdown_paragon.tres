@@ -5,9 +5,13 @@
 [resource]
 script = ExtResource("1_su2gl")
 display_name = "Ashdown Paragon"
-torque_curve = PackedVector2Array(1000, 440, 2000, 682, 3000, 968, 4000, 1100, 5000, 1100, 6000, 1045, 6800, 946, 7000, 902)
+torque_curve = PackedVector2Array(1071, 440, 2143, 682, 3214, 968, 4286, 1100, 5357, 1100, 6429, 1045, 7286, 946, 7500, 902)
+rev_limiter_rpm = 7500.0
+shift_light_rpm = 7100.0
 launch_rpm = 5500.0
-gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+gear_ratios = PackedFloat32Array(3.6, 2.2, 1.57, 1.21, 0.97, 0.76)
+final_drive = 3.4
+shift_time_s = 0.2
 tyre_grip = 1.45
 rear_weight_fraction = 0.59
 cg_height_m = 0.4
@@ -15,4 +19,5 @@ wheelbase_m = 2.8
 drag_area_m2 = 0.5
 nos_hp = 75.0
 nos_capacity_s = 10.0
+handling = 0.86
 nos_hp_by_gear = PackedFloat32Array()

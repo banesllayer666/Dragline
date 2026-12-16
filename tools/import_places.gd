@@ -10,6 +10,9 @@ const CARS := {
 	"cars1": ["corvara_lancetta", "vortek_marshal", "ashdown_drover", "kanzai_mame"],
 	"cars2": ["kanzai_arashi", "kanzai_tabi", "vortek_deuce", "corvara_cuneo"],
 	"cars3": ["nordvik_volt", "vortek_starliner", "brennwald_kasten", "ashdown_meteor"],
+	"cars4": ["corvara_pulce", "corvara_gelato", "ashdown_requiem", "vortek_interceptor"],
+	"cars5": ["nordvik_elk", "kanzai_rotor", "vortek_ox", "nordvik_lyn"],
+	"cars6": ["kanzai_shogun", "ashdown_bluebird", "vortek_rail", "vortek_outlaw"],
 }
 
 
@@ -26,14 +29,20 @@ func _initialize() -> void:
 		if px.get_height() < 270:
 			px.resize(480, 270, Image.INTERPOLATE_NEAREST)
 		bad += int(px.save_png("res://art/places/%s.png" % p) != OK)
+	var only := OS.get_cmdline_user_args()
 	for sheet in CARS:
+		if not only.is_empty() and not only.has(sheet):
+			continue
 		var img := Image.load_from_file("res://art_src/sheets/%s.png" % sheet)
 		img.convert(Image.FORMAT_RGBA8)
 		var w := img.get_width() / 2
-		var h := img.get_height() / 2
+		var h := _between_rows(img)
 		for i in 4:
 			var id: String = CARS[sheet][i]
-			var cell := img.get_region(Rect2i(i % 2 * w, i / 2 * h, w, h))
+			var top := 0 if i < 2 else h
+			var tall := h if i < 2 else img.get_height() - h
+			var mid := _between_columns(img, top, tall)
+			var cell := img.get_region(Rect2i(0 if i % 2 == 0 else mid, top, mid if i % 2 == 0 else img.get_width() - mid, tall))
 			var pitch := img.get_width() / 256.0  # finer than estimate_pitch reads: these sheets come out 256 art pixels across
 			var layers := PixelPipeline.import_car(cell, pitch)
 			if layers.is_empty():
@@ -49,6 +58,46 @@ func _initialize() -> void:
 			print("%-18s pitch %.2f  %s  wheels %s" % [id, pitch, layers.detail.get_size(), a.wheels])
 	print("import_places: %d failures" % bad)
 	quit(1 if bad > 0 else 0)
+
+
+## The same between the two cars of a row (a long pickup pushes it aside).
+func _between_columns(img: Image, top: int, tall: int) -> int:
+	var best := Vector2i(img.get_width() / 2, img.get_width() / 2)
+	var from := -1
+	for x in range(img.get_width() * 35 / 100, img.get_width() * 65 / 100, 2):
+		var empty := true
+		for y in range(top, top + tall, 3):
+			var c := img.get_pixel(x, y)
+			if c.v < 0.9 or c.s > 0.08:
+				empty = false
+				break
+		if empty and from < 0:
+			from = x
+		elif not empty and from >= 0:
+			if x - from > best.y - best.x:
+				best = Vector2i(from, x)
+			from = -1
+	return (best.x + best.y) / 2
+
+
+## The middle of the empty band between the two rows of a sheet (a tall van pushes it down).
+func _between_rows(img: Image) -> int:
+	var best := Vector2i(img.get_height() / 2, img.get_height() / 2)
+	var from := -1
+	for y in range(img.get_height() * 3 / 10, img.get_height() * 7 / 10, 2):
+		var empty := true
+		for x in range(0, img.get_width(), 3):
+			var c := img.get_pixel(x, y)
+			if c.v < 0.9 or c.s > 0.08:
+				empty = false
+				break
+		if empty and from < 0:
+			from = y
+		elif not empty and from >= 0:
+			if y - from > best.y - best.x:
+				best = Vector2i(from, y)
+			from = -1
+	return (best.x + best.y) / 2
 
 
 ## These sheets are drawn finer than the single pictures, so a few pixels read between two blocks: pinks left in the

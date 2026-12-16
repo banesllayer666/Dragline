@@ -415,6 +415,31 @@ func start_career(difficulty: String, seed := -1) -> void:
 	save_build()
 
 
+## After the Grand Finals: the ladders from the bottom again, with the car you drive, your tools, your look and your statistics.
+## Everything else stays behind. "" or why not.
+func start_new_game_plus(seed := -1) -> String:
+	if career == null or not career.world.won or career.over:
+		return "Win the Grand Finals first"
+	if not career.night.is_empty() or not career.friend_stake.is_empty():
+		return "Finish what is at stake first"
+	var old := career
+	career = Career.create(Legend.DIFFICULTY, seed if seed >= 0 else Time.get_ticks_usec())
+	career.round_no = old.round_no + 1
+	career.money = Legend.MONEY
+	career.tools = old.tools.duplicate()
+	career.records = old.records
+	build.warranty_day = 0
+	build.apart = false
+	venue_id = ""
+	driver_id = ""
+	event = null
+	challenge_news.clear()
+	last_night_message = ""
+	place = "garage"
+	save_build()
+	return ""
+
+
 func career_exists() -> bool:
 	return SafeFile.exists(CAREER_SAVE)
 

@@ -90,7 +90,7 @@ func test_garage_field_has_strongest_drivers_and_you_meet_the_weakest_first():
 
 
 func test_bracket_winner_is_told_next_race_and_wins_three_rounds():
-	Session.build = AiProfile.get_profile("champ").build()
+	Session.build = AiProfile.get_profile("mei_tanabe").build()  # far quicker than this field
 	var field := [_you()]
 	for id in ["pro", "veteran", "hothead", "sharp", "wildcard", "regular", "rookie"]:
 		field.append(_ai(id))

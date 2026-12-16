@@ -36,7 +36,7 @@ func test_axle_parts_need_the_right_axle():
 func test_bolt_ons_fit_everything():
 	for id in ["t61_turbo", "nos_dual", "et_slick", "six_speed", "wheelie_bars", "race_fuel", "twin_disc"]:
 		for m in CarCatalog.all():
-			assert_true(_part(id).fits_car(m), "%s on %s" % [id, m.id])
+			assert_eq(_part(id).fits_car(m), not (m.is_electric() and CarModel.NOT_ELECTRIC.has(_part(id).slot)), "%s on %s" % [id, m.id])
 
 
 func test_dearer_parts_of_a_family_make_more_torque():

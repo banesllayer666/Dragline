@@ -4,9 +4,9 @@ extends RefCounted
 ## cheap parts may develop one new hidden fault.
 
 ## Wear per run in %, at stress 1 and quality 2.
-const SLOT_WEAR := {"tyres": 3.0, "clutch": 2.0, "nos": 1.0, "power_adder": 1.0, "gearbox": 0.8,
-	"differential": 0.8, "ignition": 0.8, "fuel_system": 0.8, "short_block": 0.6, "heads": 0.6,
-	"cams": 0.6, "intake": 0.3, "suspension_front": 0.3, "suspension_rear": 0.3, "wheelie_bars": 0.3}
+const SLOT_WEAR := {"tyres": 2.2, "clutch": 1.2, "nos": 0.6, "power_adder": 0.5, "gearbox": 0.4,
+	"differential": 0.5, "ignition": 0.5, "fuel_system": 0.5, "short_block": 0.3, "heads": 0.35,
+	"cams": 0.4, "intake": 0.2, "suspension_front": 0.2, "suspension_rear": 0.2, "wheelie_bars": 0.2, "body": 0.05}
 const QUALITY_FACTOR := {1: 1.5, 2: 1.0, 3: 0.7}
 const FAULT_RATE := 0.25
 ## Street-quality parts can fail on any run, worn or not (hidden defects).
@@ -47,7 +47,7 @@ static func stress(log: DataLog, spec: CarSpec, stock_hp: float) -> float:
 static func after_run(build: CarBuild, log: DataLog, rng: RandomNumberGenerator) -> String:
 	var spec := build.to_spec(false)
 	var s := stress(log, spec, CarBuild.peak_hp(build.model.base_spec))
-	var age := CarAge.wear_factor(build.km)
+	var age := CarAge.wear_factor(build.km) / maxf(0.2, build.model.durability) * (Legend.WEAR if Legend.on() else 1.0)
 	build.km = mini(build.km + CarAge.KM_PER_RUN, CarAge.MAX_KM)
 	for slot in Part.SLOTS:
 		if build.parts.has(slot):

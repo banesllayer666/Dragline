@@ -1,0 +1,43 @@
+[gd_resource type="Resource" script_class="CarModel" format=3]
+
+[ext_resource type="Resource" path="res://data/cars/vortek_ox.tres" id="1_syfie"]
+[ext_resource type="Script" path="res://src/garage/car_model.gd" id="2_qh5dn"]
+[ext_resource type="Script" path="res://src/garage/tune.gd" id="3_jj7bt"]
+
+[sub_resource type="Resource" id="Resource_qkcmk"]
+script = ExtResource("3_jj7bt")
+nos_jets_hp = PackedFloat32Array(75)
+nos_stage_from_gear = PackedInt32Array(1)
+gear_ratios = PackedFloat32Array()
+launch_rpm = 3000.0
+rev_limiter_rpm = 4400.0
+shift_light_rpm = 4000.0
+
+[resource]
+script = ExtResource("2_qh5dn")
+id = "vortek_ox"
+display_name = "Vortek Ox"
+category = "Truck"
+price = 23500
+engine_family = "vortek_v8"
+base_spec = ExtResource("1_syfie")
+durability = 2.0
+tyre_width = 1.12
+rev_add = -2600.0
+afr_bias = 0.1
+stock_parts = {
+"cams": "stock_cams",
+"clutch": "twin_disc",
+"differential": "stock_diff",
+"fuel_system": "race_fuel",
+"gearbox": "stock_5spd",
+"heads": "stock_heads",
+"ignition": "stock_ignition",
+"intake": "stock_intake",
+"nos": "nos_single",
+"short_block": "stock_short_block",
+"suspension_front": "stock_front",
+"suspension_rear": "drag_shocks",
+"tyres": "drag_radial"
+}
+stock_tune = SubResource("Resource_qkcmk")

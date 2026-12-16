@@ -43,6 +43,7 @@ func _ready() -> void:
 	_status.custom_minimum_size = Vector2(150, 24)
 	box.add_child(_status)
 	for b in [["continue", "Continue career", continue_career],
+			["plus", "New Game+", new_game_plus],
 			["normal", "New career - Normal", func(): new_career("normal")],
 			["hardcore", "New career - Hardcore (broke = over)", func(): new_career("hardcore")],
 			["sandbox", "Sandbox garage (free parts)", sandbox],
@@ -86,6 +87,20 @@ func new_career(difficulty: String) -> void:
 	scene_changer.call(GARAGE_SCENE)
 
 
+## Starts again from the bottom with the same car, against rivals who match it.
+func new_game_plus() -> void:
+	if _confirm != "plus":
+		_confirm = "plus"
+		buttons.plus.text = "Start again from the bottom? Press again"
+		_status.text = "You keep the car you drive, its parts, your tools and your statistics. Other cars, parts and money stay behind. Every rival matches your car: only a near-perfect tune and drive win."
+		return
+	_confirm = ""
+	if Session.load_career() and Session.start_new_game_plus() == "":
+		scene_changer.call(GARAGE_SCENE)
+	else:
+		_refresh()
+
+
 func show_controls() -> ControlsScreen:
 	var c := ControlsScreen.new()
 	var menu: Control = buttons.controls.get_parent()
@@ -116,6 +131,8 @@ func sandbox() -> void:
 func _refresh() -> void:
 	var c := Session.peek_career()
 	buttons.continue.disabled = c == null or c.over
+	buttons.plus.visible = c != null and c.world.won and not c.over
+	buttons.plus.text = "New Game+" if c == null or c.round_no == 0 else "New Game+ %d" % (c.round_no + 1)
 	if not Session.career_exists():
 		_status.text = "No career yet"
 	elif c == null:
@@ -123,7 +140,7 @@ func _refresh() -> void:
 	elif c.over:
 		_status.text = "Career over (day %d) - start a new one" % c.day
 	else:
-		_status.text = "Day %d %s   %s   %s%s" % [c.day, c.weekday(), Career.fmt_money(c.money), c.difficulty.capitalize(),
+		_status.text = "Day %d %s   %s   %s%s" % [c.day, c.weekday(), Career.fmt_money(c.money), c.mode_name(),
 			"   - Number 1!" if c.world.won else ""]
 	var first: Button = buttons.normal if buttons.continue.disabled else buttons.continue
 	PixelSkin.make_primary(first)

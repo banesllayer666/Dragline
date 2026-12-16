@@ -110,12 +110,12 @@ func test_shocks_scale_weight_transfer():
 
 func test_nos_stages_per_gear():
 	build.install(_part("nos_dual"))
-	build.tune.nos_jets_hp = PackedFloat32Array([100.0, 125.0])
+	build.tune.nos_jets_hp = PackedFloat32Array([70.0, 80.0])
 	build.tune.nos_stage_from_gear = PackedInt32Array([1, 3])
 	build.apply_clamp()
 	var s := build.to_spec()
-	assert_eq(s.nos_hp_by_gear, PackedFloat32Array([100, 100, 225, 225, 225]))
-	assert_eq(s.nos_capacity_s, 12.0)
+	assert_eq(s.nos_hp_by_gear, PackedFloat32Array([70, 70, 150, 150, 150]))
+	assert_eq(s.nos_capacity_s, 8.5)
 
 
 func test_nos_jets_clamped_to_kit():
@@ -140,8 +140,7 @@ func test_fuel_system_caps_power():
 	while rpm <= s.rev_limiter_rpm:
 		peak = maxf(peak, s.engine_torque_at(rpm) * rpm / 7120.9)
 		rpm += 50.0
-	assert_lte(peak, 380.5)
-	assert_gt(peak, 370.0)
+	assert_between(peak, 420.0, 500.0, "past the pump's limit little comes through")
 
 
 func test_to_spec_never_mutates_stored_tune():

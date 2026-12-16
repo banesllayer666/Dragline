@@ -1,0 +1,195 @@
+{
+  "brennwald_kolibri": [
+    {
+      "shape": "rect",
+      "x": 439,
+      "y": 640,
+      "w": 252,
+      "h": 87
+    }
+  ],
+  "brennwald_stark": [
+    {
+      "shape": "round",
+      "x": 458,
+      "y": 635,
+      "r": 61
+    },
+    {
+      "shape": "round",
+      "x": 622,
+      "y": 635,
+      "r": 61
+    }
+  ],
+  "brennwald_heck": [
+    {
+      "shape": "round",
+      "x": 533,
+      "y": 630,
+      "r": 50
+    },
+    {
+      "shape": "round",
+      "x": 431,
+      "y": 637,
+      "r": 34
+    },
+    {
+      "shape": "round",
+      "x": 635,
+      "y": 637,
+      "r": 34
+    },
+    {
+      "shape": "round",
+      "x": 358,
+      "y": 642,
+      "r": 24
+    },
+    {
+      "shape": "round",
+      "x": 708,
+      "y": 642,
+      "r": 23
+    }
+  ],
+  "kanzai_arashi": [
+    {
+      "shape": "round",
+      "x": 1050,
+      "y": 613,
+      "r": 59
+    },
+    {
+      "shape": "round",
+      "x": 931,
+      "y": 631,
+      "r": 39
+    },
+    {
+      "shape": "round",
+      "x": 1168,
+      "y": 631,
+      "r": 38
+    }
+  ],
+  "nordvik_volt": [
+    {
+      "shape": "rect",
+      "x": 380,
+      "y": 623,
+      "w": 305,
+      "h": 85
+    }
+  ],
+  "brennwald_blitz": [
+    {
+      "shape": "round",
+      "x": 535,
+      "y": 629,
+      "r": 75
+    },
+    {
+      "shape": "round",
+      "x": 397,
+      "y": 653,
+      "r": 39
+    },
+    {
+      "shape": "round",
+      "x": 670,
+      "y": 653,
+      "r": 39
+    }
+  ],
+  "corvara_fulmine": [
+    {
+      "shape": "round",
+      "x": 457,
+      "y": 641,
+      "r": 60
+    },
+    {
+      "shape": "round",
+      "x": 620,
+      "y": 641,
+      "r": 60
+    }
+  ],
+  "corvara_tempesta": [
+    {
+      "shape": "rect",
+      "x": 407,
+      "y": 561,
+      "w": 279,
+      "h": 104
+    }
+  ],
+  "nordvik_skoll": [
+    {
+      "shape": "rect",
+      "x": 409,
+      "y": 593,
+      "w": 267,
+      "h": 85
+    }
+  ],
+  "corvara_gelato": [
+    {
+      "shape": "round",
+      "x": 456,
+      "y": 636,
+      "r": 71
+    },
+    {
+      "shape": "round",
+      "x": 621,
+      "y": 644,
+      "r": 37
+    }
+  ],
+  "nordvik_elk": [
+    {
+      "shape": "round",
+      "x": 440,
+      "y": 646,
+      "r": 56
+    },
+    {
+      "shape": "round",
+      "x": 586,
+      "y": 645,
+      "r": 56
+    },
+    {
+      "shape": "round",
+      "x": 696,
+      "y": 662,
+      "r": 29
+    }
+  ],
+  "nordvik_lyn": [
+    {
+      "shape": "rect",
+      "x": 392,
+      "y": 617,
+      "w": 306,
+      "h": 95
+    }
+  ],
+  "vortek_rail": [
+    {
+      "shape": "round",
+      "x": 723,
+      "y": 675,
+      "r": 79
+    },
+    {
+      "shape": "round",
+      "x": 885,
+      "y": 688,
+      "r": 44
+    }
+  ]
+}
