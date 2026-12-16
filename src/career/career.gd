@@ -552,12 +552,25 @@ static func clean_item(item) -> Dictionary:
 		var f := FaultCatalog.get_fault(item.fault)
 		if f != null and f.slot == part.slot:
 			fault = f.id
-	return make_item(part.id, wear, fault, item.get("line"))
+	var also := []
+	for id in item.also if item.get("also") is Array else []:
+		var f := FaultCatalog.get_fault(id) if id is String else null
+		if f != null and f.slot == part.slot and f.id != fault and not also.has(f.id):
+			also.append(f.id)
+	return make_item(part.id, wear, fault, item.get("line"), also)
+
+
+## What a factory part costs for a car: dear cars have dear parts.
+static func stock_part_cost(m: CarModel) -> int:
+	return maxi(JOB_PART_COST, roundi(m.price * 0.015 / 10.0) * 10)
 
 
 ## A part in storage or for sale; "line" is only there when it isn't the standard one.
-static func make_item(part_id: String, wear: float, fault: String, line = PartLine.STANDARD) -> Dictionary:
+## `also`: more faults than the one, on a part that came off a car with several.
+static func make_item(part_id: String, wear: float, fault: String, line = PartLine.STANDARD, also := []) -> Dictionary:
 	var item := {"part": part_id, "wear": wear, "fault": fault}
+	if not also.is_empty():
+		item["also"] = also
 	if PartLine.valid(line) and line != PartLine.STANDARD:
 		item["line"] = line
 	return item

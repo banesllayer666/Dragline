@@ -80,5 +80,9 @@ Walking a character around; traffic; more venues (the free picture budget of the
 ## Review
 The EGM reviewers read design and code on 2026-12-16 (five of them, by reading only): 2 blockers, 23 majors and 24 smaller points. The
 blockers, all the majors and most of the smaller points are fixed, with tests in `tests/unit/test_stage16_review_fixes.gd`. Left for later:
-taking a part off keeps only its first fault (N17); repairing and reselling dear cars makes a modest profit (N13); moving the rest of the
+moving the rest of the
 race-night rules out of `garage.gd` (`RaceTerms` is the start of it).
+
+Afterwards: a part taken off keeps all its faults (N17), the collector only takes the car they saw (N16), and a new factory part costs
+1.5% of the car's price, at least $150 (N13). The flat $150 made flipping dear cars worth up to about $11,500 in 3 hours
+(`tests/unit/test_flip_balance.gd`).

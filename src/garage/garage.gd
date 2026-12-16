@@ -10,7 +10,6 @@ const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "serv
 ## Diagnosis tests: kind -> [cost $, hours, label].
 const SERVICE_TESTS := {"inspect": [0, 0.5, "Inspect"], "compression": [40, 1.0, "Compression test"],
 	"multimeter": [20, 0.5, "Multimeter"], "scan": [60, 0.5, "Scan tool"], "dyno": [80, 1.0, "Dyno pull"]}
-const STOCK_PART_COST := 150
 const STAKES: PackedStringArray = ["", "bet:100", "bet:250", "bet:500", "bet:1000", "bet:2000", "pink"]
 const FORMATS := [["heads_up", "Heads-up"], ["bracket", "Bracket"], ["wide", "8-wide"]]
 const C_POWER := Color("ffb22e")
@@ -839,7 +838,7 @@ func replace_part(slot: String) -> String:
 		return "Nothing fitted there"
 	var line := Session.build.line_of(slot)
 	var free := Session.under_warranty(slot)
-	var cost := 0 if free else PartLine.scale_price(part.price if part.price > 0 else STOCK_PART_COST, line)
+	var cost := 0 if free else PartLine.scale_price(part.price if part.price > 0 else Career.stock_part_cost(Session.build.model), line)
 	var title := PartLine.part_name(part, line)
 	var hours := Session.career.fit_hours(part) if Session.career != null else maxf(0.5, part.install_hours)
 	var why := Session.can_work(hours, cost, true)
@@ -994,7 +993,8 @@ func _fit_stored(idx: int) -> String:
 	if item.wear > 0.0:
 		Session.build.wear[part.slot] = item.wear
 	if item.fault != "":
-		Session.build.add_fault(item.fault, snappedf(c.rng.randf_range(FaultModel.AT_MIN_M, FaultModel.AT_MAX_M), 1.0))
+		for id in [item.fault] + item.get("also", []):
+			Session.build.add_fault(id, snappedf(c.rng.randf_range(FaultModel.AT_MIN_M, FaultModel.AT_MAX_M), 1.0))
 	Session.charge(0, hours, "Fit " + _item_name(item), true)
 	return ""
 
@@ -1021,13 +1021,13 @@ func _take_off(slot: String) -> void:
 	var old: Part = Session.build.parts.get(slot)
 	if old == null:
 		return
-	var fault := ""
+	var faults := []
 	for f in Session.build.faults:
 		var flt := FaultCatalog.get_fault(f.id)
 		if flt != null and flt.slot == slot:
-			fault = f.id
-			break
-	Session.career.inventory.append(Career.make_item(old.id, float(Session.build.wear.get(slot, 0.0)), fault, Session.build.line_of(slot)))
+			faults.append(f.id)
+	Session.career.inventory.append(Career.make_item(old.id, float(Session.build.wear.get(slot, 0.0)), faults[0] if not faults.is_empty() else "",
+		Session.build.line_of(slot), faults.slice(1)))
 
 
 # --- shop (career) ------------------------------------------------------------
@@ -1051,7 +1051,7 @@ func buy_new(id: String, line := PartLine.STANDARD) -> String:
 
 ## A new part's price today (25 % off on a sale day).
 func _shop_price(p: Part, line: String) -> int:
-	var price := PartLine.scale_price(p.price if p.price > 0 else STOCK_PART_COST, line)
+	var price := PartLine.scale_price(p.price if p.price > 0 else Career.stock_part_cost(Session.build.model), line)
 	return roundi(price * Career.SALE_RATE) if Session.career != null and Session.career.sale else price
 
 
@@ -2243,7 +2243,7 @@ func _refresh_service() -> void:
 func _replace_price(slot: String) -> String:
 	var p: Part = Session.build.parts[slot]
 	var hours := Session.career.fit_hours(p) if Session.career != null else maxf(0.5, p.install_hours)
-	return "%s, %s" % ["free" if Session.under_warranty(slot) else Career.fmt_money(PartLine.scale_price(p.price if p.price > 0 else STOCK_PART_COST, Session.build.line_of(slot))), _hours(hours)]
+	return "%s, %s" % ["free" if Session.under_warranty(slot) else Career.fmt_money(PartLine.scale_price(p.price if p.price > 0 else Career.stock_part_cost(Session.build.model), Session.build.line_of(slot))), _hours(hours)]
 
 
 static func _hours(h: float) -> String:

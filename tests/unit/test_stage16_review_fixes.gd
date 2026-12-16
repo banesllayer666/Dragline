@@ -267,6 +267,53 @@ func test_no_message_speaks_of_tabs():
 				assert_false(line.contains(word), "%s: %s" % [path.get_file(), line.strip_edges()])
 
 
+# N16
+func test_the_collector_takes_the_car_they_saw():
+	var other := CarSave.to_dict(CarBuild.stock(CarCatalog.get_model("kanzai_shiro")), Livery.new())
+	var worn := CarBuild.stock(CarCatalog.get_model("kanzai_shiro"))
+	worn.wear["tyres"] = 80.0
+	worn.km = 90000
+	c.cars.append(other)
+	c.cars.append(CarSave.to_dict(worn, Livery.new()))
+	c.event = {"id": "collector", "name": worn.model.display_name, "n": roundi(Career.car_value(worn) * 1.1), "car": 1}
+	c.cars.pop_front()  # lost on a pink slip
+	c.cars.append(other)
+	assert_eq(DayEvents._collector_car(c, c.event), 0)
+	c.cars.pop_front()
+	assert_eq(DayEvents._collector_car(c, c.event), -1, "never another one of the same model")
+
+
+# N17
+func test_a_part_keeps_all_its_faults_in_storage():
+	_open()
+	var two := []
+	for f in FaultCatalog.all():
+		if f.slot == "tyres":
+			two.append(f.id)
+	if two.size() < 2:
+		two = []
+		for slot in Part.SLOTS:
+			var here := FaultCatalog.all().filter(func(f): return f.slot == slot)
+			if here.size() >= 2 and Session.build.parts.has(slot):
+				two = [here[0].id, here[1].id]
+				break
+	var slot: String = FaultCatalog.get_fault(two[0]).slot
+	var part: Part = Session.build.parts[slot]
+	for id in two.slice(0, 2):
+		Session.build.add_fault(id, 100.0)
+	g._take_off(slot)
+	var item: Dictionary = Career.clean_item(JSON.parse_string(JSON.stringify(c.inventory[-1])))
+	assert_eq([item.fault] + item.also, two.slice(0, 2), "and a save keeps them")
+	c.inventory[-1] = item
+	Session.build.replace_part(slot)
+	for id in two.slice(0, 2):
+		assert_false(Session.build.has_fault(id))
+	c.hours_left = 24.0
+	assert_eq(g._fit_stored(c.inventory.size() - 1), "", part.id)
+	for id in two.slice(0, 2):
+		assert_true(Session.build.has_fault(id), "%s came back with it" % id)
+
+
 # N8
 func test_giving_up_a_staked_race_takes_two_presses():
 	c.cars.append(CarSave.to_dict(CarBuild.stock(CarCatalog.get_model("kanzai_shiro")), Livery.new()))

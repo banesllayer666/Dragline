@@ -113,6 +113,18 @@ static func make(id: String, c: Career) -> Dictionary:
 	return e
 
 
+## Where the car the collector saw stands now, or -1. The list may have moved since (a car lost on a pink slip that night).
+static func _collector_car(c: Career, e: Dictionary) -> int:
+	var order := range(c.cars.size())
+	order.push_front(int(e.car))
+	for i in order:
+		if i < c.cars.size() and c.cars[i].model == CarCatalog.id_for_name(e.name):
+			var b := CarSave.parse(c.cars[i])
+			if b != null and roundi(Career.car_value(b) * 1.1) == int(e.n):
+				return i
+	return -1
+
+
 static func _money(c: Career, share: float) -> int:
 	return clampi(roundi(c.money * share / 10.0) * 10, MONEY_MIN, MONEY_MAX)
 
@@ -198,8 +210,8 @@ static func answer(c: Career, choice: int, mine: CarBuild) -> String:
 			c.reputation = mini(100, c.reputation + 5)
 			return "You're on just before the weather. Reputation +5."
 		"collector/0":
-			var at := int(e.car)
-			if at >= c.cars.size() or c.cars[at].model != CarCatalog.id_for_name(e.name):
+			var at := _collector_car(c, e)
+			if at < 0:
 				return "That car isn't in the garage any more."
 			c.cars.remove_at(at)
 			c.earn(int(e.n), "Sold the %s to a collector" % e.name)
