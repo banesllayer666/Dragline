@@ -16,7 +16,7 @@ The game opens in your garage. A place is a picture with things in it; pointing 
 |---|---|
 | Town map | Go anywhere. The race meets, the garage and the five businesses are buildings on it. |
 | Your garage | Your car stands there: its sheet, fit parts (bench), service (toolbox), tune, paint, dyno if you own one, storage (shelves), the cars you keep, the door to the office and to town. |
-| Office | The computer: parts store (ordered, delivered tomorrow), bank, statistics, run log, messages. The phone: friends. |
+| Office | The computer: parts store (ordered, delivered tomorrow), bank, statistics, challenges, run log, racing with friends. The papers: bills and this week. |
 | Junkyard | The wrecks stand in the yard; junk parts are in the piles. |
 | Used car lot | Today's used cars, standing in a row. |
 | Dealership | The turntable: look at any new car, buy it. |
@@ -33,24 +33,31 @@ Ordered on the computer: 10 % cheaper, delivered to storage the next morning. At
 
 ## Tools
 Every part can be fitted without its tool. With it: the listed hours. Without: three times as long and never under a full day
-(10 h); the work runs into the next days as long work already did. Fitting says both times before you agree.
+(10 h); the work runs into the next days as long work already did,
+and a car in pieces doesn't race: until the hours are worked off there is no race night. Fitting, taking off and replacing say
+the hours on the button. Customers' work without its tool takes three times as long too, without the minimum.
 
 ## The meet
 Everyone who races in the region stands at the meet with their car. Pointing at one shows name, face, car, skill in words
 (rookie .. legend) and about how much power; clicking opens their card: record against you, stakes, and the challenge.
 - Street: a grudge race, with or without a stake. Strip: a call-out if they are one or two places above you on the ladder,
-  otherwise a friendly run (no entry, $100 to the winner, no ladder place) (mine).
+  otherwise a friendly run (no entry, $100 × the region to the winner, no ladder place) (mine).
+- Bets: a driver puts up at most $250 (one star) to $2,000 (four and five), the odds count how quick they are at the lights,
+  and who lost a bet to you doesn't bet again for four days.
+- Racing takes the evening: the day ends and you wake up at home, where the night's news is told once.
 - The board: bracket, dial-in, 8-wide, test passes, qualifying, main event.
 
 ## Challenges
-Three at a time, each with a reward (money, reputation or a part) and a deadline in days. Examples: a reaction under 0.1 s, win
-in a car with over 100,000 km, win without nitrous, beat someone two stars better, win three nights, only perfect shifts, take
-a junkyard wreck to a win, earn $600 from customers. They are checked when a night or a job ends; a finished one is paid at
-once and replaced the next morning.
+Three at a time, each with a reward (money and reputation) and a deadline in days. Examples: react in under 0.450 s (0.400 is
+perfect), win in a car with over 100,000 km, win without nitrous, beat a driver with four stars, win on three nights, only
+perfect shifts, take a junkyard wreck to a win, earn $600 from customers. They are checked after every race and every paid job; a
+finished one is paid and saved at once and replaced the next morning. Test passes, friendly runs and a hired driver's races don't
+count.
 
 ## Jobs
 Besides finding faults: routine service, fitting a part the customer brings, towing a wreck in, and restorations that take
-days. Four offers each morning instead of two. Missing tools cost time, as above.
+days. Four offers each morning instead of two. You take a job at the diner; the car then stands in your garage (Customers'
+cars) and is worked on there. Pay is about what fault jobs make an hour.
 
 ## Statistics
 Kept from now on (old careers start counting at the update): every race (day, place, kind, rival, result, time, speed, reaction,
@@ -62,9 +69,16 @@ Corvara Cuneo, Nordvik Volt, Vortek Starliner, Brennwald Kasten, Ashdown Meteor.
 
 ## First person
 V (or the gamepad's D-pad up) changes between the side view and the driver's seat. Every car has its own interior: dashboard,
-wheel, dials, pillars and bonnet follow its kind and age, right-hand drive for the Japanese and British cars, with working
-rev counter, speedometer, boost and nitrous gauges and shift light. The road, the lights, the rival and the finish are drawn
+wheel, dials, pillars and bonnet follow its kind and age, right-hand drive for the Japanese and British cars (the Meteor and
+the Paragon seat you in the middle), with working rev counter, speedometer and shift light, and boost and nitrous gauges where
+the dashboard has room for them. The road, the lights, the rival and the finish are drawn
 in perspective. Interiors are drawn by `tools/draw_cockpits.gd` into `art/cockpits/<model>/`, so painted ones can replace them.
 
 ## Not in this stage
 Walking a character around; traffic; more venues (the free picture budget of the day went to the places and cars).
+
+## Review
+The EGM reviewers read design and code on 2026-12-16 (five of them, by reading only): 2 blockers, 23 majors and 24 smaller points. The
+blockers, all the majors and most of the smaller points are fixed, with tests in `tests/unit/test_stage16_review_fixes.gd`. Left for later:
+taking a part off keeps only its first fault (N17); repairing and reselling dear cars makes a modest profit (N13); moving the rest of the
+race-night rules out of `garage.gd` (`RaceTerms` is the start of it).

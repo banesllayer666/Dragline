@@ -12,7 +12,7 @@ const KINDS := {
 	"service": {"days": 2, "rep": 1, "title": "Routine service"},
 	"fit": {"days": 4, "rep": 1, "title": "Fit a part"},
 	"tow": {"days": 1, "rep": 0, "title": "Tow a wreck in"},
-	"restore": {"days": 8, "rep": 4, "title": "Restoration"},
+	"restore": {"days": 9, "rep": 4, "title": "Restoration"},
 }
 const SERVICES := ["Oil, filters and plugs on the family car", "New brake pads before the holidays", "A noise that only happens on Tuesdays",
 	"Full check before a long trip", "Hoses, belts and coolant", "Make the delivery van start in the cold"]
@@ -37,7 +37,7 @@ static func make(kind: String, c: Career, dice: RandomNumberGenerator) -> Dictio
 		"service":
 			w.text = SERVICES[dice.randi_range(0, SERVICES.size() - 1)]
 			w.hours = dice.randi_range(3, 7) * 0.5
-			w.pay = roundi(w.hours * dice.randi_range(38, 55) / 5.0) * 5
+			w.pay = roundi(w.hours * dice.randi_range(22, 32) / 5.0) * 5
 		"fit":
 			var pool := PartCatalog.all().filter(func(p): return p.price > 0 and p.install_hours >= 2.0)
 			var p: Part = pool[dice.randi_range(0, pool.size() - 1)]
@@ -45,17 +45,17 @@ static func make(kind: String, c: Career, dice: RandomNumberGenerator) -> Dictio
 			w.text = "Brings a %s and wants it on the car" % p.display_name
 			w.hours = p.install_hours
 			w.tool = p.required_tool
-			w.pay = roundi((60 + w.hours * dice.randi_range(42, 60)) / 10.0) * 10
+			w.pay = roundi((40 + w.hours * dice.randi_range(22, 32)) / 10.0) * 10
 		"tow":
 			w.text = TOWS[dice.randi_range(0, TOWS.size() - 1)]
 			w.hours = 2.0
-			w.pay = dice.randi_range(22, 36) * 5
+			w.pay = dice.randi_range(14, 24) * 5
 		"restore":
 			var old := CarCatalog.all().filter(func(m): return m.category in ["Classic", "Muscle"])
 			w.text = "A %s, rusty but complete. Make it new" % old[dice.randi_range(0, old.size() - 1)].display_name
-			w.hours = float(dice.randi_range(18, 32))
+			w.hours = float(dice.randi_range(16, 26))
 			w.tool = "welder"
-			w.pay = roundi(w.hours * dice.randi_range(55, 75) / 50.0) * 50
+			w.pay = roundi((200 + w.hours * dice.randi_range(26, 36)) / 50.0) * 50
 	return w
 
 
@@ -91,6 +91,16 @@ static func accept(c: Career, id: int) -> String:
 	return ""
 
 
+## Gives a job back: people talk.
+static func give_up(c: Career, id: int) -> String:
+	var w := find(c, id)
+	if w.is_empty() or not w.accepted:
+		return "No such job"
+	c.work.erase(w)
+	c.reputation = maxi(0, c.reputation - 1)
+	return "You gave the job back. Reputation -1."
+
+
 ## Works on it for as long as today allows. Finished work is paid at once.
 static func work(c: Career, id: int) -> String:
 	var w := find(c, id)
@@ -105,7 +115,7 @@ static func work(c: Career, id: int) -> String:
 		return "%.1f h done today, %.1f h to go" % [now, hours_left(c, w)]
 	c.work.erase(w)
 	c.earn(int(w.pay), "%s paid for the work" % w.who)
-	Challenges.customer_paid(c, int(w.pay))
+	Session.challenge_news.append_array(Challenges.customer_paid(c, int(w.pay)))
 	c.reputation = mini(100, c.reputation + int(KINDS[w.kind].rep))
 	var extra := ""
 	if w.kind == "tow":

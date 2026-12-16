@@ -44,7 +44,7 @@ func _ready() -> void:
 	box.add_child(_status)
 	for b in [["continue", "Continue career", continue_career],
 			["normal", "New career - Normal", func(): new_career("normal")],
-			["hardcore", "New career - Hardcore", func(): new_career("hardcore")],
+			["hardcore", "New career - Hardcore (broke is over)", func(): new_career("hardcore")],
 			["sandbox", "Sandbox garage (free parts)", sandbox],
 			["controls", "Controls and screen", show_controls],
 			["quit", "Quit", func(): get_tree().quit()]]:

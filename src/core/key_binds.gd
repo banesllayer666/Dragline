@@ -199,7 +199,20 @@ static func from_dict(d) -> void:
 				var c = _clean(a, s, d[a].get(s))
 				if c != null:
 					_binds[a][s] = c
+		_drop_taken(d)
 	apply()
+
+
+## A control an update brought gives way when the player already uses its button for something else.
+static func _drop_taken(saved: Dictionary) -> void:
+	for a in ACTIONS:
+		if saved.get(a) is Dictionary:
+			continue
+		for s in _binds[a].keys():
+			for b in ACTIONS:
+				for t in _binds[b]:
+					if b != a and _kind(t) == _kind(s) and _binds[b][t] == _binds[a].get(s):
+						_binds[a].erase(s)
 
 
 static func _clean(action: String, slot: String, c):

@@ -117,6 +117,7 @@ func test_career_buy_drive_and_sell_by_click():
 		await _open()
 		for step in [["used", "Buy $"], ["garage", "Drive"], ["garage", "Sell"], ["new", "Buy new"], ["garage", "Drive"], ["garage", "Sell"]]:
 			var what: String = step[1]
+			g.open_window("car")  # the dealer closes it after a sale
 			g.show_section("car", step[0])
 			await wait_process_frames(2)
 			var b := _button(what)

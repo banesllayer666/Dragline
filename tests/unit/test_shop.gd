@@ -90,7 +90,7 @@ func test_sell_values():
 
 func test_dyno_needs_tool_in_career():
 	var lines: Array[String] = garage.run_test("dyno")
-	assert_eq(lines, ["Needs a dyno - buy one in the SHOP"] as Array[String])
+	assert_eq(lines, ["Needs a dyno - the speed shop sells one"] as Array[String])
 	assert_eq(Session.career.money, 4000)
 	Session.career.tools.append("dyno")
 	assert_true("\n".join(garage.run_test("dyno")).contains("Dyno pull"))

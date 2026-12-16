@@ -67,7 +67,7 @@ func test_stake_picker_only_on_the_street():
 	assert_false(garage._stake_pick.visible)
 	garage.select_venue("mill_road")
 	assert_true(garage._stake_pick.visible)
-	garage.set_stake("bet:500")
+	garage.set_stake("bet:250")
 	assert_string_contains(garage._odds_label.text, "win pays x")
 	garage.set_stake("pink")
 	assert_string_contains(garage._odds_label.text, "their car")
@@ -76,13 +76,13 @@ func test_stake_picker_only_on_the_street():
 func test_bet_goes_with_the_race():
 	_open()
 	garage.select_venue("mill_road")
-	garage.set_stake("bet:500")
+	garage.set_stake("bet:250")
 	var rival: AiProfile = AiProfile.for_region("harlan")[0]
 	assert_eq(garage.start_heads_up(rival.id), "")
 	var st: Dictionary = Session.career.night.stake
-	assert_eq(int(st.amount), 500)
+	assert_eq(int(st.amount), 250)
 	assert_between(float(st.odds), 0.5, 2.0)
-	assert_eq(Session.career.money, 60000 - 550)
+	assert_eq(Session.career.money, 60000 - 300)
 
 
 func test_refused_pink_slip_costs_nothing():

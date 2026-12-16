@@ -118,11 +118,12 @@ func test_three_challenges_and_new_ones():
 	assert_eq(back.challenges, c.challenges)
 	c.challenges = [{"id": "three_nights", "n": 0, "due": 99}] as Array[Dictionary]
 	var money := c.money
-	assert_eq(Challenges.race(c, {"won": true}), [] as Array[String])
-	Challenges.race(c, {"won": false})
-	Challenges.race(c, {"won": true})
+	var win := {"won": true, "event_won": true, "kind": "heads_up"}
+	assert_eq(Challenges.race(c, win), [] as Array[String])
+	Challenges.race(c, {"won": false, "kind": "heads_up"})
+	Challenges.race(c, win)
 	assert_eq(c.challenges[0].n, 2)
-	assert_eq(Challenges.race(c, {"won": true}).size(), 1)
+	assert_eq(Challenges.race(c, win).size(), 1)
 	assert_eq(c.money, money + 500)
 	assert_eq(c.challenges.size(), 0)
 	assert_eq(c.challenges_done, 1)

@@ -8,7 +8,8 @@ const DAYS_KEEP := 500
 const GROUPS := [["Challenge", "Challenges"], ["Prize money", "Prize money"], ["Won the bet", "Bets"], ["Bet ", "Bets"], ["entry", "Race entries"], ["Rent", "Rent and utilities"],
 	["Utilities", "Rent and utilities"], ["Wages", "Team"], ["Salary", "Team"], ["share", "Team"], ["Let the", "Team"], ["Sponsor", "Sponsors"], ["Loan", "Loan"], ["loan", "Loan"],
 	["Bank", "Loan"], ["paid for the", "Customers"], ["Part for", "Customers"], ["happy customer", "Customers"], ["Travel", "Travel"], ["olice", "Police"], ["Sold the", "Cars"],
-	["Bought a new", "Cars"], ["(classified)", "Cars"], ["(junkyard)", "Cars"], ["Inspected", "Cars"], ["Body shop", "Paint and style"], ["Bought a", "Parts and tools"],
+	["Bought a new", "Cars"], ["(classified)", "Cars"], ["(junkyard)", "Cars"], ["Inspected", "Cars"], ["Multimeter", "Repairs"], ["Scan tool", "Repairs"], ["Compression", "Repairs"], ["Dyno pull", "Repairs"], ["Break-in", "Bad luck"], ["Insurance", "Bad luck"],
+	["Fine on credit", "Police"], ["axes", "Bad luck"], ["Body shop", "Paint and style"], ["Bought a", "Parts and tools"],
 	["Bought", "Parts and tools"], ["Ordered", "Parts and tools"], ["Sold", "Parts and tools"], ["Replace", "Repairs"], ["test", "Repairs"]]
 
 var races: Array[Dictionary] = []
@@ -16,6 +17,10 @@ var races: Array[Dictionary] = []
 var days: Array = []
 ## group -> [in, out]
 var books := {}
+## The quickest run over each distance, for all cars ("402") and for each ("402 kanzai_shiro"); and the sums. They outlive
+## the list of races.
+var top := {}
+var sums := {"races": 0, "wins": 0, "streak": 0, "longest": 0}
 
 
 static func group_of(text: String) -> String:
@@ -45,14 +50,23 @@ func add_race(r: Dictionary) -> void:
 	races.append(r)
 	if races.size() > RACES_KEEP:
 		races = races.slice(races.size() - RACES_KEEP)
+	if float(r.et) > 0.0:
+		for key in [_key(r.finish), _key(r.finish, r.car)]:
+			if not top.has(key) or float(r.et) < float(top[key].et):
+				top[key] = r
+	if r.kind != "test" and r.kind != "qualifying":
+		sums.races += 1
+		sums.wins += int(r.won)
+		sums.streak = int(sums.streak) + 1 if r.won else 0
+		sums.longest = maxi(sums.longest, sums.streak)
 
 
-func contests() -> Array[Dictionary]:
-	return races.filter(func(r): return r.kind != "test" and r.kind != "qualifying")
+static func _key(finish_m: float, car := "") -> String:
+	return ("%d %s" % [roundi(finish_m), car]).strip_edges()
 
 
 func wins() -> int:
-	return contests().filter(func(r): return r.won).size()
+	return sums.wins
 
 
 ## Won and lost against a driver: [w, l].
@@ -64,21 +78,12 @@ func against(rival: String) -> Array:
 
 ## The quickest run over a distance, or {}.
 func best(finish_m: float, car := "") -> Dictionary:
-	var out := {}
-	for r in races:
-		if absf(float(r.finish) - finish_m) < 1.0 and float(r.et) > 0.0 and (car == "" or r.car == car) and (out.is_empty() or r.et < out.et):
-			out = r
-	return out
+	return top.get(_key(finish_m, car), {})
 
 
 ## Wins in a row: [now, longest].
 func streaks() -> Array:
-	var now := 0
-	var top := 0
-	for r in contests():
-		now = now + 1 if r.won else 0
-		top = maxi(top, now)
-	return [now, top]
+	return [sums.streak, sums.longest]
 
 
 ## car id -> {"runs", "wins", "best" (quarter), "pay"}, most raced first.
@@ -96,7 +101,16 @@ func by_car() -> Array:
 
 
 func to_dict() -> Dictionary:
-	return {"races": races.duplicate(true), "days": days.duplicate(true), "books": books.duplicate(true)}
+	return {"races": races.duplicate(true), "days": days.duplicate(true), "books": books.duplicate(true), "top": top.duplicate(true), "sums": sums.duplicate()}
+
+
+## A saved race, or {}.
+static func _clean(r) -> Dictionary:
+	if not (r is Dictionary) or not ["day", "place", "of", "et", "rt", "mph", "finish", "pay"].all(func(k): return Career._num(r.get(k))) \
+			or not ["venue", "kind", "rival", "car"].all(func(k): return r.get(k) is String) or not (r.get("won") is bool):
+		return {}
+	return {"day": int(r.day), "venue": r.venue, "kind": r.kind, "rival": r.rival, "won": r.won, "place": int(r.place), "of": int(r.of), "et": float(r.et),
+		"rt": float(r.rt), "mph": float(r.mph), "finish": float(r.finish), "car": r.car, "pay": int(r.pay)}
 
 
 static func from_dict(d) -> Records:
@@ -104,10 +118,18 @@ static func from_dict(d) -> Records:
 	if not (d is Dictionary):
 		return out
 	for r in d.races if d.get("races") is Array else []:
-		if r is Dictionary and ["day", "place", "of", "et", "rt", "mph", "finish", "pay"].all(func(k): return Career._num(r.get(k))) \
-				and ["venue", "kind", "rival", "car"].all(func(k): return r.get(k) is String) and r.get("won") is bool:
-			out.add_race({"day": int(r.day), "venue": r.venue, "kind": r.kind, "rival": r.rival, "won": r.won, "place": int(r.place), "of": int(r.of), "et": float(r.et),
-				"rt": float(r.rt), "mph": float(r.mph), "finish": float(r.finish), "car": r.car, "pay": int(r.pay)})
+		var clean := _clean(r)
+		if not clean.is_empty():
+			out.add_race(clean)
+	if d.get("top") is Dictionary:
+		for k in d.top:
+			var clean := _clean(d.top[k])
+			if not clean.is_empty() and (not out.top.has(k) or clean.et < out.top[k].et):
+				out.top[k] = clean
+	if d.get("sums") is Dictionary:
+		for k in out.sums:
+			if Career._num(d.sums.get(k)):
+				out.sums[k] = maxi(out.sums[k], int(d.sums[k])) if k != "streak" else int(d.sums[k])
 	for x in d.days if d.get("days") is Array else []:
 		if x is Array and x.size() == 2 and Career._num(x[0]) and Career._num(x[1]):
 			out.days.append([int(x[0]), int(x[1])])

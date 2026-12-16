@@ -41,6 +41,7 @@ var _was_shifting: Array[bool] = []
 var _was_running: Array[bool] = []
 var _was_broken: Array[bool] = []
 var _surprise_shown := false
+var _leaving := false
 var hud: Hud
 var timeslip_panel: TimeslipPanel
 ## Replaced in tests; switches scenes in the game.
@@ -230,6 +231,12 @@ func toggle_tree() -> void:
 
 
 func go_to_garage() -> void:
+	# Leaving before the line gives the race up. With money or the car on it, only the second press does.
+	var staked: bool = Session.career != null and not Session.career.night.get("stake", {}).is_empty()
+	if staked and is_event_mode() and not _results_shown and run != null and run.phase != DragRun.Phase.FINISHED and not _leaving:
+		_leaving = true
+		overlay.show_banner("Leaving gives up the race and what you put on it. Press again to leave", Color("ff6b5e"), 5.0, 60.0)
+		return
 	_finish_if_you_have()
 	_wear_if_abandoned()
 	if net_race != null and net_race.is_racing() and not _results_shown:
@@ -396,7 +403,7 @@ func _physics_process(_delta: float) -> void:
 	if Input.is_action_just_pressed("restart"):
 		restart()
 		return
-	if not _online and not Net.pending_race.is_empty():
+	if not _online and not Net.pending_race.is_empty() and (Session.career == null or Session.career.night.is_empty()):
 		# A friends room started a race: it takes over from a solo pass or offline event.
 		Session.event = null
 		set_physics_process(false)
@@ -441,7 +448,7 @@ func _step_solo() -> void:
 	if run.phase == DragRun.Phase.FINISHED and not _human_done:
 		_on_human_finished()
 		if Session.career != null and not Session.career.night.is_empty():
-			_tell_challenges(Session.record_race(run, {"kind": str(Session.career.night.kind)}))
+			_tell_challenges(Session.record_race(run, {"hired": _driver_ai != null, "kind": str(Session.career.night.kind)}))
 		if _ghost_run != null:
 			hud.watch_text = ghost_result()
 		timeslip_panel.show_slip(run)
@@ -523,7 +530,7 @@ func _record_event_race(ev: RaceEvent) -> void:
 		var p: AiProfile = ev.entrants[race_def.entrants[1 - human_lane]].profile
 		rival = p.id if p != null else ""
 	var won: bool = int(mine.get("place", 0)) == 1
-	var done := Session.record_race(run, {"kind": str(Session.career.night.get("kind", ev.format)), "rival": rival, "won": won, "place": int(mine.get("place", 0)),
+	var done := Session.record_race(run, {"hired": ev.driver_id != "", "kind": str(Session.career.night.get("kind", ev.format)), "rival": rival, "won": won, "place": int(mine.get("place", 0)),
 		"of": rows.size(), "margin": other - float(mine.get("total_s", INF)) if won and other < INF else 9.0,
 		"event_won": ev.is_done() and ev.champion() >= 0 and ev.entrants[ev.champion()].is_human})
 	_tell_challenges(done)

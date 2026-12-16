@@ -10,18 +10,18 @@ static var enabled := true
 
 ## id -> what to do, how often, how many days, reward. {"money"}, {"rep"}.
 const ALL := {
-	"quick_hands": {"text": "Leave the line with a reaction under 0.450 s and no red light", "n": 1, "days": 4, "money": 200, "rep": 1},
+	"quick_hands": {"text": "React in under 0.450 s in a race, without a red light (0.400 is perfect)", "n": 1, "days": 4, "money": 200, "rep": 1},
 	"old_iron": {"text": "Win a race in a car with over 100,000 km on it", "n": 1, "days": 7, "money": 400, "rep": 2},
 	"clean_win": {"text": "Win a race without touching the nitrous", "n": 1, "days": 5, "money": 250, "rep": 1},
 	"giant_killer": {"text": "Beat a driver with four stars or more", "n": 1, "days": 7, "money": 600, "rep": 4},
-	"three_nights": {"text": "Win three races", "n": 3, "days": 7, "money": 500, "rep": 3},
-	"smooth": {"text": "Finish a race with nothing but perfect shifts", "n": 1, "days": 5, "money": 250, "rep": 1},
+	"three_nights": {"text": "Win on three nights", "n": 3, "days": 7, "money": 500, "rep": 3},
+	"smooth": {"text": "Finish a race with nothing but perfect shifts, three or more", "n": 1, "days": 5, "money": 250, "rep": 1},
 	"wreck_to_win": {"text": "Win a race in a car from the junkyard", "n": 1, "days": 10, "money": 900, "rep": 5},
 	"busy_hands": {"text": "Earn $600 from customers", "n": 600, "days": 7, "money": 250, "rep": 2},
-	"street_king": {"text": "Win two races on the street", "n": 2, "days": 7, "money": 450, "rep": 2},
-	"strip_regular": {"text": "Win two races at the strip", "n": 2, "days": 7, "money": 450, "rep": 3},
+	"street_king": {"text": "Win on the street on two nights", "n": 2, "days": 7, "money": 450, "rep": 2},
+	"strip_regular": {"text": "Win at the strip on two nights", "n": 2, "days": 7, "money": 450, "rep": 3},
 	"new_best": {"text": "Beat your own best time over any distance", "n": 1, "days": 6, "money": 300, "rep": 1},
-	"classic_night": {"text": "Win a race in a classic", "n": 1, "days": 7, "money": 400, "rep": 2},
+	"classic_night": {"text": "Win a race in a car of the Classic kind", "n": 1, "days": 7, "money": 400, "rep": 2},
 	"truck_night": {"text": "Win a race in a truck or a van", "n": 1, "days": 7, "money": 450, "rep": 2},
 	"close_call": {"text": "Win a race by less than a tenth of a second", "n": 1, "days": 7, "money": 350, "rep": 2},
 	"big_field": {"text": "Win an 8-wide or a bracket", "n": 1, "days": 10, "money": 800, "rep": 4},
@@ -55,7 +55,10 @@ static func customer_paid(c: Career, amount: int) -> Array[String]:
 
 
 static func _fits(id: String, f: Dictionary) -> bool:
+	if f.get("kind", "") in ["test", "qualifying", "friendly"] and id != "new_best" or f.get("hired", false):
+		return false  # only races with something at stake, and only your own driving
 	var won: bool = f.get("won", false)
+	var night: bool = f.get("event_won", false)
 	match id:
 		"quick_hands":
 			return f.get("finished", false) and not f.get("red_light", true) and float(f.get("reaction", 9.0)) < 0.45
@@ -70,13 +73,13 @@ static func _fits(id: String, f: Dictionary) -> bool:
 		"giant_killer":
 			return won and int(f.get("rival_skill", 0)) >= 4
 		"three_nights":
-			return won
+			return night
 		"wreck_to_win":
 			return won and f.get("origin", "") == "junkyard"
 		"street_king":
-			return won and f.get("street", false)
+			return night and f.get("street", false)
 		"strip_regular":
-			return won and not f.get("street", true)
+			return night and not f.get("street", true)
 		"classic_night":
 			return won and f.get("category", "") == "Classic"
 		"truck_night":

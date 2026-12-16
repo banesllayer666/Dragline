@@ -24,7 +24,7 @@ const ALL := {
 		{"id": "style", "name": "Paint and body", "hint": "How the car and you look", "at": Rect2(264, 92, 70, 120), "open": "style"},
 		{"id": "dyno", "name": "Dyno", "hint": "Measure the engine", "at": Rect2(334, 162, 48, 56), "open": "dyno"},
 		{"id": "service", "name": "Service", "hint": "Wear, faults and repairs", "at": Rect2(388, 120, 84, 104), "open": "service"},
-	], "exits": [{"name": "Office", "go": "office"}, {"name": "Other cars", "open": "car", "page": "garage", "career": true}, {"name": "Choose a car", "open": "car", "page": "pick", "sandbox": true},
+	], "exits": [{"name": "Office", "go": "office"}, {"name": "Customers' cars", "open": "jobs", "page": "bay", "career": true}, {"name": "Other cars", "open": "car", "page": "garage", "career": true}, {"name": "Choose a car", "open": "car", "page": "pick", "sandbox": true},
 		{"name": "Out to town", "go": "town"}, {"name": "End the day", "do": "rest", "career": true}]},
 	"office": {"title": "Office", "art": "places/office", "things": [
 		{"id": "computer", "name": "Computer", "hint": "Order parts, bank, statistics", "at": Rect2(140, 44, 208, 160), "open": "computer"},
@@ -51,7 +51,7 @@ const ALL := {
 		{"id": "space", "name": "Garage space", "hint": "Room for more cars", "at": Rect2(430, 76, 50, 84), "open": "shop", "page": "tools"},
 	], "exits": [{"name": "Back to town", "go": "town"}]},
 	"diner": {"title": "Diner", "art": "places/diner", "things": [
-		{"id": "board", "name": "Notice board", "hint": "People who need their car fixed", "at": Rect2(6, 26, 112, 200), "open": "jobs"},
+		{"id": "board", "name": "Notice board", "hint": "People who need their car fixed", "at": Rect2(6, 26, 112, 200), "open": "jobs", "page": "board"},
 		{"id": "sponsors", "name": "Sponsors", "hint": "Money for winning with their name on", "at": Rect2(196, 124, 72, 56), "open": "drivers", "page": "sponsors"},
 		{"id": "drivers", "name": "Drivers", "hint": "Someone to race your car", "at": Rect2(128, 160, 112, 80), "open": "drivers", "page": "drivers"},
 		{"id": "staff", "name": "Looking for work", "hint": "Hands for your garage", "at": Rect2(296, 120, 92, 110), "open": "drivers", "page": "staff"},

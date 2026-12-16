@@ -80,7 +80,7 @@ func _draw() -> void:
 ## Four to eight round steps along the bottom, each with its figure.
 func _draw_grid(plot: Rect2, x_min: float, x_max: float, to_x: Callable) -> void:
 	var step := 1.0
-	for s in [0.5, 1.0, 2.0, 5.0, 500.0, 1000.0, 2000.0]:
+	for s in [0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 50.0, 100.0, 500.0, 1000.0, 2000.0]:
 		step = s
 		if (x_max - x_min) / s <= 9.0:
 			break

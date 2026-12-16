@@ -8,6 +8,8 @@ const FOCUS := 250.0
 const LANE_M := 3.7
 const CAR_LENGTH_M := 4.4
 const TREE_M := 9.0
+## The speedometers' end.
+const TOP_MPH := 220.0
 
 var model_id := ""
 var livery: Livery = null
@@ -47,7 +49,7 @@ func advance(dt: float) -> void:
 	if run != null:
 		var car := run.car
 		_needle("rpm", car.engine_rpm / 9000.0, dt)
-		_needle("mph", speed_mps * Timeslip.MPS_TO_MPH / 180.0, dt)
+		_needle("mph", speed_mps * Timeslip.MPS_TO_MPH / TOP_MPH, dt)
 		_needle("boost", clampf(car.spec.boost_at(car.engine_rpm) / 30.0, 0.0, 1.0) if car.spec.boost_psi > 0.0 else 0.0, dt)
 		_needle("nos", car.nos_remaining_s / maxf(car.spec.nos_capacity_s, 0.001), dt)
 		_needle("plain", 0.45 + sin(_t * 0.7) * 0.02, dt)
@@ -371,7 +373,7 @@ func _dial(d: Dictionary) -> void:
 				var on := k <= v * 9000.0 / _redline()
 				draw_rect(Rect2(q.x - 1, q.y, 2, 5), (Color("ff4a3a") if k > 0.86 else Color(_c.accent)) if on else Color(1, 1, 1, 0.09))
 		"number":
-			draw_string(PixelSkin.font("head"), p + Vector2(-r - 4, 7), "%d" % roundi(v * 180.0), HORIZONTAL_ALIGNMENT_CENTER, r * 2 + 8, 16 if r > 11.0 else 12, ink)
+			draw_string(PixelSkin.font("head"), p + Vector2(-r - 4, 7), "%d" % roundi(v * TOP_MPH), HORIZONTAL_ALIGNMENT_CENTER, r * 2 + 8, 16 if r > 11.0 else 12, ink)
 			if run != null and r > 11.0:
 				draw_string(strong, p + Vector2(-r - 4, 15), "gear %s" % ("-" if run.car.is_shifting else str(run.car.gear)), HORIZONTAL_ALIGNMENT_CENTER, r * 2 + 8, 7, Color(_c.accent))
 		"level":

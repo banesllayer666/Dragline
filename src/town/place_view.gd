@@ -39,7 +39,6 @@ func _init() -> void:
 	add_child(_cars_box)
 	_frame = PlaceFrame.new()
 	_frame.place = self
-	_frame.z_index = 5
 	add_child(_frame)
 	_signs = HBoxContainer.new()
 	_signs.add_theme_constant_override("separation", 6)
@@ -77,7 +76,7 @@ func add_thing(thing: Dictionary) -> Button:
 	b.tooltip_text = ""
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(func(): picked.emit(thing))
-	b.mouse_entered.connect(func(): b.grab_focus())
+	b.mouse_entered.connect(_hold.bind(b))
 	b.focus_entered.connect(_frame.queue_redraw)
 	b.focus_exited.connect(_frame.queue_redraw)
 	b.set_meta("thing", i)
@@ -129,8 +128,19 @@ func chosen() -> int:
 
 func focus_first() -> void:
 	var all := buttons + (_signs.get_children().filter(func(c): return not c.is_queued_for_deletion()))
-	if not all.is_empty() and all[0].is_inside_tree() and all[0].is_visible_in_tree():
-		all[0].grab_focus()
+	if not all.is_empty():
+		_hold(all[0])
+
+
+## Gives the focus to a thing or sign, unless a window or card is in front.
+func _hold(b: Button) -> void:
+	if is_instance_valid(b) and not b.is_queued_for_deletion() and b.is_visible_in_tree() and b.get_focus_mode_with_override() != Control.FOCUS_NONE:
+		b.grab_focus()
+
+
+func hold(i: int) -> void:
+	if i >= 0 and i < buttons.size():
+		_hold(buttons[i])
 
 
 func press(id: String) -> bool:

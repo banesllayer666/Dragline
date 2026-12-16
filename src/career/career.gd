@@ -53,6 +53,11 @@ const INSPECT_COST := 50
 const INSPECT_HOURS := 0.5
 ## Off the price for every fault an inspection finds.
 const FAULT_REBATE := 0.08
+const MULT_MAX := 5.0
+## A driver who lost a bet to you keeps their money in their pocket this long.
+const BET_WAIT_DAYS := 4
+## What the odds take for your reaction at the lights, seconds.
+const YOUR_REACTION := 0.07
 const BET_MIN := 100
 const BET_MAX := 2000
 ## A rival risks their car only against one worth at least this share of it.
@@ -136,6 +141,11 @@ var cars: Array[Dictionary] = []
 var car_offers: Array[Dictionary] = []
 ## Rivals who lost a car to you -> first day they race for pinks again.
 var pink_wait := {}
+## Drivers who lost a bet to you -> first day they bet again.
+var bet_wait := {}
+## What the night brought, for the morning: {"text", "amount"}. Not saved.
+var news: Array[Dictionary] = []
+var _overnight := false
 ## Sponsors signed: {"name", "wins" this week, "misses" in a row, "fresh" until the first payday}.
 var deals: Array[Dictionary] = []
 ## Sponsors who left -> first day they sign again.
@@ -289,6 +299,13 @@ func repay(amount: int) -> String:
 func end_day() -> void:
 	if over:
 		return
+	news.clear()
+	_overnight = true
+	_end_day()
+	_overnight = false
+
+
+func _end_day() -> void:
 	world.decay_heat()
 	if day % 7 == 0:
 		_pay_bills()
@@ -382,6 +399,8 @@ static func _loan_payment(balance: int) -> int:
 
 func _log(text: String, amount: int) -> void:
 	records.money(text, amount)
+	if _overnight:
+		news.append({"text": text, "amount": amount})
 	ledger.append({"day": day, "text": text, "amount": amount})
 	if ledger.size() > LEDGER_KEEP:
 		ledger = ledger.slice(ledger.size() - LEDGER_KEEP)
@@ -390,7 +409,7 @@ func _log(text: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "money": money, "day": day, "hours_left": hours_left, "carry_hours": carry_hours, "loan": loan,
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
-		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
+		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "bet_wait": bet_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
 		"challenges_done": challenges_done, "orders": orders.duplicate(true), "records": records.to_dict(), "event": event.duplicate(), "last_event": last_event, "sale": sale, "purse_mult": purse_mult, "owed": owed.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
@@ -460,6 +479,10 @@ static func from_dict(d) -> Career:
 		for id in d.pink_wait:
 			if AiProfile.get_profile(str(id)) != null and _num(d.pink_wait[id]):
 				c.pink_wait[str(id)] = int(d.pink_wait[id])
+	if d.get("bet_wait") is Dictionary:
+		for id in d.bet_wait:
+			if AiProfile.get_profile(str(id)) != null and _num(d.bet_wait[id]):
+				c.bet_wait[str(id)] = int(d.bet_wait[id])
 	if d.get("night") is Dictionary and ENTRY.has(d.night.get("kind")):
 		var n: Dictionary = d.night
 		c.night = {"kind": n.kind, "venue": n.get("venue") if n.get("venue") is String else "",
@@ -699,7 +722,7 @@ func job_test(id: int, kind: String) -> Array[String]:
 		out.append("No such test")
 		return out
 	if kind == "dyno" and not has_tool("dyno"):
-		out.append("Needs a dyno - buy one in the SHOP")
+		out.append("Needs a dyno - the speed shop sells one")
 		return out
 	if not use_hours(JOB_TEST_HOURS[kind]):
 		out.append("Not enough hours left today")
@@ -745,7 +768,7 @@ func deliver(id: int) -> String:
 		return "Customer not happy - nothing paid"
 	var total: int = j.pay + JOB_PART_COST
 	earn(total, "%s paid for the repair" % j.customer)
-	Challenges.customer_paid(self, j.pay)
+	Session.challenge_news.append_array(Challenges.customer_paid(self, j.pay))
 	return "Paid %s" % fmt_money(total)
 
 
@@ -784,6 +807,8 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 		return "You're already racing tonight"
 	if impounded():
 		return "Your car is impounded until the end of day %d" % world.impound_until
+	if carry_hours > 0.0:
+		return "Your car is still in pieces: %.1f h of work to go. End the day to finish it." % carry_hours
 	var mult := venue_mult(venue_id)
 	var st := clean_stake(stake)
 	if st.get("type") == "bet" and not can_afford(roundi(ENTRY[kind] * mult) + int(st.amount)):
@@ -791,7 +816,7 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 	var fee := roundi(ENTRY[kind] * mult)
 	if fee > 0 and not spend(fee, "%s entry" % kind.replace("_", "-").capitalize()):
 		return "Not enough money"
-	night = {"kind": kind, "venue": venue_id, "opponent": opponent, "mult": minf(5.0, mult * purse_mult)}
+	night = {"kind": kind, "venue": venue_id, "opponent": opponent, "mult": minf(MULT_MAX, mult * purse_mult)}
 	if kind == "main_event":
 		meet = {}  # one go at it
 	var v := WorldData.venue(venue_id)
@@ -855,6 +880,7 @@ func finish_night(place: int, field: int, race_wins := 0, broke := false, driver
 	var st: Dictionary = night.get("stake", {})
 	if st.get("type") == "bet" and place == 1:
 		earn(roundi(int(st.amount) * (1.0 + float(st.odds))), "Won the bet")
+		bet_wait[str(night.get("opponent", ""))] = day + BET_WAIT_DAYS
 	night = {}
 	end_day()
 	return pay
@@ -1165,9 +1191,13 @@ func stake_refusal(stake: Dictionary, venue_id: String, rival: AiProfile, mine: 
 	if stake.get("type") == "bet":
 		if int(stake.get("amount", 0)) < BET_MIN or int(stake.get("amount", 0)) > BET_MAX:
 			return "Bets go from %s to %s" % [fmt_money(BET_MIN), fmt_money(BET_MAX)]
+		if int(bet_wait.get(rival.id, 0)) > day:
+			return "%s lost enough to you. No bets before day %d" % [rival.display_name, bet_wait[rival.id]]
+		if int(stake.amount) > RaceTerms.bet_limit(rival):
+			return "%s doesn't bet more than %s" % [rival.display_name, fmt_money(RaceTerms.bet_limit(rival))]
 		return ""
 	if cars.is_empty() and difficulty != "hardcore":
-		return "You need a second car, and a free place for theirs (buy a bay in the SHOP)"
+		return "You need a second car, and a free place for theirs (the speed shop sells a bay)"
 	if not has_free_bay():
 		return "No free garage place for their car"
 	if int(pink_wait.get(rival.id, 0)) > day:

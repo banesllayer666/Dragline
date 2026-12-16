@@ -101,7 +101,7 @@ func test_leaving_before_you_finish_still_loses():
 func test_no_stakes_while_in_a_friends_room():
 	var g := _garage()
 	g.select_venue("mill_road")
-	g.set_stake("bet:500")
+	g.set_stake("bet:100")
 	Net.my_id = 5
 	Net.rooms = [{"id": 1, "members": [5]}]
 	assert_string_contains(g.start_heads_up(rival.id), "friends room")

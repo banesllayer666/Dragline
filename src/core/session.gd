@@ -118,9 +118,16 @@ func settle_career_night() -> Dictionary:
 	var drv := event.driver_id if event != null else ""
 	var pink: bool = career.night.get("stake", {}).get("type") == "pink"
 	var rival := AiProfile.get_profile(str(career.night.get("opponent", "")))
+	var raced: bool = career.night.get("raced", false)
+	var on_day := career.day
+	var at := str(career.night.get("venue", ""))
 	var pay := career.finish_night(place, field, wins, broke, drv, livery.sponsors)
-	if not career.records.races.is_empty() and kind != "test":
+	place_after_night()
+	if raced and kind != "test":
 		career.records.races[-1].pay = pay
+	elif not raced and event != null:  # left before the line: it counts as lost
+		career.records.add_race({"day": on_day, "venue": at, "kind": kind, "rival": rival.id if rival != null else "", "won": false, "place": field, "of": field, "et": -1.0,
+			"rt": -1.0, "mph": -1.0, "finish": event.finish_m, "car": build.model.id, "pay": 0})
 	last_night_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else "no prize money"]
 	if kind == "qualifying":
 		last_night_message = "Night over: " + career.meet_note
@@ -128,6 +135,11 @@ func settle_career_night() -> Dictionary:
 		last_night_message += _settle_pink(place == 1, rival)
 	save_build()
 	return {"kind": kind, "pay": pay}
+
+
+## A race ends the day: you wake up at home.
+func place_after_night() -> void:
+	place = "garage"
 
 
 ## A race of the career is over: into the statistics, and the challenges look at it. `info`: "kind", "rival" (driver id),
@@ -144,13 +156,17 @@ func record_race(run: DragRun, info: Dictionary) -> Array[String]:
 	career.records.add_race({"day": career.day, "venue": venue, "kind": info.kind, "rival": info.get("rival", ""), "won": info.get("won", false),
 		"place": int(info.get("place", 0)), "of": int(info.get("of", 1)), "et": et, "rt": slip.reaction_time_s() if slip != null and slip.has_left() else -1.0,
 		"mph": slip.mph() if finished else -1.0, "finish": run.finish_m, "car": build.model.id, "pay": 0})
+	career.night["raced"] = true
 	var ups := run.car.shift_log.filter(func(s): return s.quality != "down")
 	var rival := AiProfile.get_profile(info.get("rival", "")) if info.get("rival", "") != "" else null
-	return Challenges.race(career, {"won": info.get("won", false), "street": v != null and not v.legal, "rival_skill": rival.skill if rival != null else 0,
+	var done := Challenges.race(career, {"hired": info.get("hired", false), "won": info.get("won", false), "street": v != null and not v.legal, "rival_skill": rival.skill if rival != null else 0,
 		"finished": finished, "red_light": slip == null or slip.red_light(), "reaction": slip.reaction_time_s() if slip != null and slip.has_left() else 9.0,
 		"used_nos": run.data_log.nos.has(true), "shifts": ups.size(), "perfect": ups.all(func(s): return s.quality == "perfect"), "km": build.km,
 		"origin": build.origin, "category": build.model.category, "kind": info.kind, "margin": float(info.get("margin", 9.0)), "event_won": info.get("event_won", false),
 		"best": finished and not before.is_empty() and et < float(before.et)})
+	if not done.is_empty():
+		save_build()  # what was announced is paid, whatever happens next
+	return done
 
 
 ## The car changes hands after a pink-slip race. Returns what to tell the player.
@@ -188,7 +204,7 @@ func friend_stake_refusal(stake: Dictionary) -> String:
 	if stake.get("type") == "bet":
 		return "" if career.can_afford(int(stake.amount)) else "Not enough money for that bet"
 	if career.cars.is_empty() and career.difficulty != "hardcore":
-		return "You need a second car, and a free place for theirs (buy a bay in the SHOP)"
+		return "You need a second car, and a free place for theirs (the speed shop sells a bay)"
 	return "" if career.has_free_bay() else "No free garage place for their car"
 
 
@@ -313,7 +329,7 @@ func buy_car(i: int) -> String:
 	if why == "" and (i < 0 or i >= career.car_offers.size()):
 		why = "No such offer"
 	if why == "" and not career.has_free_bay():
-		why = "No free garage place - sell a car or buy a bay in the SHOP"
+		why = "No free garage place - sell a car or buy a bay in the speed shop"
 	if why == "":
 		why = can_work(0.0, int(career.car_offers[i].price))
 	if why != "":
@@ -333,7 +349,7 @@ func buy_new_car(id: String) -> String:
 	if why == "" and m == null:
 		why = "No such car"
 	if why == "" and not career.has_free_bay():
-		why = "No free garage place - sell a car or buy a bay in the SHOP"
+		why = "No free garage place - sell a car or buy a bay in the speed shop"
 	if why == "":
 		why = can_work(0.0, Career.new_car_price(m))
 	if why != "":
@@ -365,6 +381,8 @@ func under_warranty(slot: String) -> bool:
 
 ## A new career: fresh stock car, paint and driver, its own save file.
 func start_career(difficulty: String, seed := -1) -> void:
+	if career_exists() and peek_career() == null:
+		DirAccess.copy_absolute(CAREER_SAVE, CAREER_SAVE + ".bad")  # a save this version can't read may still be saved by hand
 	livery = Livery.new()
 	driver_look = DriverLook.new()
 	venue_id = ""
@@ -374,6 +392,9 @@ func start_career(difficulty: String, seed := -1) -> void:
 	workshop_money = 0
 	workshop_hours = 0.0
 	event = null
+	challenge_news.clear()
+	last_night_message = ""
+	place = "garage"
 	save_path = CAREER_SAVE
 	loaded_from_disk = true
 	save_build()

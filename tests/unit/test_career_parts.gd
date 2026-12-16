@@ -29,7 +29,7 @@ func _count(id: String) -> int:
 
 
 func test_refuse_unowned():
-	assert_eq(garage.install_part_id("drag_radial"), "You don't own one - buy it in the SHOP")
+	assert_eq(garage.install_part_id("drag_radial"), "You don't own one - buy or order it first")
 	assert_eq(Session.build.parts.tyres.id, "street_radial")
 
 

@@ -19,7 +19,7 @@ const ALL := {
 	"barn_find": {"icon": "car", "title": "Barn find", "text": "A farmer says there is an old {name} under a tarp in his barn. He wants it gone.",
 		"choices": [["Drive out there", "$100 and 2 h - it may be rust"], ["Not today", ""]]},
 	"supplier_sale": {"icon": "shop", "title": "Supplier clearance", "text": "Your parts supplier is moving house. Everything new is 25 % off, today only.",
-		"choices": [["Good to know", "the SHOP prices are lower today"]]},
+		"choices": [["Good to know", "new parts are cheaper today, in the speed shop and on the computer"]]},
 	"bad_fuel": {"icon": "service", "title": "Bad fuel", "text": "The station down the road sold watered fuel all week. You filled up there.",
 		"choices": [["Flush the system", "$120 and 1 h"], ["It'll be fine", "it might not be"]]},
 	"mice": {"icon": "service", "title": "Mice", "text": "Something has been living under the hood. There are tooth marks on the ignition leads.",
@@ -168,7 +168,7 @@ static func answer(c: Career, choice: int, mine: CarBuild) -> String:
 				b.wear[slot] = float(dice.randi_range(45, 85))
 			var price := roundi(Career.car_value(b) * 0.65)
 			c.car_offers.append({"kind": "junkyard", "price": price, "car": CarSave.to_dict(b, Livery.factory(dice.randi())), "inspected": true})
-			return "It's real, it's complete, and he only wants %s. It's on the CAR tab until tonight." % Career.fmt_money(price)
+			return "It's real, it's complete, and he only wants %s. It stands in the junkyard until tonight." % Career.fmt_money(price)
 		"supplier_sale/0":
 			c.sale = true
 			return "You start a shopping list."

@@ -2,6 +2,7 @@
 # program for Intel/AMD, and a game pack that runs with Godot on anything, e.g. ARM), and checks the result.
 #   powershell -NoProfile -File tools/build.ps1
 # Needs the Godot export templates of the same version (Editor > Manage Export Templates).
+param([switch]$NoRun)  # -NoRun: only build; the packaged game isn't started for its self-test
 $ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $PSScriptRoot
 $godot = $env:GODOT
@@ -25,8 +26,10 @@ foreach ($p in @(@("Windows", $exe), @("Linux server", $bin))) {
 $log = & $godot --headless --path $root --export-pack "Linux server" $pck 2>&1 | ForEach-Object { "$_" }
 if (-not (Test-Path $pck)) { $log | Select-Object -Last 15 | Write-Output; Write-Output "build: server pack FAILED"; exit 1 }
 # The packaged game checks its own content (files only found by listing folders are easy to lose).
+if (-not $NoRun) {
 $t = Start-Process -FilePath $exe -ArgumentList "--headless", "--", "--selftest" -PassThru -Wait -WindowStyle Hidden
 if ($t.ExitCode -ne 0) { Write-Output "build: self-test FAILED ($($t.ExitCode))"; exit 1 }
+} else { Write-Output "build: self-test skipped (-NoRun)" }
 $zip = Join-Path $root "export\RedlineGarage-$version-windows.zip"
 # A virus scanner may hold the new exe for a while: try for up to a minute.
 Remove-Item $zip -ErrorAction SilentlyContinue
