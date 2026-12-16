@@ -28,7 +28,7 @@ func _ready() -> void:
 	panel.size = Vector2(420, 246)
 	add_child(panel)
 	var title := Label.new()
-	title.text = "CONTROLS"
+	title.text = "CONTROLS AND SCREEN"
 	title.position = Vector2(10, 4)
 	title.add_theme_font_size_override("font_size", 12)
 	title.add_theme_color_override("font_color", PixelSkin.C_ACCENT)
@@ -74,6 +74,13 @@ func _ready() -> void:
 	_shake.button_pressed = Settings.shake
 	_shake.toggled.connect(func(on): Settings.shake = on; Settings.save())
 	row.add_child(_shake)
+	var full := CheckBox.new()
+	full.text = "Full screen"
+	full.tooltip_text = "F11"
+	full.button_pressed = Settings.fullscreen
+	full.toggled.connect(Boot.set_fullscreen)
+	row.add_child(full)
+	boxes["Full screen"] = full
 	_refresh("Click a box, then press the new control. Esc cancels, Delete empties it.")
 	boxes.Done.grab_focus.call_deferred()
 

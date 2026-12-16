@@ -18,6 +18,8 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if DisplayServer.get_name() != "headless" and args.is_empty():
 		crashed = FlightLog.start(FlightLog.LIVE, FlightLog.REPORT, FlightLog.previous_engine_log())
+		_fits = true
+		fit_screen()
 	if args.has("--selftest"):
 		var missing := self_test()
 		for m in missing:
@@ -36,6 +38,46 @@ func _ready() -> void:
 			get_tree().quit(1)
 			return
 		print("Redline Garage friends server %s listening on port %d" % [NetProtocol.VERSION, o.port])
+
+
+## Only a game with a window follows the monitor (not servers, tests or the self-test).
+var _fits := false
+## The monitor the window was last fitted to: [number, size].
+var _monitor := []
+var _look_in := 0.5
+
+
+func fit_screen() -> void:
+	if not _fits:
+		return
+	var w := get_window()
+	ScreenFit.apply(w, Settings.fullscreen, w.current_screen)
+	_monitor = [w.current_screen, DisplayServer.screen_get_size(w.current_screen)]
+	FlightLog.mark("screen %s, window %s%s" % [_monitor[1], w.size, " (full)" if Settings.fullscreen else ""])
+
+
+func set_fullscreen(on: bool) -> void:
+	Settings.fullscreen = on
+	Settings.save()
+	fit_screen()
+
+
+func _input(event: InputEvent) -> void:
+	if _fits and ScreenFit.is_toggle(event):
+		get_viewport().set_input_as_handled()
+		set_fullscreen(not Settings.fullscreen)
+
+
+## Moved to another monitor, or the monitor's resolution changed: fit again. (A size the player dragged is kept.)
+func _process(delta: float) -> void:
+	_look_in -= delta
+	if not _fits or _look_in > 0.0:
+		return
+	_look_in = 0.5
+	var w := get_window()
+	if w.mode != Window.MODE_MINIMIZED and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) \
+			and _monitor != [w.current_screen, DisplayServer.screen_get_size(w.current_screen)]:
+		fit_screen()
 
 
 func _exit_tree() -> void:

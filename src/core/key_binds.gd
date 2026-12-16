@@ -136,7 +136,7 @@ static func event_for(slot: String, c) -> InputEvent:
 static func code_of(e: InputEvent):
 	if e is InputEventKey:
 		var k: int = e.physical_keycode if e.physical_keycode != 0 else e.keycode
-		return k if k != 0 and k != KEY_ESCAPE else null
+		return k if k != 0 and k != KEY_ESCAPE and k != KEY_F11 else null  # F11 is full screen
 	if e is InputEventMouseButton:
 		return int(e.button_index) if MOUSE_NAMES.has(int(e.button_index)) else null
 	if e is InputEventJoypadButton:
@@ -213,4 +213,4 @@ static func _clean(action: String, slot: String, c):
 	var n := int(c)
 	if slot == "mouse":
 		return n if MOUSE_NAMES.has(n) and (not WHEEL.has(n) or WHEEL_ACTIONS.has(action)) else null
-	return n if n > 0 and n != KEY_ESCAPE and OS.get_keycode_string(n) != "" else null
+	return n if n > 0 and n != KEY_ESCAPE and n != KEY_F11 and OS.get_keycode_string(n) != "" else null

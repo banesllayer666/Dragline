@@ -85,12 +85,17 @@ func _button(label: String, action: Callable) -> Button:
 	return b
 
 
+## Looked up when it runs: a quick answer may have changed the buttons by then.
+func _focus_first() -> void:
+	for b in buttons:
+		if not b.disabled and b.is_inside_tree():
+			b.grab_focus()
+			return
+
+
 ## The card drops in, and the first answer that can be given is ready for the keyboard.
 func _pop() -> void:
-	for b in buttons:
-		if not b.disabled:
-			b.grab_focus.call_deferred()
-			break
+	_focus_first.call_deferred()
 	modulate.a = 0.0
 	var y := _panel.position.y
 	_panel.position.y = y - 10.0

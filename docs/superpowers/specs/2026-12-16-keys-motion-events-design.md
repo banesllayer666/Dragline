@@ -17,6 +17,11 @@ report (version, graphics card, last actions, end of the log) is in the save fol
 - Keys are physical positions, shown with the player's layout. Hints, buttons and the slip name the real keys.
 - Saved in `settings.json`, checked on load.
 
+## Screen
+- The game follows the monitor (asked for on 2026-12-16): full screen by default (mine), or a window of the biggest half
+  step of 480×270 that fits beside the taskbar. F11, Alt+Enter or Title > Controls and screen. It fits again when the
+  window moves to another monitor or the resolution changes; a size the player drags is kept.
+
 ## Animation
 Cosmetic only: nothing here touches the simulation, results or online play.
 - Race: the body squats, dips on shifts, dives under the parachute and lifts in a wheelie; engine shake while revving;

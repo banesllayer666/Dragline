@@ -46,7 +46,7 @@ func _ready() -> void:
 			["normal", "New career - Normal", func(): new_career("normal")],
 			["hardcore", "New career - Hardcore", func(): new_career("hardcore")],
 			["sandbox", "Sandbox garage (free parts)", sandbox],
-			["controls", "Controls", show_controls],
+			["controls", "Controls and screen", show_controls],
 			["quit", "Quit", func(): get_tree().quit()]]:
 		var btn := Button.new()
 		btn.text = b[1]

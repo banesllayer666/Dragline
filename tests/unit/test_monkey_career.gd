@@ -14,7 +14,14 @@ var summary := ""
 var trail: Array[String] = []
 
 
+func before_each():
+	DayEvents.enabled = true
+	RaceSurprise.chance = 0.2
+
+
 func after_each():
+	DayEvents.enabled = false
+	RaceSurprise.chance = 0.0
 	Net.disconnect_from_server()
 	Session.career = null
 	Session.event = null
