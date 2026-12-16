@@ -1,0 +1,37 @@
+[gd_resource type="Resource" script_class="CarModel" format=3]
+
+[ext_resource type="Resource" path="res://data/cars/brennwald_kasten.tres" id="1_maqto"]
+[ext_resource type="Script" path="res://src/garage/car_model.gd" id="2_ua71l"]
+[ext_resource type="Script" path="res://src/garage/tune.gd" id="3_gyokp"]
+
+[sub_resource type="Resource" id="Resource_6hri7"]
+script = ExtResource("3_gyokp")
+nos_jets_hp = PackedFloat32Array(75)
+nos_stage_from_gear = PackedInt32Array(1)
+gear_ratios = PackedFloat32Array()
+launch_rpm = 4500.0
+
+[resource]
+script = ExtResource("2_ua71l")
+id = "brennwald_kasten"
+display_name = "Brennwald Kasten"
+category = "Truck"
+price = 4800
+engine_family = "euro_six"
+base_spec = ExtResource("1_maqto")
+stock_parts = {
+"cams": "e6_cams",
+"clutch": "stock_clutch",
+"differential": "stock_diff",
+"fuel_system": "stock_fuel",
+"gearbox": "stock_5spd",
+"heads": "e6_heads",
+"ignition": "stock_ignition",
+"intake": "e6_intake",
+"nos": "nos_single",
+"short_block": "e6_short_block",
+"suspension_front": "stock_front",
+"suspension_rear": "stock_rear",
+"tyres": "street_radial"
+}
+stock_tune = SubResource("Resource_6hri7")

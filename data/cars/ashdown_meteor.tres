@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_8dst7"]
+
+[resource]
+script = ExtResource("1_8dst7")
+display_name = "Ashdown Meteor"
+mass_kg = 1000.0
+torque_curve = PackedVector2Array(1000, 380, 2000, 589, 3000, 836, 4000, 950, 5000, 950, 6000, 903, 6800, 817, 7000, 779)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+rear_weight_fraction = 0.6
+cg_height_m = 0.38
+wheelbase_m = 2.9
+drag_area_m2 = 0.56
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

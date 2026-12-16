@@ -55,6 +55,19 @@ const CARS := [
 	["ashdown_paragon", "Ashdown Paragon", "Hypercar", 115000, 1400.0, 1100, "turbo", 0.59, 0.4, 2.8, 0.5, "hyper"],
 	["nordvik_skoll", "Nordvik Skoll", "Hypercar", 140000, 1360.0, 1110, "turbo", 0.6, 0.4, 2.67, 0.56, "hyper"],
 	["corvara_zenit", "Corvara Zenit", "Hypercar", 165000, 1280.0, 1120, "turbo", 0.61, 0.39, 2.7, 0.55, "hyper"],
+	# Stage 16
+	["brennwald_kasten", "Brennwald Kasten", "Truck", 4800, 1230.0, 320, "torque", 0.55, 0.68, 2.4, 1.15, "stock"],
+	["kanzai_mame", "Kanzai Mame", "Sports", 6000, 950.0, 290, "revs", 0.49, 0.45, 2.27, 0.6, "stock"],
+	["vortek_starliner", "Vortek Starliner", "Classic", 7800, 1720.0, 540, "torque", 0.46, 0.58, 3.0, 1.0, "stock"],
+	["ashdown_drover", "Ashdown Drover", "Truck", 9800, 1850.0, 500, "torque", 0.5, 0.72, 2.6, 1.1, "stock"],
+	["kanzai_tabi", "Kanzai Tabi", "Modern", 13000, 1470.0, 550, "turbo", 0.5, 0.5, 2.7, 0.74, "sport"],
+	["vortek_marshal", "Vortek Marshal", "Muscle", 14000, 1610.0, 650, "broad", 0.46, 0.52, 2.8, 0.8, "sport"],
+	["corvara_lancetta", "Corvara Lancetta", "Hot hatch", 15500, 1200.0, 500, "turbo", 0.46, 0.52, 2.48, 0.74, "sport"],
+	["vortek_deuce", "Vortek Deuce", "Classic", 16500, 980.0, 520, "broad", 0.55, 0.52, 2.7, 0.95, "sport"],
+	["kanzai_arashi", "Kanzai Arashi", "Modern", 17500, 1310.0, 590, "turbo", 0.47, 0.5, 2.52, 0.72, "sport"],
+	["corvara_cuneo", "Corvara Cuneo", "Supercar", 52000, 1480.0, 940, "revs", 0.59, 0.41, 2.5, 0.68, "super"],
+	["nordvik_volt", "Nordvik Volt", "Modern", 60000, 2050.0, 1250, "broad", 0.52, 0.42, 2.9, 0.58, "super"],
+	["ashdown_meteor", "Ashdown Meteor", "Track", 125000, 1000.0, 950, "turbo", 0.6, 0.38, 2.9, 0.56, "hyper"],
 ]
 const OLDER := {"vortek_stinger_gt": "Muscle", "vortek_hauler": "Truck", "brennwald_kurz": "Hot hatch", "kanzai_shiro": "Sports"}
 
@@ -111,7 +124,7 @@ func _initialize() -> void:
 
 ## Whose engine it has: Vorteks the V8, Kanzais their straight-six, the mid-engined exotics a V12, other Europeans a six.
 func _family(id: String) -> String:
-	if id in ["corvara_fulmine", "corvara_tempesta", "corvara_zenit", "brennwald_rakete", "nordvik_skoll", "ashdown_paragon"]:
+	if id in ["corvara_fulmine", "corvara_tempesta", "corvara_zenit", "brennwald_rakete", "nordvik_skoll", "ashdown_paragon", "corvara_cuneo", "ashdown_meteor"]:
 		return "exotic_v12"
 	if id.begins_with("vortek_"):
 		return "vortek_v8"

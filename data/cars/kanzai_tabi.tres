@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_rgwl1"]
+
+[resource]
+script = ExtResource("1_rgwl1")
+display_name = "Kanzai Tabi"
+mass_kg = 1470.0
+torque_curve = PackedVector2Array(1000, 220, 2000, 341, 3000, 484, 4000, 550, 5000, 550, 6000, 523, 6800, 473, 7000, 451)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+rear_weight_fraction = 0.5
+wheelbase_m = 2.7
+drag_area_m2 = 0.74
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

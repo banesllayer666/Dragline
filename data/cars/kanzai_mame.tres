@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_s0y5s"]
+
+[resource]
+script = ExtResource("1_s0y5s")
+display_name = "Kanzai Mame"
+mass_kg = 950.0
+torque_curve = PackedVector2Array(1000, 145, 2000, 197, 3000, 241, 4000, 273, 5000, 290, 6000, 284, 6800, 267, 7000, 258)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+rear_weight_fraction = 0.49
+cg_height_m = 0.45
+wheelbase_m = 2.27
+drag_area_m2 = 0.6
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

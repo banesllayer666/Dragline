@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_pcy35"]
+
+[resource]
+script = ExtResource("1_pcy35")
+display_name = "Vortek Deuce"
+mass_kg = 980.0
+torque_curve = PackedVector2Array(1000, 322, 2000, 411, 3000, 484, 4000, 520, 5000, 510, 6000, 463, 6800, 406, 7000, 385)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+rear_weight_fraction = 0.55
+cg_height_m = 0.52
+wheelbase_m = 2.7
+drag_area_m2 = 0.95
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

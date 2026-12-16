@@ -13,6 +13,14 @@ const RING_MIN := 0.85
 const WHEEL_GAP_MAX := 4.0
 
 
+## Wheels (rear first) measured by hand where the art hides them from find(): low arches, pale or uneven tyres.
+const WHEELS := {
+	"kanzai_tabi": [Vector3(24, 27.5, 8.5), Vector3(89.5, 27.5, 8.5)], "vortek_starliner": [Vector3(28.5, 26.7, 7.3), Vector3(94, 26.7, 7.3)],
+	"ashdown_meteor": [Vector3(18.5, 20.7, 9.0), Vector3(86.7, 20.7, 9.0)], "nordvik_volt": [Vector3(22, 25.7, 8.3), Vector3(88, 25.7, 8.3)],
+	"brennwald_kasten": [Vector3(20.5, 41.7, 9.2), Vector3(73, 41.7, 9.2)], "vortek_deuce": [Vector3(16, 33, 11), Vector3(91.3, 35, 9)],
+}
+
+
 static func _dark(img: Image, x: int, y: int) -> bool:
 	if x < 0 or y < 0 or x >= img.get_width() or y >= img.get_height():
 		return false

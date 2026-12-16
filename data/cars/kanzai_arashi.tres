@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_orhmc"]
+
+[resource]
+script = ExtResource("1_orhmc")
+display_name = "Kanzai Arashi"
+mass_kg = 1310.0
+torque_curve = PackedVector2Array(1000, 236, 2000, 366, 3000, 519, 4000, 590, 5000, 590, 6000, 561, 6800, 507, 7000, 484)
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+tyre_grip = 1.45
+rear_weight_fraction = 0.47
+wheelbase_m = 2.52
+drag_area_m2 = 0.72
+nos_hp = 75.0
+nos_capacity_s = 10.0
+nos_hp_by_gear = PackedFloat32Array()

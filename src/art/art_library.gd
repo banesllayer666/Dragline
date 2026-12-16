@@ -56,6 +56,8 @@ static func car_anchors(model_id: String) -> Dictionary:
 	if img != null:
 		img.convert(Image.FORMAT_RGBA8)
 		out = CarAnchors.find(img)
+		if CarAnchors.WHEELS.has(model_id):
+			out.wheels = CarAnchors.WHEELS[model_id].duplicate()
 		out["glass_tex"] = ImageTexture.create_from_image(out.glass)
 	_anchor_cache[dir] = out
 	return out
