@@ -20,7 +20,7 @@ func _draw() -> void:
 		return
 	var on := place.chosen()
 	for i in place.things.size():
-		if i != on:
+		if i != on and not place.things[i].get("quiet", false):
 			_tag(tags[i], place.things[i].name, "", false, place.things[i].get("mark", false))
 	if on >= 0:
 		_corners(place.things[on].at)
@@ -32,6 +32,9 @@ func _draw() -> void:
 func layout() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for t in (place.things if place != null else []):
+		if t.get("quiet", false):
+			out.append(Rect2(-100, -100, 0, 0))
+			continue
 		var r := _around(t, false)
 		for k in 6:
 			var hit := false
@@ -47,10 +50,10 @@ func layout() -> Array[Rect2]:
 
 func _around(t: Dictionary, full: bool) -> Rect2:
 	var strong := PixelSkin.font("strong")
-	var w: float = strong.get_string_size(t.name, HORIZONTAL_ALIGNMENT_LEFT, -1, PixelSkin.FONT_SIZE).x
+	var w: float = strong.get_string_size(Lang.t(t.name), HORIZONTAL_ALIGNMENT_LEFT, -1, PixelSkin.FONT_SIZE).x
 	var h := 12.0
 	if full and t.get("hint", "") != "":
-		w = maxf(w, PixelSkin.font().get_string_size(t.hint, HORIZONTAL_ALIGNMENT_LEFT, -1, PixelSkin.SMALL).x)
+		w = maxf(w, PixelSkin.font().get_string_size(Lang.t(t.hint), HORIZONTAL_ALIGNMENT_LEFT, -1, PixelSkin.SMALL).x)
 		h = 22.0
 	var at: Rect2 = t.at
 	if t.has("tag"):  # beside the head of whoever it belongs to
@@ -71,9 +74,9 @@ func _tag(r: Rect2, title: String, hint: String, on: bool, mark := false) -> voi
 		draw_rect(Rect2(r.position, Vector2(1.5, r.size.y)), PixelSkin.C_GO)
 	if on:
 		draw_rect(Rect2(r.position.x, r.end.y - 1.0, r.size.x, 1.0), PixelSkin.C_ACCENT)
-	draw_string(PixelSkin.font("strong"), r.position + Vector2(PAD, 9), title, HORIZONTAL_ALIGNMENT_LEFT, -1, PixelSkin.FONT_SIZE, PixelSkin.C_ACCENT if on else PixelSkin.C_TEXT)
+	draw_string(PixelSkin.font("strong"), r.position + Vector2(PAD, 9), Lang.t(title), HORIZONTAL_ALIGNMENT_LEFT, -1, PixelSkin.FONT_SIZE, PixelSkin.C_ACCENT if on else PixelSkin.C_TEXT)
 	if hint != "":
-		draw_string(PixelSkin.font(), r.position + Vector2(PAD, 18.5), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, PixelSkin.SMALL, PixelSkin.C_TEXT)
+		draw_string(PixelSkin.font(), r.position + Vector2(PAD, 18.5), Lang.t(hint), HORIZONTAL_ALIGNMENT_LEFT, -1, PixelSkin.SMALL, PixelSkin.C_TEXT)
 
 
 func _corners(r: Rect2) -> void:

@@ -107,6 +107,37 @@ func can_work(hours: float, money := 0, spanning := false) -> String:
 
 
 ## Tonight's weather: the career's forecast, or the sandbox night.
+## The next race is the lesson (Lesson); afterwards the saved career goes on, if that is where it came from.
+var lesson := false
+var lesson_then_career := false
+
+
+func begin_lesson(then_career: bool) -> void:
+	var mine := build
+	var look := livery
+	enter_sandbox()
+	if then_career:  # in the car you just chose; nothing of this is saved
+		build = mine
+		livery = look
+	event = null
+	Net.pending_race = {}
+	lesson = true
+	lesson_then_career = then_career
+
+
+## Back to where the lesson was started from: the scene to go to.
+func end_lesson() -> String:
+	lesson = false
+	if lesson_then_career and load_career():
+		return "res://src/garage/garage.tscn"
+	enter_sandbox()  # its own car again
+	return "res://src/menu/title.tscn"
+
+
+## The last place you were at, for how long the drive to the next one is.
+var last_stop := "garage"
+
+
 func tonight() -> Conditions:
 	return career.conditions if career != null else conditions
 
@@ -427,7 +458,8 @@ func under_warranty(slot: String) -> bool:
 
 
 ## A new career: fresh stock car, paint and driver, its own save file.
-func start_career(difficulty: String, seed := -1) -> void:
+## `starter`: which of the four first cars (Starters), "" = the first.
+func start_career(difficulty: String, seed := -1, starter := "") -> void:
 	if career_exists() and peek_career() == null:
 		DirAccess.copy_absolute(CAREER_SAVE, CAREER_SAVE + ".bad")  # a save this version can't read may still be saved by hand
 	livery = Livery.new()
@@ -436,6 +468,10 @@ func start_career(difficulty: String, seed := -1) -> void:
 	driver_id = ""
 	reset_to_stock()
 	career = Career.create(difficulty, seed if seed >= 0 else Time.get_ticks_usec())
+	if starter != "":
+		build = Starters.build(starter)
+		livery = Starters.look(starter)
+		career.money += int(Starters.of(starter).cash)
 	workshop_money = 0
 	workshop_hours = 0.0
 	event = null
@@ -443,6 +479,7 @@ func start_career(difficulty: String, seed := -1) -> void:
 	challenge_news.clear()
 	last_night_message = ""
 	place = "garage"
+	last_stop = "garage"
 	save_path = CAREER_SAVE
 	loaded_from_disk = true
 	save_build()

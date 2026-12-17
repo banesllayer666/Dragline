@@ -9,3 +9,5 @@ func run() -> void:
 	Challenges.enabled = false
 	Career.any_hour = true  # the older tests race by day, anywhere
 	WorldState.all_open = true
+	Career.free_trips = true
+	Settings.hints = false

@@ -1,0 +1,128 @@
+class_name Glossary
+extends Control
+## How everything works, with a picture of it (art/glossary/<id>.png): a list of subjects on the left, the page on the right.
+## Opens from the main menu and from the menu over the game.
+
+signal closed
+
+## [id, title, [paragraphs]]; a paragraph starting with "* " is a point of a list.
+const PAGES: Array = [
+	["day", "A day and a night", ["You have a garage, one car and very little money. By day you work on cars, by night you race them.",
+		"* From eight in the morning the clock runs with everything you do: work on a car, drive across town, wait.", "* A normal day has 10 hours of work in it. Staff give you more.",
+		"* Every drive from one place to another takes at least 30 minutes. The junkyard is furthest, 45.", "* Races start at midnight, never before. After them you end the day and sleep.", "The goal: beat everybody in a place to open the next one, all the way to the Grand Finals."]],
+	["start", "The start", ["Most races are won in the first two seconds.",
+		"* Burnout: hold THROTTLE and TRANSBRAKE together before you line up. Warm tyres grip up to 6% more, and cool down again in a minute and a half.", "* Roll up with THROTTLE until both white lamps are lit. Now you are staged.",
+		"* Hold TRANSBRAKE and give full THROTTLE: the engine pulls, the car stays.", "* Let go of TRANSBRAKE on green. Before green is a red light, and a red light loses.",
+		"On a full tree three amber lamps light one by one, half a second apart. On a pro tree all three light together and green comes 0.4 seconds later. On the street somebody drops a flag, and you never know when."]],
+	["shifting", "Gears and revs", ["Shift up when the red lamp lights. Within 250 revs of it counts as a perfect shift.", "* Too early: the engine falls out of its power.", "* Too late: it runs into the limiter and stops pulling.",
+		"* While you shift no power reaches the wheels, so a better gearbox is worth tenths.", "You can set the lamp yourself under Tune. The engine you hear turns exactly as fast as the dial says: after a while your ears shift for you."]],
+	["nitrous", "Nitrous", ["A bottle that gives a lot of power for a few seconds. Hold the key with the throttle fully open.", "* It only works above about 3,000 revs.", "* In first gear it often just spins the tyres: save it for second or third.",
+		"* Up to three shots can be set under Tune, each from its own gear.", "* It wears the engine. More than the block can take breaks it."]],
+	["timeslip", "The timeslip", ["The paper after a run says where you won or lost time.", "* R/T: how long after green you moved. 0.000 is perfect, below zero is a red light.", "* 60': the first 18 metres, your launch. A tenth here is almost two at the end.",
+		"* 1/8 ET and 1/4 ET: the time to half way and to the line, from the moment you moved.", "* MPH: your speed at the line. It shows power. A good MPH with a bad ET means a bad launch.", "Your reaction doesn't count in the ET, but it does decide who gets there first."]],
+	["parts", "Parts and brands", ["Every car is built of parts: engine, gearbox, suspension, tyres and more. Parts are made for one family of engines.",
+		"* Rusk: cheap, slower, wears fast.", "* Standard: as listed.", "* Endura: as quick, and lasts much longer.", "* Apex: quicker, wears faster.", "* Kessler Pro: quicker and lasts, at twice the price.",
+		"New parts come from the speed shop or, 10% cheaper, from the computer by tomorrow. Used ones cost about half. The junkyard is cheapest, and half of what lies there has a fault."]],
+	["tools", "Fitting a part takes time", ["Every part says how long it takes to fit with its tool and by hand.", "* With the right tool: an hour or a few.", "* By hand: three times as long, and never less than 10 hours: a whole day's work.",
+		"* Car lift: gearbox, differential, suspension. Engine hoist: the engine block. Welder: parts that are welded in.", "* Taking a part off takes half as long.", "What doesn't fit in today goes on tomorrow morning. If you change one part a week, do it by hand; if you change more, buy the tool."]],
+	["tune", "Tuning", ["A setting is worth as much as a part, and it costs nothing.", "* Launch revs: too low and the engine bogs down, too high and the tyres spin.", "* Final drive: a higher number pulls harder and runs out of revs sooner. Cross the line near the top of your last gear.",
+		"* Air and fuel, ignition: every engine has its own best point. The dyno finds it.", "* Shocks: softer moves weight to the driven wheels, which helps rear-wheel drive.", "* Boost and nitrous: more is faster until something breaks."]],
+	["dyno", "The dyno", ["It measures your engine: power and torque at every speed.", "* Look for where power is highest. Shift a little after it.", "* Change one setting, measure again, keep what helps.", "Power depends on the weather too: cold, dry air makes more."]],
+	["wear", "Wear and faults", ["Parts wear with every run. Up to 20% you notice nothing, after that they lose performance and break more often.", "* Worn tyres lose grip, a worn clutch slips, a tired engine loses up to a tenth of its power.",
+		"* Faults start hidden. A misfire, a cut-out or a nitrous system that does nothing tells you which part to look at.", "* Diagnose and repair under Service. A renewed part is like new for less than a new one.", "* Old cars wear faster: everything past 40,000 km counts."]],
+	["engines", "Engines", ["No two kinds of engine sound or pull the same.", "* Inline four: small, light, happy at high revs.", "* Inline five and six: smooth, and strong with a turbo.", "* V6: short and wide, a rough growl.", "* Flat four and flat six: low in the car. The four rumbles, the six howls.",
+		"* V8: torque from low down, and the uneven beat everyone knows. A flat-plane V8 screams instead.", "* V10 and V12: made for revs.", "* Rotary: no pistons, a hard buzz.", "* Electric: all its torque at once, and no gears."]],
+	["cars", "Buying and selling cars", ["* Used cars: two a day, with some kilometres and sometimes a fault. An inspection is $50 and half an hour.", "* Junkyard: the cheapest and the most tired.", "* Dealership: new, full power, wears a fifth slower at first, two weeks of warranty, a quarter dearer.",
+		"* You get about 60% back when you sell. Parts you fitted are worth more sold apart.", "* Your garage has room for two. The speed shop sells two more places.", "Kilometres matter: an old car is worth less, wears faster and never makes quite all its power."]],
+	["money", "Money", ["Every Sunday night the bills are paid: $350 rent, $60 for light and water, wages, and a tenth of what you owe the bank.", "* Jobs on the diner's notice board pay for work on other people's cars. Bring them back in time.", "* Sponsors pay for every win with their sticker on the car, and leave when you keep losing.",
+		"* The bank lends up to $8,000 at 2% a week.", "* Hire drivers to race your car, and staff for more hours.", "If you can't pay and have nothing left to sell, it's over. In Hardcore there is no second chance."]],
+	["rivals", "Rivals and the road up", ["Every place has its own crowd. Beat all of them and the next place opens; beat the whole region and the next town opens.", "* A green edge on a name means: still to beat.", "* They stand by their cars at the meet. Click one to see what they drive, and what they might be good at.",
+		"* Their cars are built to race like yours. The same one is quicker on a warm, dry night.", "* Heads-up is one against one. In a bracket you race until you lose. Wide is everybody at once."]],
+	["street", "Street races", ["On the street there is no grip like on a strip, and nobody sells tickets.", "* You can put money on yourself, or your car: pink slips. The loser goes home on foot.", "* The odds say who people think will win. Long odds pay more.",
+		"* Every race there brings heat. The more heat, the more likely the police come: pay the fine, or run. Caught running costs double and your car is held for two days.", "* Heat cools off by itself when you stay away."]],
+	["under", "Under the town", ["They say there is a market where no strip's rules count. It is on no map.", "Win enough races on the street, and somebody will find you."]],
+	["style", "Paint, body and inside", ["How your car looks is up to you, and it shows everywhere: on the strip, at the meet, from the driver's seat, and to your friends.", "* Drag the car on the style page to see it from every side.", "* Wings, scoops, wide bodies and ride height are real pieces on the car.",
+		"* Inside: steering wheel, instruments, gear knob, colours, a cage, and something on the mirror.", "Looks don't make it faster. Parts do."]],
+	["seat", "The driver's seat", ["Press the view key in a race to sit in the car.", "* The dials are your car's own, and so is everything else in there.", "* Move the mouse to the left or right edge of the picture to look round, or use the right stick.", "* Your hand goes to the lever when you shift. The mirror shows who is behind.",
+		"Setting: Driver's seat, under Picture, starts every race from here."]],
+	["friends", "Racing friends", ["Up to eight of you can race each other, at any hour, with the cars from your careers.", "* In the office: Race with friends. Connect, open a room, choose the race and start.", "* Empty places are filled with computer drivers.", "* You can race for money or pink slips. Both of you have to say yes.", "In the browser you are connected with your own name. In the game for Windows you need the address and the key from whoever runs the server."]],
+	["words", "Words you will hear", ["* ET: elapsed time, from moving to the line.", "* Tree: the lamps at the start.", "* Transbrake: holds the car while the engine pulls.", "* Hook: when the tyres grip. Spin: when they don't.", "* Bog: when the revs fall too low at the start.",
+		"* Heads-up: whoever crosses the line first wins.", "* Dial-in: you say your time beforehand, the slower car leaves first, and going quicker than you said loses.", "* Pink slip: the papers of a car. Racing for them means racing for the car.", "* Sleeper: quick, and doesn't look it.", "* Trap speed: your speed at the line."]],
+]
+
+var _list: ItemList
+var _page: VBoxContainer
+var _scroll: ScrollContainer
+
+
+func _init() -> void:
+	theme = PixelSkin.theme()
+	size = Vector2(480, 270)
+	z_index = 70
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+
+func _ready() -> void:
+	var back := ColorRect.new()
+	back.color = Color(0.05, 0.055, 0.09, 0.97)
+	back.size = size
+	add_child(back)
+	var head := Kit.text("Glossary", PixelSkin.C_ACCENT, PixelSkin.TITLE, "head")
+	head.position = Vector2(10, 5)
+	add_child(head)
+	_list = ItemList.new()
+	_list.position = Vector2(8, 26)
+	_list.size = Vector2(134, 212)
+	for p in PAGES:
+		_list.add_item(p[1])
+	_list.item_selected.connect(show_page)
+	add_child(_list)
+	_scroll = ScrollContainer.new()
+	_scroll.position = Vector2(150, 8)
+	_scroll.size = Vector2(322, 254)
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	add_child(_scroll)
+	_page = VBoxContainer.new()
+	_page.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_page.add_theme_constant_override("separation", 4)
+	_scroll.add_child(_page)
+	var b := Kit.button(self, "Back", close)
+	b.position = Vector2(8, 244)
+	_list.select(0)
+	show_page(0)
+	_list.grab_focus.call_deferred()
+
+
+func show_page(i: int) -> void:
+	Kit.clear(_page)
+	_scroll.scroll_vertical = 0
+	var p: Array = PAGES[i]
+	_page.add_child(Kit.text(p[1], PixelSkin.C_TEXT, PixelSkin.TITLE, "head"))
+	var tex := ArtLibrary._cached("res://art/glossary/%s.png" % p[0])
+	if tex != null:
+		var pic := TextureRect.new()
+		pic.texture = tex
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.custom_minimum_size = Vector2(300, 300.0 * tex.get_height() / tex.get_width())
+		_page.add_child(pic)
+	for line in p[2]:
+		if line.begins_with("* "):
+			var r := Kit.row(_page, 5)
+			var dot := Kit.text("•", PixelSkin.C_ACCENT)
+			dot.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			r.add_child(dot)
+			r.add_child(Kit.wrapped(line.substr(2)))
+		else:
+			_page.add_child(Kit.wrapped(line))
+
+
+func close() -> void:
+	closed.emit()
+	queue_free()
+
+
+func _input(event: InputEvent) -> void:
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		close()

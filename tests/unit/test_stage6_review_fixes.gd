@@ -83,6 +83,8 @@ func test_new_career_over_live_one_asks_first():
 	assert_true(t.status_text().contains("again"), t.status_text())
 	assert_eq(Session.peek_career().money, 3000, "nothing overwritten yet")
 	t.new_career("normal")
+	t.starter.chosen.emit("vortek_stinger_gt")
+	t.asking.close()
 	assert_eq(changed_to.size(), 1)
 	assert_eq(Session.career.money, 4000)
 

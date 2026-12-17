@@ -158,7 +158,8 @@ var _dial_spin: SpinBox
 var _drivers_box: Control
 var _driver_pick: OptionButton
 var _style_box: Control
-var _style_car: CarView
+var _style_stand: Turntable
+const STYLE_TOP := 114.0
 var _style_driver: DriverView
 ## Last STYLE tab answer ("" = done); shown on the tab.
 var style_message := ""
@@ -1034,6 +1035,7 @@ func _fit_stored(idx: int) -> String:
 	if why != "":
 		return why
 	var item: Dictionary = c.inventory[idx]
+	_show_work("Fitting: %s" % _item_name(item), part, hours)
 	c.inventory.remove_at(idx)
 	_take_off(part.slot)
 	var reason := Session.build.install(part, item.get("line", PartLine.STANDARD))
@@ -1050,6 +1052,16 @@ func _fit_stored(idx: int) -> String:
 	return ""
 
 
+## The work, for a moment on the screen, with the time before and after.
+func _show_work(title: String, part: Part, hours: float) -> void:
+	if not is_inside_tree() or DisplayServer.get_name() == "headless":
+		return
+	var c := Session.career
+	var tool := part.required_tool
+	var how := "By hand" if tool != "" and not c.has_tool(tool) else ("With %s" % PartText.a_tool(tool) if tool != "" else "With your own tools")
+	WorkShow.over(self, title, "%s, %s" % [how, _hours(hours)], c.clock_text(), c.done_at(hours), ArtLibrary.part(part.id), "hammer" if how == "By hand" else "ratchet")
+
+
 func _career_remove(slot: String) -> String:
 	var part: Part = Session.build.parts.get(slot)
 	if part == null:
@@ -1061,6 +1073,7 @@ func _career_remove(slot: String) -> String:
 	if why != "":
 		return why
 	var title := _fitted_name(slot)
+	_show_work("Taking off: %s" % title, part, hours)
 	_take_off(slot)
 	var reason := Session.build.remove(slot)
 	Session.charge(0, hours, "Remove " + title, true)
@@ -1535,6 +1548,7 @@ static func _badge(sponsor: String) -> Texture2D:
 # --- style (customisation) --------------------------------------------------------
 ## Body-shop work in a career: field -> [cost $, hours]. Fields not listed are free.
 const LOOK_COSTS := {"body": [200, 2.0], "stripe_color": [200, 2.0], "roof": [200, 2.0], "stripe": [150, 1.0],
+	"cab_wheel": [180, 0.5], "cab_gauges": [220, 1.0], "cab_knob": [40, 0.5], "cab_charm": [10, 0.0], "cab_cage": [600, 4.0], "cab_dash": [150, 1.5], "cab_trim": [150, 1.5], "cab_glow": [60, 0.5],
 	"wheel_style": [500, 1.0], "rim_color": [500, 1.0], "wing": [400, 2.0], "scoop": [300, 2.0], "kit": [800, 6.0],
 	"tint": [100, 0.5], "exhaust": [250, 1.0], "ride": [0, 0.5]}
 
@@ -1793,6 +1807,8 @@ func show_section(name: String, id: String, mark := true) -> void:
 		var b: Button = pg.buttons[k]
 		b.add_theme_stylebox_override("normal", PixelSkin.button_box("pressed" if k == id else "normal"))
 		b.add_theme_color_override("font_color", PixelSkin.C_ACCENT if k == id else PixelSkin.C_DIM)
+	if name == "style" and _style_stand != null and window_open:
+		_refresh_style()
 	if mark:
 		FlightLog.mark("%s: %s" % [name, id])
 
@@ -2794,33 +2810,28 @@ const COLOUR_NAMES := {"c8282d": "Red", "e0702a": "Orange", "e0b020": "Gold", "f
 	"141018": "Black", "8a6a4a": "Bronze", "c8a060": "Sand", "5a3020": "Brown", "ff9a3c": "Amber", "7aff8a": "Lime", "4ad0ff": "Sky blue", "ffe08a": "Cream", "a01818": "Dark red"}
 const LOOK_NAMES := {"body": "Body", "stripe_color": "Stripe colour", "roof": "Roof", "number_color": "Number colour", "rim_color": "Rim colour", "stripe": "Stripe",
 	"wheel_style": "Wheels", "wing": "Wing", "scoop": "Hood scoop", "kit": "Body kit", "tint": "Window tint", "exhaust": "Exhaust", "number": "Number", "ride": "Ride height",
+	"cab_wheel": "Steering wheel", "cab_gauges": "Instruments", "cab_knob": "Gear knob", "cab_charm": "On the mirror", "cab_cage": "Roll cage", "cab_dash": "Dashboard", "cab_trim": "Trim and doors", "cab_glow": "Light strip",
 	"driver_face": "You are", "driver_helmet": "Helmet", "driver_suit": "Suit"}
 
 
 func _build_style_panel() -> void:
-	_style_box = _paged("style", [["paint", "Paint"], ["body", "Wheels and body"], ["decals", "Number and sponsors"], ["driver", "Driver"]])
-	var floor_line := ColorRect.new()
-	floor_line.color = PixelSkin.C_RAIL
-	floor_line.position = Vector2(60, 76)
-	floor_line.size = Vector2(272, 0.5)
-	_style_box.add_child(floor_line)
-	_style_car = CarView.new()
-	_style_car.position = Vector2(240, 76)
-	_style_box.add_child(_style_car)
+	_style_box = _paged("style", [["paint", "Paint"], ["body", "Wheels and body"], ["cabin", "Inside"], ["decals", "Number and sponsors"], ["driver", "Driver"]])
+	_style_stand = Turntable.new(Vector2(250, 92))
+	_style_stand.position = Vector2(70, 19)
+	_style_box.add_child(_style_stand)
 	_style_driver = DriverView.new()
-	_style_driver.position = Vector2(292, 26)
+	_style_driver.position = Vector2(336, 52)
 	_style_box.add_child(_style_driver)
-	_pages.style["top"] = 84.0
+	_pages.style["top"] = STYLE_TOP
 	for id in _pages.style.boxes:  # the car stays on show over every page
 		var sc := _scroll_over(_pages.style.boxes[id])
-		sc.position.y = 84
-		sc.size.y = AREA.size.y - 84
+		sc.position.y = STYLE_TOP
+		sc.size.y = AREA.size.y - STYLE_TOP
 
 
 func _refresh_style() -> void:
-	_style_car.model_id = Session.build.model.id
-	_style_car.livery = Session.livery
-	_style_car.queue_redraw()
+	_style_stand.inside = _pages.style.now == "cabin"
+	_style_stand.show_car(Session.build.model.id, Session.livery, Session.build.parts.tyres.id, Session.driver_look)
 	_style_driver.look = Session.driver_look
 	_style_driver.queue_redraw()
 	var boxes: Dictionary = _pages.style.boxes
@@ -2843,6 +2854,11 @@ func _refresh_style() -> void:
 	for f in Livery.OPTIONS:
 		if f != "stripe":
 			grids.body.add_child(_pick_row(f, Livery.OPTIONS[f], str(l[f])))
+	for f in Livery.CABIN:
+		grids.cabin.add_child(_pick_row(f, Livery.CABIN[f], str(l[f])))
+	for f in Livery.CABIN_COLOURS:
+		grids.cabin.add_child(_pick_row(f, [""] + Array(Livery.PALETTE), str(l[f])))
+	cards.cabin.add_child(Kit.dim("Drag the picture to look round. You see all of this from the driver's seat in races.", PixelSkin.SMALL))
 	grids.body.add_child(_pick_row("ride", ["-2", "-1", "0", "1", "2"], str(l.ride)))
 	grids.decals.add_child(_pick_row("number", ["-1"] + range(100).map(func(i): return str(i)), str(l.number)))
 	grids.decals.add_child(_pick_row("number_color", Array(Livery.PALETTE), str(l.number_color)))
@@ -2889,12 +2905,12 @@ func _pick_row(field: String, options: Array, current: String) -> HBoxContainer:
 	row.add_child(l)
 	var pick := _narrow(OptionButton.new(), 88)
 	pick.set_meta("look_field", field)
-	var swatches := field in Livery.COLOUR_FIELDS or field in ["driver_helmet", "driver_suit"]
+	var swatches := field in Livery.COLOUR_FIELDS or field in Livery.CABIN_COLOURS or field in ["driver_helmet", "driver_suit"]
 	for i in options.size():
 		var o = options[i]
-		pick.add_item(COLOUR_NAMES.get(str(o), "Tone %d" % (i + 1)) if swatches else _option_name(field, str(o)))
+		pick.add_item("As it came" if str(o) == "" else (COLOUR_NAMES.get(str(o), "Tone %d" % (i + 1)) if swatches else _option_name(field, str(o))))
 		pick.set_item_metadata(i, o)
-		if swatches:
+		if swatches and str(o) != "":
 			pick.set_item_icon(i, _swatch(str(o)))
 		if str(o) == current:
 			pick.select(i)
@@ -2913,6 +2929,8 @@ func _pick_row(field: String, options: Array, current: String) -> HBoxContainer:
 static func _option_name(field: String, o: String) -> String:
 	if field == "number" and o == "-1":
 		return "No number"
+	if field in Livery.CABIN:
+		return {"own": "As it came", "none": "None", "eight": "Eight ball", "ball": "Body colour", "cage": "Fitted", "tree": "Air freshener", "four": "Four spokes", "thin": "Thin", "display": "Display"}.get(o, o.capitalize())
 	if field == "ride":
 		return {"-2": "Slammed", "-1": "Low", "0": "Factory", "1": "High", "2": "Raised"}.get(o, o)
 	return {"gt": "GT", "drag_lite": "Drag skirt"}.get(o, o.replace("_", " ").capitalize()) if field != "number" else o
@@ -3111,6 +3129,7 @@ func go_to(id: String) -> void:
 			race_message = shut
 			_refresh()
 		return
+	var took := _drive(id)
 	if id == "under":
 		Session.underground = true
 	elif id != "meet":
@@ -3127,6 +3146,44 @@ func go_to(id: String) -> void:
 	close_window()
 	if id == "meet" and Session.career != null and not Session.career.pending_raid.is_empty():
 		open_window("race")  # the police are asking
+	_surroundings()
+	_hint(id)
+
+
+## The sound of a place: the workshop, the birds at the junkyard, the cars outside.
+func _surroundings() -> void:
+	var dark := Session.phase() in ["evening", "night"]
+	Sound.ambience({"garage": "workshop", "speed_shop": "workshop", "office": "city", "under": "cave", "meet": "crowd", "diner": "city", "town": "crickets" if dark else "birds",
+		"junkyard": "wind", "car_lot": "crickets" if dark else "birds", "dealership": "city"}.get(place, ""))
+
+
+## The card about a place or a window, the first time you are there.
+func _hint(id: String) -> void:
+	var old := get_node_or_null("Hint")
+	if old != null:
+		old.name = "OldHint"
+		old.queue_free()
+	if Hints.due(id) and is_inside_tree() and event_card == null:
+		Hints.show_over(self, id, window_open or id in ["town", "meet"])
+
+
+## The drive there: the clock goes on (Places.minutes), and for a moment you see the road. Returns the minutes.
+func _drive(id: String) -> int:
+	var c := Session.career
+	var stop := id if id != "office" else "garage"
+	var minutes := Places.minutes(Session.last_stop, id)
+	if id != "town":
+		Session.last_stop = stop
+	if c == null or not _told or minutes == 0:
+		return 0
+	var from := c.clock_h()
+	var took := c.trip(minutes)
+	if took > 0:
+		Session.save_build()
+		if is_inside_tree() and DisplayServer.get_name() != "headless":
+			Trip.show_over(self, Places.ALL[id].title, took, from, c.clock_h(), Session.build.model.id, Session.livery)
+			Sound.play("door_close")
+	return took
 
 
 ## Why you can't go somewhere at this hour, or "".
@@ -3144,6 +3201,8 @@ func _shut(id: String) -> String:
 func _use_thing(t: Dictionary) -> void:
 	if t.has("go"):
 		go_to(t.go)
+	elif t.has("talk"):
+		_talk(t)
 	elif t.has("offer"):
 		_offer_index = int(t.offer)
 		open_window("offer")
@@ -3160,6 +3219,19 @@ func _use_thing(t: Dictionary) -> void:
 	elif t.has("open"):
 		_wanted_focus = "tool " + str(t.tool) if t.has("tool") else ""
 		open_window(t.open, t.get("page", ""))
+
+
+## What each person said last (a number: the next time they say the next thing).
+var _said := {}
+
+
+func _talk(t: Dictionary) -> void:
+	var id: String = t.talk
+	var n := int(_said.get(id, -1))
+	if not (place_view.speech.visible and place_view.speech.who == t.name and not place_view.speech.is_done()):
+		n += 1
+		_said[id] = n
+	place_view.speech.say(t.name, Talk.line(id, n), t.head)
 
 
 ## Fills the place with what is there now: its things, the cars, the signs out.
@@ -3183,8 +3255,12 @@ func _refresh_place() -> void:
 		_hang_venue()
 	else:
 		place_view.set_picture(Places.art(place, Session.phase()))
+	place_view.life.show_place(place, Session.phase())
+	if now == null or _arriving:
+		place_view.speech.hush()
+	var folk := []
 	for who in def.get("people", []):
-		place_view.add_person(People.body(who.id), who.at, who.scale, who.get("left", false))
+		folk.append([place_view.add_person(People.body(who.id), who.at, who.scale, who.get("left", false)), who.id])
 	for t in def.things:
 		if not Places.there(t, career) or (t.id == "under" and not Under.is_open(Session.career)):
 			continue
@@ -3195,23 +3271,32 @@ func _refresh_place() -> void:
 			thing.hint = "Races start at midnight" if thing.go == "meet" else "Closed until the morning"
 		if thing.id == "dyno" and place == "garage" and career and not Session.career.has_tool("dyno"):
 			thing.hint = "You don't have one yet"
+		if thing.has("go") and career and not Career.free_trips and _shut(thing.go) == "" and Places.minutes(Session.last_stop, thing.go) > 0:
+			thing.hint += ". %d minutes" % Places.minutes(Session.last_stop, thing.go)
 		place_view.add_thing(thing)
 	match place:
 		"garage":
 			var b := Session.build
 			place_view.add_car(b.model.id, Session.livery, Vector2(240.0 + CarSize.width(b.model.id, GARAGE_SCALE) / 2.0, 236), GARAGE_SCALE, {"id": "mine", "name": "Your %s" % b.model.display_name, "hint": "Look it over", "open": "car", "page": "mine"})
 			place_view.cars[-1].tyre_part = b.parts.tyres.id
-			place_view.add_person(People.you(Session.driver_look), Vector2(238.0 + CarSize.width(b.model.id, GARAGE_SCALE) / 2.0 + 24.0, 238), GARAGE_SCALE, true)
+			folk.append([place_view.add_person(People.you(Session.driver_look), Vector2(minf(238.0 + CarSize.width(b.model.id, GARAGE_SCALE) / 2.0 + 24.0, 440.0), 242), GARAGE_SCALE * 1.18, true), "you"])
 		"junkyard", "car_lot":
 			_park_offers("junkyard" if place == "junkyard" else "classified")
 		"dealership":
 			_turntable()
+			place_view.add_walker(People.onlooker(8), Vector2(-20, 176), Vector2(500, 176), 1.35, 15.0, 2.0)
+		"diner":
+			place_view.add_walker(People.onlooker(4), Vector2(262, 178), Vector2(286, 206), 1.5, 5.0, 4.0)
 		"under":
 			_hot_car()
 		"meet":
 			_park_rivals()
 			if Legend.on() and current_venue() != null:
 				Legend.prepare(Session.build, _night_at(current_venue()), current_venue().finish_m)
+	for f in folk:
+		place_view.talk_to(f[0], f[1], Talk.title(f[1]))
+	if place == "car_lot":
+		place_view.add_walker(People.onlooker(2), Vector2(490, 192), Vector2(170, 192), 1.3, 13.0, 1.0)
 	for e in def.exits:
 		if e.get("page", "") == "bay" and not _has_customers() or (e.get("open", "") == "wait" and Session.phase() == "night"):
 			continue
@@ -3244,14 +3329,14 @@ func _park_offers(kind: String) -> void:
 	var c := Session.career
 	if c == null:
 		return
-	var spots := [Vector2(236, 214), Vector2(400, 226), Vector2(250, 246)]
+	var spots := [[Vector2(302, 222), 1.45], [Vector2(474, 240), 1.5], [Vector2(330, 250), 1.5]]
 	var n := 0
 	for i in c.car_offers.size():
 		var o: Dictionary = c.car_offers[i]
 		if o.kind != kind or n >= spots.size():
 			continue
 		var b := CarSave.parse(o.car)
-		var v := place_view.add_car(b.model.id, Livery.from_dict(o.car.get("livery")), spots[n], 1.0,
+		var v := place_view.add_car(b.model.id, Livery.from_dict(o.car.get("livery")), spots[n][0], spots[n][1],
 			{"id": "offer%d" % i, "name": b.model.display_name, "hint": "%s, %s" % [CarAge.km_text(b.km), Career.fmt_money(o.price)], "offer": i})
 		if kind == "junkyard":
 			v.modulate = Color(0.74, 0.62, 0.54)  # dust and rust
@@ -3273,7 +3358,7 @@ func _turntable() -> void:
 	if CarCatalog.get_model(_dealer_model) == null:
 		_dealer_model = models[0].id
 	var m := CarCatalog.get_model(_dealer_model)
-	place_view.add_car(m.id, CarThumb.factory_paint(m.id), Vector2(242.0 + CarSize.width(m.id) / 2.0, 192), 1.0,
+	place_view.add_car(m.id, CarThumb.factory_paint(m.id), Vector2(242.0 + CarSize.width(m.id, 1.5) / 2.0, 200), 1.5,
 		{"id": "turntable", "name": m.display_name, "hint": "%s, new, %s" % [m.category, Career.fmt_money(Career.new_car_price(m))], "open": "car", "page": "new"})
 
 
@@ -3388,6 +3473,11 @@ func _park_rivals() -> void:
 			_stand(next.call(), nose + Vector2(float(bay.side) * long * dice.randf_range(0.28, 0.62), -7.0 * s), s, dice.randf() < 0.5, dim)
 		if i < 3:
 			_stand(next.call(), nose + Vector2(float(bay.side) * (long + 9.0 * s), 1.0), s, not mirrored, dim)
+	for k in 3:  # and some who go from car to car
+		var y := 214.0 - k * 22.0
+		var s := MeetGround.scale_at(y)
+		var half := MeetGround.lane_at(y)
+		place_view.add_walker(next.call(), Vector2(240.0 - half * (0.9 - k * 0.2), y), Vector2(240.0 + half * 0.8, y + 9.0), s, 7.0 + k * 2.0, k * 2.5)
 	for at in [Vector2(-9, 232), Vector2(10, 196)]:  # a few in the lane
 		var s := MeetGround.scale_at(at.y)
 		_stand(next.call(), Vector2(240.0 + at.x * s, at.y), s, at.x > 0.0, _far_light(s))
@@ -3405,6 +3495,8 @@ func _stand(who: Texture2D, at: Vector2, s: float, faces_left: bool, light: Colo
 	var body := place_view.add_person(who, at, s, faces_left)
 	if body != null:
 		body.modulate = light
+		if s > 0.8 and who.resource_path.contains("crowd_"):
+			place_view.talk_to(body, who.resource_path.get_file().get_basename() + "_" + str(place_view.people.size()), "Somebody watching")
 
 
 ## Who is out at this place tonight, weakest first (not the ones on your team).
@@ -3466,6 +3558,8 @@ func open_window(name: String, page := "") -> void:
 	_shut_behind()
 	_refresh()
 	_focus_window.call_deferred()
+	_hint(name)
+	Sound.play("open")
 
 
 ## A window by name with all its pages (what a tab was).
@@ -3501,9 +3595,18 @@ func go_back() -> void:
 	elif window_open:
 		close_window()
 	elif place == "garage":
-		to_title()
+		open_menu()
 	else:
 		go_to("garage" if place in ["office", "town"] else ("under" if place == "meet" and Session.underground else "town"))
+
+
+## The menu over the garage: settings, glossary, hints, and out to the main menu.
+func open_menu() -> GameMenu:
+	var m := GameMenu.open(self, "Menu", "Back to the game", [["title", "Save and go to the main menu", to_title]])
+	_window.process_mode = Node.PROCESS_MODE_INHERIT
+	place_view.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	m.closed.connect(func(): place_view.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED)
+	return m
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -3565,8 +3668,13 @@ func _scroll_page(by: float) -> void:
 ## The bar along the top: the way back and where you are, then the day, the hours and the money.
 func _refresh_top() -> void:
 	Kit.clear(_top)
-	var back := Kit.button(_top, "Main menu" if place == "garage" and not window_open else "Back", go_back)
+	var home := place == "garage" and not window_open
+	if not home:
+		Kit.button(_top, "Menu", open_menu).focus_mode = Control.FOCUS_NONE
+	var back := Kit.button(_top, "Menu" if home else "Back", go_back)
 	back.focus_mode = Control.FOCUS_NONE
+	if home:
+		back.text = "Menu (%s)" % ("B" if KeyBinds.on_pad else "Esc")
 	var title: String = Places.ALL[place].title
 	if place == "meet" and current_venue() != null:
 		title = current_venue().display_name
@@ -4477,7 +4585,8 @@ func _shop_card(card: VBoxContainer, p: Part) -> void:
 	col.add_child(Kit.fill(Kit.heading(PartLine.part_name(p, shop_line))))
 	Kit.fact(col, "Goes on", PartText.slot(p.slot))
 	Kit.fact(col, "Quality", ["", "Street", "Sport", "Race"][clampi(p.quality, 1, 3)])
-	Kit.fact(col, "To fit", _fit_text(p), PixelSkin.C_BAD if c.fit_hours(p) > maxf(0.5, p.install_hours) else PixelSkin.C_TEXT)
+	for l in fit_lines(p):
+		col.add_child(Kit.text(l[0], l[1]))
 	card.add_child(Kit.wrapped("This one: " + PartText.effects(p)))
 	_part_gains(card, p)
 	var now: Part = Session.build.parts.get(p.slot)
@@ -4495,6 +4604,22 @@ func _part_gains(parent: Control, p: Part) -> void:
 
 
 ## "3.0 h", or what it takes without the tool: "10 h, 3 h with a car lift".
+## How long fitting takes with its tool and without, and which of the two is you: [[line, colour], ...].
+func fit_lines(p: Part) -> Array:
+	var c := Session.career
+	var h := maxf(0.5, p.install_hours)
+	if c == null:
+		return [["To fit: %s of work" % _hours(h), PixelSkin.C_DIM]]
+	var ready := "Ready: %s" % c.done_at(c.fit_hours(p))
+	if p.required_tool == "":
+		return [["To fit: %s, no special tool" % _hours(h), PixelSkin.C_TEXT], [ready, PixelSkin.C_DIM]]
+	var slow := maxf(Career.NO_TOOL_MIN, h * Career.NO_TOOL_FACTOR)
+	var own := c.has_tool(p.required_tool)
+	var tool := PartText.a_tool(p.required_tool)
+	return [["With %s: %s%s" % [tool, _hours(h), " (you have one)" if own else ""], PixelSkin.C_GO if own else PixelSkin.C_DIM],
+		["By hand: %s%s" % [_hours(slow), "" if own else " (that's you)"], PixelSkin.C_DIM if own else PixelSkin.C_BAD], [ready, PixelSkin.C_DIM]]
+
+
 func _fit_text(p: Part) -> String:
 	var h := maxf(0.5, p.install_hours)
 	var real := Session.career.fit_hours(p) if Session.career != null else h
@@ -4533,9 +4658,10 @@ func _refresh_part_info() -> void:
 	_part_info.text = "What it does: " + PartText.effects(p)
 	if Session.build.parts.get(p.slot) != p:
 		_part_info.text += ". On your car: " + ", ".join(CarStats.gains(CarStats.with_part(Session.build, p, shop_line)).slice(0, 4))
+	_part_info.text += "\n" + "   ".join(fit_lines(p).map(func(l): return l[0]))
 	_fit_button.disabled = Session.career != null and row.inv < 0
 	if Session.career != null and row.inv >= 0:
-		_fit_button.text = "Fit it, %d h" % ceili(Session.career.fit_hours(p))
+		_fit_button.text = "Fit it, %s" % _hours(Session.career.fit_hours(p))
 
 
 ## The menu of cars; from a place only one page shows.

@@ -141,6 +141,11 @@ func test_title_opens_the_screen_and_it_fits():
 	var t: Node = add_child_autofree(load("res://src/menu/title.tscn").instantiate())
 	t.buttons.controls.pressed.emit()
 	await wait_process_frames(3)
+	var all: SettingsScreen = t.find_children("*", "SettingsScreen", true, false)[0]
+	for b in all.boxes.values():
+		assert_true(Rect2(70, 26, 340, 218).encloses(b.get_global_rect()), str(b))
+	all.show_page("keys")
+	await wait_process_frames(2)
 	var s: ControlsScreen = t.find_children("*", "ControlsScreen", true, false)[0] if not t.find_children("*", "ControlsScreen", true, false).is_empty() else null
 	assert_not_null(s)
 	for b in s.boxes.values():

@@ -12,6 +12,10 @@ var buttons: Array[Button] = []
 var cars: Array[CarView] = []
 ## People standing about, breathing.
 var people: Array[Sprite2D] = []
+## Those who walk through: {"body", "from", "to", "speed", "wait"}.
+var walkers: Array[Dictionary] = []
+var life := PlaceLife.new()
+var speech := Speech.new()
 var _t := 0.0
 ## The tarmac of a meet ("" = this place has its own floor).
 var parking: MeetGround
@@ -38,6 +42,7 @@ func _init() -> void:
 	add_child(_pic)
 	parking = MeetGround.new()
 	add_child(parking)
+	add_child(life)
 	_cars_box = Node2D.new()
 	add_child(_cars_box)
 	_frame = PlaceFrame.new()
@@ -48,6 +53,7 @@ func _init() -> void:
 	_signs.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_signs.add_theme_constant_override("separation", 6)
 	add_child(_signs)
+	add_child(speech)
 
 
 ## Empties the place and hangs up its picture. `shift` moves it (the meet shows more ground than the race does).
@@ -62,6 +68,9 @@ func set_picture(tex: Texture2D, shift := 0.0, ground := PixelSkin.C_ASPHALT) ->
 		b.queue_free()
 	for v in cars + people:
 		v.queue_free()
+	for w in walkers:
+		w.body.queue_free()
+	walkers.clear()
 	for b in _signs.get_children():  # out of the row at once: they'd push the new ones aside until they are deleted
 		_signs.remove_child(b)
 		b.queue_free()
@@ -139,6 +148,50 @@ func add_person(tex: Texture2D, at: Vector2, scale_by: float, faces_left := fals
 	return p
 
 
+## Somebody you can talk to: whoever stands there becomes a thing to point at.
+func talk_to(body: Sprite2D, id: String, title: String) -> void:
+	if body == null:
+		return
+	var tall := body.texture.get_height() * body.scale.y
+	var wide := body.texture.get_width() * body.scale.x * 0.8
+	add_thing({"id": "talk_" + id, "name": title, "hint": "Talk", "at": Rect2(body.position.x - wide / 2.0, body.position.y - tall, wide, tall), "talk": id, "quiet": true, "head": Vector2(body.position.x, body.position.y - tall)})
+
+
+## Somebody who walks through the place, over and over, from one side to the other.
+func add_walker(tex: Texture2D, from: Vector2, to: Vector2, scale_by: float, speed: float, wait := 0.0) -> void:
+	if tex == null:
+		return
+	var p := Sprite2D.new()
+	p.texture = tex
+	p.centered = false
+	p.offset = Vector2(-tex.get_width() / 2.0, -tex.get_height())
+	p.scale = Vector2.ONE * (People.TALL * scale_by / 118.0)
+	p.position = from
+	p.flip_h = to.x < from.x
+	_cars_box.add_child(p)
+	_cars_box.move_child(p, 0)
+	walkers.append({"body": p, "from": from, "to": to, "speed": speed, "wait": wait})
+
+
+func _walk(delta: float) -> void:
+	for w in walkers:
+		var p: Sprite2D = w.body
+		p.visible = w.wait <= 0.0
+		if w.wait > 0.0:
+			w.wait -= delta
+			continue
+		p.position = p.position.move_toward(w.to, w.speed * delta)
+		var step := sin(_t * w.speed * 0.42)
+		p.rotation = step * 0.035
+		p.offset.y = -p.texture.get_height() + absf(step) * -3.0
+		if p.position.distance_to(w.to) < 1.0:  # and back, after a while
+			var was: Vector2 = w.from
+			w.from = w.to
+			w.to = was
+			w.wait = 3.0 + absf(sin(_t)) * 6.0
+			p.flip_h = w.to.x < w.from.x
+
+
 ## What stands further back is drawn first.
 func sort_by_depth() -> void:
 	var all := cars + people
@@ -154,7 +207,10 @@ func sort_by_depth() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	for i in people.size():  # breathing, each in their own time
-		people[i].scale.y = people[i].scale.x * (1.0 + 0.008 * sin(_t * 1.7 + i * 1.9))
+		var s := people[i].scale.x
+		people[i].scale.y = s * (1.0 + 0.012 * sin(_t * 1.7 + i * 1.9))
+		people[i].skew = sin(_t * 0.55 + i * 2.3) * 0.018  # from one foot to the other
+	_walk(delta)
 
 
 func add_sign(text: String, action: Callable) -> Button:

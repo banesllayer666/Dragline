@@ -37,6 +37,9 @@ var trauma := 0.0
 ## The race from the driver's seat, over the side view while it is on.
 var cockpit: CockpitView
 var sound: RaceSound
+## The steps of the first run (Session.lesson), and the menu while it is open.
+var lesson: Lesson = null
+var menu: GameMenu = null
 ## Engine revs of every lane as shown and heard: past the finish they fall with the car.
 var shown_revs := PackedFloat32Array()
 var _shake := RandomNumberGenerator.new()
@@ -112,6 +115,14 @@ func _ready() -> void:
 	timeslip_panel = TimeslipPanel.new()
 	_ui.add_child(timeslip_panel)
 	_build_buttons(_ui)
+	if Session.lesson:
+		lesson = Lesson.new()
+		hud.taught = true
+		_ui.add_child(lesson)
+		lesson.done.connect(go_to_garage)
+		lesson.again.connect(func():
+			start_new_run(Time.get_ticks_usec())
+			lesson.restart())
 	_online = Session.event == null and not Net.pending_race.is_empty()
 	start_new_run(Time.get_ticks_usec())
 
@@ -233,6 +244,10 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		pit_close()
 		return
+	if menu == null and _pit_panel == null and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		open_menu()
+		return
 	if event is InputEventMouseButton and event.pressed:
 		var notch: float = event.factor if event.factor > 0.0 else 1.0
 		match KeyBinds.wheel_action(event.button_index):
@@ -275,6 +290,9 @@ func toggle_tree() -> void:
 
 
 func go_to_garage() -> void:
+	if Session.lesson:
+		scene_changer.call(Session.end_lesson())
+		return
 	# Leaving before the line gives the race up. With money or the car on it, only the second press does.
 	var staked: bool = Session.career != null and not Session.career.night.get("stake", {}).is_empty()
 	var driving := run != null and run.phase != DragRun.Phase.FINISHED
@@ -284,6 +302,16 @@ func go_to_garage() -> void:
 			return
 		if still_in and not _sure("You're through to the next round. Leaving gives up the prize. Press again to leave"):
 			return
+	_give_up()
+
+
+## Is a race on that leaving would lose?
+func is_racing() -> bool:
+	return run != null and run.phase != DragRun.Phase.FINISHED and not _results_shown and (is_event_mode() or (_online and net_race != null and net_race.is_racing()))
+
+
+## Out of the race, whatever it costs (go_to_garage asks first when something is at stake).
+func _give_up() -> void:
 	_finish_if_you_have()
 	_wear_if_abandoned()
 	if net_race != null and net_race.is_racing() and not _results_shown:
@@ -335,8 +363,8 @@ func _build_buttons(ui: CanvasLayer) -> void:
 	box.theme = PixelSkin.theme()
 	ui.add_child(box)
 	box.resized.connect(func(): box.position.x = minf(300.0, 476.0 - box.size.x))  # long key names stay on the screen
-	for b_spec in [["restart", _key("restart") + " restart", ask_restart], ["tree", _key("toggle_tree") + " tree", toggle_tree], ["view", _key("view") + " view", toggle_view], ["pit", "P pit stop", pit_open],
-			["garage", _key("garage") + " garage", go_to_garage]]:
+	for b_spec in [["menu", "Esc menu", open_menu], ["restart", _key("restart") + " restart", ask_restart], ["tree", _key("toggle_tree") + " tree", toggle_tree], ["view", _key("view") + " view", toggle_view], ["pit", "P pit stop", pit_open],
+			["garage", _key("garage") + " leave", go_to_garage]]:
 		var b := Button.new()
 		b.text = b_spec[1]
 		b.focus_mode = Control.FOCUS_NONE  # Space is the transbrake; never let it click a button
@@ -344,6 +372,31 @@ func _build_buttons(ui: CanvasLayer) -> void:
 		b.pressed.connect(b_spec[2])
 		box.add_child(b)
 		buttons[b_spec[0]] = b
+
+
+## The menu over a race: settings, glossary, and the way out. A race against the computer waits while it is open.
+func open_menu() -> void:
+	if menu != null:
+		return
+	var racing := is_racing()
+	var staked: bool = Session.career != null and not Session.career.night.get("stake", {}).is_empty()
+	var out := "Leave" if not racing else ("Give up and leave: you lose what you put on it" if staked else "Give up the race and leave")
+	var extra := [["leave", out, func():
+		if Session.lesson:
+			go_to_garage()
+		else:
+			_give_up(), racing]]
+	if racing and _driver_ai == null:
+		extra.push_front(["forfeit", "Give up this race, stay here", restart, true])
+	var was := is_physics_processing()
+	if net_race == null:
+		set_physics_process(false)
+		sound.hush()
+	menu = GameMenu.open(_ui, "Race", "Keep racing" if racing else "Go on", extra)
+	menu.closed.connect(func():
+		menu = null
+		if was:
+			set_physics_process(true))
 
 
 func _build_event_race(seed: int) -> void:
@@ -481,6 +534,10 @@ func _physics_process(_delta: float) -> void:
 			_show_connection_lost()
 	if run == null:
 		return
+	if lesson != null and lesson.visible:
+		if lesson.is_reading():
+			return
+		lesson.advance(run)
 	if net_race != null:
 		_step_online()
 	elif race == null:

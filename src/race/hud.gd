@@ -32,6 +32,8 @@ var from_ai := false
 var stage_left_s := -1.0
 ## The timeslip is out: it says the rest.
 var slip_out := false
+## Somebody else says what to do (Lesson).
+var taught := false
 
 
 ## The human's place by distance covered (1 = leading), or 0 outside a multi-car race.
@@ -62,7 +64,7 @@ func _draw() -> void:
 		_caption(font, 54, "%d of %d" % [current_place(), lanes.size()], C_TEXT)
 	if watch_text != "":
 		_caption(font, 70, watch_text, C_TEXT)
-	var hint := _hint() if not slip_out else ""
+	var hint := _hint() if not slip_out and not taught else ""
 	if hint != "":
 		_caption(font, 37, hint, C_TEXT)  # clear of the buttons
 	if run.car.shift_log.size() > 0 and hint == "":

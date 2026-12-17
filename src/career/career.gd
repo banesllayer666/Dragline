@@ -21,6 +21,8 @@ const PHASES: PackedStringArray = ["morning", "day", "evening", "night"]
 const PHASE_FROM := {"morning": 8.0, "day": 12.0, "evening": 18.0, "night": 24.0}
 ## Races at any hour (the older tests don't wait for midnight).
 static var any_hour := false
+## Driving from place to place takes no time (the older tests count every hour).
+static var free_trips := false
 const TOOLS := {"lift": 2500, "welder": 1500, "engine_hoist": 1000, "dyno": 5000, "bay_3": 3000, "bay_4": 3000}
 const LEDGER_KEEP := 200
 const USED_OFFERS := 4
@@ -133,6 +135,8 @@ var day := 1
 var hours_left := HOURS_PER_DAY
 ## It is past midnight: no more work today, and everyone who races is out.
 var midnight := false
+## Minutes since then, spent on the road.
+var night_min := 0
 ## What was bought in the Undermarket tonight (Under), by its key.
 var market_sold: Array[String] = []
 ## Work started today that runs into the next day(s): taken from tomorrow's hours.
@@ -272,7 +276,7 @@ func use_hours(h: float) -> bool:
 
 ## The time on the clock: it moves with the work you do.
 func clock_h() -> float:
-	return 24.0 if midnight else DAY_START + DAY_SPAN * clampf(1.0 - hours_left / day_hours(), 0.0, 1.0)
+	return 24.0 + night_min / 60.0 if midnight else DAY_START + DAY_SPAN * clampf(1.0 - hours_left / day_hours(), 0.0, 1.0)
 
 
 func clock_text() -> String:
@@ -291,6 +295,26 @@ func phase() -> String:
 
 func can_race_now() -> bool:
 	return midnight or any_hour
+
+
+## A drive across town: the clock goes on, and the hours left to work get fewer. Returns the minutes it took.
+func trip(minutes: int) -> int:
+	if over or free_trips or minutes <= 0:
+		return 0
+	if midnight:
+		night_min = mini(night_min + minutes, 330)  # the night is as long as it has to be
+	else:
+		hours_left = maxf(0.0, hours_left - minutes / 60.0 * day_hours() / DAY_SPAN)
+	return minutes
+
+
+## The time on the clock once you have worked this long from now, or "tomorrow" when today isn't enough.
+func done_at(h: float) -> String:
+	if h > hours_left + 1e-6:
+		return "tomorrow"
+	var at := DAY_START + DAY_SPAN * clampf(1.0 - (hours_left - h) / day_hours(), 0.0, 1.0)
+	var m := int(roundf(at * 12.0)) * 5
+	return "%02d:%02d" % [m / 60 % 24, m % 60]
 
 
 ## Lets the time pass until a part of the day. The hours you could have worked are gone.
@@ -386,6 +410,7 @@ func _end_day() -> void:
 		meet = {}
 		_log("Main event missed - your place is gone", 0)
 	midnight = false
+	night_min = 0
 	market_sold.clear()
 	var busy := minf(carry_hours, day_hours())
 	carry_hours -= busy
@@ -483,7 +508,7 @@ func _log(text: String, amount: int) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"difficulty": difficulty, "round_no": round_no, "money": money, "day": day, "hours_left": hours_left, "midnight": midnight, "market_sold": market_sold.duplicate(), "carry_hours": carry_hours, "loan": loan,
+	return {"difficulty": difficulty, "round_no": round_no, "money": money, "day": day, "hours_left": hours_left, "midnight": midnight, "night_min": night_min, "market_sold": market_sold.duplicate(), "carry_hours": carry_hours, "loan": loan,
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
 		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "bet_wait": bet_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "staff_since": staff_since.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
 		"challenges_done": challenges_done, "orders": orders.duplicate(true), "records": records.to_dict(), "event": event.duplicate(), "last_event": last_event, "sale": sale, "purse_mult": purse_mult, "owed": owed.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
@@ -510,6 +535,7 @@ static func from_dict(d) -> Career:
 					c.staff_since[s] = int(d.staff_since[s])
 	c.hours_left = clampf(float(d.hours_left), 0.0, MAX_DAY_HOURS)
 	c.midnight = d.get("midnight") is bool and d.midnight
+	c.night_min = clampi(int(d.night_min), 0, 330) if d.get("night_min") is float or d.get("night_min") is int else 0
 	for k in d.market_sold if d.get("market_sold") is Array else []:
 		if k is String:
 			c.market_sold.append(k)

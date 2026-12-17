@@ -177,6 +177,8 @@ func test_tags_do_not_cover_each_other():
 		await wait_process_frames(2)
 		var tags: Array = g.place_view._frame.layout()
 		for i in tags.size():
+			if g.place_view.things[i].get("quiet", false):
+				continue  # people say who they are when you point at them
 			assert_true(Rect2(0, 20, 480, 250).encloses(tags[i]), "%s: %s" % [id, g.place_view.things[i].name])
 			for k in i:
 				assert_false(tags[i].grow(-0.5).intersects(tags[k].grow(-0.5)), "%s: %s over %s" % [id, g.place_view.things[i].name, g.place_view.things[k].name])

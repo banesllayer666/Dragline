@@ -41,6 +41,10 @@ func test_continue_disabled_without_career():
 func test_new_career_goes_to_garage():
 	var t := _title()
 	t.new_career("hardcore")
+	assert_not_null(t.starter, "first you choose a car")
+	t.starter.chosen.emit("brennwald_kurz")
+	assert_eq(Session.build.model.id, "brennwald_kurz")
+	t.asking.close()
 	assert_not_null(Session.career)
 	assert_eq(Session.career.difficulty, "hardcore")
 	assert_eq(changed_to, [GARAGE] as Array[String])

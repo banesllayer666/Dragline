@@ -10,6 +10,10 @@ var buttons := {}
 var _status: Label
 ## Difficulty clicked once while a live career exists: a second click confirms the overwrite.
 var _confirm := ""
+var _menu: VBoxContainer
+## The question after choosing a car, while it is open.
+var asking: GameMenu = null
+var starter: StarterScreen = null
 
 
 func _ready() -> void:
@@ -30,7 +34,10 @@ func _ready() -> void:
 	var box := VBoxContainer.new()
 	box.position = Vector2(16, 62)
 	box.size = Vector2(150, 180)
+	box.add_theme_constant_override("separation", 3)
 	add_child(box)
+	_menu = box
+	Sound.ambience("crickets")
 	var logo := TitleLogo.new()
 	logo.position = Vector2(16, 14)
 	add_child(logo)
@@ -42,19 +49,30 @@ func _ready() -> void:
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.custom_minimum_size = Vector2(150, 24)
 	box.add_child(_status)
+	var pair := HBoxContainer.new()
+	pair.add_theme_constant_override("separation", 4)
+	var pair2 := HBoxContainer.new()
+	pair2.add_theme_constant_override("separation", 4)
 	for b in [["continue", "Continue career", continue_career],
 			["plus", "New Game+", new_game_plus],
 			["normal", "New career - Normal", func(): new_career("normal")],
 			["hardcore", "New career - Hardcore (broke = over)", func(): new_career("hardcore")],
 			["sandbox", "Sandbox garage (free parts)", sandbox],
-			["controls", "Controls and screen", show_controls],
+			["lesson", "Learn to race", learn],
+			["glossary", "Glossary", show_glossary],
+			["controls", "Settings", show_controls],
 			["player", "", show_player],
 			["quit", "Quit", func(): get_tree().quit()]]:
 		var btn := Button.new()
 		btn.text = b[1]
 		btn.pressed.connect(b[2])
 		btn.visible = b[0] != "quit" or not Web.on()  # a browser tab is closed by its own cross
-		box.add_child(btn)
+		var into: Control = {"lesson": pair, "glossary": pair, "controls": pair2, "quit": pair2}.get(b[0], box)
+		if into != box:
+			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			if into.get_parent() == null:
+				box.add_child(into)
+		into.add_child(btn)
 		buttons[b[0]] = btn
 	var me := Web.player()
 	buttons.player.visible = Web.on()
@@ -88,8 +106,55 @@ func new_career(difficulty: String) -> void:
 			buttons[k].text = NEW_NAMES[k] if k != difficulty else "Replace your day %d career? Press again" % live.day
 		return
 	_confirm = ""
-	Session.start_career(difficulty)
-	scene_changer.call(GARAGE_SCENE)
+	choose_car(difficulty)
+
+
+## The first car of the new career, one of four.
+func choose_car(difficulty: String) -> StarterScreen:
+	var s := StarterScreen.new()
+	starter = s
+	_behind(true)
+	s.closed.connect(_behind.bind(false))
+	s.chosen.connect(func(id: String):
+		Session.start_career(difficulty, -1, id)
+		s.queue_free()
+		_behind(false)
+		_ask_lesson())
+	add_child(s)
+	return s
+
+
+## A new driver can do a run with somebody explaining it first.
+func _ask_lesson() -> void:
+	var m := GameMenu.open(self, "First time here?", "Straight to my garage", [["lesson", "Show me how to race first", func(): learn(true)]])
+	m.buttons.settings.visible = false
+	m.buttons.glossary.visible = false
+	asking = m
+	m.closed.connect(func():
+		asking = null
+		if not Session.lesson:
+			scene_changer.call(GARAGE_SCENE))
+
+
+## One run alone with every step explained, in the car you have (a new career goes on afterwards).
+func learn(then_career := false) -> void:
+	Session.begin_lesson(then_career)
+	scene_changer.call("res://src/race/race.tscn")
+
+
+func show_glossary() -> Glossary:
+	var g := Glossary.new()
+	_behind(true)
+	g.closed.connect(func():
+		_behind(false)
+		buttons.glossary.grab_focus())
+	add_child(g)
+	return g
+
+
+## Only the front screen can be walked through.
+func _behind(on: bool) -> void:
+	_menu.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if on else Control.FOCUS_BEHAVIOR_INHERITED
 
 
 ## Starts again from the bottom with the same car, against rivals who match it.
@@ -106,12 +171,11 @@ func new_game_plus() -> void:
 		_refresh()
 
 
-func show_controls() -> ControlsScreen:
-	var c := ControlsScreen.new()
-	var menu: Control = buttons.controls.get_parent()
-	menu.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED  # only the front screen can be walked through
+func show_controls() -> SettingsScreen:
+	var c := SettingsScreen.new()
+	_behind(true)
 	c.closed.connect(func():
-		menu.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+		_behind(false)
 		buttons.controls.grab_focus())
 	add_child(c)
 	return c

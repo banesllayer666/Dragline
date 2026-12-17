@@ -149,7 +149,7 @@ func test_the_key_changes_the_view_and_keeps_it():
 func test_dials_follow_the_car():
 	var r := _race("vortek_stinger_gt")
 	r.toggle_view()
-	r.run.car.engine_rpm = 4500.0
+	r.cockpit.revs = 4500.0
 	for i in 120:
 		r.cockpit.advance(1.0 / 60.0)
 	var g: GaugeFace = r.cockpit.cabin.gauges
