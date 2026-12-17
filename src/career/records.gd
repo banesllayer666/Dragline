@@ -10,7 +10,7 @@ const GROUPS := [["Fuel: ", "Fuel and ice"], ["Ice for", "Fuel and ice"], ["Chal
 	["Bank", "Loan"], ["paid for the", "Customers"], ["Part for", "Customers"], ["happy customer", "Customers"], ["Travel", "Travel"], ["olice", "Police"], ["Sold the", "Cars"],
 	["Bought a new", "Cars"], ["without papers", "Cars"], ["Papers for", "Cars"], ["(classified)", "Cars"], ["(junkyard)", "Cars"], ["Inspected", "Cars"], ["Multimeter", "Repairs"], ["Scan tool", "Repairs"], ["Compression", "Repairs"], ["Dyno pull", "Repairs"], ["Break-in", "Bad luck"], ["Insurance", "Bad luck"],
 	["Fine on credit", "Police"], ["axes", "Bad luck"], ["Body shop", "Paint and style"], ["Bought a", "Parts and tools"],
-	["Bought", "Parts and tools"], ["Ordered", "Parts and tools"], ["Sold", "Parts and tools"], ["Replace", "Repairs"], ["test", "Repairs"]]
+	["Bought", "Parts and tools"], ["Ordered", "Parts and tools"], ["Sold", "Parts and tools"], ["Replace", "Repairs"], ["Patched", "Repairs"], ["Cleaned", "Repairs"], ["test", "Repairs"]]
 
 var races: Array[Dictionary] = []
 ## [day, money at the end of it], oldest first.

@@ -41,7 +41,7 @@ static func from_run(run: DragRun, look: Livery) -> Dictionary:
 		v.append(snappedf(run.data_log.speed_mph[i], 0.1))
 	var green := run.tree.green_time_s()
 	return {"name": "", "et": run.timeslip.et_s(), "rt": from_green_s(run),
-		"mph": run.timeslip.mph(), "car": NetProtocol.spec_to_dict(run.car.spec), "look": look.to_dict(),
+		"mph": run.timeslip.mph(), "car": NetProtocol.spec_to_dict(Trouble.without(run.car.spec)), "look": look.to_dict(),
 		"start": run.launch_time_s() - green, "front0": run.launch_front_m(), "d": d, "v": v}
 
 
@@ -65,5 +65,6 @@ static func clean(g) -> Dictionary:
 		if not NetProtocol.is_number(g.d[i]) or not NetProtocol.is_number(g.v[i]) or float(g.d[i]) < last or float(g.d[i]) > 1000.0 or absf(float(g.v[i])) > 1000.0:
 			return {}
 		last = float(g.d[i])
+	spec.mishap = 0.0  # what the car can do, not what happened to it
 	return {"name": str(g.get("name", "")).left(16), "et": float(g.et), "rt": float(g.rt), "mph": float(g.mph), "car": NetProtocol.spec_to_dict(spec),
 		"look": Livery.from_dict(g.get("look")).to_dict(), "start": float(g.start), "front0": float(g.front0), "d": g.d, "v": g.v}

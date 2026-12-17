@@ -151,7 +151,7 @@ func send(msg: Dictionary) -> void:
 
 
 func send_car() -> void:
-	send({"t": "set_car", "car": NetProtocol.spec_to_dict(Session.race_spec()), "look": Session.livery.to_dict()})
+	send({"t": "set_car", "car": NetProtocol.spec_to_dict(Session.race_spec()), "look": Session.livery.to_dict(), "risk": Mishap.mine()})
 
 
 ## A quarter-mile you just drove: kept if it's your best, and offered to the friends ladder when online.

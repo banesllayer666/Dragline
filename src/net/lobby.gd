@@ -159,7 +159,9 @@ func _set_car(peer: int, msg: Dictionary) -> void:
 			and (old == null or NetProtocol.spec_to_dict(old) != NetProtocol.spec_to_dict(spec)):
 		room.offers.erase(peer)  # another car: the deal has to be agreed again
 		broadcast_lobby()
+	spec.mishap = 0.0  # the room rolls that, for everybody alike
 	players[peer].car = spec
+	players[peer].risk = Mishap.clean_risk(msg.get("risk"))
 	players[peer].look = Livery.from_dict(msg.get("look")).to_dict()
 
 
@@ -215,6 +217,8 @@ func _create_room(peer: int, msg: Dictionary) -> void:
 	var room := NetRoom.new(self, _next_room, peer, format, 2 if format == "heads_up" else clampi(int(size), 2, RaceEvent.MAX_ENTRANTS))
 	if format == "heads_up":
 		room.stake = Career.clean_stake(msg.get("stake"))
+	if NetProtocol.is_number(msg.get("breakdowns")):
+		room.breakdowns = clampi(int(msg.breakdowns), 0, 2)
 	rooms[room.id] = room
 	_next_room += 1
 	players[peer].room = room.id

@@ -30,7 +30,7 @@ static func foot(lane: DragRun, revs: float) -> float:
 	if car.broken or car.is_shifting or lane.phase == DragRun.Phase.FINISHED:
 		return 0.0
 	if lane.phase == DragRun.Phase.RUNNING:
-		return 1.0
+		return 1.0 if car.trouble == null else car.trouble.foot_left()
 	return clampf((revs - car.spec.idle_rpm) / maxf(car.spec.launch_rpm - car.spec.idle_rpm, 1.0) * 1.5, 0.0, 1.0)
 
 
@@ -41,11 +41,11 @@ func advance(lanes: Array, h: int, speed_mps: float, lit: Array[String], from_se
 	var v: CarView = me.view
 	if _started != v.model_id:
 		_started = v.model_id
-		if not EngineVoice.layout(v.model_id) == "electric":
+		if not EngineVoice.layout(v.model_id) == "electric" and me.run.start_left_s <= 0.0:  # one that won't start is MishapShow's
 			Sound.play("start", 1.0, -4.0)
 	mine.set_car(v.model_id, v.livery, EngineSound.boost_kind(car.spec), car.spec.exhaust_open, from_seat)
 	mine.gain = 0.8 if from_seat else 0.95
-	mine.drive(me.revs if not car.broken else 0.0, foot(me.run, me.revs), dt, _boost(car, me.revs), _on_limiter(car, me.run))
+	mine.drive(me.revs if not car.broken and me.run.start_left_s <= 0.0 else 0.0, foot(me.run, me.revs), dt, _boost(car, me.revs), _on_limiter(car, me.run) or _misses(car, me.revs, v.model_id))
 	var near := range(lanes.size()).filter(func(i): return i != h)
 	near.sort_custom(func(a, b): return absf(lanes[a].front - me.front) < absf(lanes[b].front - me.front))
 	for k in RIVALS:
@@ -55,16 +55,26 @@ func advance(lanes: Array, h: int, speed_mps: float, lit: Array[String], from_se
 		var o: Dictionary = lanes[near[k]]
 		others[k].set_car(o.view.model_id, o.view.livery, "", o.run.car.spec.exhaust_open)
 		others[k].gain = 0.6 * pow(clampf(1.0 - absf(o.front - me.front) / HEAR_M, 0.0, 1.0), 1.5)
-		others[k].drive(o.revs if not o.run.car.broken and others[k].gain > 0.02 else 0.0, 1.0, dt)
+		others[k].drive(o.revs if not o.run.car.broken and o.run.start_left_s <= 0.0 and others[k].gain > 0.02 else 0.0, 1.0, dt)
 	_happenings(me.run, car, speed_mps, lit)
 
 
 static func _boost(car: CarSim, revs: float) -> float:
-	return clampf(car.spec.boost_in(revs, car.gear) / maxf(car.spec.boost_psi, 1.0), 0.0, 1.0) if car.spec.boost_psi > 0.0 else 0.0
+	return clampf(car.boost_now(revs) / maxf(car.spec.boost_psi, 1.0), 0.0, 1.0) if car.spec.boost_psi > 0.0 else 0.0
 
 
 static func _on_limiter(car: CarSim, run: DragRun) -> bool:
 	return run.phase == DragRun.Phase.RUNNING and car.engine_rpm >= car.spec.rev_limiter_rpm - 1.0 and fmod(car.time_s, 0.09) < 0.045
+
+
+## A cylinder that doesn't fire leaves a hole in the beat: once in two turns of the crank, for as long as one of them takes.
+static func _misses(car: CarSim, revs: float, model_id: String) -> bool:
+	if car.trouble == null or car.trouble.kind != Trouble.PLUG or revs <= 0.0:
+		return false
+	var lap := 120.0 / maxf(revs, 300.0)
+	# Faster than a picture is drawn it would only flicker: every few rounds then.
+	lap *= ceilf(0.07 / lap)
+	return fmod(car.time_s, lap) < lap / maxf(3.0, EngineVoice.cylinders(EngineVoice.layout(model_id)) * 0.6)
 
 
 func _happenings(run: DragRun, car: CarSim, speed_mps: float, lit: Array[String]) -> void:

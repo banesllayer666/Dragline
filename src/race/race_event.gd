@@ -40,6 +40,13 @@ var waited_min := 0.0
 var iced := false
 var dial_in := false
 var dials := {}
+## Breakdowns and animals (Mishap): × every chance, 0 = none. An animal can come here at all, runs over the road or holds up a
+## strip's start, and has had its one chance this event. Friends' races, where the server rolls.
+var mishaps := 0.0
+var animals := true
+var on_road := false
+var animal_rolled := false
+var online := false
 
 ## Standard bracket placement by bracket size: seed 1 meets the last seed, and the top two seeds
 ## can only meet in the final.
@@ -176,6 +183,7 @@ func simulate_ai_only_race(race_def: Dictionary) -> Array[int]:
 		var e: Dictionary = entrants[idx[k]]
 		specs.append(race_spec(idx[k]))
 		profiles.append(e.profile if e.profile != null else AiProfile.get_profile("regular"))
+	Mishap.before_race(self, idx, specs)
 	var dl := race_dials(idx)
 	var race := AiDriver.simulate(specs, profiles, race_seed(), tree_type, [], finish_m, race_delays(idx), dl)
 	var order: Array[int] = []

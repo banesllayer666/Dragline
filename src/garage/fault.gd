@@ -4,7 +4,7 @@ extends Resource
 ## and what that test reports (clue).
 
 const EFFECT_KEYS: PackedStringArray = ["power_mult", "grip_mult", "efficiency_add", "clutch_lock_mult",
-	"boost_mult", "misfire_frac", "cutout", "break_part", "nos_fail"]
+	"boost_mult", "misfire_frac", "cutout", "break_part", "nos_fail", "shift_mult", "one_cylinder"]
 
 @export var id: String = ""
 @export var display_name: String = ""

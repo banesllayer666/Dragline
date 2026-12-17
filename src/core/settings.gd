@@ -22,6 +22,8 @@ static var language := ""
 ## Short hints the first time you come somewhere, and those already shown.
 static var hints := true
 static var hints_seen: Array[String] = []
+## What can go wrong on a run (Mishap): 0 = nothing, 1 = rare, 2 = realistic. Hardcore careers are always realistic.
+static var breakdowns := 2
 
 const VOLUMES: PackedStringArray = ["volume", "volume_engines", "volume_effects", "volume_ambience"]
 
@@ -29,7 +31,7 @@ const VOLUMES: PackedStringArray = ["volume", "volume_engines", "volume_effects"
 static func save(path := PATH) -> Error:
 	return SafeFile.write(path, JSON.stringify({"keys": KeyBinds.to_dict(), "shake": shake, "calm": calm, "fullscreen": fullscreen, "driver_view": driver_view,
 		"volume": volume, "volume_engines": volume_engines, "volume_effects": volume_effects, "volume_ambience": volume_ambience, "language": language,
-		"hints": hints, "hints_seen": hints_seen}, "  "))
+		"hints": hints, "hints_seen": hints_seen, "breakdowns": breakdowns}, "  "))
 
 
 ## Missing or damaged = defaults.
@@ -52,6 +54,8 @@ static func load_from(path := PATH) -> void:
 			_set_volume(v, int(n))
 	language = json.data.language if json.data.get("language") in ["en", "pt_PT"] else ""
 	hints = not (json.data.get("hints") is bool) or json.data.hints
+	var b = json.data.get("breakdowns")
+	breakdowns = clampi(int(b), 0, 2) if b is float or b is int else 2
 	hints_seen.clear()
 	if json.data.get("hints_seen") is Array:
 		for h in json.data.hints_seen:

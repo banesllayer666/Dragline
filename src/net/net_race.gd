@@ -151,8 +151,11 @@ func result_payload() -> Dictionary:
 
 func snapshot() -> Dictionary:
 	var run := my_run()
-	return {"f": run.front_m, "v": run.car.speed_mps, "w": run.car.wheel_speed_mps,
+	var s := {"f": run.front_m, "v": run.car.speed_mps, "w": run.car.wheel_speed_mps,
 		"sp": run.car.wheelspin, "n": run.car.nos_active, "p": run.phase}
+	if run.car.trouble != null and run.car.trouble.on:
+		s["m"] = true
+	return s
 
 
 func _queue_own_messages() -> void:
