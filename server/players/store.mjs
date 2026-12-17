@@ -1,5 +1,6 @@
 // Players of the browser version: a name, a recovery code and the career they last saved. No passwords.
-// Only hashes of codes and device tokens are kept (players.json); careers are files of their own (saves/<id>.json).
+// Device tokens are kept as hashes. The code is kept as it is too, so the owner can read it out to someone who lost it
+// (admin.mjs); it never goes to other players. Careers are files of their own (saves/<id>.json).
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -22,6 +23,15 @@ export function cleanName(v) {
     if (c < 32 || (c >= 127 && c < 161) || c === 173 || c > 591) return '';
   }
   return n;
+}
+
+/** What a career is like, in a few words for the owner's list. */
+export function summary(text) {
+  try {
+    const c = JSON.parse(text).career, n = v => Number.isFinite(v) ? Math.trunc(v) : 0;
+    const beaten = Object.values(c.world?.beaten ?? {}).reduce((a, l) => a + (Array.isArray(l) ? l.length : 0), 0);
+    return { day: n(c.day), money: n(c.money), mode: String(c.difficulty ?? '').slice(0, 12), region: String(c.world?.region ?? '').slice(0, 16), beaten, won: c.world?.won === true, over: c.over === true };
+  } catch { return null; }
 }
 
 export function openStore(dir, { maxPlayers = 2000 } = {}) {
@@ -48,6 +58,7 @@ export function openStore(dir, { maxPlayers = 2000 } = {}) {
     if (p.code) delete db.codes[p.code];
     const code = newCode();
     p.code = hash(bare(code));
+    p.codeText = code;
     db.codes[p.code] = p.id;
     return code;
   }
@@ -55,6 +66,16 @@ export function openStore(dir, { maxPlayers = 2000 } = {}) {
   return {
     count: () => Object.keys(db.players).length,
     list: () => Object.values(db.players).map(({ id, name, created, seen, rev }) => ({ id, name, created, seen, rev })),
+    /** Everyone as the owner sees them. */
+    full() {
+      return Object.values(db.players).map(p => {
+        if (p.rev && !p.sum) p.sum = summary(this.load(p));
+        return { id: p.id, name: p.name, code: p.codeText ?? null, created: p.created, seen: p.seen, rev: p.rev, devices: p.tokens.length, career: p.sum ?? null };
+      });
+    },
+    get: id => db.players[id] ?? null,
+    /** They are here now; written down at most every five minutes. */
+    here(p) { if (Date.now() - p.seen > 3e5) { p.seen = Date.now(); flush(); } },
     byToken: t => (typeof t === 'string' && t && db.players[db.tokens[hash(t)]]) || null,
     byCode: c => (bare(c).length === 12 && db.players[db.codes[hash(bare(c))]]) || null,
     byName: n => Object.values(db.players).find(p => p.name.toLowerCase() === String(n).toLowerCase()) ?? null,
@@ -74,12 +95,34 @@ export function openStore(dir, { maxPlayers = 2000 } = {}) {
       const p = this.byCode(code);
       if (!p) return null;
       p.seen = Date.now();
+      p.codeText ??= bare(code).replace(/(.{4})(?=.)/g, '$1-'); // from before codes were kept
       const token = newToken(p);
       flush();
       return { player: p, token };
     },
     /** For the owner: a new code for someone who lost theirs. Their devices stay in. */
     recode(p) { const code = giveCode(p); flush(); return code; },
+    /** Every browser has to ask for the code again. */
+    signOut(p) { for (const t of p.tokens.splice(0)) delete db.tokens[t]; flush(); },
+    /** The careers kept beside the last one, newest first: [{n, at, career}]. */
+    older(p) {
+      const out = [];
+      for (let n = 1; n <= KEEP; n++) {
+        try { out.push({ n, at: fs.statSync(saveFile(p.id, n)).mtimeMs, career: summary(fs.readFileSync(saveFile(p.id, n), 'utf8')) }); } catch { /* not kept yet */ }
+      }
+      return out;
+    },
+    /** An older career becomes the last one; the one it replaces is kept in its place. */
+    restore(p, n) {
+      if (![1, 2, 3].includes(n) || !fs.existsSync(saveFile(p.id, n))) return false;
+      const old = fs.readFileSync(saveFile(p.id, n), 'utf8'), now = fs.readFileSync(saveFile(p.id), 'utf8');
+      write(saveFile(p.id, n), now);
+      write(saveFile(p.id), old);
+      p.rev++;
+      p.sum = summary(old);
+      flush();
+      return true;
+    },
     remove(p) {
       for (const t of p.tokens) delete db.tokens[t];
       delete db.codes[p.code];
@@ -101,6 +144,7 @@ export function openStore(dir, { maxPlayers = 2000 } = {}) {
       }
       write(saveFile(p.id), text);
       p.rev++;
+      p.sum = summary(text);
       p.seen = Date.now();
       flush();
       return p.rev;

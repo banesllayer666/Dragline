@@ -1,10 +1,12 @@
 // The browser version's own little server, behind the web server that serves the page:
 //   /redline/api/...  names, recovery codes and saved careers (store.mjs)
+//   (admin.mjs, on a port of its own: the owner's page)
 //   /redline/net      races: whoever has a profile gets through to the friends server without knowing its key
-// Environment: RG_KEY (the friends server's key), PORT, DATA_DIR, FRIENDS (host:port). It listens on this machine only.
+// Environment: RG_KEY (the friends server's key), PORT, ADMIN_PORT, DATA_DIR, FRIENDS (host:port). It listens on this machine only.
 import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { openStore } from './store.mjs';
+import { startAdmin } from './admin.mjs';
 
 const MAX_SAVE = 1.5e6;
 const MAX_MESSAGE = 1 << 16;
@@ -21,7 +23,7 @@ function bucket(size, perMinute) {
   };
 }
 
-export function start({ key, port = 8425, dir = './data', friends = '127.0.0.1:7777', limits = {}, log = console.log }) {
+export async function start({ key, port = 8425, adminPort = null, dir = './data', friends = '127.0.0.1:7777', limits = {}, log = console.log }) {
   const store = openStore(dir);
   const L = { names: bucket(limits.names ?? 30, limits.namesPerMinute ?? 1), codes: bucket(limits.codes ?? 60, 20), sockets: limits.sockets ?? 48, each: limits.each ?? 3 };
   const savesLeft = new Map(); // player -> bucket
@@ -58,7 +60,7 @@ export function start({ key, port = 8425, dir = './data', friends = '127.0.0.1:7
     }
     const p = me(req);
     if (!p) return send(res, 401, { error: 'who' });
-    if (on === 'GET me') return send(res, 200, about(p));
+    if (on === 'GET me') { store.here(p); return send(res, 200, about(p)); }
     if (on === 'GET save') {
       const text = store.load(p);
       return text === null ? send(res, 404, { error: 'none' }) : send(res, 200, { rev: p.rev, save: text });
@@ -133,10 +135,11 @@ export function start({ key, port = 8425, dir = './data', friends = '127.0.0.1:7
   }
   const beat = setInterval(() => { for (const c of wss.clients) { if (c.gone) { c.terminate(); continue; } c.gone = true; c.ping(); } }, 20000);
   server.on('close', () => clearInterval(beat));
-  return new Promise(done => server.listen(port, '127.0.0.1', () => { log(`players of Redline Garage: port ${server.address().port}, ${store.count()} so far`); done({ server, store, stop: () => { for (const c of wss.clients) c.terminate(); server.closeAllConnections(); server.close(); } }); }));
+  const admin = adminPort === null ? null : await startAdmin({ store, port: adminPort, online: () => inside, log });
+  return new Promise(done => server.listen(port, '127.0.0.1', () => { log(`players of Redline Garage: port ${server.address().port}, ${store.count()} so far`); done({ server, store, admin, stop: () => { admin?.closeAllConnections(); admin?.close(); for (const c of wss.clients) c.terminate(); server.closeAllConnections(); server.close(); } }); }));
 }
 
 if (process.argv[1]?.endsWith('server.mjs')) {
   if (!process.env.RG_KEY) { console.error('set RG_KEY (the friends server\'s group key)'); process.exit(2); }
-  await start({ key: process.env.RG_KEY, port: Number(process.env.PORT || 8425), dir: process.env.DATA_DIR || './data', friends: process.env.FRIENDS || '127.0.0.1:7777' });
+  await start({ key: process.env.RG_KEY, port: Number(process.env.PORT || 8425), adminPort: Number(process.env.ADMIN_PORT || 8426), dir: process.env.DATA_DIR || './data', friends: process.env.FRIENDS || '127.0.0.1:7777' });
 }

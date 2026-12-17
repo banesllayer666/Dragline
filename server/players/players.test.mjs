@@ -15,7 +15,7 @@ async function up(t, limits = {}) {
   await new Promise(ok => far.once('listening', ok));
   const heard = [];
   far.on('connection', ws => ws.on('message', m => { heard.push(JSON.parse(m)); ws.send(JSON.stringify({ t: 'echo', of: JSON.parse(m) })); }));
-  const s = await start({ key: 'secret', port: 0, dir, friends: `127.0.0.1:${far.address().port}`, limits, log: () => {} });
+  const s = await start({ key: 'secret', port: 0, adminPort: 0, dir, friends: `127.0.0.1:${far.address().port}`, limits, log: () => {} });
   const at = `127.0.0.1:${s.server.address().port}`;
   t.after(() => { s.stop(); for (const c of far.clients) c.terminate(); far.close(); fs.rmSync(dir, { recursive: true, force: true }); });
   const call = async (method, what, body, token) => {
@@ -28,7 +28,11 @@ async function up(t, limits = {}) {
     ws.on('message', m => { got.push(JSON.parse(m)); done({ ws, got }); });
     ws.on('close', () => done({ ws, got }));
   });
-  return { dir, call, race, heard, at, store: s.store };
+  const admin = async (what, body, headers = { 'x-admin': '1', 'content-type': 'application/json' }) => {
+    const r = await fetch(`http://127.0.0.1:${s.admin.address().port}${what}`, body ? { method: 'POST', headers, body: JSON.stringify(body) } : {});
+    return { status: r.status, headers: r.headers, ...(String(r.headers.get('content-type')).includes('json') ? await r.json() : { text: await r.text() }) };
+  };
+  return { dir, call, race, heard, at, store: s.store, admin };
 }
 
 test('names are what the friends server takes', () => {
@@ -99,7 +103,7 @@ test('races: a profile gets in under its own name, nobody else does, and the key
   assert.equal((await race({ t: 'hello', name: 'Owner', key: 'secret', version: 'rg' })).got[0].t, 'echo');
 });
 
-test('it is all there after a restart, and nothing secret is in the file', async t => {
+test('it is all there after a restart', async t => {
   const { call, dir, store } = await up(t);
   const a = await call('POST', 'new', { name: 'Bia' });
   await call('PUT', 'save', { rev: 0, save: SAVE }, a.token);
@@ -107,7 +111,7 @@ test('it is all there after a restart, and nothing secret is in the file', async
   assert.equal(again.byToken(a.token).name, 'Bia');
   assert.equal(again.load(again.byCode(a.code)), SAVE);
   const raw = fs.readFileSync(path.join(dir, 'players.json'), 'utf8');
-  assert.ok(!raw.includes(a.token) && !raw.includes(a.code));
+  assert.ok(!raw.includes(a.token), 'a stolen file signs nobody in as a device');
   const fresh = again.recode(again.byName('bia'));
   assert.equal(again.byCode(a.code), null);
   assert.equal(again.byCode(fresh).name, 'Bia');
@@ -116,4 +120,46 @@ test('it is all there after a restart, and nothing secret is in the file', async
   again.remove(again.byName('Bia'));
   assert.equal(openStore(dir).count(), 0);
   assert.deepEqual(fs.readdirSync(path.join(dir, 'saves')), []);
+});
+
+test('the owner sees everyone, and can help', async t => {
+  const { call, admin, at, store } = await up(t);
+  const a = await call('POST', 'new', { name: 'Leo <b>' });
+  const save = day => JSON.stringify({ version: 4, career: { day, money: 1200, difficulty: 'normal', world: { region: 'sundown', beaten: { harlan: ['a', 'b'] }, won: false } } });
+  for (let d = 1; d <= 2; d++) { await call('PUT', 'save', { rev: d - 1, save: save(d) }, a.token); store.get(a.id).kept = 0; }
+  const { players: [p] } = await admin('/api/players');
+  assert.equal(p.code, a.code);
+  assert.deepEqual(p.career, { day: 2, money: 1200, mode: 'normal', region: 'sundown', beaten: 2, won: false, over: false });
+  assert.ok(!JSON.stringify(p).includes(a.token));
+
+  const { older } = await admin('/api/players/' + a.id + '/older');
+  assert.equal(older[0].career.day, 1);
+  assert.equal((await admin('/api/players/' + a.id + '/restore', { n: 1 })).status, 200);
+  const now = await call('GET', 'save', null, a.token);
+  assert.equal(JSON.parse(now.save).career.day, 1);
+  assert.equal(now.rev, 3, 'their browser sees there is something newer');
+  assert.equal((await admin('/api/players/' + a.id + '/older')).older[0].career.day, 2, 'and the other is kept');
+  assert.equal((await admin('/api/players/' + a.id + '/restore', { n: '../x' })).status, 404);
+
+  const { code } = await admin('/api/players/' + a.id + '/code', {});
+  assert.equal((await call('POST', 'enter', { code: a.code })).status, 404);
+  assert.equal((await call('GET', 'me', null, a.token)).status, 200, 'the browser they play in stays');
+  await admin('/api/players/' + a.id + '/code', { signOut: true });
+  assert.equal((await call('GET', 'me', null, a.token)).status, 401);
+  assert.equal((await call('POST', 'enter', { code })).status, 404);
+
+  assert.equal((await admin('/api/players/' + a.id + '/remove', { name: 'leo' })).status, 400);
+  assert.equal((await admin('/api/players/' + a.id + '/remove', { name: 'Leo <b>' })).status, 200);
+  assert.equal((await admin('/api/players')).players.length, 0);
+  assert.equal((await fetch('http://' + at + '/redline/api/players')).status, 401, 'not through the public door');
+});
+
+test('no other page can press its buttons', async t => {
+  const { call, admin } = await up(t);
+  const a = await call('POST', 'new', { name: 'Ivo' });
+  for (const h of [{}, { 'content-type': 'application/json' }, { 'x-admin': '1', 'content-type': 'text/plain' }]) assert.equal((await admin('/api/players/' + a.id + '/remove', { name: 'Ivo' }, h)).status, 403);
+  const page = await admin('/');
+  assert.equal(page.headers.get('x-frame-options'), 'DENY');
+  assert.match(page.text, /page\.js/);
+  assert.equal((await admin('/../store.mjs')).status, 404);
 });

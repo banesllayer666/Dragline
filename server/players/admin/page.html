@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redline Garage players</title>
+<link rel="stylesheet" href="page.css">
+</head>
+<body>
+<main>
+  <h1>Redline Garage players</h1>
+  <p class="dim">A code opens that player's career, so give it only to them. A new code replaces the old one.</p>
+  <div class="bar">
+    <label for="q">Find a player</label>
+    <input id="q" type="search" autocomplete="off">
+    <span id="count" class="dim"></span>
+  </div>
+  <p id="msg" role="status"></p>
+  <table>
+    <thead><tr><th>Player</th><th>Code</th><th>Career</th><th>Last here</th><th>Since</th><th><span class="sr">Actions</span></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <p id="none" class="dim" hidden></p>
+</main>
+<dialog id="ask" aria-labelledby="askTitle">
+  <h2 id="askTitle"></h2>
+  <p id="askText"></p>
+  <div id="askMore"></div>
+  <div class="acts"><button id="no" type="button">Cancel</button><button id="yes" type="button" class="do"></button></div>
+</dialog>
+<script src="page.js"></script>
+</body>
+</html>

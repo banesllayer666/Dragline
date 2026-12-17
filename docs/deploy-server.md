@@ -130,7 +130,7 @@ Players choose a name and get a recovery code; their career is kept on the serve
 [Service]
 WorkingDirectory=%h/redline-players
 EnvironmentFile=%h/redline-garage/server.env
-Environment=PORT=8425 DATA_DIR=%h/redline-players/data FRIENDS=127.0.0.1:7777
+Environment=PORT=8425 ADMIN_PORT=8426 DATA_DIR=%h/redline-players/data FRIENDS=127.0.0.1:7777
 ExecStart=/usr/bin/node server.mjs
 Restart=on-failure
 ```
@@ -151,4 +151,13 @@ handle_path /redline/* {
 }
 ```
 
-`node players.mjs` lists the players, gives a new code to someone who lost theirs and removes one. Windows players can race there too: the address is `wss://YOUR_SERVER/redline/net` and their own code goes where the group key is asked. Anyone with the link can play, so keep the number of players in mind: 32 at once.
+The service also has a page for you on port 8426: every player with their code, where they are in their career, a new code for someone who lost theirs, an earlier career brought back, and removing a player. It has no login of its own, so it must stay behind one:
+
+```
+redir /redline-admin /redline-admin/
+handle_path /redline-admin/* {
+	reverse_proxy 127.0.0.1:8426
+}
+```
+
+`node players.mjs` does the most needed of that on the command line. Windows players can race there too: the address is `wss://YOUR_SERVER/redline/net` and their own code goes where the group key is asked. Anyone with the link can play, so keep the number of players in mind: 32 at once.
