@@ -652,6 +652,7 @@ static func from_dict(d) -> Career:
 		if o is Dictionary and o.get("part") is String and PartCatalog.get_part(o.part) != null and _num(o.get("day")):
 			c.orders.append({"part": o.part, "line": o.line if PartLine.valid(o.get("line")) else PartLine.STANDARD, "day": int(o.day)})
 	c.records = Records.from_dict(d.get("records"))
+	TheList.fill_in(c)
 	c.grudge = GrudgeNight.clean(d.get("grudge"))
 	c.event = DayEvents.clean(d.get("event"))
 	c.last_event = d.last_event if d.get("last_event") is String else ""
@@ -1125,7 +1126,7 @@ func _night_results(place: int) -> void:
 		return
 	var absent := world.absent_at(v.id) if world.ladders.has(v.region) else []
 	if place == 1 and (night.kind in ["heads_up", "friendly"] or night.kind == GrudgeNight.KIND and not night.get("helped", false)) and str(night.get("opponent", "")) != "":
-		world.beat(night.opponent)
+		world.beat(night.opponent, TheList.tonight(self, night.opponent))
 	if not v.legal:
 		if not v.roofed:
 			world.add_heat(v.id, HEAT_ADD.get(night.kind, 0.0) * street_noise(Session.build))
@@ -1232,7 +1233,7 @@ func hire(id: String) -> String:
 	if reputation < 10 * p.skill:
 		return "Needs reputation %d (you have %d)" % [10 * p.skill, reputation]
 	contracts.append({"id": id, "loyalty": LOYALTY_START, "since": day})
-	world.beat(id)  # nobody has to race their own driver to get on
+	world.beat(id, TheList.signed(self))  # nobody has to race their own driver to get on
 	_log("Signed %s (%s a week)" % [p.display_name, fmt_money(p.salary)], 0)
 	return ""
 

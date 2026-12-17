@@ -26,6 +26,8 @@ var impound_until := 0
 var won := false
 ## region -> ids of the drivers beaten one against one.
 var beaten := {}
+## driver id -> when and how they were beaten first: {"day", "et" (s; 0 = not known), "finish" (m), "how"} (TheList).
+var crossed := {}
 ## The way into the Undermarket is known.
 var found_under := false
 var street_wins := 0
@@ -92,8 +94,8 @@ func apply_callout_win(r: String, driver_id: String, exclude: Array = []) -> boo
 	return true
 
 
-## You beat a driver one against one, wherever it was.
-func beat(driver_id: String) -> void:
+## You beat a driver one against one, wherever it was. `when`: for the List (TheList.tonight).
+func beat(driver_id: String, when := {}) -> void:
 	var p := AiProfile.get_profile(driver_id)
 	if p == null or has_beaten(driver_id):
 		return
@@ -101,6 +103,8 @@ func beat(driver_id: String) -> void:
 	if not beaten.has(r):
 		beaten[r] = []
 	beaten[r].append(driver_id)
+	if not when.is_empty():
+		crossed[driver_id] = when
 	_check_unlock(r)
 
 
@@ -198,7 +202,7 @@ func _check_unlock(r: String) -> void:
 
 func to_dict() -> Dictionary:
 	return {"region": region, "unlocked": unlocked.duplicate(), "ladders": ladders.duplicate(true),
-		"heat": heat.duplicate(), "impound_until": impound_until, "won": won, "beaten": beaten.duplicate(true), "found_under": found_under, "street_wins": street_wins, "night_car": night_car}
+		"heat": heat.duplicate(), "impound_until": impound_until, "won": won, "beaten": beaten.duplicate(true), "crossed": crossed.duplicate(true), "found_under": found_under, "street_wins": street_wins, "night_car": night_car}
 
 
 static func from_dict(d) -> WorldState:
@@ -238,6 +242,10 @@ static func from_dict(d) -> WorldState:
 					w.beat(id)
 	else:
 		w._guess_beaten()
+	for id in d.crossed if d.get("crossed") is Dictionary else {}:
+		var when := TheList.clean(d.crossed[id])
+		if not when.is_empty() and w.has_beaten(str(id)):
+			w.crossed[str(id)] = when
 	return w
 
 
