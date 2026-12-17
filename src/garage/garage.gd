@@ -2319,6 +2319,7 @@ func _build_parts_panel() -> void:
 	_part_list.position = Vector2(118, 21)
 	_part_list.size = Vector2(274, 129)
 	_part_list.fixed_icon_size = Vector2i(28, 24)
+	_part_list.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS  # cut with "...", and said whole under the list
 	_part_list.item_selected.connect(func(_i): _refresh_part_info())
 	p.add_child(_part_list)
 	_part_info = Kit.wrapped("", PixelSkin.C_TEXT, PixelSkin.SMALL)
@@ -4551,7 +4552,8 @@ func _refresh_rival_card() -> void:
 	var c := Session.career
 	var v := current_venue()
 	Kit.note(box, race_message)
-	var head := Kit.row(Kit.card(box), 10)
+	var tight := PixelSkin.panel_box(PixelSkin.C_PANEL, 4)  # all of it, and the way to the line, in one window
+	var head := Kit.row(Kit.card(box, "", 3, tight), 10)
 	head.add_child(Kit.picture(ArtLibrary.portrait(p.id), Vector2(42, 48)))
 	var col := Kit.column(head, 0)
 	col.add_child(Kit.text(p.display_name, PixelSkin.C_TEXT, PixelSkin.TITLE, "head"))
@@ -4564,7 +4566,8 @@ func _refresh_rival_card() -> void:
 			col.add_child(Kit.text("Beaten" if c.world.has_beaten(p.id) else "Still to beat: the first win pays best", PixelSkin.C_GO if c.world.has_beaten(p.id) else PixelSkin.C_ACCENT))
 	head.add_child(Kit.picture(CarThumb.texture(p.car_id(), p.look())))
 	var cols := Kit.row(box)
-	var them := Kit.card(cols, "What people say", 1)
+	var them := Kit.card(cols, "", 1, tight)
+	them.add_child(Kit.strong("What people say"))
 	Kit.fact(them, "Driver", "%s, skill %s" % [skill_word(p), Kit.of_five(p.skill)])
 	Kit.fact(them, "At the lights", ["", "half asleep", "fair", "sharp", "very sharp", "like a machine"][clampi(p.skill, 1, 5)])
 	Kit.fact(them, "Car", CarCatalog.get_model(p.car_id()).display_name)
@@ -4574,13 +4577,14 @@ func _refresh_rival_card() -> void:
 	else:
 		Kit.fact(them, "Power", "about %d hp" % rival_hp(p))
 		Kit.fact(them, "Nitrous", "yes" if p.nos_from_gear > 0 else "not seen")
-	var you := Kit.card(cols, "You", 1)
+	var you := Kit.card(cols, "", 1, tight)
+	you.add_child(Kit.strong("You"))
 	var mine: float = Dyno.run(Session.build.to_spec()).peak_hp
 	Kit.fact(you, "Car", Session.build.model.display_name)
 	Kit.fact(you, "Power", "%d hp" % roundi(mine), PixelSkin.C_GO if mine >= rival_hp(p) else PixelSkin.C_BAD)
 	Kit.fact(you, "Weight", "%d kg" % roundi(Session.build.to_spec().mass_kg))
 	Kit.fact(you, "Nitrous", "yes" if Session.build.parts.has("nos") else "no")
-	var deal := Kit.card(box, "", 2)
+	var deal := Kit.card(box, "", 1, tight)
 	var kind := RaceTerms.kind_against(c, v, p.id)
 	var fee := Career.fmt_money(RaceTerms.entry(kind, v))
 	var win := Career.fmt_money(RaceTerms.prize(c, kind, v, 1, p.id))
@@ -4606,18 +4610,23 @@ func _refresh_rival_card() -> void:
 		var gain := prize + (pot if stake_pick == "" else (roundi(bet * odds_against(p)) if bet > 0 else 0))
 		Kit.figure(sums, "+" + Career.fmt_money(gain) + (" and their car" if stake_pick == "pink" else ""), "if you win", PixelSkin.C_GO)
 		Kit.figure(sums, "your car" if stake_pick == "pink" else Career.fmt_money(-(bet if bet > 0 else pot)), "if you lose", PixelSkin.C_BAD)
-		deal.add_child(Kit.wrapped("Put more on it? They go up to %s, or race for pink slips: the winner keeps both cars." % Career.fmt_money(RaceTerms.bet_limit(p)), PixelSkin.C_DIM))
+		var more := Kit.wrapped("Put more on it? They go up to %s, or race for pink slips: the winner keeps both cars." % Career.fmt_money(RaceTerms.bet_limit(p)), PixelSkin.C_DIM)
+		deal.add_child(more)
 		var stakes := HFlowContainer.new()
 		deal.add_child(stakes)
 		for s in STAKES:
-			var b := Kit.button(stakes, _stake_name(s), func(): set_stake(s); _refresh())
+			var b := Kit.button(stakes, _stake_name(s) if not s.begins_with("bet:") else Career.fmt_money(s.get_slice(":", 1).to_int()), func(): set_stake(s); _refresh())  # the line above says what they are: one row, also in Portuguese
 			if s == stake_pick:
 				b.add_theme_stylebox_override("normal", PixelSkin.button_box("pressed"))
 				b.add_theme_color_override("font_color", PixelSkin.C_ACCENT)
+		# Once something is put on it, what it means takes the place of the question.
 		if stake_pick == "pink":
-			deal.add_child(Kit.text("Loser hands over the keys. Their car is worth %s, yours %s." % [Career.fmt_money(Career.car_value(p.own_car())), Career.fmt_money(Career.car_value(Session.build))], PixelSkin.C_ACCENT))
+			more.text = "Loser hands over the keys. Their car is worth %s, yours %s." % [Career.fmt_money(Career.car_value(p.own_car())), Career.fmt_money(Career.car_value(Session.build))]
 		elif stake_pick != "":
-			deal.add_child(Kit.text("If you win, the bet pays x%.2f." % odds_against(p), PixelSkin.C_ACCENT))
+			more.text = "If you win, the bet pays x%.2f." % odds_against(p)
+		if stake_pick != "":
+			more.add_theme_color_override("font_color", PixelSkin.C_ACCENT)
+			deal.move_child(more, stakes.get_index())
 	if c != null:
 		var sent := _sent_driver()
 		if sent != "":
