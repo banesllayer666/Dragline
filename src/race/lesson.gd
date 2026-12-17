@@ -9,7 +9,7 @@ signal again
 ## [what it waits for ("read" or a condition), text]. {throttle} etc. become the keys.
 const STEPS: Array = [
 	["read", "Welcome to the strip. A drag race is short: from a standstill to the line, 402 metres away. You'll do one run alone, step by step."],
-	["warm", "First warm the tyres. Hold THROTTLE ({throttle}) and TRANSBRAKE ({transbrake}) together until they smoke. Warm tyres grip better."],
+	["warm", "First warm the tyres. Hold THROTTLE ({throttle}) and TRANSBRAKE ({transbrake}) together until the thermometer beside the lights is in the green. Cold tyres slip, and too hot ones are greasy."],
 	["staged", "Now roll to the line: hold THROTTLE ({throttle}) alone until both white lamps on the lights are lit."],
 	["tree", "You are staged. Let go of THROTTLE, then hold TRANSBRAKE ({transbrake}). It keeps the car where it is."],
 	["running", "Full THROTTLE ({throttle}) now, with TRANSBRAKE held. Let go of TRANSBRAKE when the lamps turn green, not before!"],
@@ -62,7 +62,7 @@ func advance(run: DragRun) -> void:
 	var met := false
 	match waits_for():
 		"warm":
-			met = run.car.tyre_heat >= 0.5 or p != DragRun.Phase.STAGING
+			met = run.car.tyre_state() >= 0 or p != DragRun.Phase.STAGING
 		"staged":
 			met = p != DragRun.Phase.STAGING
 		"tree":

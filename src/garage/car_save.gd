@@ -13,6 +13,8 @@ static func to_dict(build: CarBuild, livery: Livery) -> Dictionary:
 		faults.append({"id": f.id, "diagnosed": f.diagnosed, "at_m": f.at_m})
 	var d := {"model": build.model.id, "parts": parts, "lines": build.lines.duplicate(), "tune": build.tune.to_dict(),
 		"wear": build.wear.duplicate(), "faults": faults, "livery": livery.to_dict(), "km": build.km, "warranty_day": build.warranty_day, "origin": build.origin}
+	if build.shell > 0.0:
+		d["shell"] = build.shell
 	if build.apart:
 		d["apart"] = true
 	return d
@@ -77,6 +79,9 @@ static func _parse_wear_and_faults(b: CarBuild, d: Dictionary) -> void:
 	if d.get("origin") in ["new", "classified", "junkyard", "hot"]:
 		b.origin = d.origin
 	b.apart = d.get("apart") is bool and d.apart
+	var shell = d.get("shell")
+	if (shell is float or shell is int) and is_finite(float(shell)):
+		b.shell = clampf(float(shell), 0.0, 100.0)
 	var fl = d.get("faults")
 	if not (fl is Array):
 		return

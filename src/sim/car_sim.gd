@@ -18,10 +18,17 @@ const TRACTION_SUBSTEPS := 4
 const WHEELIE_THROTTLE_FACTOR := 0.6
 ## Once the front is up it stays up at least this long (no tick-to-tick flicker).
 const WHEELIE_MIN_S := 0.25
-## Burnout: tyre heat rises this much per second; warm tyres grip up to TYRE_HEAT_GRIP more.
-const BURNOUT_HEAT_PER_S := 0.5
-const TYRE_HEAT_FADE_S := 90.0
-const TYRE_HEAT_GRIP := 0.06
+## Burnout: the tyres get this much hotter every second, and cool back towards the track afterwards.
+const BURNOUT_C_PER_S := 16.0
+const TYRE_COOL_S := 70.0
+## Tyres inside their window hold this much more than cold ones; every degree over it costs, down to the floor.
+const WARM_GRIP := 0.06
+const HOT_LOSS_PER_C := 0.0065
+const HOT_FLOOR := 0.84
+const TYRE_MAX_C := 190.0
+## Grip lost for every 100% of torque beyond what the body takes, and the most it can cost.
+const TWIST_LOSS := 0.5
+const TWIST_LOSS_MAX := 0.4
 const BURNOUT_WHEEL_MPS := 12.0
 ## Misfire: power drops to MISFIRE_POWER for MISFIRE_ON_S of every MISFIRE_CYCLE_S above the rpm.
 const MISFIRE_CYCLE_S := 0.12
@@ -43,8 +50,11 @@ var wheelie := false
 var limiter_hit := false
 var nos_active := false
 var nos_remaining_s := 0.0
-## 0 (at track temperature) .. 1 (fully warmed by a burnout).
-var tyre_heat := 0.0
+## Temperature of the driven tyres, in °C: the track's until a burnout.
+var tyre_c := 0.0
+## Torque on the ground against what the body takes: now, and the most of this run. Over 1 it twists.
+var twist := 0.0
+var peak_twist := 0.0
 ## Fault symptoms seen this run, each kind once: {"t": seconds, "text"} (the data log shares it).
 var events: Array[Dictionary] = []
 ## A part broke: no more drive.
@@ -64,6 +74,25 @@ func _init(car_spec: CarSpec) -> void:
 	spec = car_spec
 	engine_rpm = spec.idle_rpm
 	nos_remaining_s = spec.nos_capacity_s
+	tyre_c = spec.track_c
+
+
+## × grip at the tyres' temperature: 1 as cold as the track, best inside the window, worse and worse over it.
+func tyre_temp_grip() -> float:
+	var low := spec.tyre_opt_c - spec.tyre_window_c
+	var high := spec.tyre_opt_c + spec.tyre_window_c
+	if tyre_c > high:
+		return maxf(HOT_FLOOR, 1.0 + WARM_GRIP - (tyre_c - high) * HOT_LOSS_PER_C)
+	if tyre_c >= low:
+		return 1.0 + WARM_GRIP
+	return 1.0 + WARM_GRIP * clampf((tyre_c - spec.track_c) / maxf(1.0, low - spec.track_c), 0.0, 1.0)
+
+
+## -1 too cold, 0 right, 1 too hot.
+func tyre_state() -> int:
+	if tyre_c > spec.tyre_opt_c + spec.tyre_window_c:
+		return 1
+	return 0 if tyre_c >= spec.tyre_opt_c - spec.tyre_window_c else -1
 
 
 func shift_light_on() -> bool:
@@ -72,7 +101,7 @@ func shift_light_on() -> bool:
 
 func step(input: RunInput, dt: float) -> void:
 	time_s += dt
-	tyre_heat = maxf(0.0, tyre_heat - dt / TYRE_HEAT_FADE_S)
+	tyre_c -= (tyre_c - spec.track_c) * dt / TYRE_COOL_S
 	var driver_thr := clampf(input.throttle, 0.0, 1.0)
 	# Front wheels up: the driver pedals it. NOS still follows the driver's foot.
 	var thr := driver_thr * (WHEELIE_THROTTLE_FACTOR + (spec.handling - 0.5) * 0.3 if wheelie else 1.0)
@@ -88,6 +117,7 @@ func step(input: RunInput, dt: float) -> void:
 		nos_active = false
 		wheelie = false
 		_wheelie_hold_s = 0.0
+		twist = 0.0
 		return
 
 	_update_shifting(input, dt)
@@ -172,7 +202,7 @@ func burnout(dt: float) -> void:
 	speed_mps = 0.0
 	wheel_speed_mps = BURNOUT_WHEEL_MPS
 	wheelspin = true
-	tyre_heat = minf(1.0, tyre_heat + BURNOUT_HEAT_PER_S * dt)
+	tyre_c = minf(TYRE_MAX_C, tyre_c + BURNOUT_C_PER_S * dt)
 
 
 func _integrate_traction(drive_f: float, h: float) -> void:
@@ -192,7 +222,14 @@ func _integrate_traction(drive_f: float, h: float) -> void:
 		_wheelie_hold_s -= h
 	else:
 		wheelie = false
-	var max_tr := spec.tyre_grip * (1.0 + TYRE_HEAT_GRIP * tyre_heat) * rear_load
+	var max_tr := spec.tyre_grip * tyre_temp_grip() * rear_load
+	# What reaches the ground twists the body, and a twisted body doesn't sit on its tyres.
+	twist = minf(drive_f, max_tr) * spec.tyre_radius_m / spec.rigidity_nm
+	if twist > 1.0:
+		max_tr *= 1.0 - minf(TWIST_LOSS_MAX, TWIST_LOSS * (twist - 1.0))
+		if twist > 1.08:
+			_log("twist", "The body twisted at the launch")
+	peak_twist = maxf(peak_twist, twist)
 	var slip := wheel_speed_mps - speed_mps
 	var traction: float
 	if slip <= SLIP_PEAK_MPS:

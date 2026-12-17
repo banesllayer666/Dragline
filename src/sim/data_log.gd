@@ -16,6 +16,8 @@ var gear := PackedInt32Array()
 var wheelspin: Array[bool] = []
 var nos: Array[bool] = []
 var wheelie: Array[bool] = []
+## The most the body was twisted (see CarSim.twist).
+var peak_twist := 0.0
 ## Fault symptoms during the run: {"t", "text"}.
 var events: Array[Dictionary] = []
 
@@ -25,6 +27,7 @@ func size() -> int:
 
 
 func record(t_since_launch: float, car: CarSim) -> void:
+	peak_twist = maxf(peak_twist, car.peak_twist)
 	if t_since_launch + 1e-6 < size() / SAMPLE_HZ:
 		return
 	t_s.append(size() / SAMPLE_HZ)

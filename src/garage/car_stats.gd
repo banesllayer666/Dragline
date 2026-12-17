@@ -14,7 +14,7 @@ static var _cache := {}
 
 ## {"figures": {name: 0..100}, "hp", "nm", "sixty", "zero60", "eighth", "et", "mph", "top", "kg", "grip", "drag", "gears", "shift_s", "drive", "wear"}
 static func of(b: CarBuild) -> Dictionary:
-	var key := hash([b.model.id, b.parts.keys(), b.parts.values().map(func(p): return p.id), b.lines, b.tune.to_dict(), b.wear, b.km, b.faults])
+	var key := hash([b.model.id, b.parts.keys(), b.parts.values().map(func(p): return p.id), b.lines, b.tune.to_dict(), b.wear, b.km, b.shell, b.faults])
 	if _cache.has(key):
 		return _cache[key]
 	var s := b.to_spec(false)
@@ -25,7 +25,8 @@ static func of(b: CarBuild) -> Dictionary:
 		torque = maxf(torque, s.engine_torque_at(p.x))
 	var out := {"hp": CarBuild.peak_hp(s), "nm": torque, "sixty": run.sixty, "zero60": run.zero60, "eighth": run.eighth, "et": run.et, "mph": run.mph,
 		"top": Tuner.top_mph(s), "kg": s.mass_kg, "grip": s.tyre_grip, "drag": s.drag_area_m2, "gears": s.gear_count(), "shift_s": s.shift_time_s,
-		"drive": CarModel.DRIVES[int(s.drive)], "wear": wear_rate(b)}
+		"drive": CarModel.DRIVES[int(s.drive)], "wear": wear_rate(b),
+		"twist": Chassis.load_nm(s) / maxf(1.0, s.rigidity_nm), "takes": s.rigidity_nm}
 	out["figures"] = {"power": roundi(clampf(log(hp / 60.0) / log(1600.0 / 60.0), 0.0, 1.0) * 100.0), "launch": _of_100("launch", run.sixty), "accel": _of_100("accel", run.et),
 		"top": _of_100("top", out.top), "grip": _of_100("grip", s.tyre_grip), "aero": _of_100("aero", s.drag_area_m2), "handling": _of_100("handling", s.handling),
 		"gears": _of_100("gears", s.shift_time_s), "durability": _of_100("durability", 1.0 / wear_rate(b))}
@@ -79,6 +80,10 @@ static func gains(d: Dictionary) -> Array[String]:
 		var by: float = float(z[k[0]]) - float(a[k[0]])
 		if absf(by) >= k[2]:
 			out.append(k[1] % ([roundi(by)] if k[1].contains("%+d") else [by]))
+	if z.twist > 1.005 and absf(z.twist - a.twist) > 0.01:
+		out.insert(1, "the body twists and loses %d%% of its grip at the launch" % roundi((1.0 - Chassis.grip_left(z.twist)) * 100.0))
+	elif a.twist > 1.005 and z.twist <= 1.005:
+		out.insert(1, "the body no longer twists")
 	for k in ["handling", "durability"]:
 		var by: int = z.figures[k] - a.figures[k]
 		if by != 0:

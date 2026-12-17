@@ -4,14 +4,15 @@ extends RefCounted
 ## snapshot (a CarSpec as plain JSON) and a sanity check for reported results.
 
 ## Content + physics version: only matching builds can race each other.
-const VERSION := "rg-0.13"
+const VERSION := "rg-0.15"
 const DEFAULT_PORT := 7777
 
 const FLOAT_FIELDS: PackedStringArray = ["mass_kg", "idle_rpm", "rev_limiter_rpm", "shift_light_rpm",
 	"launch_rpm", "final_drive", "drivetrain_efficiency", "shift_time_s", "tyre_radius_m", "tyre_grip",
 	"rear_weight_fraction", "cg_height_m", "wheelbase_m", "drag_area_m2", "rolling_resistance", "nos_hp",
 	"nos_capacity_s", "nos_min_rpm", "clutch_lock_rpm_s", "weight_transfer_mult", "boost_psi", "spool_rpm",
-	"afr", "air_density", "misfire_rpm", "cutout_at_m", "break_at_m", "drive", "handling", "clutch_nm"]
+	"afr", "air_density", "misfire_rpm", "cutout_at_m", "break_at_m", "drive", "handling", "clutch_nm",
+	"rigidity_nm", "track_c", "tyre_opt_c", "tyre_window_c"]
 const FLOAT_ARRAY_FIELDS: PackedStringArray = ["gear_ratios", "nos_hp_by_gear"]
 
 
@@ -58,6 +59,7 @@ const LIMITS := {
 	"clutch_lock_rpm_s": [0.0, 1000000.0], "weight_transfer_mult": [0.0, 20.0], "boost_psi": [0.0, 200.0], "spool_rpm": [-5000.0, 25000.0],
 	"afr": [1.0, 40.0], "air_density": [0.3, 3.0], "misfire_rpm": [0.0, 25000.0], "cutout_at_m": [-10.0, 100000.0], "break_at_m": [-10.0, 100000.0],
 	"drive": [0.0, 2.0], "handling": [0.0, 1.0], "clutch_nm": [1.0, 10000000.0],
+	"rigidity_nm": [50.0, 1000000000.0], "track_c": [-60.0, 120.0], "tyre_opt_c": [0.0, 250.0], "tyre_window_c": [0.5, 100.0],
 }
 const MAX_CURVE := 256
 const MAX_GEARS := 12

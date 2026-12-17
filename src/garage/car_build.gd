@@ -3,7 +3,7 @@ extends RefCounted
 ## A car as the player has built it: model + installed parts + tune.
 ## to_spec() is the single, pure place where parts and tune become the CarSpec that races.
 
-const OPTIONAL_SLOTS: PackedStringArray = ["power_adder", "nos", "wheelie_bars", "body"]
+const OPTIONAL_SLOTS: PackedStringArray = ["power_adder", "nos", "wheelie_bars", "body", "frame"]
 
 var model: CarModel
 var parts: Dictionary = {}  ## slot -> Part
@@ -22,6 +22,10 @@ var power_tweak := 1.0
 var apart := false
 ## Where it came from: "new", "classified", "junkyard" or "" (your first car, won ones, old saves).
 var origin := ""
+## Set by Chassis while it finds out what the factory car does.
+var _measuring := false
+## How tired the body shell is from twisting, 0..100 (see Chassis).
+var shell := 0.0
 ## Faults on the car: {"id", "diagnosed": bool, "at_m": where a cut-out / breakage happens}.
 var faults: Array[Dictionary] = []
 
@@ -200,7 +204,7 @@ func line_perf(slot: String) -> float:
 
 func effects() -> Dictionary:
 	var fx := {"torque_mult": 1.0, "rpm_shift": 0.0, "mass_kg": 0.0, "drag_area_m2": 0.0,
-		"efficiency_add": 0.0, "weight_transfer_add": 0.0, "handling_add": 0.0, "rev_limiter_max": INF}
+		"efficiency_add": 0.0, "weight_transfer_add": 0.0, "handling_add": 0.0, "rigidity_add": 0.0, "rev_limiter_max": INF}
 	for slot in Part.SLOTS:
 		if not parts.has(slot):
 			continue
@@ -210,7 +214,7 @@ func effects() -> Dictionary:
 			match k:
 				"torque_mult":
 					fx[k] *= float(v)
-				"rpm_shift", "mass_kg", "drag_area_m2", "efficiency_add", "weight_transfer_add", "handling_add":
+				"rpm_shift", "mass_kg", "drag_area_m2", "efficiency_add", "weight_transfer_add", "handling_add", "rigidity_add":
 					fx[k] += float(v)
 				"rev_limiter_max":
 					fx[k] = minf(fx[k], float(v))
@@ -243,6 +247,7 @@ func to_spec(with_faults := true) -> CarSpec:
 	for pt in s.torque_curve:
 		curve.append(Vector2(pt.x + fx.rpm_shift, pt.y * fx.torque_mult))
 	s.torque_curve = curve
+	_engine_weight(s)
 	s.mass_kg += fx.mass_kg
 	s.drag_area_m2 += fx.drag_area_m2
 	s.drivetrain_efficiency += fx.efficiency_add
@@ -272,6 +277,9 @@ func to_spec(with_faults := true) -> CarSpec:
 	if fx.has("nos_capacity_s"):
 		s.nos_capacity_s = fx.nos_capacity_s
 	s.wheelie_bars = bool(fx.get("wheelie_bars", false))
+	s.tyre_opt_c = float(fx.get("tyre_opt_c", s.tyre_opt_c))
+	s.tyre_window_c = float(fx.get("tyre_window_c", s.tyre_window_c))
+	s.rigidity_nm = Chassis.takes_nm(self, fx, with_faults) if not _measuring else 10000000.0
 	_apply_tune(s, fx, clamped_tune())
 	_apply_lines(s)
 	_scale_curve(s, power_tweak)
@@ -279,6 +287,18 @@ func to_spec(with_faults := true) -> CarSpec:
 		CarAge.apply(self, s)
 		_apply_faults(s)
 	return s
+
+
+## What is bolted to the engine weighs on the engine's end of the car: less on the driven wheels of most, more on a
+## front-wheel drive's.
+func _engine_weight(s: CarSpec) -> void:
+	var extra := 0.0
+	for slot in ENGINE_SLOTS:
+		if parts.has(slot):
+			extra += float(parts[slot].effects.get("mass_kg", 0.0))
+	var at := 0.95 if s.rear_weight_fraction > 0.54 else 0.05
+	if extra != 0.0:
+		s.rear_weight_fraction = snappedf(clampf((s.mass_kg * s.rear_weight_fraction + extra * at) / maxf(1.0, s.mass_kg + extra), 0.05, 0.95), 0.0001)
 
 
 ## What the fitted lines add outside the engine (engine lines are in effects()).

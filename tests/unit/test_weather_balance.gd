@@ -28,7 +28,8 @@ func _night(air: float, hum: float, alt: float, track: float) -> Conditions:
 
 func _et(spec: CarSpec, heat := 0.0) -> Dictionary:
 	var car := CarSim.new(spec)
-	car.tyre_heat = heat
+	if heat > 0.0:
+		car.tyre_c = spec.tyre_opt_c
 	return BotDriver.run_quarter(car, BotDriver.new())
 
 

@@ -17,6 +17,7 @@ var model_id := ""
 var livery: Livery = null
 var driver_look: DriverLook = null
 var tyre_part := ""
+var frame_part := ""
 var venue_id := ""
 var run: DragRun = null
 ## The others: {"run": DragRun, "model", "livery": Livery, "tyre", "front": metres (it keeps rolling after the line), "pitch", "side": lanes to the right}.
@@ -180,7 +181,7 @@ func _build() -> void:
 			strip.free()
 		strip = SeatStrip.make(venue_id, finish, _sides())
 		world.add_child(strip)
-	key = str([model_id, livery.to_dict() if livery != null else {}, tyre_part, driver_look.to_dict() if driver_look != null else {}])
+	key = str([model_id, livery.to_dict() if livery != null else {}, tyre_part, frame_part, driver_look.to_dict() if driver_look != null else {}])
 	if key != _built:
 		_built = key
 		for n in [cabin, nose]:
@@ -188,7 +189,7 @@ func _build() -> void:
 				n.free()
 		nose = Car3D.make(model_id, livery, tyre_part, true)
 		_own.add_child(nose)
-		cabin = Cabin3D.make(model_id, livery, driver_look, _mirror_view.get_texture())
+		cabin = Cabin3D.make(model_id, livery, driver_look, _mirror_view.get_texture(), frame_part)
 		_own.add_child(cabin)
 		nose.set_light(0.78, Color(0.94, 0.95, 1.0), 0.0)
 		cabin.set_light(0.98, Color(0.96, 0.96, 1.0), 0.0)

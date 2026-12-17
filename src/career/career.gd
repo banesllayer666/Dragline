@@ -760,7 +760,7 @@ func _market_parts() -> Array[Part]:
 		var m := CarCatalog.get_model(d.get("model"))
 		if m != null:
 			models.append(m)
-	return _parts_for(models)
+	return _parts_for(models).filter(func(p: Part) -> bool: return p.slot != "frame")  # welded into the car they came from
 
 
 static func _parts_for(models: Array[CarModel]) -> Array[Part]:

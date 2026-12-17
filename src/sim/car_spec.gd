@@ -52,6 +52,13 @@ extends Resource
 @export var break_reason: String = ""
 @export var nos_disabled: bool = false
 
+## Torque at the driven wheels the body takes before it twists (see Chassis).
+@export var rigidity_nm: float = 10000000.0
+## The track tonight, and the temperature these tyres like: best grip within tyre_window_c of tyre_opt_c.
+@export var track_c: float = 35.0
+@export var tyre_opt_c: float = 58.0
+@export var tyre_window_c: float = 10.0
+
 const BOOST_EFFICIENCY := 0.7
 const ATMOSPHERE_PSI := 14.7
 

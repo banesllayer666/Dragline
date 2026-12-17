@@ -22,6 +22,7 @@ const ALL := {
 	"race": ["Tonight's events", "A test pass is cheap and costs you nothing if you lose. Heads-up is one opponent. Brackets pay best and last longest."],
 	"rival": ["Before you race them", "The odds say who people think will win. Friendly runs cost nothing; on the street you can put up money or your car."],
 	"style": ["Style", "Drag the car to turn it. Under Inside you change what you see from the driver's seat."],
+	"twist": ["Your car twisted", "More torque reached the ground than the body takes, so it lost grip. Under Fit parts, Chassis makes it stiffer, for some weight. Service welds a tired shell up again. Newer cars take more from the start."],
 	"career": ["Money", "Rent, light, wages and the bank are paid every Sunday night. If you can't pay, you lose things."],
 }
 

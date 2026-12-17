@@ -4,7 +4,7 @@ extends RefCounted
 
 const SLOT_NAMES := {"short_block": "Engine block", "cams": "Camshafts", "heads": "Cylinder heads", "intake": "Intake", "fuel_system": "Fuel system",
 	"ignition": "Ignition", "power_adder": "Turbo / blower", "nos": "Nitrous", "gearbox": "Gearbox", "differential": "Differential", "clutch": "Clutch",
-	"suspension_front": "Front suspension", "suspension_rear": "Rear suspension", "wheelie_bars": "Wheelie bars", "tyres": "Tyres", "body": "Bodywork"}
+	"suspension_front": "Front suspension", "suspension_rear": "Rear suspension", "wheelie_bars": "Wheelie bars", "tyres": "Tyres", "body": "Bodywork", "frame": "Chassis"}
 ## The same places on an electric car.
 const ELECTRIC_NAMES := {"short_block": "Motor", "cams": "Controller", "heads": "Inverter", "intake": "Cooling", "gearbox": "Reduction gear", "fuel_system": "Battery", "ignition": "Software"}
 const TOOL_NAMES := {"lift": "Car lift", "welder": "Welder", "engine_hoist": "Engine hoist", "dyno": "Dyno", "bay_3": "Garage bay 3", "bay_4": "Garage bay 4"}
@@ -69,6 +69,12 @@ static func effects(p: Part) -> String:
 				out.append("%+d handling" % roundi(float(v) * 100.0))
 			"efficiency_add":
 				out.append("%.1f%% less lost on the way to the wheels" % (float(v) * 100.0))
+			"rigidity_add":
+				out.append("%d%% %s chassis" % [absi(roundi(float(v) * 100.0)), "stiffer" if float(v) > 0.0 else "weaker"])
+			"protection":
+				out.append("roll cage: any strip lets it run" if int(v) == Chassis.CAGE else "roll bar: strips let it run to %.2f s" % Chassis.CAGE_ET)
+			"tyre_opt_c":
+				out.append("best at %d°C" % roundi(float(v)))
 			"drag_area_m2":
 				out.append("%d%% %s drag" % [absi(roundi(float(v) / 0.7 * 100.0)), "less" if float(v) < 0.0 else "more"])
 	return ", ".join(out) if not out.is_empty() else "as the factory made it"

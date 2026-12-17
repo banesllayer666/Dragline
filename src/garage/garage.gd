@@ -905,6 +905,30 @@ func replace_part(slot: String) -> String:
 	return msg
 
 
+func _mend_hours() -> float:
+	var c := Session.career
+	return Chassis.MEND_HOURS if c == null or c.has_tool("welder") else Chassis.MEND_HOURS * Career.NO_TOOL_FACTOR
+
+
+## Welds the twisted shell up again: as stiff as it was.
+func mend_shell() -> String:
+	var b := Session.build
+	if b.shell < 1.0:
+		return "The shell is straight"
+	var cost := Chassis.mend_price(b)
+	var hours := _mend_hours()
+	var why := Session.can_work(hours, cost, true)
+	if why != "":
+		return why
+	b.shell = 0.0
+	Session.charge(cost, hours, "Weld up the body", true)
+	if Net.state == Net.State.ONLINE:
+		Net.send_car()
+	var msg := "Welded the body up: $%d, %.1f h" % [cost, hours]
+	_set_service_result([msg] as Array[String])
+	return msg
+
+
 func service_lines() -> Array[String]:
 	var lines: Array[String] = ["Wear:"]
 	for slot in Part.SLOTS:
@@ -1959,13 +1983,17 @@ func _refresh_my_car() -> void:
 	for f in [["Power", "%d hp at %d rpm" % [roundi(d.peak_hp), int(d.peak_hp_rpm)]], ["Torque", "%d Nm at %d rpm" % [roundi(d.peak_torque_nm), int(d.peak_torque_rpm)]],
 			["Weight", "%d kg, %d%% on the rear" % [roundi(s.mass_kg), roundi(s.rear_weight_fraction * 100.0)]], ["Tyres", "%s, grip %.2f" % [_fitted_name("tyres"), s.tyre_grip]],
 			["Gearbox", _fitted_name("gearbox")], ["Turbo / blower", "None" if not b.parts.has("power_adder") else "%s, %.1f psi" % [_fitted_name("power_adder"), b.tune.boost_psi]],
-			["Nitrous", "None" if not b.parts.has("nos") else "%d hp" % roundi(s.nos_hp)], ["Revs", "launch %d, shift %d" % [int(s.launch_rpm), int(s.shift_light_rpm)]]]:
+			["Nitrous", "None" if not b.parts.has("nos") else "%d hp" % roundi(s.nos_hp)], ["Chassis", "As it left the factory" if not b.parts.has("frame") else _fitted_name("frame")], ["Revs", "launch %d, shift %d" % [int(s.launch_rpm), int(s.shift_light_rpm)]]]:
 		Kit.fact(sheet, f[0], f[1], PixelSkin.C_TEXT, true)
 	var right := Kit.column(cols, 4)
 	var state := Kit.card(right, "Condition")
 	Kit.fact(state, "Mileage", CarAge.km_text(b.km))
 	var lost := roundi((1.0 - CarAge.engine_factor(b)) * 100.0)
 	Kit.fact(state, "Engine", "full power" if lost == 0 else "%d%% down on new" % lost, PixelSkin.C_GO if lost == 0 else PixelSkin.C_BAD)
+	var twist := Chassis.load_nm(s) / maxf(1.0, s.rigidity_nm)
+	Kit.fact(state, "Body", Chassis.verdict(twist), PixelSkin.C_GO if twist <= 1.0 else PixelSkin.C_BAD)
+	var strip := Chassis.asks_for(b)
+	Kit.fact(state, "Legal strips", "let it run" if strip == "" else "ask for a " + strip, PixelSkin.C_GO if strip == "" else PixelSkin.C_BAD)
 	var pace := roundi((CarAge.wear_factor(b.km) - 1.0) * 100.0)
 	if pace != 0:
 		Kit.fact(state, "Parts wear out", "%d%% %s" % [absi(pace), "slower" if pace < 0 else "faster"], PixelSkin.C_GO if pace < 0 else PixelSkin.C_BAD)
@@ -1986,7 +2014,7 @@ func _refresh_my_car() -> void:
 func _figures(parent: Control, b: CarBuild) -> void:
 	var st := CarStats.of(b)
 	Kit.bars(parent, st.figures, CarStats.NAMES)
-	parent.add_child(Kit.wrapped("%s, %d gear%s. Quarter mile about %.1f s, top speed about %d mph." % [st.drive, st.gears, "" if st.gears == 1 else "s", st.et, roundi(st.top)], PixelSkin.C_DIM, PixelSkin.SMALL))
+	parent.add_child(Kit.wrapped("%s, %d gear%s. Quarter mile about %.1f s, top speed about %d mph. The body takes %s Nm at the wheels." % [st.drive, st.gears, "" if st.gears == 1 else "s", st.et, roundi(st.top), Career.fmt_money(roundi(st.takes / 10.0) * 10).substr(1)], PixelSkin.C_DIM, PixelSkin.SMALL))
 
 
 func _wear_row(parent: Control, what: String, wear: float) -> HBoxContainer:
@@ -2353,6 +2381,11 @@ func _refresh_service() -> void:
 		re.custom_minimum_size.x = 62
 		re.tooltip_text = "A new %s" % _fitted_name(slot)
 		re.disabled = wear < 1.0
+	if b.shell >= 1.0:
+		var body := Kit.card(_service_box, "", 2)
+		var br := _wear_row(body, "Body shell, tired from twisting", b.shell)
+		Kit.button(br, "Weld it up, %s, %s" % [Career.fmt_money(Chassis.mend_price(b)), _hours(_mend_hours())], func(): _say_service(mend_shell()))
+		body.add_child(Kit.wrapped("A tired shell takes less torque: %d%% less now. A stiffer chassis keeps it from happening again." % roundi(Chassis.TIRED_LOSS * b.shell), PixelSkin.C_DIM, PixelSkin.SMALL))
 	if Session.career == null:
 		_service_box.add_child(Kit.dim("Workshop so far: $%d and %.1f h" % [Session.workshop_money, Session.workshop_hours], PixelSkin.SMALL))
 
@@ -2370,7 +2403,7 @@ static func _hours(h: float) -> String:
 
 ## A refusal is said where the results go (what worked has already been said there).
 func _say_service(answer: String) -> void:
-	if not answer.begins_with("Replaced"):
+	if not answer.begins_with("Replaced") and not answer.begins_with("Welded"):
 		_set_service_result([answer] as Array[String])
 
 
@@ -2810,7 +2843,7 @@ const COLOUR_NAMES := {"c8282d": "Red", "e0702a": "Orange", "e0b020": "Gold", "f
 	"141018": "Black", "8a6a4a": "Bronze", "c8a060": "Sand", "5a3020": "Brown", "ff9a3c": "Amber", "7aff8a": "Lime", "4ad0ff": "Sky blue", "ffe08a": "Cream", "a01818": "Dark red"}
 const LOOK_NAMES := {"body": "Body", "stripe_color": "Stripe colour", "roof": "Roof", "number_color": "Number colour", "rim_color": "Rim colour", "stripe": "Stripe",
 	"wheel_style": "Wheels", "wing": "Wing", "scoop": "Hood scoop", "kit": "Body kit", "tint": "Window tint", "exhaust": "Exhaust", "number": "Number", "ride": "Ride height",
-	"cab_wheel": "Steering wheel", "cab_gauges": "Instruments", "cab_knob": "Gear knob", "cab_charm": "On the mirror", "cab_cage": "Roll cage", "cab_dash": "Dashboard", "cab_trim": "Trim and doors", "cab_glow": "Light strip",
+	"cab_wheel": "Steering wheel", "cab_gauges": "Instruments", "cab_knob": "Gear knob", "cab_charm": "On the mirror", "cab_cage": "Cage bars (for looks)", "cab_dash": "Dashboard", "cab_trim": "Trim and doors", "cab_glow": "Light strip",
 	"driver_face": "You are", "driver_helmet": "Helmet", "driver_suit": "Suit"}
 
 
@@ -3163,6 +3196,8 @@ func _hint(id: String) -> void:
 	if old != null:
 		old.name = "OldHint"
 		old.queue_free()
+	if id == "garage" and Session.build.shell > 0.0 and not Hints.due(id):
+		id = "twist"
 	if Hints.due(id) and is_inside_tree() and event_card == null:
 		Hints.show_over(self, id, window_open or id in ["town", "meet"])
 

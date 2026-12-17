@@ -11,8 +11,10 @@ engine_families = PackedStringArray()
 chassis = PackedStringArray()
 effects = {
 "tyre_grip": 1.7,
+"tyre_opt_c": 68.0,
 "tyre_opt_psi": 20.0,
-"tyre_radius_m": 0.325
+"tyre_radius_m": 0.325,
+"tyre_window_c": 9.0
 }
 price = 900
 install_hours = 1.0

@@ -11,7 +11,8 @@ engine_families = PackedStringArray()
 chassis = PackedStringArray()
 effects = {
 "drag_area_m2": -0.18,
-"mass_kg": -150.0
+"mass_kg": -150.0,
+"rigidity_add": -0.1
 }
 price = 15500
 install_hours = 12.0

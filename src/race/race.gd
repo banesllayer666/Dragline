@@ -785,7 +785,7 @@ func _animate_lane(i: int, lane: DragRun, v: CarView, finished: bool) -> void:
 	var speed := _coast[i] if finished else car.speed_mps
 	var accel := -BRAKE_DECEL_MPS2 if coasting else (car.accel_mps2 if lane.phase == DragRun.Phase.RUNNING else 0.0)
 	v.animate(_coast[i] if finished else car.wheel_speed_mps, accel, {"rpm": 0.0 if car.broken else car.engine_rpm,
-		"wheelie": car.wheelie and lane.phase == DragRun.Phase.RUNNING, "shifting": car.is_shifting}, DT, PX_PER_M)
+		"wheelie": car.wheelie and lane.phase == DragRun.Phase.RUNNING, "shifting": car.is_shifting, "twist": car.twist if lane.phase == DragRun.Phase.RUNNING else 0.0}, DT, PX_PER_M)
 	var size := v.scale.x
 	var tail := v.position + Vector2(v.tail_x(), -7.0) * size
 	var wheels := v.sprite_wheels()
@@ -850,6 +850,7 @@ func _seat(lane: DragRun, lit: Array[String]) -> void:
 	cockpit.model_id = lane_views[h].model_id
 	cockpit.livery = lane_views[h].livery
 	cockpit.tyre_part = lane_views[h].tyre_part
+	cockpit.frame_part = Session.build.parts.frame.id if Session.build != null and Session.build.parts.has("frame") else ""
 	cockpit.driver_look = Session.driver_look
 	cockpit.venue_id = backdrop.venue_id
 	cockpit.run = lane

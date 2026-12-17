@@ -25,7 +25,7 @@ const PARTS := [
 	["clutch", "stock_clutch", "Stock clutch", {"clutch_lock_rpm_s": 3500.0, "clutch_holds": 1.25}, 0, 0.0, "", 1, ANY],
 	["suspension_front", "stock_front", "Stock front", {}, 0, 0.0, "", 1, ANY],
 	["suspension_rear", "stock_rear", "Stock rear", {}, 0, 0.0, "", 1, ANY],
-	["tyres", "street_radial", "Street radials", {"tyre_grip": 1.45, "tyre_radius_m": 0.32, "tyre_opt_psi": 18.0}, 0, 0.0, "", 1, ANY],
+	["tyres", "street_radial", "Street radials", {"tyre_grip": 1.45, "tyre_radius_m": 0.32, "tyre_opt_psi": 18.0, "tyre_opt_c": 58.0, "tyre_window_c": 12.0}, 0, 0.0, "", 1, ANY],
 	# Upgrades
 	["short_block", "forged_54", "Forged 5.4 stroker", {"torque_mult": 1.1, "mass_kg": 5.0, "rev_limiter_max": 7600.0}, 4200, 14.0, "engine_hoist", 2, V8],
 	["short_block", "stroker_58", "Brute 5.8 stroker", {"torque_mult": 1.2, "rpm_shift": -200.0, "mass_kg": 8.0, "rev_limiter_max": 7000.0}, 6900, 16.0, "engine_hoist", 3, V8],
@@ -46,7 +46,7 @@ const PARTS := [
 	["suspension_rear", "drag_shocks", "Drag rear shocks", {"handling_add": 0.04, "weight_transfer_add": 0.18}, 700, 3.0, "", 2, ANY],
 	["suspension_rear", "ladder_bar", "Ladder-bar rear", {"handling_add": 0.07, "weight_transfer_add": 0.3, "mass_kg": 10.0}, 2200, 10.0, "welder", 3, ANY, ["live_axle"]],
 	["wheelie_bars", "wheelie_bars", "Wheelie bars", {"wheelie_bars": true, "mass_kg": 6.0}, 500, 3.0, "welder", 2, ANY],
-	["tyres", "drag_radial", "Drag radials", {"tyre_grip": 1.70, "tyre_radius_m": 0.325, "tyre_opt_psi": 20.0}, 900, 1.0, "", 2, ANY],
+	["tyres", "drag_radial", "Drag radials", {"tyre_grip": 1.70, "tyre_radius_m": 0.325, "tyre_opt_psi": 20.0, "tyre_opt_c": 68.0, "tyre_window_c": 9.0}, 900, 1.0, "", 2, ANY],
 	["short_block", "blueprint_50", "Blueprinted 5.0", {"torque_mult": 1.05, "rev_limiter_max": 7500.0}, 1900, 12.0, "engine_hoist", 1, V8],
 	["short_block", "alloy_58", "Alloy 5.8 race block", {"torque_mult": 1.26, "mass_kg": -14.0, "rev_limiter_max": 7800.0}, 11500, 16.0, "engine_hoist", 3, V8],
 	["cams", "torque_cam", "Torque grind", {"torque_mult": 1.06, "rpm_shift": -200.0, "rev_limiter_max": 7000.0}, 550, 5.0, "", 2, V8],
@@ -55,7 +55,7 @@ const PARTS := [
 	["heads", "cnc_heads", "CNC race heads", {"torque_mult": 1.15, "rpm_shift": 500.0, "mass_kg": -8.0}, 5400, 9.0, "", 3, V8],
 	["intake", "dual_plane", "Dual-plane intake", {"torque_mult": 1.055, "rpm_shift": 100.0}, 700, 3.0, "", 2, V8],
 	["intake", "tunnel_ram", "Tunnel ram", {"torque_mult": 1.09, "rpm_shift": 600.0, "mass_kg": 3.0}, 1900, 4.0, "", 3, V8],
-	["tyres", "et_slick", "ET slicks", {"tyre_grip": 2.02, "tyre_radius_m": 0.34, "tyre_opt_psi": 12.0}, 1300, 1.0, "", 3, ANY],
+	["tyres", "et_slick", "ET slicks", {"tyre_grip": 2.02, "tyre_radius_m": 0.34, "tyre_opt_psi": 12.0, "tyre_opt_c": 82.0, "tyre_window_c": 9.0}, 1300, 1.0, "", 3, ANY],
 	# Choices for every slot (stage 14c): at least five that fit any car.
 	["fuel_system", "return_line_fuel", "Return-line kit", {"fuel_support_hp": 500.0}, 350, 3.0, "", 1, ANY],
 	["fuel_system", "twin_pump_fuel", "Twin-pump system", {"fuel_support_hp": 820.0}, 1400, 5.0, "lift", 2, ANY],
@@ -89,26 +89,32 @@ const PARTS := [
 	["wheelie_bars", "wheelie_adjust", "Adjustable wheelie bars", {"wheelie_bars": true, "mass_kg": 5.0}, 850, 3.0, "welder", 2, ANY],
 	["wheelie_bars", "wheelie_chromoly", "Chromoly wheelie bars", {"wheelie_bars": true, "mass_kg": 4.0}, 1300, 3.0, "welder", 3, ANY],
 	["wheelie_bars", "wheelie_carbon", "Carbon wheelie bars", {"wheelie_bars": true, "mass_kg": 2.5}, 2400, 3.0, "welder", 3, ANY],
-	["tyres", "sport_radial", "Sport radials", {"tyre_grip": 1.54, "tyre_radius_m": 0.32, "tyre_opt_psi": 18.0}, 400, 1.0, "", 1, ANY],
-	["tyres", "semi_slick", "Semi-slicks", {"tyre_grip": 1.62, "tyre_radius_m": 0.322, "tyre_opt_psi": 19.0}, 650, 1.0, "", 2, ANY],
-	["body", "stripped", "Stripped interior", {"mass_kg": -45.0}, 250, 4.0, "", 1, ANY],
-	["body", "light_panels", "Fibreglass panels", {"mass_kg": -75.0}, 1400, 6.0, "", 2, ANY],
+	["tyres", "sport_radial", "Sport radials", {"tyre_grip": 1.54, "tyre_radius_m": 0.32, "tyre_opt_psi": 18.0, "tyre_opt_c": 60.0, "tyre_window_c": 12.0}, 400, 1.0, "", 1, ANY],
+	["tyres", "semi_slick", "Semi-slicks", {"tyre_grip": 1.62, "tyre_radius_m": 0.322, "tyre_opt_psi": 19.0, "tyre_opt_c": 64.0, "tyre_window_c": 10.0}, 650, 1.0, "", 2, ANY],
+	["body", "stripped", "Stripped interior", {"mass_kg": -45.0, "rigidity_add": -0.05}, 250, 4.0, "", 1, ANY],
+	["body", "light_panels", "Fibreglass panels", {"mass_kg": -75.0, "rigidity_add": -0.06}, 1400, 6.0, "", 2, ANY],
 	["body", "aero_kit", "Front dam and skirts", {"mass_kg": -20.0, "drag_area_m2": -0.07}, 1900, 5.0, "", 2, ANY],
-	["body", "carbon_panels", "Carbon panels", {"mass_kg": -125.0, "drag_area_m2": -0.02}, 5200, 8.0, "", 3, ANY],
-	["body", "slippery", "Wind-tunnel body", {"mass_kg": -95.0, "drag_area_m2": -0.14}, 8800, 12.0, "welder", 3, ANY],
-	["tyres", "pro_slick", "Pro slicks", {"tyre_grip": 2.2, "tyre_radius_m": 0.34, "tyre_opt_psi": 11.0}, 2200, 1.0, "", 3, ANY],
+	["body", "carbon_panels", "Carbon panels", {"mass_kg": -125.0, "drag_area_m2": -0.02, "rigidity_add": -0.08}, 5200, 8.0, "", 3, ANY],
+	["body", "slippery", "Wind-tunnel body", {"mass_kg": -95.0, "drag_area_m2": -0.14, "rigidity_add": -0.08}, 8800, 12.0, "welder", 3, ANY],
+	["tyres", "pro_slick", "Pro slicks", {"tyre_grip": 2.2, "tyre_radius_m": 0.34, "tyre_opt_psi": 11.0, "tyre_opt_c": 88.0, "tyre_window_c": 7.0}, 2200, 1.0, "", 3, ANY],
+	# What holds the car together (stage 21): stiffer, and nearly always heavier.
+	["frame", "frame_connectors", "Frame connectors", {"rigidity_add": 0.25, "mass_kg": 14.0}, 350, 5.0, "welder", 1, ANY],
+	["frame", "welded_shell", "Seam-welded shell", {"rigidity_add": 0.45, "mass_kg": 9.0}, 800, 24.0, "welder", 2, ANY],
+	["frame", "roll_bar", "Roll bar", {"rigidity_add": 0.5, "mass_kg": 36.0, "handling_add": 0.02, "protection": 1}, 1100, 10.0, "welder", 2, ANY],
+	["frame", "roll_cage", "Roll cage", {"rigidity_add": 0.95, "mass_kg": 68.0, "handling_add": 0.04, "protection": 2}, 2800, 18.0, "welder", 3, ANY],
+	["frame", "tube_chassis", "Tube chassis", {"rigidity_add": 1.9, "mass_kg": -40.0, "handling_add": 0.06, "protection": 2}, 14500, 40.0, "welder", 3, ANY],
 ]
 
 ## The black market's: [slot, id, name, effects, price, hours, tool].
 const BLACK := [
 	["nos", "bm_nos", "Widowmaker nitrous", {"nos_stages": 3, "nos_max_jet_hp": 140.0, "nos_capacity_s": 12.0}, 9500, 5.0, ""],
-	["tyres", "bm_tyres", "Ghost compound slicks", {"tyre_grip": 2.42, "tyre_radius_m": 0.34, "tyre_opt_psi": 10.0}, 4200, 1.0, ""],
+	["tyres", "bm_tyres", "Ghost compound slicks", {"tyre_grip": 2.42, "tyre_radius_m": 0.34, "tyre_opt_psi": 10.0, "tyre_opt_c": 96.0, "tyre_window_c": 6.0}, 4200, 1.0, ""],
 	["power_adder", "bm_turbo", "Stolen prototype turbo", {"boost_max_psi": 28.0, "spool_rpm": 4000.0, "mass_kg": 18.0}, 13500, 14.0, "lift"],
 	["ignition", "bm_ecu", "Cracked race computer", {"torque_mult": 1.115}, 5200, 3.0, ""],
 	["fuel_system", "bm_fuel", "Rocket mix injection", {"torque_mult": 1.04, "fuel_support_hp": 2200.0, "mass_kg": 4.0}, 7800, 6.0, "lift"],
 	["gearbox", "bm_gearbox", "Air-shift race box", {"gear_ratios": [2.75, 1.92, 1.45, 1.15, 0.92], "shift_time_s": 0.05, "mass_kg": -10.0, "efficiency_add": 0.042}, 14500, 10.0, "lift"],
 	["clutch", "bm_clutch", "Factory-team clutch", {"clutch_lock_rpm_s": 2000.0, "clutch_holds": 6.0}, 4800, 5.0, "lift"],
-	["body", "bm_panels", "Stealth panels", {"mass_kg": -150.0, "drag_area_m2": -0.18}, 15500, 12.0, "welder"],
+	["body", "bm_panels", "Stealth panels", {"mass_kg": -150.0, "drag_area_m2": -0.18, "rigidity_add": -0.1}, 15500, 12.0, "welder"],
 ]
 
 ## Engine parts of the other families: prefix, then the names of each slot's five parts. What they do comes from

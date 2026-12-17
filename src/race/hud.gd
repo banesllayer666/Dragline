@@ -56,6 +56,8 @@ func _draw() -> void:
 		_draw_flag(font)
 	else:
 		_draw_tree(font)
+	if run.phase < DragRun.Phase.RUNNING:
+		_draw_tyres(font)
 	if from_seat:
 		_draw_corner()
 	else:
@@ -110,6 +112,34 @@ func _draw_tree(font: Font) -> void:
 	draw_rect(Rect2(9, 34, 22, 1), Color("3a4056"))
 	_plate(Rect2(5, 124, 30, 11), Color("1a1c26"))
 	draw_string(font, Vector2(6, 132), tree_label(), HORIZONTAL_ALIGNMENT_CENTER, 28, 8, PixelSkin.C_ACCENT)
+
+
+const THERMO_TOP_C := 130.0
+const C_COLD := Color("5ab4ff")
+
+
+## The thermometer of the driven tyres beside the lights, with what they like in green.
+func _draw_tyres(font: Font) -> void:
+	var car := run.car
+	var x := 37.0 if run.tree_type != ChristmasTree.TreeType.FLAG else 51.0
+	_plate(Rect2(x, 5, 20, 118), Color("1a1c26"))
+	var tube := Rect2(x + 4, 17, 6, 90)
+	draw_rect(tube.grow(1), Color("0c0c14"))
+	draw_rect(tube, Color("141a28"))
+	var at := func(c: float) -> float: return tube.end.y - clampf(c / THERMO_TOP_C, 0.0, 1.0) * tube.size.y
+	var low: float = at.call(car.spec.tyre_opt_c - car.spec.tyre_window_c)
+	var high: float = at.call(car.spec.tyre_opt_c + car.spec.tyre_window_c)
+	draw_rect(Rect2(tube.position.x, high, tube.size.x, low - high), Color(C_GREEN, 0.35))
+	draw_rect(Rect2(tube.end.x + 2, high, 3, low - high), C_GREEN)
+	draw_rect(Rect2(tube.end.x + 2, tube.position.y, 3, maxf(0.0, high - tube.position.y)), Color(C_RED, 0.55))
+	var colour: Color = [C_COLD, C_GREEN, C_RED][car.tyre_state() + 1]
+	var top: float = at.call(car.tyre_c)
+	draw_rect(Rect2(tube.position.x + 1, top, tube.size.x - 2, tube.end.y - top), colour)
+	draw_rect(Rect2(tube.position.x - 1, roundf(top), tube.size.x + 2, 1), C_TEXT)
+	draw_string(font, Vector2(x + 1, 14), "°C", HORIZONTAL_ALIGNMENT_CENTER, 18, 7, PixelSkin.C_DIM)
+	draw_string(font, Vector2(x + 1, 119), str(roundi(car.tyre_c)), HORIZONTAL_ALIGNMENT_CENTER, 18, 8, colour)
+	_plate(Rect2(x, 124, 20, 11), Color("1a1c26"))
+	draw_string(font, Vector2(x + 1, 132), Lang.t("TYRES"), HORIZONTAL_ALIGNMENT_CENTER, 18, 6, PixelSkin.C_ACCENT)
 
 
 ## No lights down here: the staging lamps, and the flag that is up until it isn't.
@@ -180,8 +210,11 @@ func _draw_dash(font: Font) -> void:
 	draw_rect(Rect2(403, 240, 60, 7), Color("141a28"))
 	draw_rect(Rect2(403, 240, 60 * car.nos_remaining_s / cap, 7), _nos_color())
 	draw_rect(Rect2(403, 241, 60 * car.nos_remaining_s / cap, 1), Color(1, 1, 1, 0.35))
-	if car.wheelspin and run.phase == DragRun.Phase.RUNNING:
-		draw_string(font, Vector2(382, 262), Lang.t("SPIN"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_AMBER)
+	if run.phase == DragRun.Phase.RUNNING:
+		if car.wheelspin:
+			draw_string(font, Vector2(382, 262), Lang.t("SPIN"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_AMBER)
+		if car.twist > 1.04:
+			draw_string(font, Vector2(414, 262), Lang.t("BODY TWISTS"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_RED)
 
 
 func _nos_color() -> Color:
@@ -191,8 +224,12 @@ func _nos_color() -> Color:
 func _hint() -> String:
 	match run.phase:
 		DragRun.Phase.STAGING:
-			if not run.pre_stage_lit() and run.car.tyre_heat < 0.5:
-				return "Burnout: THROTTLE (%s) + TRANSBRAKE (%s) - then THROTTLE to creep in" % [KeyBinds.hint("throttle"), KeyBinds.hint("transbrake")]
+			if not run.pre_stage_lit() and run.car.tyre_state() < 0:
+				return "Burnout: THROTTLE (%s) + TRANSBRAKE (%s) until the tyres are in the green" % [KeyBinds.hint("throttle"), KeyBinds.hint("transbrake")]
+			if run.car.tyre_state() > 0:
+				return "Too hot: the tyres are greasy. Wait until they are back in the green"
+			if not run.pre_stage_lit() and run.burnout_s > 0.0 and run.car.wheel_speed_mps > 4.0:
+				return "The tyres are right. Let go now"
 			var left := "   (%d s left)" % ceili(stage_left_s) if stage_left_s >= 0.0 else ""
 			return "Hold THROTTLE (%s) to roll forward until both white lamps are lit%s" % [KeyBinds.hint("throttle"), left]
 		DragRun.Phase.STAGED:

@@ -10,7 +10,8 @@ slot = "body"
 engine_families = PackedStringArray()
 chassis = PackedStringArray()
 effects = {
-"mass_kg": -75.0
+"mass_kg": -75.0,
+"rigidity_add": -0.06
 }
 price = 1400
 install_hours = 6.0

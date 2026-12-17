@@ -80,7 +80,16 @@ func _built(model: CarModel) -> CarBuild:
 		b.tune.launch_rpm = launch_rpm
 		b.tune.final_drive = final_drive
 	b.apply_clamp()
+	var key := hash([model.id, parts, boost_psi, launch_rpm, final_drive])
+	if not _frames.has(key):
+		_frames[key] = Chassis.needed(b)  # whoever has that much torque has the chassis for it
+	if _frames[key] != "":
+		b.install(PartCatalog.get_part(_frames[key]))
 	return b
+
+
+## Which chassis part each car of a rival needs, once worked out.
+static var _frames := {}
 
 
 static func all() -> Array[AiProfile]:

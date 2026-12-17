@@ -119,6 +119,10 @@ func _repair() -> void:
 	for slot in build.parts.keys():
 		if float(build.wear.get(slot, 0.0)) > (55.0 if slot in ["tyres", "clutch"] else 75.0):
 			_replace(slot)
+	if build.shell > 25.0 and c.hours_left > 0.0 and c.money > Chassis.mend_price(build) + 300 and c.spend(Chassis.mend_price(build), "Weld up"):
+		build.shell = 0.0
+		c.use_hours_spanning(Chassis.MEND_HOURS * (1.0 if c.has_tool("welder") else Career.NO_TOOL_FACTOR))
+		build.apart = build.apart or c.carry_hours > 0.0
 	_book("repairs", before)
 
 
@@ -136,12 +140,18 @@ func _shop() -> void:
 	if c.hours_left <= 0.0 or c.carry_hours > 0.0:
 		return
 	var before := c.money
-	for id in SHOPPING:
+	var list := Array(SHOPPING)
+	var brace := Chassis.needed(build, 1.12)
+	if brace == "" and Under.strip_refusal(build) != "":
+		brace = "roll_cage" if CarStats.of(build).et <= Chassis.CAGE_ET + 0.15 else "roll_bar"
+	if brace != "":
+		list.push_front(brace)
+	for id in list:
 		var p := PartCatalog.equivalent(PartCatalog.get_part(id), build.model)
 		if p == null or p.price == 0:
 			continue
 		var now: Part = build.parts.get(p.slot)
-		if now != null and now.price >= p.price:
+		if now != null and (now.price >= p.price or now.id == p.id):
 			continue
 		var keep := 500 + c.bills_due()
 		var tool: int = Career.TOOLS.get(p.required_tool, 0) if p.required_tool != "" and not c.has_tool(p.required_tool) else 0

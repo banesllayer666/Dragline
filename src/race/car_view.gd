@@ -69,6 +69,9 @@ func animate(wheel_speed_mps: float, accel_mps2: float, s: Dictionary, dt: float
 		want = DIVE_MAX * 0.5
 	if s.get("wheelie", false):
 		want = WHEELIE_PITCH
+	var twist := float(s.get("twist", 0.0))  # a twisting body picks up a front wheel and shivers
+	if twist > 1.04:
+		want += minf(0.05, (twist - 1.0) * 0.12) + sin(_smoke_t * 31.0) * 0.012
 	_pitch_v += ((want - pitch) * 150.0 - _pitch_v * 15.0) * dt
 	pitch = clampf(pitch + _pitch_v * dt, -0.06, 0.2)
 	_smoke_t += dt

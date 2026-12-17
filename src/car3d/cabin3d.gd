@@ -42,8 +42,13 @@ var _turn := 0.0
 var _t := 0.0
 
 
-static func make(model_id: String, l: Livery, p_look: DriverLook, mirror_tex: Texture2D) -> Cabin3D:
+## What is welded in ("roll_bar", "roll_cage" or "tube_chassis"): you sit among it.
+var frame := ""
+
+
+static func make(model_id: String, l: Livery, p_look: DriverLook, mirror_tex: Texture2D, p_frame := "") -> Cabin3D:
 	var k := Cabin3D.new()
+	k.frame = p_frame
 	k.shape = CarShape.of(model_id)
 	k.livery = l if l != null else CarThumb.factory_paint(model_id)
 	k.look = p_look if p_look != null else DriverLook.new()
@@ -309,7 +314,14 @@ func _extras(lip: float, high: float, half: float, trim: Color) -> void:
 	if glow_c.a > 0.0:
 		var m := box(self, Vector3(0.006, 0.006, half * 1.96), Vector3(lip - 0.012, high - 0.042, 0), glow_c)
 		m.material_override = lamp(glow_c)
-	if livery.cab_cage == "cage" or (livery.cab_cage == "own" and (has.has("cage") or c.kind == "race") and not roofless()):
+	var caged := frame in ["roll_cage", "tube_chassis"]
+	if frame == "roll_bar" and livery.cab_cage != "cage":
+		var steel := Color("c03028")
+		for s in [-1.0, 1.0]:
+			tube(self, Vector3(eye.x - 0.35, 0.25, s * (half - 0.05)), Vector3(eye.x - 0.35, eye.y + 0.1, s * half * 0.8), 0.022, steel)
+		tube(self, Vector3(eye.x - 0.35, eye.y + 0.1, -half * 0.8), Vector3(eye.x - 0.35, eye.y + 0.1, half * 0.8), 0.022, steel)
+		tube(self, Vector3(eye.x - 0.35, 0.3, -half * 0.9), Vector3(eye.x - 0.35, eye.y + 0.08, half * 0.75), 0.018, steel)
+	if caged or livery.cab_cage == "cage" or (livery.cab_cage == "own" and (has.has("cage") or c.kind == "race") and not roofless()):
 		var bar := Color("c8ccd4") if c.kind != "race" else livery.colour("stripe_color")
 		for s in [-1.0, 1.0]:
 			var z: float = s * (half - 0.05)

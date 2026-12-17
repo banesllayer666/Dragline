@@ -76,7 +76,7 @@ static func strip_refusal(b: CarBuild) -> String:
 			return "The strip checks every car: take the %s off first" % b.parts[slot].display_name
 	if b.origin == "hot":
 		return "The strip checks papers, and this car has none"
-	return ""
+	return Chassis.strip_refusal(b)
 
 
 ## Tonight's parts: {"part", "price", "key"}.
