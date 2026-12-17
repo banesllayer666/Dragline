@@ -21,6 +21,6 @@ salary = 390
 tweak = 1.427
 tweak_finals = 1.0
 launch_rpm = 7500.0
-final_drive = 3.3200000000000003
+final_drive = 3.46
 car = "brennwald_kasten"
 livery = {}
