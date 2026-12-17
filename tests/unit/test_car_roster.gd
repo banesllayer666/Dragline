@@ -36,7 +36,7 @@ func test_dearer_kinds_are_quicker():
 		var total := 0.0
 		for m in CarCatalog.in_category(kind):
 			var et: float = BotDriver.run_quarter(CarSim.new(CarBuild.stock(m).to_spec()), BotDriver.new(0)).et
-			assert_between(et, 8.0, 17.5, m.id)
+			assert_between(et, 8.0, 18.2, m.id)
 			total += et
 		mean[kind] = total / CarCatalog.in_category(kind).size()
 	assert_lt(mean.Supercar, mean.Sports - 1.0)

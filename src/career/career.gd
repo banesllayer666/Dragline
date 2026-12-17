@@ -97,7 +97,7 @@ const MEET_FIELD := 8
 const MEET_DAYS := 7
 const SCRAP_VALUE := 20
 ## Cars up to this price are equally common on the market; dearer ones are rarer in proportion.
-const MARKET_COMMON_PRICE := 9000.0
+const MARKET_COMMON_PRICE := 6000.0
 ## Entry fee per kind of night (test = track rental).
 const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300, "dial_in": 100, "qualifying": 300, "main_event": 0, "friendly": 0, "cash_days": 250, "shark_tank": 200, "speed_run": 100, "grudge": 0}
 ## Entry fees and prize money grow with the region.

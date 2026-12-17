@@ -3,7 +3,7 @@ extends Node
 ##   --selftest                          checks the game's content is all there, then quits
 ##   --server --key <key> [--port 7777]  runs the friends server (key also from RG_KEY)
 
-const CARS := 59
+const CARS := 81
 const PARTS := 200
 const DRIVERS := 48
 const VENUES := 29
