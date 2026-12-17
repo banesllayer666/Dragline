@@ -225,7 +225,7 @@ static func mend_price(b: CarBuild) -> int:
 
 ## Torque through the gearbox, axle and clutch against what they were made for. Grip is what breaks them: tyres that spin
 ## save what is behind them.
-const HOLDS := {1: 1.35, 2: 2.3, 3: 4.2}
+const HOLDS := {1: 1.6, 2: 2.6, 3: 4.2}
 const USUAL_GRIP := 1.45
 
 

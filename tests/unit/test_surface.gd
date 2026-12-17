@@ -14,7 +14,7 @@ func test_every_venue_has_a_surface_of_its_own():
 			assert_gt(absf(Color(s.road).get_luminance() - Color(s.line).get_luminance()), 0.12, v.id + ": lines can be seen")
 			seen[s.road + s.verge + s.edge] = true
 	assert_eq(seen.size(), 29)
-	assert_eq(Surface.BY_VENUE.size(), 31, "no left-over surfaces")
+	assert_eq(Surface.BY_VENUE.size(), 32, "no left-over surfaces: the venues and the test road")
 	assert_eq(Surface.of("nowhere"), Surface.PLAIN)
 
 
