@@ -170,7 +170,7 @@ static func changes(book: Array, i: int) -> Array[String]:
 
 static func _change(out: Array[String], f: String, what: String, now: float, was: float) -> void:
 	if absf(now - was) > 0.0005:
-		out.append("%s: %s (was %s)" % [what, value_text(f, now), value_text(f, was)])
+		out.append("%s: %s" % [Lang.t(what), Lang.t("%s (was %s)" % [value_text(f, now), value_text(f, was)])])
 
 
 ## The settings that matter most, each "name value".
@@ -185,7 +185,7 @@ static func in_short(e: Dictionary) -> Array[String]:
 			continue
 		if f in ["front_shock", "rear_shock", "front_rebound", "rear_rebound", "wheelie_bar"] and v == 5:
 			continue
-		out.append("%s %s" % [WORDS[f][0], value_text(f, float(v))])
+		out.append("%s %s" % [Lang.t(WORDS[f][0]), Lang.t(value_text(f, float(v)))])
 	return out
 
 

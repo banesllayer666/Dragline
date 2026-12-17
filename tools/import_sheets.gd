@@ -1,7 +1,7 @@
 extends SceneTree
 ## Cuts the picture sheets in art_src/sheets into art/parts, art/drivers, art/ui/tools and art/sponsors.
 ##   godot --headless --path . -s tools/import_sheets.gd
-## A picture is "sheet:cell" (cells 0-7, row by row), with an optional "*rrggbb" finish.
+## A picture is "sheet:cell" (cells 0-7, row by row; parts9 has 16, 4 by 4), with an optional "*rrggbb" finish.
 
 const BLUE := "*a8ccff"
 const GOLD := "*ffd880"
@@ -30,6 +30,12 @@ const PARTS := {
 	"street_radial": "parts7:0", "sport_radial": "parts7:1", "semi_slick": "parts7:1" + GOLD, "drag_radial": "parts7:1" + BLUE, "et_slick": "parts7:2",
 	"pro_slick": "parts7:2" + GOLD,
 	"stripped": "parts8:4", "light_panels": "parts8:5", "aero_kit": "parts8:6", "carbon_panels": "parts8:7", "slippery": "parts8:7" + BLUE,
+	"big_radiator": "parts9:0", "race_cooling": "parts9:0" + GOLD, "electric_fans": "parts9:1", "front_intercooler": "parts9:2", "ice_box": "parts9:3",
+	"steel_shaft": "parts9:4" + GREY, "chromoly_shaft": "parts9:4" + BLUE, "alloy_shaft": "parts9:4", "carbon_shaft": "parts9:4*707078", "race_axles": "parts9:5",
+	"sport_chip": "parts9:6", "race_ecu": "parts9:7", "traction_box": "parts9:7" + BLUE, "timing_box": "parts9:7" + GOLD, "boost_controller": "parts9:8",
+	"sport_exhaust": "parts9:9", "titanium_exhaust": "parts9:9*c8b0ff", "long_headers": "parts9:10", "side_pipes": "parts9:11", "open_zoomies": "parts9:12",
+	"auto_2": "parts9:13" + GOLD, "auto_3": "parts9:13" + GREY, "auto_6": "parts9:13", "alloy_wheels": "parts9:14", "forged_wheels": "parts9:14" + GOLD,
+	"carbon_wheels": "parts9:14*707078", "skinnies": "parts9:14" + GREY, "beadlock_wheels": "parts9:15",
 	"bm_nos": "parts6:1*c070ff", "bm_tyres": "parts7:2*c070ff", "bm_turbo": "parts3:1*c070ff", "bm_ecu": "parts7:6*c070ff", "bm_fuel": "parts7:5*c070ff", "bm_gearbox": "parts4:6*c070ff", "bm_clutch": "parts6:5*c070ff", "bm_panels": "parts8:7*c070ff",
 }
 ## The other engine families: five pictures a slot, in the family's own metal.
@@ -105,6 +111,6 @@ func _cells(sheet: String) -> Array[Image]:
 		img.convert(Image.FORMAT_RGBA8)
 		var p := PixelPipeline.estimate_pitch(img)
 		# Finely shaded sheets can hide the grid: 256 art pixels across is how these come out.
-		_sheets[sheet] = PixelPipeline.import_sheet(img, 4, 2, p if p >= 10.0 else img.get_width() / 256.0, sheet.begins_with("parts") or sheet == "tools")
+		_sheets[sheet] = PixelPipeline.import_sheet(img, 4, 4 if sheet == "parts9" else 2, p if p >= 10.0 else img.get_width() / 256.0, sheet.begins_with("parts") or sheet == "tools")
 		print("  %s: pitch %.2f, cells %s" % [sheet, p, _sheets[sheet].map(func(c): return c.get_size())])
 	return _sheets[sheet]

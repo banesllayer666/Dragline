@@ -430,7 +430,9 @@ func test_drive(m: float) -> String:
 	FlightLog.mark("test drive %d m in a %s" % [roundi(m), Session.build.model.id])
 	Session.ghost = {}
 	Session.event = null
+	Session.driver_back = Session.driver_id  # for tonight: you drive this one yourself
 	Session.driver_id = ""
+	Session.test_passes = 0
 	Session.save_build()
 	Session.test_drive_m = m
 	scene_changer.call(RACE_SCENE)
@@ -757,6 +759,11 @@ func create_room(format: String, room_size: int, stake := "") -> void:
 ## Nobody can bring a car that doesn't run.
 func _ruined_for_friends() -> bool:
 	var no := Mishap.refusal(Session.build)
+	var c := Session.career
+	if no == "" and c != null and c.impounded():
+		no = "Your car is impounded until the end of day %d" % c.world.impound_until
+	if no == "" and c != null and c.carry_hours > 0.0 and Session.build.apart:
+		no = "Your car is still in pieces: %.1f h of work to go" % c.carry_hours
 	if no == "":
 		return false
 	Net.last_error = no
@@ -2284,13 +2291,13 @@ func _build_parts_panel() -> void:
 	p.add_child(_installed)
 	_part_list = ItemList.new()
 	_part_list.position = Vector2(118, 21)
-	_part_list.size = Vector2(274, 136)
+	_part_list.size = Vector2(274, 129)
 	_part_list.fixed_icon_size = Vector2i(28, 24)
 	_part_list.item_selected.connect(func(_i): _refresh_part_info())
 	p.add_child(_part_list)
 	_part_info = Kit.wrapped("", PixelSkin.C_TEXT, PixelSkin.SMALL)
-	_part_info.position = Vector2(118, 160)
-	_part_info.size = Vector2(274, 40)
+	_part_info.position = Vector2(118, 152)  # five lines, as Portuguese needs
+	_part_info.size = Vector2(274, 48)
 	p.add_child(_part_info)
 	var row := Kit.row(p)
 	row.position = Vector2(118, 204)
@@ -3283,6 +3290,9 @@ const AREA := Rect2(44, 26, 392, 240)
 
 
 func _ready() -> void:
+	if Session.driver_back != "" and Session.driver_id == "":
+		Session.driver_id = Session.driver_back
+	Session.driver_back = ""
 	Session.test_drive_m = 0.0
 	Session.ensure_loaded()
 	_settle_career_night()

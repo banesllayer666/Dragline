@@ -456,7 +456,7 @@ func _build_event_race(seed: int) -> void:
 		else:
 			specs.append(ev.race_spec(race_def.entrants[k]))
 			_ai_drivers[k] = AiDriver.new(e.profile, seed * 8 + k)
-	Mishap.before_race(ev, race_def.entrants, specs)
+	Mishap.before_race(ev, race_def.entrants, specs, _runs_here)
 	race = MultiRace.new(specs, ev.tree_type, seed, ev.finish_m, ev.race_delays(race_def.entrants), ev.race_dials(race_def.entrants))
 	run = race.lanes[maxi(human_lane, 0)]
 	if human_lane >= 0 and Mishap.refusal(Session.build) != "":  # broken in the run before: the other one drives alone
@@ -1218,6 +1218,7 @@ func pit_open(said := "") -> void:
 			continue  # an automatic's is the converter's
 		var s := SpinBox.new()
 		s.prefix = {"tyre_pressure_psi": "Tyres (0 = best)", "launch_rpm": "Launch at", "boost_psi": "Boost", "ignition_adv_deg": "Ignition advance"}[f[0]]
+		s.prefix = Lang.t(s.prefix)  # (a number box doesn't translate it by itself)
 		var by: float = Units.BAR_PER_PSI if f[0].ends_with("_psi") else 1.0
 		s.min_value = f[1] * by
 		s.max_value = snappedf(f[2] * by, 0.05) if by != 1.0 else f[2]
@@ -1229,7 +1230,7 @@ func pit_open(said := "") -> void:
 		box.add_child(s)
 	if not t.nos_jets_hp.is_empty():
 		var j := SpinBox.new()
-		j.prefix = "Nitrous stage 1"
+		j.prefix = Lang.t("Nitrous stage 1")
 		j.min_value = 0.0
 		j.max_value = 300.0
 		j.step = 5.0

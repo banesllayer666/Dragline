@@ -46,6 +46,8 @@ var mishaps := 0.0
 var animals := true
 var on_road := false
 var animal_rolled := false
+## The animal of this event: {"run" (races_run), "at_m", "strength"}. It stays if the same race is set up again.
+var animal := {}
 var online := false
 
 ## Standard bracket placement by bracket size: seed 1 meets the last seed, and the top two seeds
