@@ -40,7 +40,7 @@ func _line(s: String, where: String) -> void:
 				_names.append(v.display_name)
 			for p in AiProfile.for_region(r.id):
 				_names.append(p.display_name)
-		_names.append_array(Array(Livery.SPONSORS) + ["Rusk", "Endura", "Apex", "Kessler Pro", "Chassis", "Normal", "Menu", "Bronze", "Aero", "Drag", "Semi-slicks", "psi", "rpm", "mph", "Teddy Vance", "Marisol"])
+		_names.append_array(Array(Livery.SPONSORS) + ["Rusk", "Endura", "Apex", "Kessler Pro", "Chassis", "Normal", "Menu", "Bronze", "Aero", "Drag", "Semi-slicks", "bar", "rpm", "km/h", "Teddy Vance", "Marisol"])
 	if _names.any(func(n): return s.begins_with(n)) and pt == s:
 		return  # names are names
 	if pt == s or _english(pt):

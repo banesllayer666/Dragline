@@ -74,10 +74,10 @@ static func gains(d: Dictionary) -> Array[String]:
 	var z: Dictionary = d.after
 	var out: Array[String] = []
 	var et: float = a.et - z.et
-	out.append("no quicker over the quarter by itself" if absf(et) < 0.005 else "%.2f s %s over the quarter" % [absf(et), "quicker" if et > 0.0 else "slower"])
-	for k in [["hp", "%+d hp", 1.0, 1.0], ["sixty", "%+.2f s to 60 ft", 0.005, 1.0], ["top", "%+d mph top speed", 1.0, 1.0], ["kg", "%+d kg", 1.0, 1.0], ["grip", "%+.2f grip", 0.005, 1.0], ["drag", "%+.2f drag", 0.005, 1.0],
+	out.append("no quicker over 402 m by itself" if absf(et) < 0.005 else "%.2f s %s over 402 m" % [absf(et), "quicker" if et > 0.0 else "slower"])
+	for k in [["hp", "%+d hp", 1.0, 1.0], ["sixty", "%+.2f s over the first 18 m", 0.005, 1.0], ["top", "%+d km/h top speed", 1.0, Units.KMH_PER_MPH], ["kg", "%+d kg", 1.0, 1.0], ["grip", "%+.2f grip", 0.005, 1.0], ["drag", "%+.2f drag", 0.005, 1.0],
 			["shift_s", "%+.2f s a shift", 0.005, 1.0], ["gears", "%+d gears", 1.0, 1.0]]:
-		var by: float = float(z[k[0]]) - float(a[k[0]])
+		var by: float = (float(z[k[0]]) - float(a[k[0]])) * float(k[3])
 		if absf(by) >= k[2]:
 			out.append(k[1] % ([roundi(by)] if k[1].contains("%+d") else [by]))
 	if z.twist > 1.005 and absf(z.twist - a.twist) > 0.01:

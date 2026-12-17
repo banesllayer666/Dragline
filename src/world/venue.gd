@@ -15,6 +15,6 @@ extends Resource
 @export var flag_start: bool = false
 
 
-## "1/4 mile"
+## "402 m (1/4 mile)"
 func distance_text() -> String:
-	return "%s mile" % ("1/8" if finish_m < Timeslip.QUARTER_M else ("1/4" if finish_m < Timeslip.HALF_M else "1/2"))
+	return Units.distance(finish_m)

@@ -120,6 +120,7 @@ func begin_lesson(then_career: bool) -> void:
 		build = mine
 		livery = look
 	event = null
+	test_drive_m = 0.0
 	Net.pending_race = {}
 	lesson = true
 	lesson_then_career = then_career
@@ -132,6 +133,26 @@ func end_lesson() -> String:
 		return "res://src/garage/garage.tscn"
 	enter_sandbox()  # its own car again
 	return "res://src/menu/title.tscn"
+
+
+## A test drive over this many metres (TestGround); 0 = no, a race or a test night.
+var test_drive_m := 0.0
+## Best of this session's test drives: "model metres" -> {"et", "mph"}.
+var test_bests := {}
+
+
+## Keeps a test drive's time if it is the best of this car over that distance.
+func note_test(run: DragRun) -> void:
+	if run == null or run.timeslip == null or not run.timeslip.is_complete():
+		return
+	var key := "%s %d" % [build.model.id, roundi(run.finish_m)]
+	var et := run.timeslip.et_s()
+	if et > 0.0 and (not test_bests.has(key) or et < float(test_bests[key].et)):
+		test_bests[key] = {"et": et, "mph": run.timeslip.mph()}
+
+
+func test_best(m: float) -> Dictionary:
+	return test_bests.get("%s %d" % [build.model.id, roundi(m)], {}) if build != null else {}
 
 
 ## The last place you were at, for how long the drive to the next one is.
@@ -204,7 +225,7 @@ func settle_career_night() -> Dictionary:
 	elif not raced and event != null:  # left before the line: it counts as lost
 		career.records.add_race({"day": on_day, "venue": at, "kind": kind, "rival": rival.id if rival != null else "", "won": false, "place": field, "of": field, "et": -1.0,
 			"rt": -1.0, "mph": -1.0, "finish": event.finish_m, "car": build.model.id, "pay": 0})
-	last_night_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else "no prize money"]
+	last_night_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else ("lost, and paid " + Career.fmt_money(career.last_loss) if career.last_loss > 0 else "no prize money")]
 	last_night_message += climbed
 	if kind == "qualifying":
 		last_night_message = "Night over: " + career.meet_note

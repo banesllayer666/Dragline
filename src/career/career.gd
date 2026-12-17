@@ -960,7 +960,7 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 	var fee := roundi(ENTRY[kind] * mult)
 	if fee > 0 and not spend(fee, "%s entry" % kind.replace("_", "-").capitalize()):
 		return "Not enough money"
-	night = {"kind": kind, "venue": venue_id, "opponent": opponent, "mult": minf(MULT_MAX, mult * purse_mult)}
+	night = {"kind": kind, "venue": venue_id, "opponent": opponent, "mult": minf(MULT_MAX, mult * purse_mult), "pot": RaceTerms.pot(self, kind, there, opponent) if st.is_empty() else 0}
 	if kind == "main_event":
 		meet = {}  # one go at it
 	var v := WorldData.venue(venue_id)
@@ -1012,6 +1012,10 @@ func pays_well(venue_id: String, rival: String) -> bool:
 	return is_ladder(venue_id) or (rival != "" and not world.has_beaten(rival))
 
 
+## What losing the last race cost, for the message after it.
+var last_loss := 0
+
+
 ## Ends tonight's race night: prize money by the result, then the day ends. Returns what was paid.
 ## `decals`: the sponsors on the car that raced.
 func finish_night(place: int, field: int, race_wins := 0, broke := false, driver_id := "", decals: Array = []) -> int:
@@ -1019,6 +1023,9 @@ func finish_night(place: int, field: int, race_wins := 0, broke := false, driver
 		return 0
 	var against := str(night.get("opponent", ""))
 	var pay := roundi(payout(night.kind, place, field, pays_well(str(night.get("venue", "")), against)) * float(night.get("mult", 1.0)))
+	var pot := int(night.get("pot", 0))
+	if place == 1:
+		pay += pot
 	if night.kind == "speed_run":
 		pay = Under.speed_prize(float(night.get("best_mph", 0.0)))
 	_night_results(place)
@@ -1039,6 +1046,14 @@ func finish_night(place: int, field: int, race_wins := 0, broke := false, driver
 			_log("%s's share" % AiProfile.get_profile(driver_id).display_name, -share)
 	if night.kind != "qualifying":
 		earn(pay, "Prize money (%s, P%d)" % [night.kind.replace("_", "-"), place])
+	if pot > 0 and place != 1:
+		var lost := mini(pot, maxi(0, money))  # nobody is sent home naked
+		if lost > 0:
+			money -= lost
+			_log("Lost the race: their share of the pot", -lost)
+		last_loss = lost
+	else:
+		last_loss = 0
 	var st: Dictionary = night.get("stake", {})
 	if st.get("type") == "bet" and place == 1:
 		earn(roundi(int(st.amount) * (1.0 + float(st.odds))), "Won the bet")
@@ -1357,8 +1372,8 @@ func stake_refusal(stake: Dictionary, venue_id: String, rival: AiProfile, mine: 
 	if stake.is_empty():
 		return ""
 	var v := WorldData.venue(venue_id)
-	if v == null or v.legal:
-		return "Bets and pink slips are for the street"
+	if v == null:
+		return "Nobody races there"
 	if stake.get("type") == "bet":
 		if int(stake.get("amount", 0)) < BET_MIN or int(stake.get("amount", 0)) > BET_MAX:
 			return "Bets go from %s to %s" % [fmt_money(BET_MIN), fmt_money(BET_MAX)]

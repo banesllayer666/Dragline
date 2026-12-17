@@ -20,9 +20,9 @@ const SPECIALS: PackedStringArray = ["shark_tank", "cash_days", "speed_run"]
 const SPECIAL_TEXT := {
 	"shark_tank": ["Shark tank", "Four cars, one drain, nobody lifts. The winner takes the pot."],
 	"cash_days": ["Cash days", "Eight cars, lose and you're out. Only the winner is paid."],
-	"speed_run": ["Speed run", "Half a mile alone in the Long Tunnel, two tries. Paid by top speed."]}
+	"speed_run": ["Speed run", "805 metres alone in the Long Tunnel, two tries. Paid by top speed."]}
 ## Speed run: from this many mph, this much.
-const SPEEDS := [[160, 1200], [190, 3500], [230, 8000]]
+const SPEEDS := [[260, 1200], [305, 3500], [370, 8000]]
 const SPEED_TRIES := 2
 
 
@@ -64,7 +64,7 @@ static func special_venue(kind: String) -> String:
 static func speed_prize(mph: float) -> int:
 	var out := 0
 	for s in SPEEDS:
-		if mph >= float(s[0]):
+		if Units.kmh(mph) >= float(s[0]):
 			out = s[1]
 	return out
 

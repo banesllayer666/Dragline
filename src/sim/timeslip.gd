@@ -11,15 +11,16 @@ const EIGHTH_M := 201.168
 const FT1000_M := 304.8
 const QUARTER_M := 402.336
 const HALF_M := 804.672
+const MILE_M := 1609.344
 const TRAP_M := 20.1168
 const MPS_TO_MPH := 2.236936
 
 const MARKS: Array[float] = [ROLLOUT_M, FT60_M, FT330_M, EIGHTH_M - TRAP_M, EIGHTH_M,
-	FT1000_M, QUARTER_M - TRAP_M, QUARTER_M, HALF_M - TRAP_M, HALF_M]
+	FT1000_M, QUARTER_M - TRAP_M, QUARTER_M, HALF_M - TRAP_M, HALF_M, MILE_M - TRAP_M, MILE_M]
 
 var reference_time_s: float
 var green_time_s: float
-## Where this race finishes (1/8, 1/4 or 1/2 mile).
+## Where this race finishes (1/8, 1/4 or 1/2 mile, or a whole one on a test drive).
 var finish_m := QUARTER_M
 var _crossings := {}  ## mark (float) -> time (float)
 
@@ -78,6 +79,14 @@ func quarter_et_s() -> float:
 
 func quarter_mph() -> float:
 	return _trap_mph(QUARTER_M)
+
+
+func half_et_s() -> float:
+	return _et(HALF_M)
+
+
+func half_mph() -> float:
+	return _trap_mph(HALF_M)
 
 
 ## Elapsed time and trap speed at the finish (whatever the distance).

@@ -6,7 +6,7 @@ const RACE_SCENE := "res://src/race/race.tscn"
 const TITLE_SCENE := "res://src/menu/title.tscn"
 ## Tabs that only exist in a career.
 const CAREER_TABS: PackedStringArray = ["career", "shop", "jobs", "drivers", "stats", "challenges", "travel", "offer", "market"]
-const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "style", "log", "race", "friends", "computer", "stats", "challenges", "travel", "rival", "offer", "wait", "market"]
+const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "style", "log", "race", "friends", "computer", "stats", "challenges", "travel", "rival", "offer", "wait", "market", "testdrive"]
 ## Diagnosis tests: kind -> [cost $, hours, label].
 const SERVICE_TESTS := {"inspect": [0, 0.5, "Inspect"], "compression": [40, 1.0, "Compression test"],
 	"multimeter": [20, 0.5, "Multimeter"], "scan": [60, 0.5, "Scan tool"], "dyno": [80, 1.0, "Dyno pull"]}
@@ -21,12 +21,12 @@ const C_BOOST := Color("c08aff")
 const SCALAR_FIELDS := [
 	["afr", "Air/fuel", 10.5, 15.0, 0.1],
 	["ignition_adv_deg", "Ignition adv", -6.0, 6.0, 1.0],
-	["boost_psi", "Boost psi", 0.0, 30.0, 0.5],
+	["boost_psi", "Boost", 0.0, 30.0, 0.5],
 	["final_drive", "Final drive", 2.5, 5.0, 0.01],
 	["launch_rpm", "Launch rpm", 1000.0, 9000.0, 100.0],
 	["rev_limiter_rpm", "Rev limiter", 4000.0, 9000.0, 100.0],
 	["shift_light_rpm", "Shift light", 3000.0, 9000.0, 100.0],
-	["tyre_pressure_psi", "Tyre psi (0=opt)", 0.0, 40.0, 0.5],
+	["tyre_pressure_psi", "Tyre pressure (0=opt)", 0.0, 40.0, 0.5],
 	["ballast_kg", "Ballast kg", 0.0, 150.0, 5.0],
 	["front_shock", "Front shock", 0.0, 10.0, 1.0],
 	["rear_shock", "Rear shock", 0.0, 10.0, 1.0],
@@ -230,6 +230,15 @@ func start_race(ghost := {}) -> String:
 	return ""
 
 
+## Why these two can't race for that, or "".
+func _stake_no(stake: Dictionary, p: AiProfile, v: Venue) -> String:
+	if stake.is_empty():
+		return ""
+	if not Net.my_room().is_empty():
+		return "Leave the friends room before racing for stakes"
+	return Session.career.stake_refusal(stake, v.id, p, Session.build, odds_against(p) if stake.type == "pink" else -1.0)
+
+
 ## Heads-up: at a career strip it's a call-out up the ladder; on the street a grudge race.
 func start_heads_up(profile_id: String) -> String:
 	var p := AiProfile.get_profile(profile_id)
@@ -243,13 +252,10 @@ func start_heads_up(profile_id: String) -> String:
 		return _race_refused("Call out a driver one or two places above you")
 	if Session.career != null and not v.legal and not Session.career.world.present_at(v.id).has(p.id):
 		return _race_refused("%s isn't at %s" % [p.display_name, v.display_name])
-	var stake := _stake_against(p) if Session.career != null and not v.legal else {}
-	if not stake.is_empty():
-		if not Net.my_room().is_empty():
-			return _race_refused("Leave the friends room before racing for stakes")
-		var no := Session.career.stake_refusal(stake, v.id, p, Session.build, odds_against(p) if stake.type == "pink" else -1.0)
-		if no != "":
-			return _race_refused(no)
+	var stake := _stake_against(p) if Session.career != null else {}
+	var no := _stake_no(stake, p, v)
+	if no != "":
+		return _race_refused(no)
 	if (v.legal and _rained_out()) or not _career_entry("heads_up", v, p.id, stake):
 		return race_message
 	# A call-out at a career strip is a best-of-3 series (the night's three runs).
@@ -382,11 +388,71 @@ func select_venue(id: String) -> String:
 func _go_race(ev: RaceEvent, ghost := {}) -> void:
 	FlightLog.mark("race %s in a %s" % [ev.format if ev != null else "solo", Session.build.model.id])
 	Session.ghost = ghost
+	Session.test_drive_m = 0.0
 	if ev != null:
 		ev.driver_id = _sent_driver()
 	Session.event = ev
 	Session.save_build()
 	scene_changer.call(RACE_SCENE)
+
+
+## Out to the airfield road and back, over a quarter, a half or a whole mile. Costs half an hour and what a run wears.
+func test_drive(m: float) -> String:
+	var c := Session.career
+	var no := ""
+	if c != null:
+		if c.over:
+			no = "Career over"
+		elif not c.night.is_empty():
+			no = "Finish tonight's races first"
+		elif c.impounded():
+			no = "Your car is impounded until the end of day %d" % c.world.impound_until
+		elif c.carry_hours > 0.0 and Session.build.apart:
+			no = "Your car is still in pieces: %.1f h of work to go" % c.carry_hours
+		elif not c.friend_stake.is_empty():
+			no = "Your car is at stake against %s" % c.friend_stake.against
+	if no == "" and not Net.my_room().is_empty():
+		no = "Leave the friends room first"
+	if no != "":
+		_test_said = no
+		_refresh()
+		return no
+	_test_said = ""
+	if c != null:
+		c.trip(TestGround.TRIP_MIN)
+	FlightLog.mark("test drive %d m in a %s" % [roundi(m), Session.build.model.id])
+	Session.ghost = {}
+	Session.event = null
+	Session.driver_id = ""
+	Session.save_build()
+	Session.test_drive_m = m
+	scene_changer.call(RACE_SCENE)
+	return ""
+
+
+var _test_said := ""
+var _test_box: VBoxContainer
+
+
+func _build_test_panel() -> void:
+	_test_box = _page(_panel("testdrive"), Rect2(0, 0, AREA.size.x, AREA.size.y))
+
+
+func _refresh_test_drive() -> void:
+	Kit.clear(_test_box)
+	_test_box.add_child(Kit.heading("Test drive: " + TestGround.NAME.to_lower()))
+	Kit.note(_test_box, _test_said)
+	_test_box.add_child(Kit.wrapped("An empty road, a starting light and nobody looking. Nothing to win and nothing to lose: try a new part, a setting or a longer distance. As many runs as you like.", PixelSkin.C_TEXT))
+	var row := Kit.row(_test_box, 6)
+	for d in TestGround.DISTANCES:
+		var card := Kit.card(row, Units.distance(d), 4)
+		card.custom_minimum_size.x = 112
+		var best := Session.test_best(d)
+		card.add_child(Kit.wrapped("Best so far: %.2f s, %.0f km/h" % [best.et, Units.kmh(best.mph)] if not best.is_empty() else "Not tried yet with this car", PixelSkin.C_DIM))
+		Kit.button(card, "Drive it", test_drive.bind(d), d == Timeslip.QUARTER_M)
+	if Session.career != null:
+		_test_box.add_child(Kit.wrapped("There and back takes half an hour of your day, every run after the first ten minutes more. Runs wear the car as races do.", PixelSkin.C_DIM))
+	_test_box.add_child(Kit.wrapped("Grip is as on a strip. The weather is tonight's: %s" % Session.tonight().summary(), PixelSkin.C_DIM))
 
 
 ## Your car in an event, under your name or the contracted driver's you send.
@@ -514,7 +580,7 @@ func summary_lines() -> Array[String]:
 		"Torque  %d Nm @ %d rpm" % [roundi(d.peak_torque_nm), int(d.peak_torque_rpm)],
 		"Weight  %d kg  (%d%% rear)" % [roundi(s.mass_kg), roundi(s.rear_weight_fraction * 100.0)],
 		"Tyres   %s  grip %.2f" % [_fitted_name("tyres"), s.tyre_grip],
-		"Adder   %s" % ("none" if adder == null else "%s  %.1f psi" % [_fitted_name("power_adder"), b.tune.boost_psi]),
+		"Adder   %s" % ("none" if adder == null else "%s  %.2f bar" % [_fitted_name("power_adder"), Units.bar(b.tune.boost_psi)]),
 		"NOS     %s" % ("none" if not b.parts.has("nos") else "%d hp total" % roundi(nos_total)),
 		"Gearbox %s  FD %.2f" % [_fitted_name("gearbox"), s.final_drive],
 		"Limiter %d  launch %d  shift %d" % [int(s.rev_limiter_rpm), int(s.launch_rpm), int(s.shift_light_rpm)],
@@ -614,13 +680,13 @@ func _refresh_log() -> void:
 		log.afr[0], spin / DataLog.SAMPLE_HZ, lift / DataLog.SAMPLE_HZ]
 	var series: Array[Dictionary] = [
 		{"x": log.t_s, "y": log.rpm, "color": C_RPM, "label": "rpm"},
-		{"x": log.t_s, "y": log.speed_mph, "color": C_SPEED, "label": "mph"},
+		{"x": log.t_s, "y": _times(log.speed_mph, Units.KMH_PER_MPH), "color": C_SPEED, "label": "km/h"},
 	]
 	var max_boost := 0.0
 	for v in log.boost_psi:
 		max_boost = maxf(max_boost, v)
 	if max_boost > 0.0:
-		series.append({"x": log.t_s, "y": log.boost_psi, "color": C_BOOST, "label": "psi"})
+		series.append({"x": log.t_s, "y": _times(log.boost_psi, Units.BAR_PER_PSI), "color": C_BOOST, "label": "bar"})
 	var markers := PackedFloat32Array()
 	for i in range(1, log.size()):
 		if log.gear[i] != log.gear[i - 1]:
@@ -1673,7 +1739,7 @@ func set_stake(s: String) -> void:
 static func _stake_name(s: String) -> String:
 	if s == "":
 		return "No stake"
-	return "Pink slips" if s == "pink" else "Bet " + Career.fmt_money(s.get_slice(":", 1).to_int())
+	return "Race for pink slips" if s == "pink" else "Bet " + Career.fmt_money(s.get_slice(":", 1).to_int())
 
 
 ## The picked stake as the career takes it, with tonight's odds against `p`.
@@ -1685,11 +1751,15 @@ func _stake_against(p: AiProfile) -> Dictionary:
 	return {}
 
 
-## The best your car should do tonight on the street: sensible shifts (whatever the shift light says) and
+func _night_for(v: Venue) -> Conditions:
+	return Session.tonight() if v != null and v.legal else Session.tonight().street()
+
+
+## The best your car should do tonight, here: sensible shifts (whatever the shift light says) and
 ## NOS from the gear that helps most, driven by you (a steady driver) or the driver you send.
 func my_best_et() -> float:
 	var v := current_venue()
-	var spec := Session.tonight().street().apply(Session.build.to_spec())
+	var spec := _night_for(v).apply(Session.build.to_spec())
 	spec.shift_light_rpm = spec.rev_limiter_rpm - 150.0
 	var d := _sent_driver()
 	var driver: AiProfile = AiProfile.get_profile(d if d != "" else "veteran").duplicate()
@@ -1713,7 +1783,7 @@ func odds_against(p: AiProfile) -> float:
 		return _odds
 	if Legend.on():
 		return 1.0  # their car is matched to yours: it's up to the two of you
-	var theirs := Session.tonight().street().apply(p.build().to_spec())
+	var theirs := _night_for(v).apply(p.build().to_spec())
 	_odds_key = key
 	var sent := AiProfile.get_profile(_sent_driver())
 	_odds = Career.bet_odds(my_best_et() + (sent.reaction_mean_s if sent != null else Career.YOUR_REACTION),
@@ -1982,7 +2052,7 @@ func _refresh_my_car() -> void:
 	sheet.add_child(Kit.text(b.model.display_name, PixelSkin.C_INK, PixelSkin.TITLE, "head"))
 	for f in [["Power", "%d hp at %d rpm" % [roundi(d.peak_hp), int(d.peak_hp_rpm)]], ["Torque", "%d Nm at %d rpm" % [roundi(d.peak_torque_nm), int(d.peak_torque_rpm)]],
 			["Weight", "%d kg, %d%% on the rear" % [roundi(s.mass_kg), roundi(s.rear_weight_fraction * 100.0)]], ["Tyres", "%s, grip %.2f" % [_fitted_name("tyres"), s.tyre_grip]],
-			["Gearbox", _fitted_name("gearbox")], ["Turbo / blower", "None" if not b.parts.has("power_adder") else "%s, %.1f psi" % [_fitted_name("power_adder"), b.tune.boost_psi]],
+			["Gearbox", _fitted_name("gearbox")], ["Turbo / blower", "None" if not b.parts.has("power_adder") else "%s, %.2f bar" % [_fitted_name("power_adder"), Units.bar(b.tune.boost_psi)]],
 			["Nitrous", "None" if not b.parts.has("nos") else "%d hp" % roundi(s.nos_hp)], ["Chassis", "As it left the factory" if not b.parts.has("frame") else _fitted_name("frame")], ["Revs", "launch %d, shift %d" % [int(s.launch_rpm), int(s.shift_light_rpm)]]]:
 		Kit.fact(sheet, f[0], f[1], PixelSkin.C_TEXT, true)
 	var right := Kit.column(cols, 4)
@@ -2014,7 +2084,7 @@ func _refresh_my_car() -> void:
 func _figures(parent: Control, b: CarBuild) -> void:
 	var st := CarStats.of(b)
 	Kit.bars(parent, st.figures, CarStats.NAMES)
-	parent.add_child(Kit.wrapped("%s, %d gear%s. Quarter mile about %.1f s, top speed about %d mph. The body takes %s Nm at the wheels." % [st.drive, st.gears, "" if st.gears == 1 else "s", st.et, roundi(st.top), Career.fmt_money(roundi(st.takes / 10.0) * 10).substr(1)], PixelSkin.C_DIM, PixelSkin.SMALL))
+	parent.add_child(Kit.wrapped("%s, %d gear%s. 402 m in about %.1f s, top speed about %d km/h. The body takes %s Nm at the wheels." % [st.drive, st.gears, "" if st.gears == 1 else "s", st.et, roundi(Units.kmh(st.top)), Career.fmt_money(roundi(st.takes / 10.0) * 10).substr(1)], PixelSkin.C_DIM, PixelSkin.SMALL))
 	var asks := Chassis.asks_for(b)
 	if asks != "":
 		parent.add_child(Kit.wrapped("Quick enough that a legal strip asks for a %s." % asks, PixelSkin.C_ACCENT, PixelSkin.SMALL))
@@ -2204,8 +2274,8 @@ const TUNE_GROUPS := [["Engine", ["afr", "ignition_adv_deg", "boost_psi", "launc
 	["Chassis", ["tyre_pressure_psi", "ballast_kg", "front_shock", "rear_shock"]], ["Gearing", ["final_drive", "gear_1", "gear_2", "gear_3", "gear_4", "gear_5", "gear_6"]],
 	["Nitrous", ["nos_jet_1", "nos_from_1", "nos_jet_2", "nos_from_2", "nos_jet_3", "nos_from_3"]]]
 ## What a setting is called, and its unit.
-const TUNE_NAMES := {"afr": ["Air / fuel", ""], "ignition_adv_deg": ["Ignition advance", "°"], "boost_psi": ["Boost", "psi"], "launch_rpm": ["Launch at", "rpm"],
-	"shift_light_rpm": ["Shift light", "rpm"], "rev_limiter_rpm": ["Rev limiter", "rpm"], "tyre_pressure_psi": ["Tyres (0 = best)", "psi"], "ballast_kg": ["Ballast", "kg"],
+const TUNE_NAMES := {"afr": ["Air / fuel", ""], "ignition_adv_deg": ["Ignition advance", "°"], "boost_psi": ["Boost", "bar"], "launch_rpm": ["Launch at", "rpm"],
+	"shift_light_rpm": ["Shift light", "rpm"], "rev_limiter_rpm": ["Rev limiter", "rpm"], "tyre_pressure_psi": ["Tyres (0 = best)", "bar"], "ballast_kg": ["Ballast", "kg"],
 	"front_shock": ["Front shock", ""], "rear_shock": ["Rear shock", ""], "final_drive": ["Final drive", ""]}
 
 
@@ -2231,6 +2301,18 @@ func _build_tune_panel() -> void:
 			_add_spin(card, f, limits[f][0], limits[f][1], limits[f][2])
 
 
+## Pressures are kept in psi and shown in bar.
+static func _shown(field: String) -> float:
+	return Units.BAR_PER_PSI if field.ends_with("_psi") else 1.0
+
+
+static func _times(a: PackedFloat32Array, by: float) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for v in a:
+		out.append(v * by)
+	return out
+
+
 func _add_spin(parent: Control, field: String, lo: float, hi: float, step: float) -> void:
 	var name_unit: Array = TUNE_NAMES.get(field, ["", ""])
 	if field.begins_with("gear_"):
@@ -2242,14 +2324,15 @@ func _add_spin(parent: Control, field: String, lo: float, hi: float, step: float
 	var row := Kit.row(parent)
 	row.add_child(Kit.fill(Kit.text(name_unit[0])))
 	var sb := SpinBox.new()
-	sb.min_value = lo
-	sb.max_value = hi
-	sb.step = step
+	var by := _shown(field)
+	sb.min_value = lo * by
+	sb.max_value = hi if by == 1.0 else snappedf(hi * by, 0.05)
+	sb.step = step if by == 1.0 else 0.05
 	sb.suffix = name_unit[1]
 	sb.custom_minimum_size = Vector2(82, 0)
 	sb.value_changed.connect(func(v):
 		if not _refreshing:
-			set_tune(field, v))
+			set_tune(field, v / by))
 	row.add_child(sb)
 	_spins[field] = sb
 
@@ -2257,7 +2340,7 @@ func _add_spin(parent: Control, field: String, lo: float, hi: float, step: float
 func _refresh_tune() -> void:
 	var t := Session.build.clamped_tune()
 	for f in SCALAR_FIELDS:
-		_spins[f[0]].set_value_no_signal(t.get(f[0]))
+		_spins[f[0]].set_value_no_signal(float(t.get(f[0])) * _shown(f[0]))
 	_spins["boost_psi"].get_parent().visible = Session.build.parts.has("power_adder")
 	for i in 6:
 		var sb: SpinBox = _spins["gear_%d" % (i + 1)]
@@ -2725,7 +2808,7 @@ func _race_what(kind: String) -> String:
 			var at := WorldData.venue(Under.special_venue(special))
 			var pays := "Win %s." % Career.fmt_money(RaceTerms.prize(Session.career, special, at))
 			if special == "speed_run":
-				pays = ", ".join(Under.SPEEDS.map(func(s): return "%d mph %s" % [s[0], Career.fmt_money(s[1])])) + "."
+				pays = ", ".join(Under.SPEEDS.map(func(s): return "%d km/h %s" % [s[0], Career.fmt_money(s[1])])) + "."
 			return "%s Entry %s. %s" % [Under.SPECIAL_TEXT[special][1], Career.fmt_money(RaceTerms.entry(special, at)), pays]
 		"heads_up":
 			return "Entry %s, win %s%s." % [fee, win, " and their place, best of three" if v != null and v.legal and v.region != "finals" else ""] if career else "You choose who."
@@ -2783,7 +2866,7 @@ func _refresh_race() -> void:
 			_opponent.set_item_metadata(_opponent.item_count - 1, prof.id)
 			if prof.id == chosen:
 				_opponent.select(_opponent.item_count - 1)
-	_stake_pick.visible = c != null and v != null and not v.legal
+	_stake_pick.visible = c != null and v != null
 	_refresh_odds()
 	_travel_pick.clear()
 	if c != null:
@@ -3074,14 +3157,14 @@ func _refresh_friends() -> void:
 		for i in rows.size():
 			var r = rows[i]
 			if r is Dictionary and NetProtocol.is_number(r.get("et")) and NetProtocol.is_number(r.get("mph")):
-				var b := Kit.button(_ladder_box, "%s %d.   %.3f s at %.1f mph   %s, %s" % [c, i + 1, r.et, r.mph, r.get("name"), r.get("car")], ask_ghost.bind(str(r.get("name")), c))
+				var b := Kit.button(_ladder_box, "%s %d.   %.3f s at %.1f km/h   %s, %s" % [c, i + 1, r.et, Units.kmh(r.mph), r.get("name"), r.get("car")], ask_ghost.bind(str(r.get("name")), c))
 				b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 				b.clip_text = true  # a very long name must not widen the tab
 
 
 const TAB_NAMES := {"career": "Bills and papers", "jobs": "Notice board", "drivers": "At the diner", "race": "Tonight's events", "friends": "Race with friends", "car": "Cars",
 	"shop": "Parts and tools", "style": "Paint and body", "parts": "Fit parts", "tune": "Tune", "dyno": "Dyno", "service": "Service", "log": "Run log", "computer": "Computer",
-	"stats": "Statistics", "challenges": "Challenges", "travel": "Highway", "rival": "Race them", "offer": "For sale", "wait": "Let time pass", "market": "Under the counter"}
+	"stats": "Statistics", "challenges": "Challenges", "travel": "Highway", "rival": "Race them", "offer": "For sale", "wait": "Let time pass", "market": "Under the counter", "testdrive": "Test drive"}
 ## Windows with their own title for a page.
 const PAGE_NAMES := {"shop/storage": "Spare parts", "shop/junk": "Parts piles", "shop/new": "New parts", "shop/used": "Used parts", "shop/tools": "Tools and space", "shop/order": "Parts store",
 	"jobs/bay": "Customers' cars", "car/mine": "Your car", "car/garage": "Your cars", "car/new": "Price list", "car/used": "Used cars", "car/pick": "Choose a car", "drivers/sponsors": "Sponsors", "drivers/staff": "Looking for work",
@@ -3092,6 +3175,7 @@ const AREA := Rect2(44, 26, 392, 240)
 
 
 func _ready() -> void:
+	Session.test_drive_m = 0.0
 	Session.ensure_loaded()
 	_settle_career_night()
 	size = Vector2(480, 270)
@@ -3129,6 +3213,7 @@ func _ready() -> void:
 	_build_car_panel()
 	_build_parts_panel()
 	_build_tune_panel()
+	_build_test_panel()
 	_build_dyno_panel()
 	_build_log_panel()
 	_build_race_panel()
@@ -3860,6 +3945,8 @@ func _refresh() -> void:
 				_refresh_parts()
 			"tune":
 				_refresh_tune()
+			"testdrive":
+				_refresh_test_drive()
 			"dyno":
 				_refresh_dyno()
 			"log":
@@ -3965,7 +4052,7 @@ func _stats_races(box: VBoxContainer, c: Career) -> void:
 		var rival := AiProfile.get_profile(r.rival) if r.rival != "" else null
 		var v := WorldData.venue(r.venue)
 		line.add_child(Kit.fill(Kit.text("%s, %s" % [("against " + rival.display_name) if rival != null else str(r.kind).replace("_", " ").capitalize(), v.display_name if v != null else "?"])))
-		line.add_child(Kit.dim("%.3f s, %d mph, off the line in %.3f" % [r.et, roundi(r.mph), r.rt] if r.et > 0.0 else "no time"))
+		line.add_child(Kit.dim("%.3f s, %d km/h, off the line in %.3f" % [r.et, roundi(Units.kmh(r.mph)), r.rt] if r.et > 0.0 else "no time"))
 		var pay := Kit.strong(Career.fmt_money(r.pay) if r.pay > 0 else "", PixelSkin.C_GO)
 		pay.custom_minimum_size.x = 34
 		pay.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -4021,7 +4108,7 @@ func _stats_money(box: VBoxContainer, c: Career) -> void:
 func _stats_bests(box: VBoxContainer, c: Career) -> void:
 	var rec := c.records
 	var cols := Kit.row(box)
-	for d in [["Quarter mile", Timeslip.QUARTER_M], ["Eighth mile", Timeslip.EIGHTH_M], ["Half mile", Timeslip.HALF_M]]:
+	for d in [[Units.distance(Timeslip.QUARTER_M), Timeslip.QUARTER_M], [Units.distance(Timeslip.EIGHTH_M), Timeslip.EIGHTH_M], [Units.distance(Timeslip.HALF_M), Timeslip.HALF_M]]:
 		if d[1] == Timeslip.HALF_M and rec.best(d[1]).is_empty():
 			continue  # nobody has heard of it
 		var card := Kit.card(cols, d[0])
@@ -4029,7 +4116,7 @@ func _stats_bests(box: VBoxContainer, c: Career) -> void:
 		if b.is_empty():
 			card.add_child(Kit.wrapped("No time yet.", PixelSkin.C_DIM))
 			continue
-		Kit.figure(card, "%.3f s" % b.et, "at %.1f mph" % b.mph, PixelSkin.C_ACCENT)
+		Kit.figure(card, "%.3f s" % b.et, "at %.1f km/h" % Units.kmh(b.mph), PixelSkin.C_ACCENT)
 		var v := WorldData.venue(b.venue)
 		Kit.fact(card, "Car", CarCatalog.get_model(b.car).display_name if CarCatalog.get_model(b.car) != null else "?")
 		Kit.fact(card, "Where", "%s, day %d" % [v.display_name if v != null else "?", b.day])
@@ -4276,11 +4363,20 @@ func _refresh_rival_card() -> void:
 	elif v.region == "finals":
 		deal.add_child(Kit.wrapped("A race among the best. Entry %s, win %s. (Only the bracket makes you number 1.)" % [fee, win]))
 	elif kind == "friendly":
-		deal.add_child(Kit.wrapped("They are not next to you on the ladder, so it's a friendly run: nothing to pay, %s to the winner." % win))
+		deal.add_child(Kit.wrapped("They are not next to you on the ladder, so it's a friendly run: no entry."))
 	elif v.legal:
-		deal.add_child(Kit.wrapped("They are right above you on the ladder: beat them, best of three, and their place is yours. Entry %s, win %s." % [fee, win]))
+		deal.add_child(Kit.wrapped("They are right above you on the ladder: beat them, best of three, and their place is yours. Entry %s." % fee))
 	else:
-		deal.add_child(Kit.wrapped("A street race: entry %s, win %s. You can put more on it (they go up to %s):" % [fee, win, Career.fmt_money(RaceTerms.bet_limit(p))]))
+		deal.add_child(Kit.wrapped("A street race. Entry %s." % fee))
+	if c != null and not (v.legal and Session.tonight().wet):
+		var pot := RaceTerms.pot(c, kind, v, p.id)
+		var sums := Kit.row(deal, 12)
+		var prize := RaceTerms.prize(c, kind, v, 1, p.id)
+		var bet := stake_pick.get_slice(":", 1).to_int() if stake_pick.begins_with("bet:") else 0  # more on it takes the place of the usual pot
+		var gain := prize + (pot if stake_pick == "" else (roundi(bet * odds_against(p)) if bet > 0 else 0))
+		Kit.figure(sums, "+" + Career.fmt_money(gain) + (" and their car" if stake_pick == "pink" else ""), "if you win", PixelSkin.C_GO)
+		Kit.figure(sums, "your car" if stake_pick == "pink" else Career.fmt_money(-(bet if bet > 0 else pot)), "if you lose", PixelSkin.C_BAD)
+		deal.add_child(Kit.wrapped("Put more on it? They go up to %s, or race for pink slips: the winner keeps both cars." % Career.fmt_money(RaceTerms.bet_limit(p)), PixelSkin.C_DIM))
 		var stakes := HFlowContainer.new()
 		deal.add_child(stakes)
 		for s in STAKES:
@@ -4295,7 +4391,7 @@ func _refresh_rival_card() -> void:
 	if c != null:
 		var sent := _sent_driver()
 		deal.add_child(Kit.wrapped("%sRacing takes the evening: the day ends after it." % (AiProfile.get_profile(sent).display_name + " drives your car tonight (change it in Tonight's events). " if sent != "" else ""), PixelSkin.C_DIM))
-		if stake_pick != "" and not v.legal:
+		if stake_pick != "":
 			var no := c.stake_refusal(_stake_against(p), v.id, p, Session.build, odds_against(p) if stake_pick == "pink" else -1.0)
 			if no != "":
 				deal.add_child(Kit.wrapped(no + ".", PixelSkin.C_BAD))
@@ -4317,7 +4413,11 @@ func start_friendly(profile_id: String) -> String:
 	if p == null:
 		return _race_refused("Unknown driver")
 	var v := current_venue()
-	if (v.legal and _rained_out()) or not _career_entry("friendly", v, p.id):
+	var stake := _stake_against(p) if Session.career != null else {}
+	var no := _stake_no(stake, p, v)
+	if no != "":
+		return _race_refused(no)
+	if (v.legal and _rained_out()) or not _career_entry("friendly", v, p.id, stake):
 		return race_message
 	_go_race(_at_venue(RaceEvent.heads_up(_you(), _rival(p), _seed()), v))
 	return ""

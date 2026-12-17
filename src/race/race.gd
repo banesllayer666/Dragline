@@ -87,7 +87,8 @@ func _ready() -> void:
 	track_view.px_per_m = PX_PER_M
 	track_view.ground_y = GROUND_Y
 	backdrop = BackdropView.new()
-	backdrop.venue_id = Session.venue_id if Session.venue_id != "" else "harlan_dragway"
+	_testing = Session.test_drive_m > 0.0 and Session.event == null and Net.pending_race.is_empty()
+	backdrop.venue_id = TestGround.ID if _testing else (Session.venue_id if Session.venue_id != "" else "harlan_dragway")
 	track_view.venue_id = backdrop.venue_id
 	var at := WorldData.venue(backdrop.venue_id)
 	track_view.flag_start = at != null and at.flag_start
@@ -107,7 +108,7 @@ func _ready() -> void:
 	_ui.add_child(cockpit)
 	sound = RaceSound.new()
 	add_child(sound)
-	Sound.ambience("crowd")
+	Sound.ambience("crowd" if not _testing else ("crickets" if Session.phase() in ["evening", "night"] else "birds"))
 	overlay = RaceOverlay.new()
 	_ui.add_child(overlay)
 	hud = Hud.new()
@@ -141,7 +142,7 @@ func start_new_run(seed: int) -> void:
 			_results_shown = true
 			run = null
 			timeslip_panel.show_results("Qualifying" if Session.career.night.get("kind") == "qualifying" else ("Speed run" if _speed_run() else "Test night"),
-					["Best: %.0f mph, worth %s" % [float(Session.career.night.get("best_mph", 0.0)), Career.fmt_money(Under.speed_prize(float(Session.career.night.get("best_mph", 0.0))))] if _speed_run() else "The strip is closed - 3 passes a night"] as Array[String], null, _key("garage") + " - garage")
+					["Best: %.0f km/h, worth %s" % [Units.kmh(float(Session.career.night.get("best_mph", 0.0))), Career.fmt_money(Under.speed_prize(float(Session.career.night.get("best_mph", 0.0))))] if _speed_run() else "The strip is closed - 3 passes a night"] as Array[String], null, _key("garage") + " - garage")
 			return
 	_human_done = false
 	_results_shown = false
@@ -173,6 +174,11 @@ func start_new_run(seed: int) -> void:
 		run = DragRun.new(spec, ChristmasTree.TreeType.FLAG if _speed_run() else tree_type, seed)
 		if _speed_run():
 			run.finish_m = v.finish_m
+		elif _testing:
+			run.finish_m = Session.test_drive_m
+			if _tested > 0 and Session.career != null:
+				Session.career.trip(TestGround.AGAIN_MIN)
+			_tested += 1
 		_driver_ai = null
 		if _driver_qualifies():
 			_driver_ai = AiDriver.new(AiProfile.get_profile(Session.driver_id), seed)
@@ -196,6 +202,11 @@ func start_new_run(seed: int) -> void:
 		hud.watch_text = "%s is qualifying your car" % _driver_ai.profile.display_name
 	_update_buttons()
 	_update_views()
+
+
+## Alone on the airfield road, for the sake of knowing (TestGround).
+var _testing := false
+var _tested := 0
 
 
 ## Alone through the Long Tunnel for money (Under).
@@ -575,6 +586,8 @@ func _step_solo() -> void:
 		if _ghost_run != null:
 			hud.watch_text = ghost_result()
 		timeslip_panel.show_slip(run)
+		if _testing:
+			Session.note_test(run)
 		Session.last_slip_lines = timeslip_panel.lines().duplicate()
 
 
@@ -860,7 +873,14 @@ func _seat(lane: DragRun, lit: Array[String]) -> void:
 	cockpit.pitch = lane_views[h].pitch
 	cockpit.trauma = trauma
 	cockpit.lit = lit
-	var runs: Array[DragRun] = net_race.lanes if net_race != null else (race.lanes if race != null else ([run, _ghost_run] as Array[DragRun] if _ghost_run != null else [run] as Array[DragRun]))
+	# One step at a time: a choice between typed arrays loses the type, and alone on the strip nothing was drawn at all.
+	var runs: Array[DragRun] = [run]
+	if net_race != null:
+		runs = net_race.lanes
+	elif race != null:
+		runs = race.lanes
+	elif _ghost_run != null:
+		runs.append(_ghost_run)
 	cockpit.others.clear()
 	var n := 0
 	for i in runs.size():
@@ -1050,8 +1070,8 @@ func pit_set(field: String, value) -> String:
 func pit_lines() -> Array[String]:
 	var t := Session.build.clamped_tune()
 	var lines: Array[String] = ["PIT - pit-level changes only",
-		"Tyre psi %s   Launch %d rpm   Boost %.1f psi" % ["optimum" if t.tyre_pressure_psi <= 0.0 else "%.1f" % t.tyre_pressure_psi,
-			roundi(t.launch_rpm), t.boost_psi],
+		"Tyres %s   Launch %d rpm   Boost %.2f bar" % ["optimum" if t.tyre_pressure_psi <= 0.0 else "%.2f bar" % Units.bar(t.tyre_pressure_psi),
+			roundi(t.launch_rpm), Units.bar(t.boost_psi)],
 		"NOS jet 1: %s   Ignition %+.0f deg" % ["-" if t.nos_jets_hp.is_empty() else "%d hp" % roundi(t.nos_jets_hp[0]), t.ignition_adv_deg]]
 	if is_event_mode():
 		var p: Dictionary = Session.event.plan
@@ -1089,12 +1109,14 @@ func pit_open() -> void:
 			["boost_psi", 0.0, 30.0, 0.5, t.boost_psi], ["ignition_adv_deg", -6.0, 6.0, 1.0, t.ignition_adv_deg]]:
 		var s := SpinBox.new()
 		s.prefix = {"tyre_pressure_psi": "Tyres (0 = best)", "launch_rpm": "Launch at", "boost_psi": "Boost", "ignition_adv_deg": "Ignition advance"}[f[0]]
-		s.min_value = f[1]
-		s.max_value = f[2]
-		s.step = f[3]
-		s.value = f[4]
+		var by: float = Units.BAR_PER_PSI if f[0].ends_with("_psi") else 1.0
+		s.min_value = f[1] * by
+		s.max_value = snappedf(f[2] * by, 0.05) if by != 1.0 else f[2]
+		s.step = f[3] if by == 1.0 else 0.05
+		s.suffix = "bar" if by != 1.0 else ""
+		s.value = f[4] * by
 		s.focus_mode = Control.FOCUS_NONE
-		s.value_changed.connect(func(v): pit_set(f[0], v))
+		s.value_changed.connect(func(v): pit_set(f[0], v / by))
 		box.add_child(s)
 	if not t.nos_jets_hp.is_empty():
 		var j := SpinBox.new()

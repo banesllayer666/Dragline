@@ -277,10 +277,12 @@ func test_winning_a_race_counts_and_the_first_win_pays_best():
 	var other: String = WorldData.crew(street)[0]
 	_night()
 	assert_eq(c.start_night("heads_up", street, other), "")
-	assert_eq(c.finish_night(1, 2, 1), Career.CALLOUT_PRIZE)
+	var pot := int(c.night.pot)
+	assert_eq(c.finish_night(1, 2, 1), Career.CALLOUT_PRIZE + pot, "and what the loser put in")
 	_night()
 	if c.start_night("heads_up", street, other) == "":
-		assert_eq(c.finish_night(1, 2, 1), Career.STREET_PRIZE, "the second time it is just a street race")
+		pot = int(c.night.pot)
+		assert_eq(c.finish_night(1, 2, 1), Career.STREET_PRIZE + pot, "the second time it is just a street race")
 
 
 func test_old_careers_keep_what_they_had():
@@ -440,7 +442,7 @@ func test_the_flag_gives_nothing_away():
 
 func test_the_long_tunnel_is_half_a_mile():
 	var v := WorldData.venue("long_tunnel")
-	assert_eq(v.distance_text(), "1/2 mile")
+	assert_eq(v.distance_text(), "805 m (1/2 mile)")
 	var p := AiProfile.get_profile("mister_night")
 	var et := AiDriver.typical_et(p, p.build().to_spec(), v.finish_m)
 	assert_almost_eq(et, 13.9, 0.1)

@@ -14,11 +14,19 @@
     if (server > 0) return 'cloud';
     return have === 'guest' ? 'keep' : 'fresh'; // a career begun without a name comes along
   }
-  if (typeof module !== 'undefined') { module.exports = { choose }; return; }
+  /** The preview of the next version lives under .../preview/. It starts from a copy of your career and never touches the real one. */
+  const isPreview = path => /\/preview(\/|$)/.test(path);
+  if (typeof module !== 'undefined') { module.exports = { choose, isPreview }; return; }
 
+  const PREVIEW = isPreview(location.pathname);
+  if (PREVIEW && root.indexedDB) { // the game keeps its files in here: give the preview a place of its own
+    const open = IDBFactory.prototype.open;
+    IDBFactory.prototype.open = function (name, ...version) { return open.call(this, 'preview' + name, ...version); };
+  }
+  const key = k => 'redline_' + (PREVIEW && k !== 'player' ? 'preview_' : '') + k;
   const mem = {
-    get(k) { try { return localStorage.getItem('redline_' + k); } catch { return null; } },
-    set(k, v) { try { v === null ? localStorage.removeItem('redline_' + k) : localStorage.setItem('redline_' + k, v); } catch { /* private window */ } },
+    get(k) { try { return localStorage.getItem(key(k)); } catch { return null; } },
+    set(k, v) { try { v === null ? localStorage.removeItem(key(k)) : localStorage.setItem(key(k), v); } catch { /* private window */ } },
   };
   const me = () => { try { return JSON.parse(mem.get('player')); } catch { return null; } };
 
@@ -48,9 +56,24 @@
     },
     forget() { mem.set('player', null); },
 
+    /** The preview: a copy of the career on the server the first time, after that the one tried out here. Nothing goes back. */
+    async tryOut(p, have) {
+      const who = p?.id ?? 'guest';
+      let take = have === who ? 'keep' : 'fresh', save = null;
+      if (p && have !== who) {
+        const r = await call('GET', 'save', null, p.token);
+        if (r.status === 200) { save = r.save; take = 'cloud'; }
+      }
+      mem.set('have', who);
+      root.redline = { player: p ? { name: p.name, code: p.code, token: p.token } : null, take, save, push: false, saved() {},
+        change() { mem.set('have', null); location.reload(); } };
+      return { take };
+    },
+
     /** Gets everything ready for the game; toast(text) tells what goes wrong later. */
     async ready(toast) {
       const p = me(), have = mem.get('have');
+      if (PREVIEW) return Player.tryOut(p, have);
       let server = null, save = null;
       if (p) {
         const r = await call('GET', 'me', null, p.token);

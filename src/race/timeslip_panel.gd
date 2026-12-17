@@ -33,17 +33,20 @@ func show_slip(run: DragRun) -> void:
 		_lines.append(run.car.spec.display_name)
 		_lines.append("")
 		_lines.append("R/T      %s" % rt_text(s))
-		_lines.append("60'      %s" % _fmt(s.sixty_ft_s()))
-		_lines.append("330'     %s" % _fmt(s.three_thirty_ft_s()))
-		_lines.append("1/8 ET   %s" % _fmt(s.eighth_et_s()))
-		_lines.append("1/8 MPH  %s" % _fmt_mph(s.eighth_mph()))
+		_lines.append("18 m     %s" % _fmt(s.sixty_ft_s()))
+		_lines.append("100 m    %s" % _fmt(s.three_thirty_ft_s()))
+		_lines.append("201 m    %s" % _fmt(s.eighth_et_s()))
+		_lines.append("   km/h  %s" % _fmt_mph(s.eighth_mph()))
 		if s.finish_m > Timeslip.EIGHTH_M:
-			_lines.append("1000'    %s" % _fmt(s.thousand_ft_s()))
-			_lines.append("1/4 ET   %s" % _fmt(s.quarter_et_s()))
-			_lines.append("1/4 MPH  %s" % _fmt_mph(s.quarter_mph()))
+			_lines.append("305 m    %s" % _fmt(s.thousand_ft_s()))
+			_lines.append("402 m    %s" % _fmt(s.quarter_et_s()))
+			_lines.append("   km/h  %s" % _fmt_mph(s.quarter_mph()))
 		if s.finish_m > Timeslip.QUARTER_M:
-			_lines.append("1/2 ET   %s" % _fmt(s.et_s()))
-			_lines.append("1/2 MPH  %s" % _fmt_mph(s.mph()))
+			_lines.append("805 m    %s" % _fmt(s.half_et_s()))
+			_lines.append("   km/h  %s" % _fmt_mph(s.half_mph()))
+		if s.finish_m > Timeslip.HALF_M:
+			_lines.append("1609 m   %s" % _fmt(s.et_s()))
+			_lines.append("   km/h  %s" % _fmt_mph(s.mph()))
 		_lines.append("")
 		var notes := run.data_log.events.size()
 		_append_shifts(run.car.shift_log, notes + 1 if notes > 0 else 0)
@@ -96,7 +99,7 @@ static func _fmt(v: float) -> String:
 
 
 static func _fmt_mph(v: float) -> String:
-	return "-" if v < 0.0 else "%.2f" % v
+	return "-" if v < 0.0 else "%.1f" % Units.kmh(v)
 
 
 ## Reaction time for the slip; negative (jump start) values are shown, "-" only before leaving.
@@ -144,8 +147,8 @@ func show_results(title: String, order_lines: Array[String], slip: Timeslip, foo
 	_lines.append_array(order_lines)
 	if slip != null and slip.is_complete():
 		_lines.append("")
-		_lines.append("You, reaction %s  %s at %s" % [rt_text(slip), _fmt(slip.et_s()), _fmt_mph(slip.mph())] if not slip.red_light() \
-			else "You: %s  %s at %s" % [rt_text(slip), _fmt(slip.et_s()), _fmt_mph(slip.mph())])
+		_lines.append("You, reaction %s  %s at %s km/h" % [rt_text(slip), _fmt(slip.et_s()), _fmt_mph(slip.mph())] if not slip.red_light() \
+			else "You: %s  %s at %s km/h" % [rt_text(slip), _fmt(slip.et_s()), _fmt_mph(slip.mph())])
 	_append_notes(notes)
 	_lines.append("")
 	_lines.append(footer)
