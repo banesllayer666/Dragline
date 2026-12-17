@@ -13,7 +13,7 @@ func before_each():
 ## Asserts every script variable of two CarSpecs is equal.
 func assert_specs_equal(a: CarSpec, b: CarSpec) -> void:
 	for p in a.get_property_list():
-		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name not in ["clutch_nm", "nos_capacity_s"]:  # those two come with parts
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE and p.name not in ["clutch_nm", "nos_capacity_s", "tyre_opt_c", "tyre_window_c", "rigidity_nm"]:  # these come with parts, or from the model
 			var va = a.get(p.name)
 			var vb = b.get(p.name)
 			if typeof(va) == TYPE_FLOAT:
@@ -23,7 +23,11 @@ func assert_specs_equal(a: CarSpec, b: CarSpec) -> void:
 
 
 func test_stock_build_reproduces_base_spec():
-	assert_specs_equal(build.to_spec(), load(BASE_SPEC_PATH))
+	var s := build.to_spec()
+	assert_specs_equal(s, load(BASE_SPEC_PATH))
+	assert_eq(s.rigidity_nm, roundf(Chassis.factory_nm(build.model)))
+	for k in ["tyre_opt_c", "tyre_window_c"]:
+		assert_eq(s.get(k), build.parts.tyres.effects[k], k)
 
 
 func test_to_spec_does_not_touch_the_model():
