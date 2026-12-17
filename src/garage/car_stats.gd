@@ -26,6 +26,7 @@ static func of(b: CarBuild) -> Dictionary:
 	var out := {"hp": CarBuild.peak_hp(s), "nm": torque, "sixty": run.sixty, "zero60": run.zero60, "eighth": run.eighth, "et": run.et, "mph": run.mph,
 		"top": Tuner.top_mph(s), "kg": s.mass_kg, "grip": s.tyre_grip, "drag": s.drag_area_m2, "gears": s.gear_count(), "shift_s": s.shift_time_s,
 		"drive": CarModel.DRIVES[int(s.drive)], "wear": wear_rate(b),
+		"room": s.knock_room, "open": s.exhaust_open, "hot": EngineHeat.final_loss(b) * 100.0,
 		"twist": Chassis.load_nm(s) / maxf(1.0, s.rigidity_nm * Chassis.shell_left(b)), "takes": s.rigidity_nm * Chassis.shell_left(b)}
 	out["figures"] = {"power": roundi(clampf(log(hp / 60.0) / log(1600.0 / 60.0), 0.0, 1.0) * 100.0), "launch": _of_100("launch", run.sixty), "accel": _of_100("accel", run.et),
 		"top": _of_100("top", out.top), "grip": _of_100("grip", s.tyre_grip), "aero": _of_100("aero", s.drag_area_m2), "handling": _of_100("handling", s.handling),
@@ -60,12 +61,25 @@ static func with_part(b: CarBuild, p: Part, line := PartLine.STANDARD) -> Dictio
 	other.replace_part(p.slot)
 	if p.slot == "power_adder":
 		other.tune.boost_psi = float(p.effects.get("boost_max_psi", 0.0))
+		other.tune.boost_psi = Knock.safe_boost(other, null, false)  # as far as it goes on the fuel in the tank
 	if p.slot in ["cams", "short_block"]:  # rev it as far as it now goes
 		other.tune.rev_limiter_rpm = 10500.0
 		other.apply_clamp()
 		other.tune.shift_light_rpm = other.tune.rev_limiter_rpm - 300.0
 	other.apply_clamp()
 	return {"before": of(b), "after": of(other)}
+
+
+## What the engine makes of it: knocking, and the heat of a long event.
+static func _engine_gains(a: Dictionary, z: Dictionary, out: Array[String]) -> void:
+	var was := Knock.over(a.room)
+	var now := Knock.over(z.room)
+	if now > 0.1 and now > was + 0.1:
+		out.insert(1, "the engine knocks and loses %d%% of its power" % roundi((1.0 - Knock.power_left(z.room)) * 100.0))
+	elif was > 0.1 and now <= 0.1:
+		out.insert(1, "the engine no longer knocks")
+	if roundi(absf(z.hot - a.hot)) >= 1:
+		out.append("loses %d%% of its power in a hot third round instead of %d%%" % [roundi(z.hot), roundi(a.hot)])
 
 
 ## The differences worth saying, in words: ["0.21 s quicker over the quarter", "+38 hp", ...], most important first.
@@ -84,6 +98,7 @@ static func gains(d: Dictionary) -> Array[String]:
 		out.insert(1, "the body twists and loses %d%% of its grip at the launch" % roundi((1.0 - Chassis.grip_left(z.twist)) * 100.0))
 	elif a.twist > 1.005 and z.twist <= 1.005:
 		out.insert(1, "the body no longer twists")
+	_engine_gains(a, z, out)
 	for k in ["handling", "durability"]:
 		var by: int = z.figures[k] - a.figures[k]
 		if by != 0:

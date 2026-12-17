@@ -34,6 +34,10 @@ var plan := {"short_shift": false, "nos_from": -1, "soft_launch": false}
 ## Races won by the human's car this event, and whether a part broke under it.
 var human_race_wins := 0
 var human_broke := false
+## The human's engine between rounds (see EngineHeat): how hot it is, the minutes you let it cool, and ice since the last run.
+var engine_c := EngineHeat.GOOD_C
+var waited_min := 0.0
+var iced := false
 var dial_in := false
 var dials := {}
 

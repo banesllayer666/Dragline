@@ -33,6 +33,16 @@ static func effects(p: Part) -> String:
 	for k in p.effects:
 		var v = p.effects[k]
 		match k:
+			"exhaust_open":
+				out.append("%s, %d%% more police heat on the street" % ["a little louder" if float(v) < 0.5 else ("loud" if float(v) < 0.75 else "very loud"), roundi((float(v) - Career.FACTORY_OPEN) / (1.0 - Career.FACTORY_OPEN) * Career.NOISE_HEAT * 100.0)])
+			"heat_add":
+				out.append("a run heats the engine %d%% less" % roundi(-float(v) * 100.0))
+			"cool_rate_add":
+				out.append("cools %d%% faster between rounds" % roundi(float(v) * 100.0))
+			"knock_margin":
+				out.append("takes %s boost before it knocks" % ("a little more" if float(v) < 1.8 else ("more" if float(v) < 2.5 else "much more")))
+			"ice":
+				out.append("can be filled with ice in the pits")
 			"torque_mult":
 				if absf(float(v) - 1.0) > 0.001:
 					out.append("%+d%% torque" % roundi((float(v) - 1.0) * 100.0))

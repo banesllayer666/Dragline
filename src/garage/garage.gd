@@ -2396,6 +2396,7 @@ func _refresh_dyno() -> void:
 	Kit.figure(_dyno_figures, "%d hp" % roundi(d.peak_hp), "at %d rpm" % int(d.peak_hp_rpm), C_POWER)
 	Kit.figure(_dyno_figures, "%d Nm" % roundi(d.peak_torque_nm), "at %d rpm" % int(d.peak_torque_rpm), C_TORQUE)
 	Kit.figure(_dyno_figures, "%d hp" % roundi(tonight), "in tonight's air")
+	_dyno_peaks.text = Knock.words(Session.tonight().apply(Session.build.to_spec()).knock_room)
 
 
 func _build_log_panel() -> void:
@@ -2454,6 +2455,8 @@ func _refresh_service() -> void:
 			var fix := Kit.row(card)
 			fix.add_child(Kit.wrapped("%s: a new one fixes it." % PartText.slot(fault.slot), PixelSkin.C_DIM))
 			Kit.button(fix, "Fix, " + _replace_price(fault.slot), func(): _say_service(replace_part(fault.slot)), true)
+	if not b.model.is_electric():
+		Plugs.show(Kit.card(_service_box, "Spark plugs after the last run", 2), b.plugs, PixelSkin.FONT_SIZE)
 	var list := Kit.card(_service_box, "", 2)
 	var head := Kit.row(list)
 	head.add_child(Kit.fill(Kit.heading("Wear")))

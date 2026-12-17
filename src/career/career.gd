@@ -106,6 +106,9 @@ const REGION_MULT := {1: 1.0, 2: 1.5, 3: 2.0, 4: 3.0, 5: 3.5, 6: 4.0, 7: 5.0, 90
 const WORK_MULT := {1: 1.0, 2: 1.4, 3: 1.8, 4: 2.4, 5: 3.0, 6: 3.5, 7: 3.6}
 ## Street heat added by a night there.
 const HEAT_ADD := {"heads_up": 20.0, "wide": 30.0}
+## Open pipes bring up to this much more; FACTORY_OPEN is how open a factory exhaust is.
+const NOISE_HEAT := 0.5
+const FACTORY_OPEN := 0.2
 ## start_night() result when the police show up (the night is over; pay the fine or run).
 const MAX_CONTRACTS := 2
 const DRIVER_SHARE := 0.3
@@ -1101,7 +1104,7 @@ func _night_results(place: int) -> void:
 		world.beat(night.opponent)
 	if not v.legal:
 		if not v.roofed:
-			world.add_heat(v.id, HEAT_ADD.get(night.kind, 0.0))
+			world.add_heat(v.id, HEAT_ADD.get(night.kind, 0.0) * street_noise(Session.build))
 			world.street_wins += int(place == 1)
 		return
 	if place != 1:
@@ -1113,6 +1116,11 @@ func _night_results(place: int) -> void:
 		world.apply_bracket_win(v.region)
 	elif night.kind == "heads_up" and str(night.get("opponent", "")) != "":
 		world.apply_callout_win(v.region, night.opponent, team_ids() + absent)
+
+
+## × street heat: the louder the car, the sooner somebody calls the police. Factory pipes 1, open ones 1.5.
+static func street_noise(b: CarBuild) -> float:
+	return 1.0 + NOISE_HEAT * clampf((float(b.effects().get("exhaust_open", FACTORY_OPEN)) - FACTORY_OPEN) / (1.0 - FACTORY_OPEN), 0.0, 1.0)
 
 
 # --- raids ----------------------------------------------------------------------

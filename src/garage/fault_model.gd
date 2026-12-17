@@ -65,7 +65,11 @@ static func after_run(build: CarBuild, log: DataLog, rng: RandomNumberGenerator)
 		if build.parts.has(slot):
 			var part: Part = build.parts[slot]
 			var w: float = SLOT_WEAR.get(slot, 0.3) * driveline_wear(build, slot, spec) * s * quality_factor(part.quality) * float(PartLine.get_line(build.line_of(slot)).wear) * age * (BLACK_WEAR if part.black else 1.0)
+			w *= Knock.wear(slot, log.knock) * (float(Fuel.of(build.tune.fuel).wear) if slot == "fuel_system" else 1.0)
 			build.wear[slot] = minf(100.0, float(build.wear.get(slot, 0.0)) + w)
+	if Knock.breaks_piston(build, log.knock, rng):
+		build.add_fault(Knock.PISTON, snappedf(rng.randf_range(AT_MIN_M, AT_MAX_M), 1.0))
+		return Knock.PISTON
 	for slot in Part.SLOTS:
 		if not build.parts.has(slot):
 			continue

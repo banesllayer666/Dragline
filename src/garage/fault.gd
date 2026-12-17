@@ -16,3 +16,5 @@ const EFFECT_KEYS: PackedStringArray = ["power_mult", "grip_mult", "efficiency_a
 @export var effects: Dictionary = {}
 ## What the test reports once it's found.
 @export var clue: String = ""
+## Never comes by itself, only from what the driver does to the car (a piston from knocking, see Knock).
+@export var earned: bool = false

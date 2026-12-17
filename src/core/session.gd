@@ -581,12 +581,27 @@ func enter_sandbox() -> void:
 	ensure_loaded()
 
 
+## Your car as it goes to the line: on pump petrol when there is no money for the fuel it is tuned for.
+func race_spec() -> CarSpec:
+	var want := build.tune.fuel
+	build.tune.fuel = Fuel.burns(build, career)
+	var s := build.to_spec()
+	build.tune.fuel = want
+	return s
+
+
 func after_run(run: DragRun, seed := -1) -> String:
 	if run == null or run.timeslip == null or not run.timeslip.has_left():
 		return ""
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed if seed >= 0 else Time.get_ticks_usec()
+	var want := build.tune.fuel
+	build.tune.fuel = Fuel.burns(build, career)
+	if career != null and Fuel.price(build.tune.fuel, career) > 0:
+		career.spend(Fuel.price(build.tune.fuel, career), "Fuel: " + str(Fuel.of(build.tune.fuel).name))
 	var id := FaultModel.after_run(build, run.data_log, rng)
+	build.plugs = Plugs.after(build, run.car.spec)
+	build.tune.fuel = want
 	save_build()
 	return id
 

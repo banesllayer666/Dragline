@@ -66,11 +66,15 @@ func build() -> CarBuild:
 
 ## The car they hand over when they lose it: the model they drive, with their parts.
 func own_car() -> CarBuild:
-	return _built(CarCatalog.get_model(car_id()))
+	var b := _built(CarCatalog.get_model(car_id()))
+	b.knock_free = false
+	b.tune.fuel = Fuel.needed(b)  # it comes as they ran it
+	return b
 
 
 func _built(model: CarModel) -> CarBuild:
 	var b := CarBuild.stock(model)
+	b.knock_free = true  # they have raced it for years: it is on the fuel it needs, and their power is set to match their place
 	for pid in parts:
 		var p := PartCatalog.equivalent(PartCatalog.get_part(pid), model)
 		if p != null:

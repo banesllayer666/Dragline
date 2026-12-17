@@ -170,7 +170,7 @@ func start_new_run(seed: int) -> void:
 		race = null
 		human_lane = 0
 		var v := WorldData.venue(track_view.venue_id)
-		spec = (Session.night_at(v) if _speed_run() else Session.tonight()).apply(Session.build.to_spec())  # wear and faults change between passes
+		spec = (Session.night_at(v) if _speed_run() else Session.tonight()).apply(Session.race_spec())  # wear and faults change between passes
 		run = DragRun.new(spec, ChristmasTree.TreeType.FLAG if _speed_run() else tree_type, seed)
 		if _speed_run():
 			run.finish_m = v.finish_m
@@ -200,6 +200,9 @@ func start_new_run(seed: int) -> void:
 		if _driver_ai != null and is_event_mode() and race != null else ""
 	if _driver_ai != null and race == null and net_race == null:
 		hud.watch_text = "%s is qualifying your car" % _driver_ai.profile.display_name
+	var dry := Fuel.short_of_money(Session.build, Session.career)
+	if dry != "":
+		hud.watch_text = dry  # it matters more than who drives
 	_update_buttons()
 	_update_views()
 
@@ -420,7 +423,8 @@ func _build_event_race(seed: int) -> void:
 		if e.is_human:
 			human_lane = k
 			var cond: Conditions = ev.conditions if ev.conditions != null else Conditions.standard()
-			var mine := cond.apply(Session.build.to_spec())
+			var mine := cond.apply(Session.race_spec())
+			EngineHeat.apply(mine, ev.engine_c)
 			if ev.driver_id != "" and ev.plan.get("soft_launch", false):
 				mine.launch_rpm = maxf(mine.idle_rpm + 500.0, mine.launch_rpm - 800.0)
 			specs.append(mine)
@@ -613,7 +617,11 @@ func _on_human_finished() -> void:
 	if _driver_ai == null:
 		Net.post_run(run)
 	Session.last_log = run.data_log
+	if run.timeslip != null and run.timeslip.has_left() and Knock.words(run.car.spec.knock_room) != "":
+		run.data_log.events.append({"t": run.car.time_s, "text": Knock.words(run.car.spec.knock_room)})
 	Session.after_run(run)
+	if race != null and is_event_mode() and run.timeslip != null and run.timeslip.has_left():
+		EngineHeat.ran(Session.event, Session.build)
 	if Net.state == Net.State.ONLINE:
 		Net.send_car()  # a new fault changes the car for the next event
 
@@ -636,6 +644,8 @@ func _show_race_results() -> void:
 	ev.report(order)
 	_record_event_race(ev)
 	_settle_if_career(ev)
+	if _human_still_in(ev) and not ev.is_done() and EngineHeat.power(ev.engine_c) < 0.99:
+		run.data_log.events.append({"t": run.car.time_s, "text": "The engine is hot: see the pits"})
 	var footer: String
 	if ev.is_done():
 		footer = "Champion: %s   %s - garage" % [ev.entrants[ev.champion()].name, _key("garage")]
@@ -1080,8 +1090,31 @@ func pit_lines() -> Array[String]:
 	return lines
 
 
-## A small panel with the pit adjustments (opened with the Pit button).
-func pit_open() -> void:
+## The engine between two rounds: "wait" lets it cool while the others have patience, "ice" costs money. "" or why not.
+func pit_engine(what: String) -> String:
+	if not pit_allowed():
+		return "Pit stops are between runs"
+	var why := EngineHeat.ice(Session.event, Session.build, Session.career) if what == "ice" else EngineHeat.wait(Session.event, Session.build)
+	if why == "" and what == "ice":
+		Session.save_build()
+	return why
+
+
+## The engine's line in the pit panel: how hot it is, how long you may wait, and what can be done about it.
+func _pit_engine_row(rows: VBoxContainer, said: String) -> void:
+	var ev: RaceEvent = Session.event
+	var r := Kit.row(rows, 4)
+	var hot := EngineHeat.power(ev.engine_c) < 0.995
+	r.add_child(Kit.wrapped("%s. %s" % [EngineHeat.words(ev.engine_c), said if said != "" else EngineHeat.waiting(ev)], PixelSkin.C_BAD if hot or said != "" else PixelSkin.C_TEXT))
+	var cool := Kit.button(r, "Let it cool, %d min" % int(EngineHeat.WAIT_STEP_MIN), func(): pit_open(pit_engine("wait")))
+	cool.disabled = EngineHeat.minutes_left(ev) < EngineHeat.WAIT_STEP_MIN
+	if Session.build.effects().get("ice", false):
+		var ice := Kit.button(r, "Ice it" + (", $%d" % EngineHeat.ICE_PRICE if Session.career != null else ""), func(): pit_open(pit_engine("ice")))
+		ice.disabled = ev.iced
+
+
+## A small panel with the pit adjustments (opened with the Pit button). `said`: why the last thing asked for didn't work.
+func pit_open(said := "") -> void:
 	if not pit_allowed():
 		return
 	if _pit_panel != null:
@@ -1092,14 +1125,21 @@ func pit_open() -> void:
 	_ui.add_child(_pit_panel)
 	var rows := VBoxContainer.new()
 	_pit_panel.add_child(rows)
+	var top := Kit.row(rows, 6)
+	var engine := not Session.build.model.is_electric()
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(450, 92)
+	scroll.custom_minimum_size = Vector2(450 if not engine else 262, 72 if engine else 92)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	rows.add_child(scroll)
+	top.add_child(scroll)
+	if engine:
+		var plug := Kit.column(top)
+		plug.custom_minimum_size.x = 180
+		Plugs.show(plug, Session.build.plugs)
+		_pit_engine_row(rows, said)
 	var info := Label.new()
 	info.text = "\n".join(pit_lines())
 	info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	info.custom_minimum_size = Vector2(436, 0)
+	info.custom_minimum_size = Vector2(436 if not engine else 250, 0)
 	scroll.add_child(info)
 	var box := GridContainer.new()  # two columns, so everything and Done stay on the screen
 	box.columns = 2
@@ -1147,7 +1187,13 @@ func pit_open() -> void:
 	var done := Button.new()
 	done.text = "Done"
 	done.pressed.connect(pit_close)
-	rows.add_child(done)
+	done.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var foot := Kit.row(rows, 4)
+	foot.add_child(done)
+	var now := Kit.button(foot, "Race now", func():
+		pit_close()
+		continue_event())
+	now.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# Nobody is driving now, so the keyboard and the gamepad may walk through it.
 	for c in box.get_children():
 		c.focus_mode = Control.FOCUS_ALL if not c is SpinBox else Control.FOCUS_NONE

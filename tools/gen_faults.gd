@@ -28,6 +28,8 @@ const FAULTS := [
 		"Rear tyres blistered from heat"],
 	["boost_leak", "Boost leak", "mechanical", "power_adder", "inspect", {"boost_mult": 0.6},
 		"Split intercooler hose - boost leak"],
+	["broken_piston", "Broken piston", "mechanical", "short_block", "compression", {"break_part": "piston"},
+		"No compression in one cylinder - a piston is breaking up", true],
 ]
 
 
@@ -42,6 +44,7 @@ func _init() -> void:
 		f.test = row[4]
 		f.effects = row[5]
 		f.clue = row[6]
+		f.earned = row.size() > 7 and row[7]
 		if ResourceSaver.save(f, "res://data/faults/%s.tres" % f.id) != OK:
 			printerr("failed to save ", f.id)
 	print("wrote %d faults" % FAULTS.size())
