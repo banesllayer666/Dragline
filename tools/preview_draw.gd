@@ -34,6 +34,8 @@ func run(p_tree: SceneTree, a: PackedStringArray) -> void:
 			await load("res://tools/preview_all.gd").new().run(self, a[1])
 		"setup":
 			await load("res://tools/preview_setup.gd").new().run(self, a[1], a.size() > 2)
+		"nights":
+			await load("res://tools/preview_nights.gd").new().run(self, a[1], a.size() > 2)
 		"title":
 			var t: Control = load("res://src/menu/title.tscn").instantiate()
 			root.add_child(t)

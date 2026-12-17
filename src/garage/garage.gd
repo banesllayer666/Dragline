@@ -5,8 +5,8 @@ extends Control
 const RACE_SCENE := "res://src/race/race.tscn"
 const TITLE_SCENE := "res://src/menu/title.tscn"
 ## Tabs that only exist in a career.
-const CAREER_TABS: PackedStringArray = ["career", "shop", "jobs", "drivers", "stats", "challenges", "travel", "offer", "market"]
-const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "style", "log", "race", "friends", "computer", "stats", "challenges", "travel", "rival", "offer", "wait", "market", "testdrive"]
+const CAREER_TABS: PackedStringArray = ["career", "shop", "jobs", "drivers", "stats", "challenges", "travel", "offer", "market", "grudge"]
+const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "style", "log", "race", "friends", "computer", "stats", "challenges", "travel", "rival", "offer", "wait", "market", "testdrive", "grudge"]
 ## Diagnosis tests: kind -> [cost $, hours, label].
 const SERVICE_TESTS := {"inspect": [0, 0.5, "Inspect"], "compression": [40, 1.0, "Compression test"],
 	"multimeter": [20, 0.5, "Multimeter"], "scan": [60, 0.5, "Scan tool"], "dyno": [80, 1.0, "Dyno pull"]}
@@ -123,6 +123,7 @@ var _installed: Label
 var _tune_box: VBoxContainer
 var _advanced: AdvancedPage
 var _notebook: NotebookPage
+var grudge_page: GrudgePage
 var _spins := {}
 var _dyno_graph: GraphView
 var _dyno_peaks: Label
@@ -264,6 +265,7 @@ func start_heads_up(profile_id: String) -> String:
 	var callout := Session.career != null and v.legal and v.region != "finals"
 	var ev := RaceEvent.best_of_3(_you(), _rival(p), _seed()) if callout \
 		else RaceEvent.heads_up(_you(), _rival(p), _seed())
+	ev.lanes.called = 1 if v.legal else -1  # you called them out: they choose first. On the street a coin does
 	_go_race(_at_venue(ev, v))
 	return ""
 
@@ -311,7 +313,9 @@ func start_main_event() -> String:
 		field.append(_you() if id == "player" else _rival(AiProfile.get_profile(id)))
 	if not _career_entry("main_event", v):
 		return race_message
-	_go_race(_at_venue(RaceEvent.bracket(field, _seed()), v))
+	var ev := _at_venue(RaceEvent.bracket(field, _seed()), v)
+	ev.lanes.seeded = true
+	_go_race(ev)
 	return ""
 
 
@@ -1032,6 +1036,7 @@ func next_night(seed := -1) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed if seed >= 0 else Time.get_ticks_usec()
 	Session.conditions = Conditions.roll(rng)
+	Lanes.roll(Session.conditions, rng)
 	race_message = ""
 	Session.save_build()
 	_refresh()
@@ -3187,7 +3192,7 @@ func _refresh_friends() -> void:
 
 const TAB_NAMES := {"career": "Bills and papers", "jobs": "Notice board", "drivers": "At the diner", "race": "Tonight's events", "friends": "Race with friends", "car": "Cars",
 	"shop": "Parts and tools", "style": "Paint and body", "parts": "Fit parts", "tune": "Tune", "dyno": "Dyno", "service": "Service", "log": "Run log", "computer": "Computer",
-	"stats": "Statistics", "challenges": "Challenges", "travel": "Highway", "rival": "Race them", "offer": "For sale", "wait": "Let time pass", "market": "Under the counter", "testdrive": "Test drive"}
+	"stats": "Statistics", "challenges": "Challenges", "travel": "Highway", "rival": "Race them", "offer": "For sale", "wait": "Let time pass", "market": "Under the counter", "testdrive": "Test drive", "grudge": "Grudge night"}
 ## Windows with their own title for a page.
 const PAGE_NAMES := {"shop/storage": "Spare parts", "shop/junk": "Parts piles", "shop/new": "New parts", "shop/used": "Used parts", "shop/tools": "Tools and space", "shop/order": "Parts store",
 	"jobs/bay": "Customers' cars", "car/mine": "Your car", "car/garage": "Your cars", "car/new": "Price list", "car/used": "Used cars", "car/pick": "Choose a car", "drivers/sponsors": "Sponsors", "drivers/staff": "Looking for work",
@@ -3247,8 +3252,9 @@ func _ready() -> void:
 	_build_career_panel()
 	_build_drivers_panel()
 	_build_style_panel()
-	for name in ["computer", "challenges", "travel", "rival", "offer", "wait"]:
+	for name in ["computer", "challenges", "travel", "rival", "offer", "wait", "grudge"]:
 		_boxes[name] = _page(_panel(name), Rect2(0, 0, AREA.size.x, AREA.size.y))
+	grudge_page = GrudgePage.new(self, _boxes.grudge)
 	_paged("market", [["parts", "Parts"], ["cars", "Cars"], ["fixer", "The Fixer"]])
 	_paged("stats", [["races", "Races"], ["money", "Money"], ["bests", "Bests"]])
 	tab = "career" if Session.career != null else "car"
@@ -3446,10 +3452,12 @@ func _refresh_place() -> void:
 	for e in def.exits:
 		if e.get("page", "") == "bay" and not _has_customers() or (e.get("open", "") == "wait" and Session.phase() == "night"):
 			continue
-		if place == "meet" and e.get("go", "") == ("town" if Session.underground else "under"):
+		if place == "meet" and (e.get("go", "") == ("town" if Session.underground else "under") or Session.underground and e.get("open", "") == "grudge"):
 			continue
 		if Places.there(e, career):
 			var sign := place_view.add_sign(e.name, _use_thing.bind(e))
+			if e.get("open", "") == "grudge" and GrudgeNight.is_tonight(Session.career):
+				PixelSkin.make_primary(sign)
 			if e.get("do", "") == "rest" and career:
 				if Session.career.hours_left >= 2.0:
 					Kit.ask(sign, "Leave %d h unused? Press again" % int(Session.career.hours_left), rest)
@@ -3561,6 +3569,7 @@ func _park_rivals() -> void:
 		return
 	var ids := meet_ids()
 	var left: Array = ids.filter(func(id): return c != null and not c.world.has_beaten(id))
+	var grudge := GrudgeNight.is_tonight(c) and v == GrudgeNight.spot(c)
 	ids = [""] + left + ids.filter(func(id): return not left.has(id))  # "" is you
 	# Vans and big trucks go to the back, where they hide nobody.
 	var model_of := func(id: String) -> String: return Session.build.model.id if id == "" else AiProfile.get_profile(id).car_id()
@@ -3597,6 +3606,8 @@ func _park_rivals() -> void:
 			if targets.has(p.id) and _meet_first < 0:
 				_meet_first = place_view.things.size()
 			var power := "a car to match yours" if Legend.on() else "about %d hp" % rival_hp(p)
+			if grudge:
+				power = "nobody knows how strong"
 			view = place_view.add_car(p.car_id(), p.look(), nose, s, {"id": "rival_" + p.id, "name": p.display_name, "hint": "%s, %s%s" % [skill_word(p), power, "" if c == null else (". Still to beat" if todo else ". Beaten")],
 				"rival": p.id, "mark": todo}, mirrored)
 			view.tyre_part = p.tyres()
@@ -4006,6 +4017,8 @@ func _refresh() -> void:
 				_refresh_wait()
 			"market":
 				_refresh_market()
+			"grudge":
+				grudge_page.refresh()
 	_refreshing = false
 	_pop_money()
 	_show_event()
@@ -4442,7 +4455,9 @@ func start_friendly(profile_id: String) -> String:
 		return _race_refused(no)
 	if (v.legal and _rained_out()) or not _career_entry("friendly", v, p.id, stake):
 		return race_message
-	_go_race(_at_venue(RaceEvent.heads_up(_you(), _rival(p), _seed()), v))
+	var ev := _at_venue(RaceEvent.heads_up(_you(), _rival(p), _seed()), v)
+	ev.lanes.called = 1 if v.legal else -1
+	_go_race(ev)
 	return ""
 
 

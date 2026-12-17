@@ -22,8 +22,8 @@ const BREAK_S := 0.3
 const REPUTATION := 7
 const RESPECT_MAX := 3
 
-## How sure they want to be of winning: about even, more for more of their money, much more for their car.
-const NEED := 0.48
+## How sure they want to be of winning: nearly even (they are proud), more for more of their money, much more for their car.
+const NEED := 0.39
 const NEED_SUM := 0.08
 const NEED_PINK := 0.17
 const EAGER := -0.12
@@ -33,11 +33,15 @@ const PER_RESPECT := -0.04
 const GREEDY := 0.22
 ## How far apart two cars have to be before people are sure, seconds.
 const DOUBT_S := 0.3
-## What your car showed here in this many days counts. Unknown, they see a third of what is in it; every night it won shows more,
+## People see what a car is like, but nobody can hide more than this: who comes here with it has done something to it, seconds.
+const HIDDEN_S := 0.28
+## What your car showed here in this many days counts. Unknown, they see a third of what it hides; every night it won shows more,
 ## every night it lost hides some. To somebody they haven't seen race they only put up a part of the money.
 const MEMORY_DAYS := 28
 const SEEN_UNKNOWN := 0.35
 const SEEN_PER_NIGHT := 0.15
+## A grudge won is talked about as much as this many more.
+const BIG := 2
 const STRANGER := 0.35
 const STRANGER_PER_NIGHT := 0.2
 ## A rumour is true this often.
@@ -125,12 +129,12 @@ static func seen(c: Career, b: CarBuild) -> Dictionary:
 	return {"won": nights.size() - lost, "lost": lost, "big": nights.values().count(2)}
 
 
-## How much of what your car can do they give it credit for, 0 to 1.
+## How much of what your car hides they see all the same, 0 to 1.
 static func credit(c: Career, b: CarBuild) -> float:
 	if c.difficulty == Legend.DIFFICULTY:
 		return 1.0  # they built their cars to match it
 	var s := seen(c, b)
-	return clampf(SEEN_UNKNOWN + SEEN_PER_NIGHT * (int(s.won) + int(s.big) - int(s.lost)), 0.1, 1.0)  # a grudge won is talked about twice as much
+	return clampf(SEEN_UNKNOWN + SEEN_PER_NIGHT * (int(s.won) + BIG * int(s.big) - int(s.lost)), 0.1, 1.0)
 
 
 ## What people say about your car, so you know where you stand.
@@ -183,7 +187,8 @@ static func gap(c: Career, p: AiProfile, b: CarBuild, usual: Dictionary) -> Dict
 	var theirs: float = et_of(who.build, who.profile, v, cond) + who.profile.reaction_mean_s
 	var mine := et_of(b, steady, v, cond) + Career.YOUR_REACTION
 	var plain := et_of(CarBuild.stock(b.model), steady, v, cond) + Career.YOUR_REACTION
-	return {"true": mine - theirs, "seen": lerpf(maxf(plain, mine), mine, credit(c, b)) - theirs, "speed": 1.5 * v.finish_m / maxf(1.0, theirs)}
+	var hidden := clampf(plain - mine, 0.0, HIDDEN_S) * (1.0 - credit(c, b))  # against the car as it left the factory
+	return {"true": mine - theirs, "seen": mine + hidden - theirs, "speed": 1.5 * v.finish_m / maxf(1.0, theirs)}
 
 
 # --- the talk ---------------------------------------------------------------------------------

@@ -106,6 +106,16 @@ func test_a_career_rolls_them_without_touching_its_own_dice():
 	assert_eq(JSON.stringify(on), JSON.stringify(off), "the same days, the same offers, the same luck")
 
 
+func test_a_played_career_takes_as_long_as_before():
+	var logs := []
+	for on in [true, false]:
+		Lanes.enabled = on
+		var p := Campaign.new("decent", "normal", 3)
+		p.run(2)  # (12 days were compared once by hand: the same to the dollar)
+		logs.append(JSON.stringify([p.log, p.books]))
+	assert_eq(logs[0], logs[1])
+
+
 func test_saved_with_the_night_and_kept_all_over():
 	var c := _night(0.981, 1.013, 0.0, 23.5)
 	var back := Conditions.from_dict(JSON.parse_string(JSON.stringify(c.to_dict())))
