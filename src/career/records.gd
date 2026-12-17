@@ -111,8 +111,11 @@ static func _clean(r) -> Dictionary:
 	if not (r is Dictionary) or not ["day", "place", "of", "et", "rt", "mph", "finish", "pay"].all(func(k): return Career._num(r.get(k))) \
 			or not ["venue", "kind", "rival", "car"].all(func(k): return r.get(k) is String) or not (r.get("won") is bool):
 		return {}
-	return {"day": int(r.day), "venue": r.venue, "kind": r.kind, "rival": r.rival, "won": r.won, "place": int(r.place), "of": int(r.of), "et": float(r.et),
+	var out := {"day": int(r.day), "venue": r.venue, "kind": r.kind, "rival": r.rival, "won": r.won, "place": int(r.place), "of": int(r.of), "et": float(r.et),
 		"rt": float(r.rt), "mph": float(r.mph), "finish": float(r.finish), "car": r.car, "pay": int(r.pay)}
+	if Career._num(r.get("round")):
+		out["round"] = int(r.round)  # days start at 1 again in New Game+
+	return out
 
 
 static func from_dict(d) -> Records:

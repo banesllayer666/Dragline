@@ -274,6 +274,10 @@ static func _animal(s: CarSpec, finish_m: float, road: bool, dice: RandomNumberG
 static func before_race(ev: RaceEvent, who: Array, specs: Array[CarSpec], launches := 0) -> void:
 	if ev.mishaps > 0.0 and (ev.online or not is_quiet()):  # friends who may not be troubled yet send no risk
 		var times := ev.mishaps
+		if ev.animal.get("run", -1) == ev.races_run() and who.any(func(i): return ev.entrants[i].is_human):  # set up again (the lanes were chosen)
+			for s in specs:
+				put(s, Trouble.ANIMAL, ev.animal.at_m, ev.animal.strength)
+			return
 		if who.any(func(i): return ev.entrants[i].is_human) and not ev.animal_rolled:
 			ev.animal_rolled = true
 			var dice := _dice([ev.seed, "animal"])
@@ -281,6 +285,7 @@ static func before_race(ev: RaceEvent, who: Array, specs: Array[CarSpec], launch
 				_animal(specs[0], ev.finish_m, ev.on_road, dice)
 				for s in specs:
 					put(s, Trouble.ANIMAL, specs[0].mishap_at_m, specs[0].mishap_strength)
+				ev.animal = {"run": ev.races_run(), "at_m": specs[0].mishap_at_m, "strength": specs[0].mishap_strength}
 				return
 		for k in who.size():
 			var e: Dictionary = ev.entrants[who[k]]

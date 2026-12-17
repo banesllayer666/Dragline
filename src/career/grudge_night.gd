@@ -11,6 +11,8 @@ const DAY := "Thu"
 const KIND := "grudge"
 const SUMS: PackedInt32Array = [100, 250, 500, 1000, 2000]
 const OFFERS := 3
+## A car this much quicker than at the talk isn't the car they agreed to race.
+const TURNED_UP_S := 0.04
 ## The start, from -4 to 4: below 0 it helps them, above 0 you. The step says what it is: metres ahead of the line, or the break
 ## (leaving when they like, while the other has to wait and see).
 const STEPS := 4
@@ -123,7 +125,7 @@ static func seen(c: Career, b: CarBuild) -> Dictionary:
 	var nights := {}
 	for r in c.records.races:
 		var v := WorldData.venue(r.venue)
-		if r.car == b.model.id and v != null and v.region == c.world.region and int(r.day) > c.day - MEMORY_DAYS and not r.kind in ["test", "qualifying", "speed_run"]:
+		if r.car == b.model.id and v != null and v.region == c.world.region and int(r.day) > c.day - MEMORY_DAYS and int(r.day) <= c.day and int(r.get("round", 0)) == c.round_no and not r.kind in ["test", "qualifying", "speed_run", "road_week"]:
 			nights[int(r.day)] = (2 if r.kind == KIND else 1) if r.won else 0  # of a series the last run says who won it
 	var lost := nights.values().count(0)
 	return {"won": nights.size() - lost, "lost": lost, "big": nights.values().count(2)}
@@ -232,7 +234,7 @@ static func talk(c: Career, id: String) -> Dictionary:
 		c.grudge["day"] = c.day
 		c.grudge["talks"] = {}
 	if not c.grudge.talks.has(id):
-		c.grudge.talks[id] = {"n": 0, "state": "open", "sum": 250, "pink": false, "start": 0, "car": ""}
+		c.grudge.talks[id] = {"n": 0, "state": "open", "sum": 250, "pink": false, "start": 0, "car": "", "time": 0.0}
 	return c.grudge.talks[id]
 
 
@@ -248,7 +250,22 @@ static func respect(c: Career, id: String) -> void:
 
 ## The car you talk about: they don't race another one.
 static func car_key(b: CarBuild) -> String:
-	return str(hash([b.model.id, b.parts.values().map(func(p): return p.id), b.lines]))
+	return str(hash([b.model.id, Array(Part.SLOTS).map(func(s): return [b.parts[s].id, b.line_of(s)] if b.parts.has(s) else [])]))
+
+
+## What your car does tonight, in seconds: they agreed to race the one they heard, not a better one.
+static func your_time(c: Career, b: CarBuild) -> float:
+	var v := spot(c)
+	return et_of(b, AiProfile.get_profile("veteran"), v, night_at(c, v))
+
+
+## A car that has become quicker since the talk opens the talk again, with at least one offer left. "" or what they say.
+static func turned_up(c: Career, t: Dictionary, b: CarBuild) -> String:
+	if float(t.get("time", 0.0)) <= 0.0 or your_time(c, b) > float(t.time) - TURNED_UP_S:
+		return ""
+	t.state = "open"
+	t.n = mini(int(t.n), OFFERS - 1)
+	return "That car is quicker now than when you talked. They want to talk again, or you put the settings back"
 
 
 ## How sure they have to be for this.
@@ -286,6 +303,7 @@ static func offer(c: Career, p: AiProfile, b: CarBuild, usual: Dictionary, sum: 
 		return {"state": t.state, "text": no + "."}  # nothing they could answer: it costs no offer
 	t.n = int(t.n) + 1
 	t.car = car_key(b)
+	t.time = your_time(c, b)
 	var most := limit(c, p, b)
 	var wants := {"sum": sum, "pink": pink, "start": start}
 	var text := "Deal. See you at the line."
@@ -340,6 +358,8 @@ static func agree(c: Career, p: AiProfile, b: CarBuild) -> String:
 		return "That isn't the car they talked about"
 	var no := refusal(c, p, b, int(t.sum), t.pink)
 	if no == "":
+		no = turned_up(c, t, b)
+	if no == "":
 		t.state = "deal"
 	return no
 
@@ -355,6 +375,9 @@ static func start_night(c: Career, p: AiProfile, b: CarBuild) -> String:
 		return "Agree on the terms first"
 	if t.car != car_key(b):
 		return "That isn't the car they talked about"
+	var more := turned_up(c, t, b)
+	if more != "":
+		return more
 	var why := c.start_night(KIND, spot(c).id, p.id, stake_of(int(t.sum), t.pink))
 	if why == "":
 		c.night["helped"] = int(t.start) > 0
@@ -369,6 +392,9 @@ static func event(c: Career, you: Dictionary, them: Dictionary, race_seed: int) 
 	ev.finish_m = v.finish_m
 	ev.conditions = night_at(c, v)
 	ev.tree_type = ChristmasTree.TreeType.FLAG
+	ev.mishaps = Mishap.share()
+	ev.on_road = true
+	ev.animals = not v.roofed
 	var start := int(talk(c, them.profile.id).start)
 	if is_break(start):
 		ev.break_for = 0 if start > 0 else 1
@@ -402,5 +428,5 @@ static func clean(d) -> Dictionary:
 		if AiProfile.get_profile(str(id)) == null or not (t is Dictionary) or not ["n", "sum", "start"].all(func(k): return Career._num(t.get(k))) \
 				or not t.get("state") in ["open", "more", "deal", "no"] or not (t.get("pink") is bool) or not SUMS.has(int(t.sum)):
 			continue
-		out.talks[str(id)] = {"n": clampi(int(t.n), 0, OFFERS), "state": t.state, "sum": int(t.sum), "pink": t.pink, "start": clampi(int(t.start), -STEPS, STEPS), "car": str(t.get("car", ""))}
+		out.talks[str(id)] = {"n": clampi(int(t.n), 0, OFFERS), "state": t.state, "sum": int(t.sum), "pink": t.pink, "start": clampi(int(t.start), -STEPS, STEPS), "car": str(t.get("car", "")), "time": float(t.time) if Career._num(t.get("time")) else 0.0}
 	return out

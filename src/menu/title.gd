@@ -165,10 +165,14 @@ func new_game_plus() -> void:
 		_status.text = "You keep the car you drive, its parts, your tools and your statistics. Other cars, parts and money stay behind. Every rival matches your car: only a near-perfect tune and drive win."
 		return
 	_confirm = ""
-	if Session.load_career() and Session.start_new_game_plus() == "":
+	var no := "" if Session.load_career() else "There is no career to start from"
+	if no == "":
+		no = Session.start_new_game_plus()
+	if no == "":
 		scene_changer.call(GARAGE_SCENE)
 	else:
 		_refresh()
+		_status.text = no
 
 
 func show_controls() -> SettingsScreen:

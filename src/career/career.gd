@@ -616,6 +616,10 @@ static func from_dict(d) -> Career:
 		var st := clean_stake(n.get("stake"))
 		if not st.is_empty():
 			c.night["stake"] = st
+		if _num(n.get("pot")):  # closing the game doesn't get you out of paying
+			c.night["pot"] = clampi(int(n.pot), 0, 100000)
+		if n.get("raced") is bool and n.raced and d.get("records") is Dictionary and d.records.get("races") is Array and not d.records.races.is_empty():
+			c.night["raced"] = true
 		for k in ["best_et", "best_mph"]:
 			if _num(n.get(k)) and float(n[k]) > 0.0:
 				c.night[k] = float(n[k])

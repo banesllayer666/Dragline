@@ -257,6 +257,12 @@ func _morning(box: VBoxContainer, c: Career) -> void:
 		about.append("The heat wears the engine %d%% more." % roundi((RoadWeek.heat(c, b) - 1.0) * 100.0))
 	about.append("%d kg in the boot." % roundi(RoadWeek.load_kg(c)))
 	box.add_child(Kit.wrapped(" ".join(about), PixelSkin.C_DIM))
+	var laid := RoadWeek.laid_up(c, b)
+	if laid != "":  # it broke on yesterday's last pass
+		Kit.note(box, "The car doesn't run without another %s. Fit one from the boot, ask who owes you one, or give up." % RoadWeek.noun(laid))
+		_favour(Kit.row(box, 6), c)
+		_ways(box, c)
+		return
 	var row := Kit.row(box, 5)
 	for how in RoadWeek.PACES:
 		var pace: Dictionary = RoadWeek.PACES[how]
@@ -510,7 +516,7 @@ func _in_the_boot(box: VBoxContainer, c: Career) -> void:
 func fault_row(card: VBoxContainer, f: Fault) -> void:
 	var c := Session.career
 	var r := Kit.row(card)
-	if f.slot in RoadWeek.PATCHABLE and int(c.road.patches) > 0:
+	if RoadWeek.mendable(f) and int(c.road.patches) > 0:
 		r.add_child(Kit.wrapped("Small enough for hoses, belts and fuses (%d left)." % int(c.road.patches), PixelSkin.C_DIM))
 		Kit.button(r, "Mend it, %s" % _garage._hours(RoadWeek.patch_hours(c)), patch.bind(f.id), true)
 	else:

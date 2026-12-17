@@ -361,7 +361,7 @@ func to_spec(with_faults := true) -> CarSpec:
 
 ## What is bolted to the engine weighs on the engine's end of the car: less on the driven wheels of most, more on a
 ## front-wheel drive's.
-const HEAVY_TAIL: PackedStringArray = ["vortek_deuce", "ashdown_bluebird", "vortek_outlaw", "vortek_reaper"]  # more weight behind, but the engine in front
+const HEAVY_TAIL: PackedStringArray = ["vortek_deuce", "ashdown_bluebird", "vortek_outlaw", "vortek_reaper", "vortek_longnose"]  # more weight behind, but the engine in front
 
 
 func _engine_weight(s: CarSpec) -> void:

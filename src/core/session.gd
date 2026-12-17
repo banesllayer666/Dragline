@@ -31,6 +31,8 @@ var driver_look := DriverLook.new()
 var career: Career = null
 ## Contracted driver sent to race your car ("" = you drive).
 var driver_id := ""
+## The driver picked for tonight, while you are out on a test drive.
+var driver_back := ""
 ## Passes run on tonight's career test night (3 allowed).
 var test_passes := 0
 ## The ghost to race on solo passes (Ghost data), or {}.
@@ -238,9 +240,9 @@ func settle_career_night() -> Dictionary:
 		career.event = {"id": "champion", "n": 0, "name": ""}
 	if raced and kind != "test":
 		career.records.races[-1].pay = pay
-	elif not raced and event != null:  # left before the line: it counts as lost
-		career.records.add_race({"day": on_day, "venue": at, "kind": kind, "rival": rival.id if rival != null else "", "won": false, "place": field, "of": field, "et": -1.0,
-			"rt": -1.0, "mph": -1.0, "finish": event.finish_m, "car": build.model.id, "pay": 0})
+	elif not raced and (event != null or not kind in ["test", "qualifying", "speed_run", "road_week"]):  # left before the line, or closed the game: it counts as lost
+		career.records.add_race({"round": career.round_no, "day": on_day, "venue": at, "kind": kind, "rival": rival.id if rival != null else "", "won": false, "place": field, "of": field, "et": -1.0,
+			"rt": -1.0, "mph": -1.0, "finish": event.finish_m if event != null else (v.finish_m if v != null else Timeslip.QUARTER_M), "car": build.model.id, "pay": 0})
 	last_night_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else ("lost, and paid " + Career.fmt_money(career.last_loss) if career.last_loss > 0 else "no prize money")]
 	if kind == GrudgeNight.KIND:
 		last_night_message = GrudgeNight.message(place == 1, stake, rival)
@@ -271,7 +273,7 @@ func record_race(run: DragRun, info: Dictionary) -> Array[String]:
 	var timed: bool = not info.get("no_times", false)  # on a grudge night nobody knows
 	var et := slip.et_s() if finished and timed else -1.0
 	var before := career.records.best(run.finish_m)
-	career.records.add_race({"day": career.day, "venue": venue, "kind": info.kind, "rival": info.get("rival", ""), "won": info.get("won", false),
+	career.records.add_race({"round": career.round_no, "day": career.day, "venue": venue, "kind": info.kind, "rival": info.get("rival", ""), "won": info.get("won", false),
 		"place": int(info.get("place", 0)), "of": int(info.get("of", 1)), "et": et, "rt": slip.reaction_time_s() if slip != null and slip.has_left() and timed else -1.0,
 		"mph": slip.mph() if finished and timed else -1.0, "finish": float(info.get("finish", run.finish_m)), "car": build.model.id, "pay": 0})
 	career.night["raced"] = true
@@ -536,6 +538,8 @@ func start_new_game_plus(seed := -1) -> String:
 		return "Win the Grand Finals first"
 	if not career.night.is_empty() or not career.friend_stake.is_empty():
 		return "Finish what is at stake first"
+	if career.on_road():
+		return "Come home from Road Week first"
 	var old := career
 	career = Career.create(Legend.DIFFICULTY, seed if seed >= 0 else Time.get_ticks_usec())
 	career.round_no = old.round_no + 1

@@ -280,7 +280,7 @@ func test_broken_saves():
 	for bad in [null, 3, {}, {"day": "x", "talks": [], "respect": 3}, {"day": 4, "talks": {"nobody": {}, "regular": {"n": 1, "state": "deal", "sum": 123456, "start": 0, "pink": false}}}]:
 		assert_eq(GrudgeNight.clean(bad).talks, {})
 	var ok := GrudgeNight.clean({"day": 4.0, "talks": {"regular": {"n": 9.0, "state": "more", "sum": 500.0, "start": -70.0, "pink": false, "car": "1"}}, "respect": {"regular": 99.0}})
-	assert_eq(ok.talks.regular, {"n": 3, "state": "more", "sum": 500, "pink": false, "start": -4, "car": "1"})
+	assert_eq(ok.talks.regular, {"n": 3, "state": "more", "sum": 500, "pink": false, "start": -4, "car": "1", "time": 0.0})
 	assert_eq(ok.respect, {"regular": 3})
 
 
