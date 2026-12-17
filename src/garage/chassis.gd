@@ -71,14 +71,15 @@ static func load_nm(s: CarSpec) -> float:
 	if engine > s.clutch_nm:
 		engine = s.clutch_nm + (engine - s.clutch_nm) * CarSim.CLUTCH_SLIP_PASSES
 	var sent := engine * s.gear_ratios[0] * s.final_drive * s.drivetrain_efficiency
+	var grip := s.tyre_grip * (1.0 + CarSim.WARM_GRIP)  # on tyres that are warm
 	var w := s.mass_kg * CarSim.G
 	var held := w
 	if s.drive == 0.0:
-		var lever := s.tyre_grip * s.cg_height_m / s.wheelbase_m * s.weight_transfer_mult
+		var lever := grip * s.cg_height_m / s.wheelbase_m * s.weight_transfer_mult
 		held = w if lever >= 1.0 else minf(w, w * s.rear_weight_fraction / (1.0 - lever))
 	elif s.drive == 1.0:
 		held = w * (1.0 - s.rear_weight_fraction)
-	return minf(sent, held * s.tyre_grip * s.tyre_radius_m)
+	return minf(sent, held * grip * s.tyre_radius_m)
 
 
 ## Torque at the launch against what the body takes: over 1 it twists.
