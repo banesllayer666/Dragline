@@ -81,6 +81,7 @@ func apply(spec: CarSpec) -> CarSpec:
 			curve.append(Vector2(pt.x, pt.y * p))
 		s.torque_curve = curve
 	s.tyre_grip *= grip_factor()
+	s.track_grip = grip_factor()
 	s.air_density *= air_density_ratio()
 	s.track_c = track_c
 	return s
