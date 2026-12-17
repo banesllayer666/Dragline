@@ -64,7 +64,7 @@ static func parse(d) -> CarBuild:
 				return null
 			b.tune.set(field, float(v))
 	if not d.tune.has("fuel") and b.parts.has("power_adder"):  # tuned before engines could knock: just on the safe side
-		b.tune.boost_psi = minf(b.tune.boost_psi, Knock.safe_boost(b, Conditions.standard()))
+		b.tune.boost_psi = minf(b.tune.boost_psi, Knock.safe_boost(b, Conditions.standard(), false))
 	_parse_wear_and_faults(b, d)
 	b.apply_clamp()
 	b.notebook = Notebook.clean(d.get("notebook"))
