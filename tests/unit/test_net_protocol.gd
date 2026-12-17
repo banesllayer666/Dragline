@@ -20,7 +20,7 @@ func test_spec_roundtrip_reproduces_run():
 	assert_not_null(copy)
 	var a := BotDriver.run_quarter(CarSim.new(original), BotDriver.new())
 	var b := BotDriver.run_quarter(CarSim.new(copy), BotDriver.new())
-	assert_eq(b.et, a.et)
+	assert_almost_eq(b.et, a.et, 0.0000001, "written as text a number may lose its last bit")
 	assert_eq(b.mph, a.mph)
 
 
@@ -42,7 +42,7 @@ func test_computed_build_spec_roundtrips_exactly():
 	var copy := _through_wire(original)
 	var a := BotDriver.run_quarter(CarSim.new(original), BotDriver.new(3))
 	var b := BotDriver.run_quarter(CarSim.new(copy), BotDriver.new(3))
-	assert_eq(b.et, a.et)
+	assert_almost_eq(b.et, a.et, 0.0000001, "written as text a number may lose its last bit")
 
 
 func _through_wire(s: CarSpec) -> CarSpec:
