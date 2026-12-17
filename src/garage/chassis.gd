@@ -62,23 +62,52 @@ static func takes_nm(b: CarBuild, fx: Dictionary, with_wear := true) -> float:
 	return roundf(factory_nm(b.model) * maxf(0.3, 1.0 + float(fx.get("rigidity_add", 0.0))) * (shell_left(b) if with_wear else 1.0))  # whole: it travels as text
 
 
-## The most torque this car can put on the ground in first gear: what the engine sends, or what the tyres hold.
+## The most torque this car can put on the ground (in first gear, unless that one is held back): what the engine sends, or what the tyres hold.
 static func load_nm(s: CarSpec) -> float:
 	if s.gear_ratios.is_empty():
 		return 0.0
+	var sent := _sent_nm(s, 1)
+	if s.is_set_by_gear():
+		for g in range(2, s.gear_count() + 1):
+			sent = maxf(sent, _sent_nm(s, g))
+	return minf(sent, _held_nm(s))
+
+
+## What the engine sends to the driven wheels in gear `g` at most.
+static func _sent_nm(s: CarSpec, g: int) -> float:
 	var engine := 0.0
-	var nos := s.nos_hp_for_gear(1)
+	var nos := s.nos_hp_for_gear(g)
+	if s.is_automatic():
+		return _through_converter(s, g, nos) * s.gear_ratios[g - 1] * s.final_drive * s.drivetrain_efficiency
 	for p in s.torque_curve:
 		if p.x > s.rev_limiter_rpm:
 			break
-		var t := s.engine_torque_at(p.x)
+		var t := s.engine_torque_in(p.x, g)
 		if nos > 0.0 and p.x >= s.nos_min_rpm:
 			t += nos * CarSim.HP_TO_W / (p.x * TAU / 60.0)
 		engine = maxf(engine, t)
 	if engine > s.clutch_nm:
 		engine = s.clutch_nm + (engine - s.clutch_nm) * CarSim.CLUTCH_SLIP_PASSES
-	var sent := engine * s.gear_ratios[0] * s.final_drive * s.drivetrain_efficiency
-	var grip := s.tyre_grip * (1.0 + CarSim.WARM_GRIP)  # on tyres that are warm
+	return engine * s.gear_ratios[g - 1] * s.final_drive * s.drivetrain_efficiency
+
+
+## The most an automatic's converter gives its gearbox, from a standstill on.
+static func _through_converter(s: CarSpec, g: int, nos: float) -> float:
+	var most := 0.0
+	for i in 60:
+		var out := s.rev_limiter_rpm * i / 60.0
+		var rpm := s.converter_rpm(out)
+		if rpm > s.rev_limiter_rpm:
+			break
+		var t := s.engine_torque_in(rpm, g)
+		if nos > 0.0 and rpm >= s.nos_min_rpm:
+			t += nos * CarSim.HP_TO_W / (rpm * TAU / 60.0)
+		most = maxf(most, t * s.converter_gain(out, rpm))
+	return most
+
+
+## What the driven tyres hold at the launch, in N·m.
+static func _held_nm(s: CarSpec) -> float:
 	var w := s.mass_kg * CarSim.G
 	var held := w
 	var grip := s.tyre_grip * (1.0 + CarSim.WARM_GRIP)  # after a good burnout, or the sheet would promise too much
@@ -87,7 +116,7 @@ static func load_nm(s: CarSpec) -> float:
 		held = w if lever >= 1.0 else minf(w, w * s.rear_weight_fraction / (1.0 - lever))
 	elif s.drive == 1.0:
 		held = w * (1.0 - s.rear_weight_fraction)
-	return minf(sent, held * grip * s.tyre_radius_m)
+	return held * grip * s.tyre_radius_m
 
 
 ## Torque at the launch against what the body takes: over 1 it twists.
@@ -209,7 +238,10 @@ static func driveline_load(b: CarBuild, slot: String, s: CarSpec) -> float:
 	var now := 0.0
 	for p in s.torque_curve:
 		var shot := maxf(0.0, s.nos_hp) * CarSim.HP_TO_W / (p.x * TAU / 60.0) if p.x >= s.nos_min_rpm else 0.0
-		now = maxf(now, s.engine_torque_at(p.x) + shot)
+		for g in (s.gear_count() if s.is_set_by_gear() else 1):  # the gear that asks most
+			now = maxf(now, s.engine_torque_in(p.x, g + 1) + shot)
 	now = minf(now, s.clutch_nm)
 	var grip := s.tyre_grip / (USUAL_GRIP * b.model.tyre_width)
-	return now / factory * sqrt(maxf(0.1, grip)) / float(HOLDS.get(clampi(b.parts[slot].quality, 1, 3), 1.0))
+	var asked := now / factory * sqrt(maxf(0.1, grip)) / float(HOLDS.get(clampi(b.parts[slot].quality, 1, 3), 1.0))
+	# Better shafts and axles take the shock before the gearbox and the differential do.
+	return asked / float(b.parts.driveshaft.effects.get("driveline_holds", 1.0)) if b.parts.has("driveshaft") else asked

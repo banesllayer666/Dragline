@@ -83,6 +83,9 @@ extends Resource
 
 const BOOST_EFFICIENCY := 0.7
 const ATMOSPHERE_PSI := 14.7
+## A converter never locks: the engine stays this much ahead. From this share of its speed on it no longer multiplies.
+const CONVERTER_SLIP := 1.03
+const CONVERTER_COUPLED := 0.88
 
 
 ## Engine torque at `rpm`, linearly interpolated, clamped to the curve's end values.
@@ -114,6 +117,46 @@ func boost_at(rpm: float) -> float:
 ## Torque including boost.
 func engine_torque_at(rpm: float) -> float:
 	return torque_at(rpm) * (1.0 + boost_at(rpm) / ATMOSPHERE_PSI * BOOST_EFFICIENCY)
+
+
+## The same in gear `g`, with what that gear is allowed of boost and ignition.
+func engine_torque_in(rpm: float, g: int) -> float:
+	if not is_set_by_gear():
+		return engine_torque_at(rpm)
+	return torque_at(rpm) * (1.0 + boost_in(rpm, g) / ATMOSPHERE_PSI * BOOST_EFFICIENCY) * _share(torque_by_gear, g)
+
+
+func boost_in(rpm: float, g: int) -> float:
+	return boost_at(rpm) * _share(boost_by_gear, g)
+
+
+## Whether some gear gets less than the engine can give.
+func is_set_by_gear() -> bool:
+	return not (boost_by_gear.is_empty() and torque_by_gear.is_empty())
+
+
+static func _share(by_gear: PackedFloat32Array, g: int) -> float:
+	return by_gear[clampi(g - 1, 0, by_gear.size() - 1)] if not by_gear.is_empty() else 1.0
+
+
+func is_automatic() -> bool:
+	return automatic >= 0.5
+
+
+## Torque converter: the engine always turns a little faster than what it drives, and near a standstill it can't be held under
+## the stall speed. `out_rpm` is the gearbox side. Only + * and roots: they give the same result on every machine.
+func converter_rpm(out_rpm: float, thr := 1.0) -> float:
+	var stall := idle_rpm + thr * maxf(0.0, stall_rpm - idle_rpm)
+	var out := out_rpm * CONVERTER_SLIP
+	var a := stall * stall
+	var b := out * out
+	return sqrt(sqrt(a * a + b * b))
+
+
+## × torque through the converter: all of converter_mult at a standstill, nothing extra once the gearbox side has nearly caught up.
+func converter_gain(out_rpm: float, engine_rpm: float) -> float:
+	var caught_up := out_rpm / maxf(1.0, engine_rpm) / CONVERTER_COUPLED
+	return 1.0 + (converter_mult - 1.0) * clampf(1.0 - caught_up, 0.0, 1.0)
 
 
 func nos_hp_for_gear(g: int) -> float:

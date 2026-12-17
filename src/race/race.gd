@@ -1066,6 +1066,8 @@ func pit_set(field: String, value) -> String:
 	if not PIT_FIELDS.has(field):
 		return "Not a pit adjustment"
 	var t := Session.build.tune
+	if field == "launch_rpm" and t.stall_rpm > 0.0:
+		return "An automatic leaves at the speed its converter is set to"
 	if field == "nos_jet_1":
 		if t.nos_jets_hp.is_empty():
 			return "No nitrous fitted"
@@ -1081,7 +1083,7 @@ func pit_lines() -> Array[String]:
 	var t := Session.build.clamped_tune()
 	var lines: Array[String] = ["PIT - pit-level changes only",
 		"Tyres %s   Launch %d rpm   Boost %.2f bar" % ["optimum" if t.tyre_pressure_psi <= 0.0 else "%.2f bar" % Units.bar(t.tyre_pressure_psi),
-			roundi(t.launch_rpm), Units.bar(t.boost_psi)],
+			roundi(t.stall_rpm if t.stall_rpm > 0.0 else t.launch_rpm), Units.bar(t.boost_psi)],
 		"NOS jet 1: %s   Ignition %+.0f deg" % ["-" if t.nos_jets_hp.is_empty() else "%d hp" % roundi(t.nos_jets_hp[0]), t.ignition_adv_deg]]
 	if is_event_mode():
 		var p: Dictionary = Session.event.plan
@@ -1147,6 +1149,8 @@ func pit_open(said := "") -> void:
 	var t := Session.build.clamped_tune()
 	for f in [["tyre_pressure_psi", 0.0, 40.0, 0.5, t.tyre_pressure_psi], ["launch_rpm", 1000.0, 9000.0, 100.0, t.launch_rpm],
 			["boost_psi", 0.0, 30.0, 0.5, t.boost_psi], ["ignition_adv_deg", -6.0, 6.0, 1.0, t.ignition_adv_deg]]:
+		if f[0] == "launch_rpm" and t.stall_rpm > 0.0:
+			continue  # an automatic's is the converter's
 		var s := SpinBox.new()
 		s.prefix = {"tyre_pressure_psi": "Tyres (0 = best)", "launch_rpm": "Launch at", "boost_psi": "Boost", "ignition_adv_deg": "Ignition advance"}[f[0]]
 		var by: float = Units.BAR_PER_PSI if f[0].ends_with("_psi") else 1.0

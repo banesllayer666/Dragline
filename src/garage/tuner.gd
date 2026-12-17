@@ -5,7 +5,8 @@ extends RefCounted
 
 const DT := 1.0 / 120.0
 ## What is tried, with the first step of each; every round halves them.
-const STEPS := {"shift_light_rpm": 400.0, "launch_rpm": 800.0, "final_drive": 0.3, "boost_psi": 4.0, "shocks": 3.0, "nos_from": 1.0, "jets": 40.0, "gears": 0.08}
+const STEPS := {"shift_light_rpm": 400.0, "launch_rpm": 800.0, "final_drive": 0.3, "boost_psi": 4.0, "shocks": 3.0, "nos_from": 1.0, "jets": 40.0, "gears": 0.08,
+	"stall_rpm": 500.0, "first_boost": 0.2, "first_timing": 5.0, "traction": 0.4}
 
 
 ## A pass by somebody who does everything right: {"et", "mph", "sixty" (first 60 feet), "eighth", "zero60", "spin_s", "top_mph", "log"}.
@@ -69,7 +70,12 @@ static func top_mph(spec: CarSpec) -> float:
 		for i in 60:
 			var rpm := lerpf(spec.idle_rpm, spec.rev_limiter_rpm, i / 59.0)
 			var v := rpm * TAU / 60.0 / ratio * spec.tyre_radius_m
-			var push := spec.engine_torque_at(rpm) * ratio * spec.drivetrain_efficiency / spec.tyre_radius_m
+			var engine := rpm
+			if spec.is_automatic():  # `rpm` is what the gearbox gets; the engine runs ahead of it
+				engine = spec.converter_rpm(rpm)
+				if engine > spec.rev_limiter_rpm:
+					break
+			var push := spec.engine_torque_in(engine, g + 1) * ratio * spec.drivetrain_efficiency / spec.tyre_radius_m
 			var pull := 0.5 * spec.air_density * spec.drag_area_m2 * v * v + spec.rolling_resistance * spec.mass_kg * CarSim.G
 			if push >= pull:
 				best = maxf(best, v)
@@ -91,31 +97,60 @@ static func best(b: CarBuild, finish_m := Timeslip.QUARTER_M, cond: Conditions =
 		b.tune.boost_psi = top
 	b.tune.afr = b.best_afr()
 	b.tune.ignition_adv_deg = b.best_adv()
+	var automatic := b.effects().has("automatic")
 	# Launch, gearing and boost decide between spinning and bogging: look everywhere first, then closer from the two best places.
 	var start: Tune = b.tune
 	var lim := b.effects()
 	var tries := []
-	for boost in ([1.0, 0.75, 0.5] if top > 0.0 else [1.0]):
+	var held := []
+	var ways := [[1.0, 0.0], [0.75, 0.0], [0.5, 0.0]] if top > 0.0 else [[1.0, 0.0]]  # [share of the boost, how much first gear is held back]
+	if not start.boost_by_gear.is_empty() or not start.timing_by_gear.is_empty():
+		ways.append_array([[1.0, 0.25], [1.0, 0.5]])
+	for way in ways:
+		var boost: float = way[0]
 		for launch in [0.25, 0.45, 0.65, 0.85]:
 			for fd in [0.05, 0.5, 0.95]:
 				b.tune = start.copy()
 				b.tune.boost_psi = top * boost
+				if way[1] > 0.0:
+					_hold_back(b.tune, way[1])
 				b.tune.afr = b.best_afr()
 				b.tune.ignition_adv_deg = b.best_adv()
-				b.tune.launch_rpm = lerpf(1500.0, start.rev_limiter_rpm, launch)
+				if automatic:
+					b.tune.stall_rpm = lerpf(float(lim.stall_min), float(lim.stall_max), launch)
+				else:
+					b.tune.launch_rpm = lerpf(1500.0, start.rev_limiter_rpm, launch)
 				b.tune.final_drive = lerpf(float(lim.get("final_drive_min", start.final_drive)), float(lim.get("final_drive_max", start.final_drive)), fd)
 				b.apply_clamp()
-				tries.append({"tune": b.tune, "nos_from": 1, "et": _try(b, finish_m, cond, 1)})
+				(tries if way[1] == 0.0 else held).append({"tune": b.tune, "nos_from": 1, "et": _try(b, finish_m, cond, 1)})
+	var found := _closer(b, _steadiest(b, tries, finish_m, cond), finish_m, cond, rounds)
+	if not held.is_empty():  # a search of its own, so that a box that could help never makes the result worse
+		var other := _closer(b, _steadiest(b, held, finish_m, cond), finish_m, cond, rounds)
+		if other.et < found.et:
+			found = other
+	b.tune = was
+	return found
+
+
+## The quickest few, looked at again with an unsteady hand: the best of them.
+static func _steadiest(b: CarBuild, tries: Array, finish_m: float, cond: Conditions) -> Dictionary:
 	tries.sort_custom(func(x, y): return x.et < y.et)
-	# The quickest few, looked at again with an unsteady hand.
 	tries = tries.slice(0, 6)
 	for t in tries:
 		b.tune = t.tune
 		t.et = _steady(b, finish_m, cond, 1)
 	tries.sort_custom(func(x, y): return x.et < y.et)
-	var found := _closer(b, tries[0], finish_m, cond, rounds)
-	b.tune = was
-	return found
+	return tries[0]
+
+
+## Less in first gear and half as much less in second, with whatever the car has for it: boost before ignition.
+static func _hold_back(t: Tune, share: float) -> void:
+	for g in 2:
+		var by := share / (g + 1.0)
+		if g < t.boost_by_gear.size():
+			t.boost_by_gear[g] = 1.0 - by
+		elif g < t.timing_by_gear.size():
+			t.timing_by_gear[g] = by / CarBuild.PER_DEGREE
 
 
 ## One thing at a time while it helps, in smaller and smaller steps; then a few steps of several things at once.
@@ -143,7 +178,7 @@ static func _closer(b: CarBuild, from: Dictionary, finish_m: float, cond: Condit
 	dice.seed = 11
 	for k in rounds * 5:
 		var tune: Tune = now.tune
-		for what in ["launch_rpm", "final_drive", "boost_psi", "gears", "jets"]:
+		for what in ["stall_rpm" if b.effects().has("automatic") else "launch_rpm", "final_drive", "boost_psi", "gears", "jets"]:
 			b.tune = tune
 			var next := _moved(b, what, dice.randfn(0.0, float(STEPS[what]) * 0.6), int(now.nos_from))
 			if not next.is_empty():
@@ -172,7 +207,25 @@ static func _moved(b: CarBuild, what: String, by: float, nos_from: int) -> Dicti
 	var t := b.tune.copy()
 	match what:
 		"shift_light_rpm", "launch_rpm", "final_drive":
+			if what == "launch_rpm" and t.stall_rpm > 0.0:
+				return {}  # an automatic leaves at its stall speed
 			t.set(what, float(t.get(what)) + by)
+		"stall_rpm":
+			if t.stall_rpm <= 0.0:
+				return {}
+			t.stall_rpm += by
+		"first_boost":  # less in first gear, when something on the car can do that
+			if t.boost_by_gear.is_empty():
+				return {}
+			t.boost_by_gear[0] += by
+		"first_timing":
+			if t.timing_by_gear.is_empty():
+				return {}
+			t.timing_by_gear[0] += by
+		"traction":
+			if not b.parts.has("electronics") or not b.parts.electronics.effects.has("traction_control"):
+				return {}
+			t.traction_control += by
 		"boost_psi":
 			if not b.parts.has("power_adder"):
 				return {}

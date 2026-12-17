@@ -106,6 +106,11 @@ func _reset_tune_for(slot: String) -> void:
 	match slot:
 		"gearbox":
 			tune.gear_ratios = PackedFloat32Array()
+			tune.stall_rpm = 0.0
+		"electronics":
+			tune.boost_by_gear = PackedFloat32Array()
+			tune.timing_by_gear = PackedFloat32Array()
+			tune.traction_control = float(parts[slot].effects.get("traction_control", 0.0)) if parts.has(slot) else 0.0  # fitted = on
 		"differential":
 			tune.final_drive = 0.0
 		"tyres":
@@ -123,6 +128,9 @@ const USUAL_FINAL_DRIVE := 3.73
 const STARVED := 0.35
 const HP_PER_NM_RPM := 1.0 / 7120.9
 const DEFAULT_JET_HP := 75.0
+const NO_CLUTCH_NM := 1000000.0
+## Torque a degree of ignition taken out costs.
+const PER_DEGREE := 0.012
 
 
 ## The stored tune forced inside the limits of the installed parts.
@@ -170,6 +178,8 @@ func clamped_tune() -> Tune:
 	else:
 		t.tyre_pressure_psi = minf(t.tyre_pressure_psi, 40.0)
 	t.ballast_kg = clampf(t.ballast_kg, 0.0, 150.0)
+	if t.stall_rpm <= 0.0 and fx.has("automatic"):
+		t.stall_rpm = _usual_stall(fx)
 	t.stall_rpm = clampf(t.stall_rpm, float(fx.get("stall_min", 0.0)), float(fx.get("stall_max", 0.0)))
 	t.boost_by_gear = _shares(t.boost_by_gear, gears) if fx.get("boost_by_gear", false) and parts.has("power_adder") else PackedFloat32Array()
 	t.timing_by_gear = _degrees(t.timing_by_gear, gears) if fx.get("timing_by_gear", false) else PackedFloat32Array()
@@ -181,6 +191,20 @@ func clamped_tune() -> Tune:
 	t.front_shock = clampi(t.front_shock, 0, 10)
 	t.rear_shock = clampi(t.rear_shock, 0, 10)
 	return t
+
+
+## What a gearbox shop would set: the converter lets go where the engine pulls hardest.
+func _usual_stall(fx: Dictionary) -> float:
+	var most := 0.0
+	var at := 0.0
+	for p in model.base_spec.torque_curve:
+		var rpm: float = p.x + fx.rpm_shift
+		var boost := tune.boost_psi * clampf((rpm - float(fx.get("spool_rpm", 0.0)) + 1000.0) / 1000.0, 0.0, 1.0) if parts.has("power_adder") else 0.0
+		var t := p.y * (1.0 + boost / CarSpec.ATMOSPHERE_PSI * CarSpec.BOOST_EFFICIENCY)
+		if t > most:
+			most = t
+			at = rpm
+	return at
 
 
 ## A share of the full boost for every gear, 0.2..1 (missing = all of it).
@@ -220,6 +244,11 @@ func best_afr() -> float:
 
 func best_adv() -> float:
 	return clampf(BEST_ADV + model.adv_bias - 0.25 * (tune.boost_psi if parts.has("power_adder") else 0.0), -5.5, 5.5)
+
+
+## An automatic gearbox has no clutch: the one in the car waits for the next gearbox and doesn't wear.
+func uses(slot: String) -> bool:
+	return slot != "clutch" or not (parts.has("gearbox") and parts.gearbox.effects.has("automatic"))
 
 
 ## Combined part effects: products, sums, minimums and per-slot values.
@@ -300,6 +329,11 @@ func to_spec(with_faults := true) -> CarSpec:
 		for p in model.base_spec.torque_curve:
 			factory = maxf(factory, p.y)
 		s.clutch_nm = factory * float(fx.clutch_holds)
+	if fx.has("automatic"):  # no clutch to slip: the converter takes whatever comes
+		s.automatic = 1.0
+		s.converter_mult = float(fx.get("converter_mult", 1.0))
+		s.clutch_nm = NO_CLUTCH_NM
+	s.wheel_inertia_kg += fx.wheel_inertia_add
 	if fx.has("tyre_grip"):
 		s.tyre_grip = fx.tyre_grip * model.tyre_width
 	if fx.has("tyre_radius_m"):
@@ -368,6 +402,16 @@ func _apply_tune(s: CarSpec, fx: Dictionary, t: Tune) -> void:
 	s.rev_limiter_rpm = t.rev_limiter_rpm
 	s.shift_light_rpm = t.shift_light_rpm
 	s.launch_rpm = t.launch_rpm
+	if s.is_automatic():  # it leaves at the stall speed: there is nothing else to set
+		s.stall_rpm = t.stall_rpm
+		s.launch_rpm = t.stall_rpm
+	# Left empty when nothing is taken out.
+	s.boost_by_gear = t.boost_by_gear.duplicate() if Array(t.boost_by_gear).any(func(v): return v < 1.0) else PackedFloat32Array()
+	s.torque_by_gear = PackedFloat32Array()
+	if Array(t.timing_by_gear).any(func(v): return v > 0.0):
+		for deg in t.timing_by_gear:
+			s.torque_by_gear.append(1.0 - PER_DEGREE * deg)
+	s.traction_control = t.traction_control
 	s.gear_ratios = t.gear_ratios.duplicate()
 	s.final_drive = t.final_drive
 
@@ -453,7 +497,7 @@ func _renew(slot: String) -> void:
 func _apply_faults(s: CarSpec) -> void:
 	for f in faults:
 		var fault := FaultCatalog.get_fault(f.id)
-		if fault == null or not parts.has(fault.slot):
+		if fault == null or not parts.has(fault.slot) or (fault.slot == "clutch" and s.is_automatic()):
 			continue
 		var fx := fault.effects
 		if fx.has("power_mult"):

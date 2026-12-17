@@ -60,7 +60,7 @@ func advance(lanes: Array, h: int, speed_mps: float, lit: Array[String], from_se
 
 
 static func _boost(car: CarSim, revs: float) -> float:
-	return clampf(car.spec.boost_at(revs) / maxf(car.spec.boost_psi, 1.0), 0.0, 1.0) if car.spec.boost_psi > 0.0 else 0.0
+	return clampf(car.spec.boost_in(revs, car.gear) / maxf(car.spec.boost_psi, 1.0), 0.0, 1.0) if car.spec.boost_psi > 0.0 else 0.0
 
 
 static func _on_limiter(car: CarSim, run: DragRun) -> bool:

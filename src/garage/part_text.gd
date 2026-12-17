@@ -79,7 +79,25 @@ static func effects(p: Part) -> String:
 			"handling_add":
 				out.append("%+d handling" % roundi(float(v) * 100.0))
 			"efficiency_add":
-				out.append("%.1f%% less lost on the way to the wheels" % (float(v) * 100.0))
+				out.append("%.1f%% %s lost on the way to the wheels" % [absf(float(v) * 100.0), "less" if float(v) > 0.0 else "more"])
+			"automatic":
+				out.append("automatic, no clutch")
+			"stall_max":
+				out.append("leaves at %d to %d rpm, as you set it" % [int(p.effects.get("stall_min", 0.0)), int(v)])
+			"converter_mult":
+				out.append("up to %.1f times the torque as it leaves" % float(v))
+			"driveline_holds":
+				out.append("gearbox and differential take %d%% more" % roundi((float(v) - 1.0) * 100.0))
+			"wheel_inertia_add":
+				out.append("%d kg %s to spin up" % [absi(roundi(float(v))), "less" if float(v) < 0.0 else "more"])
+			"boost_by_gear":
+				out.append("boost set for each gear")
+			"timing_by_gear":
+				out.append("ignition set for each gear")
+			"traction_control":
+				out.append("takes power out when the tyres spin")
+			"strip_banned":
+				out.append("not allowed on legal strips")
 			"rigidity_add":
 				out.append("%d%% %s chassis" % [absi(roundi(float(v) * 100.0)), "stiffer" if float(v) > 0.0 else "weaker"])
 			"protection":

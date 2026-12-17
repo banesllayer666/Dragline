@@ -2063,7 +2063,8 @@ func _refresh_my_car() -> void:
 	var twist := Chassis.load_nm(s) / maxf(1.0, s.rigidity_nm)
 	Kit.fact(state, "Body", Chassis.verdict(twist), PixelSkin.C_GO if twist <= 1.0 else PixelSkin.C_BAD)
 	var strip := Chassis.asks_for(b)
-	Kit.fact(state, "Legal strips", "let it run" if strip == "" else "ask for a " + strip, PixelSkin.C_GO if strip == "" else PixelSkin.C_BAD)
+	var banned := Under.banned_part(b)
+	Kit.fact(state, "Legal strips", "don't allow " + banned.display_name.to_lower() if banned != null else "let it run" if strip == "" else "ask for a " + strip, PixelSkin.C_GO if strip == "" and banned == null else PixelSkin.C_BAD)
 	var pace := roundi((CarAge.wear_factor(b.km) - 1.0) * 100.0)
 	if pace != 0:
 		Kit.fact(state, "Parts wear out", "%d%% %s" % [absi(pace), "slower" if pace < 0 else "faster"], PixelSkin.C_GO if pace < 0 else PixelSkin.C_BAD)
@@ -2342,6 +2343,7 @@ func _refresh_tune() -> void:
 	for f in SCALAR_FIELDS:
 		_spins[f[0]].set_value_no_signal(float(t.get(f[0])) * _shown(f[0]))
 	_spins["boost_psi"].get_parent().visible = Session.build.parts.has("power_adder")
+	_spins["launch_rpm"].get_parent().visible = t.stall_rpm <= 0.0  # an automatic leaves at its stall speed
 	for i in 6:
 		var sb: SpinBox = _spins["gear_%d" % (i + 1)]
 		sb.get_parent().visible = i < t.gear_ratios.size()
