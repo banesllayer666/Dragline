@@ -283,18 +283,27 @@ func test_a_degree_costs_about_a_percent():
 
 
 func test_by_gear_helps_a_car_that_spins_and_no_other():
-	var wild := ["t76_turbo", "race_fuel", "triple_disc", "frame_connectors"]
+	# All of a big turbo's boost, on fuel that takes it: more than first gear can use. (On pump petrol it doesn't get that far.)
+	var wild := PackedStringArray(["drag_radial", "t76_turbo", "methanol_fuel", "triple_disc", "roll_cage", "wheelie_bars"])
+	var strong := PackedStringArray(["alloy_58", "cnc_heads", "roller_cam", "tunnel_ram", "prog_ignition", "ceramic_clutch", "high_flow_fuel"])
 	var gain := {}
-	for kit in [wild, []]:
-		var plain: float = _best(_car(kit)).et
-		gain[kit.size()] = plain - float(_best(_car(kit + ["boost_controller" if not kit.is_empty() else "timing_box"])).et)
+	for car in [["wild GT", wild, GT, "boost_controller"], ["wild truck", wild, "vortek_hauler", "boost_controller"], ["strong without a turbo", strong, GT, "timing_box"],
+			["as it came", PackedStringArray(), GT, "timing_box"]]:
+		var ets := []
+		for extra in [PackedStringArray(), PackedStringArray([car[3]])]:
+			var b := _car(car[1] + extra, car[2])
+			b.tune.fuel = Fuel.RACE if car[1] == wild else Fuel.PUMP
+			ets.append(_best(b).et)
+		gain[car[0]] = ets[0] - ets[1]
 	gut.p("by gear: %s" % gain)
-	assert_gt(gain[wild.size()], 0.02)
-	assert_between(gain[0], -0.001, 0.05, "next to nothing in a car that can use all it has")
+	assert_gt(gain["wild GT"], 0.03)
+	assert_gt(gain["wild truck"], 0.15)
+	assert_gt(gain["strong without a turbo"], 0.1)
+	assert_between(gain["as it came"], -0.001, 0.05, "next to nothing in a car that can use all it has")
 
 
 func test_traction_control_saves_a_bad_launch_and_costs_a_good_one():
-	for car in [[GT, []], ["vortek_hauler", []], ["kanzai_oni", []], [GT, TURBO]]:
+	for car in [[GT, []], ["vortek_hauler", []], ["kanzai_oni", []], [GT, TURBO], ["kanzai_shiro", TURBO], ["vortek_hauler", TURBO]]:
 		var b := _car(PackedStringArray(car[1]), car[0])
 		_best(b)
 		var s := b.to_spec()
@@ -302,14 +311,14 @@ func test_traction_control_saves_a_bad_launch_and_costs_a_good_one():
 		tc.traction_control = 1.0
 		var good := _et(s)
 		var helped := _et(tc)
-		assert_between(helped - good, 0.0, 0.3, "%s: a perfect launch is slower with it" % car[0])
-		var wet := []  # the same tune on the street after rain
+		assert_between(helped - good, 0.0, 0.1, "%s: a perfect launch is a little slower with it" % car[0])
+		var street := []  # the same launch where the track isn't prepared: far too much
 		for x in [s, tc]:
-			x.tyre_grip *= Conditions.STREET_GRIP * 0.8
-			wet.append(_et(x))
-		if s.drive != 2.0:  # all-wheel drive hardly needs it
-			assert_lt(wet[1], wet[0] - 0.1, "%s: where the tyres can't hold it, it helps" % car[0])
-		gut.p("%s %d parts: good %.3f, with help %.3f; slippery %.3f, with help %.3f" % [car[0], car[1].size(), good, helped, wet[0], wet[1]])
+			x.tyre_grip *= Conditions.STREET_GRIP
+			street.append(_et(x))
+		gut.p("%s %d parts: good %.3f, with help %.3f; too much for the street %.3f, with help %.3f" % [car[0], car[1].size(), good, helped, street[0], street[1]])
+		if s.drive == 2.0 or not car[1].is_empty() or car[0] != GT:  # the GT as it came hardly spins there
+			assert_lt(street[1], street[0] - 0.1, "%s: where the tyres can't hold it, it helps" % car[0])
 
 
 func test_traction_control_calms_a_launch_with_too_many_revs():

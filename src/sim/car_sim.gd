@@ -34,12 +34,13 @@ const MISFIRE_CYCLE_S := 0.12
 const MISFIRE_ON_S := 0.04
 const MISFIRE_POWER := 0.3
 const CUTOUT_S := 0.6
-## Traction control: the slip (m/s) at which the gentlest and the sharpest setting step in, the share of the grip it lets through
-## while the tyres hold and while they spin, the most it takes out, and how fast it takes and gives back (per second): it is
-## never quite there in time and always a little late to let go.
-const TC_FROM_SOFT := 2.5
-const TC_FROM_SHARP := 0.85
-const TC_HOLDING := 0.9
+## Traction control. Near the limit it trims the drive to a little less than the tyres hold. A short spin it lets go, as a good
+## launch has one; when it lasts (this many seconds, gentlest and sharpest setting) it takes out enough to make them grip again.
+## Then the most it takes, and how fast it takes and gives back (per second): always a little late.
+const TC_NEAR := 0.85
+const TC_WAIT_SOFT := 0.6
+const TC_WAIT_SHARP := 0.2
+const TC_HOLDING := 0.95
 const TC_SPINNING := 0.6
 const TC_MAX_CUT := 0.75
 const TC_TAKE_PER_S := 9.0
@@ -80,6 +81,7 @@ var _logged := {}
 ## Share of the torque traction control is holding back.
 var _tc_cut := 0.0
 var _tc_on := false
+var _spun_s := 0.0
 ## What the driven tyres could hold a moment ago, in N.
 var _tyres_hold := 0.0
 
@@ -136,6 +138,7 @@ func step(input: RunInput, dt: float) -> void:
 		twist = 0.0
 		_tc_cut = 0.0
 		_tc_on = false
+		_spun_s = 0.0
 		return
 
 	_update_shifting(input, dt)
@@ -201,10 +204,12 @@ func _turn_converter(out_rpm: float, thr: float, dt: float) -> void:
 ## Traction control: the share of the drive it holds back. Once the tyres slip it lets through a little less than they hold.
 func _traction_cut(drive_f: float, dt: float) -> float:
 	var slip := wheel_speed_mps - speed_mps
-	if slip > lerpf(TC_FROM_SOFT, TC_FROM_SHARP, spec.traction_control):
+	_spun_s = _spun_s + dt if slip > SLIP_PEAK_MPS else 0.0
+	var lasts := _spun_s > lerpf(TC_WAIT_SOFT, TC_WAIT_SHARP, spec.traction_control)
+	if lasts or (slip > TC_NEAR and slip <= SLIP_PEAK_MPS):
 		_tc_on = true
 	var want := 0.0
-	if _tc_on and drive_f > 0.0:
+	if _tc_on and drive_f > 0.0 and (lasts or slip <= SLIP_PEAK_MPS):
 		# What spins up with the car takes its share of the drive before the road gets any.
 		var lets := _tyres_hold * (1.0 + spec.wheel_inertia_kg / spec.mass_kg) * (TC_SPINNING if slip > SLIP_PEAK_MPS else TC_HOLDING)
 		want = clampf(1.0 - lets / drive_f, 0.0, TC_MAX_CUT)
