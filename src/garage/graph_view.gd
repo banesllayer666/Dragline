@@ -72,7 +72,8 @@ func _draw() -> void:
 			pts.append(Vector2(to_x.call(s.x[i]), plot.end.y - s.y[i] / y_max * plot.size.y))
 		if pts.size() >= 2:
 			draw_polyline(pts, s.color, 1.0, true)
-		var text := "%s: %.0f at most" % [s.label, y_max]
+		var text := "%s: %.0f at most" % [Lang.t(s.label), y_max]
+		text = Lang.t(text)
 		draw_string(font, Vector2(label_x, 11), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, s.color)
 		label_x += font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 14
 

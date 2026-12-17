@@ -82,12 +82,12 @@ func _draw() -> void:
 		if i == 0:
 			draw_string(PixelSkin.font("head"), Vector2(ORIGIN.x + 8, y + 1), line, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 40, 12, color)
 		elif gap > 0 and line.substr(gap).strip_edges() != "" and not line.contains(" - "):
-			var value := line.substr(gap).strip_edges()
+			var value := Lang.t(line.substr(gap).strip_edges())
 			var w := strong.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
 			draw_string(strong, Vector2(paper.end.x - 8 - w, y), value, HORIZONTAL_ALIGNMENT_LEFT, -1, 9, color)
-			draw_string(text, Vector2(ORIGIN.x + 8, y), line.left(gap), HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 20 - w, 9, color.lightened(0.15))
+			draw_string(text, Vector2(ORIGIN.x + 8, y), Lang.t(line.left(gap)), HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 20 - w, 9, color.lightened(0.15))
 		else:
-			draw_string(strong if i == _lines.size() - 1 else text, Vector2(ORIGIN.x + 8, y), line, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 12, 9, color)
+			draw_string(strong if i == _lines.size() - 1 else text, Vector2(ORIGIN.x + 8, y), Lang.t(line), HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 12, 9, color)
 		y += LINE_H
 
 

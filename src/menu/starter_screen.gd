@@ -90,7 +90,7 @@ func pick(i: int) -> void:
 	var now := b.to_spec()
 	Kit.fact(_side, "Engine", EngineVoice.title(s.id))
 	Kit.fact(_side, "Power and weight", "%d hp, %d kg" % [roundi(CarBuild.peak_hp(now)), roundi(now.mass_kg)])
-	Kit.fact(_side, "Drive", CarModel.DRIVES[int(now.drive)])
+	Kit.fact(_side, "Driven wheels", CarModel.DRIVES[int(now.drive)])
 	Kit.fact(_side, "Has done", CarAge.km_text(b.km))
 	Kit.fact(_side, "Worth", Career.fmt_money(b.model.price))
 	rev()

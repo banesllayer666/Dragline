@@ -181,3 +181,15 @@ func card(to: Node3D, size: Vector2, at: Vector3, mat: Material, yaw := 0.0) -> 
 	m.material_override = mat
 	to.add_child(m)
 	return m
+
+
+static var _grey: ImageTexture
+
+
+## What a mirror shows where there is nothing to see.
+static func grey() -> ImageTexture:
+	if _grey == null:
+		var i := Image.create(2, 2, false, Image.FORMAT_RGBA8)
+		i.fill(Color("3a4658"))
+		_grey = ImageTexture.create_from_image(i)
+	return _grey

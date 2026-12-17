@@ -62,7 +62,7 @@ func show_car(model_id: String, livery: Livery, tyre := "", look: DriverLook = n
 	car.set_light(1.05, Color.WHITE, 0.8)
 	_view.add_child(car)
 	if inside:
-		cabin = Cabin3D.make(model_id, l, look, null)
+		cabin = Cabin3D.make(model_id, l, look, Solid3D.grey())
 		cabin.set_light(1.2, Color.WHITE, 0.0)
 		_view.add_child(cabin)
 	_place()
@@ -92,7 +92,7 @@ func _place() -> void:
 		return
 	_cam.fov = 28.0
 	var s := car.shape
-	var far := maxf(s.length * 1.02, s.height * 2.6) * (1.0 + 0.9 * size.y / maxf(size.x, 1.0)) * 1.3 * near
+	var far := maxf(s.length * 1.02, s.height * 2.6) * (1.0 + 0.9 * size.y / maxf(size.x, 1.0)) * 1.08 * near
 	var mid := Vector3(0, s.height * 0.45, 0)
 	_cam.position = mid + Vector3(cos(yaw) * cos(tilt), sin(tilt), sin(yaw) * cos(tilt)) * far
 	_cam.look_at(mid)

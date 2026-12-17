@@ -679,7 +679,7 @@ static func renew_cost(p: Part, line: String, m: CarModel) -> int:
 		return PartLine.scale_price(stock_part_cost(m), line)
 	if p.slot == "tyres":
 		return PartLine.price(p, line)
-	return maxi(PartLine.scale_price(mini(stock_part_cost(m), p.price), line), roundi(PartLine.price(p, line) * REBUILD / 10.0) * 10)
+	return maxi(PartLine.scale_price(mini(stock_part_cost(m), p.price), line), ceili(PartLine.price(p, line) * REBUILD / 10.0) * 10)
 
 
 ## What a factory part costs for a car: dear cars have dear parts.

@@ -197,7 +197,7 @@ func _draw() -> void:
 	if label != "":
 		# Keep the tag ~8 px on screen whatever the car scale.
 		var fs := int(round(8.0 / maxf(scale.y, 0.01)))
-		draw_string(font, Vector2(-108, -44), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+		draw_string(font, Vector2(-108, -44), Lang.t(label), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 
 
 func _draw_stripe(l: Livery, body: Rect2, cabin: Rect2) -> void:
@@ -330,7 +330,7 @@ func _draw_sprites(layers: Dictionary) -> void:
 		draw_rect(Rect2(at.x - 8, -14, 8, 3), C_NOS)
 	if label != "":
 		var fs := int(round(8.0 / maxf(scale.y, 0.01)))
-		draw_string(PixelSkin.font("strong"), Vector2(at.x, at.y - 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+		draw_string(PixelSkin.font("strong"), Vector2(at.x, at.y - 4), Lang.t(label), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 
 
 ## The number and the stickers.

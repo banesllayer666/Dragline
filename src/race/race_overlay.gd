@@ -82,8 +82,9 @@ func _draw() -> void:
 	if _banner == "":
 		return
 	var font := PixelSkin.font("strong")
-	var fs := 20 if _banner.length() < 14 else 10
-	var w := font.get_string_size(_banner, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 24.0
+	var words := Lang.t(_banner)
+	var fs := 20 if words.length() < 14 else 10
+	var w := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 24.0
 	var k := clampf(_banner_t / SLIDE_S, 0.0, 1.0)
 	if _banner_s > 0.0:
 		k = minf(k, clampf((_banner_s - _banner_t) / SLIDE_S, 0.0, 1.0))
@@ -93,4 +94,4 @@ func _draw() -> void:
 	draw_rect(Rect2(x, _banner_y, w, h), Color("1a1c26"))
 	draw_rect(Rect2(x, _banner_y, 4, h), _banner_colour)
 	draw_rect(Rect2(x, _banner_y + h - 2, w, 2), _banner_colour)
-	draw_string(font, Vector2(x + 13, _banner_y + fs + 1), _banner, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _banner_colour.lightened(0.35))
+	draw_string(font, Vector2(x + 13, _banner_y + fs + 1), words, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, _banner_colour.lightened(0.35))

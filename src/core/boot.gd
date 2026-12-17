@@ -15,6 +15,8 @@ var crashed := false
 
 func _ready() -> void:
 	Settings.load_from()
+	Lang.apply()
+	Sound.apply.call_deferred()
 	var args := OS.get_cmdline_user_args()
 	if Web.on():  # the browser owns the window, and a closed tab isn't a crash
 		Settings.fullscreen = false

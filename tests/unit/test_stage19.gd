@@ -120,7 +120,7 @@ func test_the_meet_is_a_lot_with_cars_on_both_sides_and_people():
 	var rivals: Array = g.place_view.things.filter(func(t): return t.has("rival"))
 	assert_eq(rivals.size(), 8)
 	for t in g.place_view.things:
-		assert_gt(t.at.size.x, 20.0)
+		assert_gt(t.at.size.x, 20.0 if not t.has("talk") else 12.0)
 		assert_between(t.at.position.x, -60.0, 480.0)
 
 

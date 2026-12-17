@@ -215,7 +215,10 @@ func test_the_glossary_has_a_page_for_everything():
 
 func test_portuguese_fills_the_gaps():
 	var l := Lang.Lines.new()
-	l.take({"Day %d": "Dia %d", "%s wants the car back today.": "%s quer o carro hoje.", "red": "vermelho", "The %s is %s": "%2 é o %1", "car": "carro", "Back": "Voltar", "100%% grip, %d kg": "100%% de aderência, %d kg"})
+	l.take({"Day %d": "Dia %d", "%s wants the car back today.": "%s quer o carro hoje.", "red": "vermelho", "The %s is %s": "%2 é o %1", "car": "carro", "Back": "Voltar", "100%% grip, %d kg": "100%% de aderência, %d kg", "Bought ": "Compraste ", " restart": " recomeçar", " and ": " e "})
+	assert_eq(l.line("Bought car"), "Compraste carro")
+	assert_eq(l.line("R restart"), "R recomeçar")
+	assert_eq(l.line("red and car"), "vermelho e carro")
 	assert_eq(l.line("Day 12"), "Dia 12")
 	assert_eq(l.line("Coach Briggs wants the car back today."), "Coach Briggs quer o carro hoje.")
 	assert_eq(l.line("The car is red"), "vermelho é o carro")

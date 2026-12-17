@@ -88,6 +88,7 @@ func _draw_corner() -> void:
 
 ## A line of text in the middle of the screen, on a plate so any backdrop leaves it readable.
 func _caption(font: Font, y: float, text: String, colour: Color) -> void:
+	text = Lang.t(text)
 	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x + 14.0
 	draw_rect(Rect2(240 - w / 2.0, y - 11, w, 15), Color(0.05, 0.055, 0.08, 0.82))
 	draw_string(font, Vector2(240 - w / 2.0 + 7.0, y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, colour)
@@ -130,7 +131,7 @@ func _draw_flag(font: Font) -> void:
 			var at := tip + (Vector2(-4 - i * 4, 1 + k * 4) if down else Vector2(1 + i * 4, k * 4))
 			draw_rect(Rect2(at, Vector2(4, 4)), c if (i + k) % 2 == 0 else c.darkened(0.35))
 	_plate(Rect2(5, 98, 44, 11), Color("1a1c26"))
-	draw_string(font, Vector2(6, 106), "FLAG" if not down else ("TOO SOON" if red else "GO"), HORIZONTAL_ALIGNMENT_CENTER, 42, 8, PixelSkin.C_ACCENT)
+	draw_string(font, Vector2(6, 106), Lang.t("FLAG" if not down else ("TOO SOON" if red else "GO")), HORIZONTAL_ALIGNMENT_CENTER, 42, 8, PixelSkin.C_ACCENT)
 
 
 ## A lamp with a hood over it; lit ones glow.
@@ -180,7 +181,7 @@ func _draw_dash(font: Font) -> void:
 	draw_rect(Rect2(403, 240, 60 * car.nos_remaining_s / cap, 7), _nos_color())
 	draw_rect(Rect2(403, 241, 60 * car.nos_remaining_s / cap, 1), Color(1, 1, 1, 0.35))
 	if car.wheelspin and run.phase == DragRun.Phase.RUNNING:
-		draw_string(font, Vector2(382, 262), "SPIN", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_AMBER)
+		draw_string(font, Vector2(382, 262), Lang.t("SPIN"), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_AMBER)
 
 
 func _nos_color() -> Color:

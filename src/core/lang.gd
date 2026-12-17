@@ -52,8 +52,11 @@ class Lines:
 	func take(lines: Dictionary) -> void:
 		var hole := RegEx.create_from_string("%(?:[-+0-9.]*[sdf]|%)|\\{[a-z_]+\\}")
 		for en in lines:
+			if lines[en] == null:
+				continue
 			if hole.search(en) == null:
 				exact[en] = str(lines[en])
+				_glue(en, str(lines[en]))
 				continue
 			exact[en] = str(lines[en])  # some are shown before they are filled in
 			var pattern := "^"
@@ -83,6 +86,16 @@ class Lines:
 				continue  # "%s %s" says nothing
 			gaps.append([literal, RegEx.create_from_string("(?s)" + pattern), str(lines[en]), solid])
 		gaps.sort_custom(func(a, b): return a[3] > b[3])
+
+	## Half a line, with a space where the other half goes ("Bought ", " restart"): it is looked for with something there.
+	func _glue(en: String, to: String) -> void:
+		var bare := en.strip_edges()
+		if bare.length() < 2 or en == bare or en.begins_with("  "):
+			return
+		var before := en.begins_with(" ")
+		var after := en.ends_with(" ")
+		gaps.append([en, RegEx.create_from_string("(?s)^" + ("(.+)" if before else "") + _plain(en) + ("(.+)" if after else "") + "$"),
+			("%s" if before else "") + to.replace("%", "%%") + ("%s" if after else ""), bare.length()])
 
 	static func _plain(s: String) -> String:
 		var out := ""
