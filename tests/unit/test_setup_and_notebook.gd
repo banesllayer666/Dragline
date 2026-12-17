@@ -40,6 +40,17 @@ func _nights() -> Dictionary:
 	return {"strip": Conditions.standard(), "street": Conditions.standard().street(), "wet": wet}
 
 
+## Leaving with care, at four launches near each other where this car's tyres still hold on a strip. The quickest launch of all
+## sits on the edge of spinning, where a few revs decide and a setting can't be told from luck.
+func _careful(b: CarBuild, night: Conditions) -> float:
+	var s := night.apply(b.to_spec())
+	var sum := 0.0
+	for rpm in [3000.0, 3150.0, 3300.0, 3450.0]:
+		s.launch_rpm = rpm
+		sum += float(Tuner.pass_of(s).et)
+	return sum / 4.0
+
+
 ## The quickest over a range of launch revs: more or less grip asks for another launch.
 func _quickest(b: CarBuild, night: Conditions) -> float:
 	var s := night.apply(b.to_spec())
@@ -143,13 +154,14 @@ func test_the_best_setting_moves_with_the_track_and_the_tyres():
 
 
 func test_soft_in_front_wins_on_a_strip_and_loses_in_the_wet():
-	var b := _car("vortek_stinger_gt", STREET)
+	var b := _car("vortek_stinger_gt", STREET + ["roll_bar"])  # or its body twists, and that is what you measure
+	assert_lt(Chassis.twist(b), 1.0)
 	var n := _nights()
 	var et := {}
 	for night in ["strip", "wet"]:
 		for v in [1, 5, 10]:
 			b.tune.front_rebound = v
-			et[[night, v]] = _quickest(b, n[night])
+			et[[night, v]] = _careful(b, n[night])
 	gut.p(et)
 	assert_lt(et[["strip", 1]], et[["strip", 10]])
 	assert_lt(et[["strip", 1]], et[["strip", 5]])
@@ -172,6 +184,49 @@ func test_the_best_bar_height_depends_on_the_car_and_the_track():
 	assert_lt(et.call(race, "strip", 4), et.call(race, "strip", 10))
 	assert_lt(et.call(street, "strip", 8), et.call(street, "strip", 1))
 	assert_eq(et.call(street, "wet", 10), et.call(street, "wet", 5))
+
+
+# --- what a part's card says when only the launch is wrong now -----------------------
+
+func test_a_lighter_part_on_an_edgy_launch_says_set_it_again():
+	var b := _car("vortek_stinger_gt", STREET + ["roll_bar"])
+	var again := "set launch and gearing again: the tyres let go sooner now"
+	var wheels := PartCatalog.get_part("forged_wheels")
+	var told := 0
+	for i in 24:
+		b.tune.launch_rpm = 3700.0 + 25.0 * i
+		var d := CarStats.with_part(b, wheels)
+		var said := CarStats.gains(d)
+		if said.has(again):
+			told += 1
+			assert_eq(said[1], again, "right after what it costs")
+			assert_gt(d.after.et, d.before.et)
+			assert_gt(d.after.spin, d.before.spin)
+	assert_gt(told, 0)
+	b.tune.launch_rpm = 3000.0
+	assert_false(CarStats.gains(CarStats.with_part(b, wheels)).has(again), "a calm launch takes it")
+	# Carbon ones spin up when the boost comes, whatever the launch. Longer gears put it right, as the card says.
+	var carbon := CarStats.with_part(b, PartCatalog.get_part("carbon_wheels"))
+	assert_true(CarStats.gains(carbon).has(again))
+	b.install(PartCatalog.get_part("carbon_wheels"))
+	var best := INF
+	for i in 8:
+		b.tune.final_drive = 3.7 - 0.1 * i
+		best = minf(best, Tuner.pass_of(b.to_spec(false)).et)
+	assert_lt(best, float(carbon.before.et))
+
+
+func test_it_says_nothing_when_something_else_is_to_blame():
+	var a := {"et": 11.2, "spin": 0.0, "kg": 1500.0, "turns": 150.0, "grip": 1.8, "twist": 0.9}
+	var z := a.duplicate()
+	z.merge({"et": 11.7, "spin": 0.6, "kg": 1470.0}, true)
+	assert_true(CarStats._launch_again(a, z))
+	for other in [{"kg": 1500.0}, {"kg": 1520.0}, {"spin": 0.0}, {"et": 11.1}, {"grip": 1.5}, {"twist": 1.2}]:
+		var y := z.duplicate()
+		y.merge(other, true)
+		assert_false(CarStats._launch_again(a, y), str(other))
+	z.merge({"kg": 1500.0, "turns": 124.0}, true)
+	assert_true(CarStats._launch_again(a, z), "lighter to turn is enough")
 
 
 # --- the Advanced page -------------------------------------------------------------
