@@ -30,6 +30,8 @@ var knock_free := false
 var plugs := {}
 ## How tired the body shell is from twisting, 0..100 (see Chassis).
 var shell := 0.0
+## What it has done and nobody can take away: weeks on the road it finished (RoadWeek).
+var honours: Array = []
 ## Its timed passes, oldest first (see Notebook).
 var notebook: Array = []
 ## Faults on the car: {"id", "diagnosed": bool, "at_m": where a cut-out / breakage happens}.

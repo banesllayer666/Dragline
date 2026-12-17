@@ -99,6 +99,11 @@ func can_work(hours: float, money := 0, spanning := false) -> String:
 		return "Career over"
 	if not career.friend_stake.is_empty():
 		return "Your car is at stake against %s" % career.friend_stake.against
+	if career.on_road():
+		if money > 0:
+			return "No shop and no workshop out here: only what is in the boot"
+		if hours > career.hours_left + 1e-6:
+			return "Not enough hours left tonight: it takes %.1f h and you have %.1f" % [hours, career.hours_left]
 	if (spanning and hours > 0.0 and career.hours_left <= 0.0) or (not spanning and hours > career.hours_left + 1e-6):
 		return "Not enough hours left today: it takes %.1f h and you have %.1f. End the day for a fresh start" % [hours, career.hours_left]
 	if money > career.money:
@@ -189,6 +194,10 @@ func night_at(v: Venue) -> Conditions:
 ## Returns {"kind", "pay"}, or {} when no night is pending.
 func settle_career_night() -> Dictionary:
 	if career == null or career.night.is_empty() or not career.pending_raid.is_empty():
+		return {}
+	if career.night.kind == "road_week":  # passes on Road Week end no day
+		RoadWeek.back(career)
+		save_build()
 		return {}
 	var place := 0
 	var field := 1
@@ -308,6 +317,8 @@ func friend_stake_refusal(stake: Dictionary) -> String:
 		return "Your car is already at stake against %s" % career.friend_stake.against
 	if career.impounded():
 		return "Your car is impounded until the end of day %d" % career.world.impound_until
+	if career.on_road():
+		return "You are away on Road Week"
 	if stake.get("type") == "bet":
 		return "" if career.can_afford(int(stake.amount)) else "Not enough money for that bet"
 	if career.cars.is_empty() and career.difficulty != "hardcore":
@@ -399,6 +410,8 @@ func _garage_closed() -> String:
 		return "Your car is at stake against %s" % career.friend_stake.against
 	if not career.night.is_empty():
 		return "Your car is entered in tonight's race"
+	if career.on_road():
+		return "You are away on Road Week"
 	return ""
 
 

@@ -96,6 +96,8 @@ func _build(finish: float, left: float, right: float, sides: Vector2) -> void:
 	_build_edges(s, left - 1.1, right + 1.1)
 	if venue_id != TestGround.ID:
 		_build_people(left - 2.6, right + 2.6, finish)
+		if RoadStrip.by_day(venue_id):
+			_road.set_shader_parameter("day", 1.0)
 	else:
 		_road.set_shader_parameter("day", TestGround.light(Session.phase()))
 	_build_tree(LANE_M * (0.5 if sides.y > 0.0 else -0.5))
