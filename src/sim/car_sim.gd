@@ -76,8 +76,11 @@ var twist := 0.0
 var peak_twist := 0.0
 ## Fault symptoms seen this run, each kind once: {"t": seconds, "text"} (the data log shares it).
 var events: Array[Dictionary] = []
-## A part broke: no more drive.
+## A part broke: no more drive. What it was, in a word.
 var broken := false
+var broke_what := ""
+## What goes wrong on this run, or null: nothing does.
+var trouble: Trouble = null
 ## {"time_s", "from_gear", "to_gear", "rpm", "quality"}; quality: early|perfect|late|over_rev|down
 var shift_log: Array[Dictionary] = []
 
@@ -99,6 +102,8 @@ func _init(car_spec: CarSpec) -> void:
 	engine_rpm = spec.idle_rpm
 	nos_remaining_s = spec.nos_capacity_s
 	tyre_c = spec.track_c
+	if spec.mishap > 0.0:
+		trouble = Trouble.new(spec)
 
 
 ## × grip at the tyres' temperature: 1 as cold as the track, best inside the window, worse and worse over it.
@@ -148,6 +153,9 @@ func step(input: RunInput, dt: float) -> void:
 		_tc_on = false
 		return
 
+	if trouble != null:
+		trouble.watch(self, driver_thr, dt)
+		thr *= trouble.foot_left()
 	_update_shifting(input, dt)
 
 	var ratio := _ratio(gear)
@@ -161,7 +169,7 @@ func step(input: RunInput, dt: float) -> void:
 	if nos_active:
 		nos_torque = spec.nos_hp_for_gear(gear) * HP_TO_W / (engine_rpm * TAU / 60.0)
 		nos_remaining_s = maxf(0.0, nos_remaining_s - dt)
-	var eng_t := thr * spec.engine_torque_in(engine_rpm, gear) + nos_torque
+	var eng_t := thr * (spec.engine_torque_in(engine_rpm, gear) if trouble == null else trouble.torque(spec, engine_rpm, gear)) + nos_torque
 	if engine_rpm >= spec.rev_limiter_rpm:
 		eng_t = 0.0
 		limiter_hit = true
@@ -179,6 +187,9 @@ func step(input: RunInput, dt: float) -> void:
 	elif is_shifting:
 		engine_rpm = move_toward(engine_rpm, maxf(_rpm_for(_pending_gear), spec.idle_rpm),
 				REV_DOWN_RPM_S * dt)
+	elif trouble != null and trouble.slipping:
+		drive_t = eng_t * ratio * spec.drivetrain_efficiency * trouble.clutch_passes()
+		engine_rpm = trouble.slip_rpm(self, wheel_equiv_rpm, dt)
 	elif engine_rpm > wheel_equiv_rpm + CLUTCH_SLIP_EPS_RPM:
 		drive_t = eng_t * ratio * spec.drivetrain_efficiency
 		engine_rpm = maxf(maxf(wheel_equiv_rpm, spec.idle_rpm), engine_rpm - spec.clutch_lock_rpm_s * dt)
@@ -226,7 +237,7 @@ func _traction_cut(drive_f: float, dt: float) -> float:
 ## Engine torque after fault symptoms: misfire, cut-out, breakage (no drive at all).
 func _fault_torque(eng_t: float, dt: float) -> float:
 	if spec.break_at_m >= 0.0 and distance_m >= spec.break_at_m and not broken:
-		broken = true
+		stop_driving(spec.break_reason)
 		_log("break", "Broke: %s" % spec.break_reason)
 	if broken:
 		return 0.0
@@ -242,6 +253,24 @@ func _fault_torque(eng_t: float, dt: float) -> float:
 		if fmod(time_s, MISFIRE_CYCLE_S) < MISFIRE_ON_S:
 			return eng_t * MISFIRE_POWER
 	return eng_t
+
+
+## No more drive from here on.
+func stop_driving(what: String) -> void:
+	broken = true
+	broke_what = what
+
+
+## Boost the engine has at `rpm` (its own speed, unless told otherwise): none once the turbo is gone.
+func boost_now(rpm := -1.0) -> float:
+	return 0.0 if trouble != null and trouble.no_boost() else spec.boost_in(rpm if rpm >= 0.0 else engine_rpm, gear)
+
+
+## The starter turns the engine (`on`), or it stands still.
+func crank(on: bool, dt: float) -> void:
+	time_s += dt
+	tyre_c -= (tyre_c - spec.track_c) * dt / TYRE_COOL_S
+	engine_rpm = Trouble.CRANK_RPM if on else 0.0
 
 
 func _log(kind: String, text: String) -> void:
@@ -287,6 +316,8 @@ func _integrate_traction(drive_f: float, h: float) -> void:
 			_log("twist", "The body twisted at the launch")
 	peak_twist = maxf(peak_twist, twist)
 	_tyres_hold = max_tr
+	if trouble != null:
+		max_tr *= trouble.grip()
 	var slip := wheel_speed_mps - speed_mps
 	var traction: float
 	if slip <= SLIP_PEAK_MPS:
@@ -298,6 +329,8 @@ func _integrate_traction(drive_f: float, h: float) -> void:
 	var resist := 0.5 * spec.air_density * spec.drag_area_m2 * speed_mps * speed_mps
 	if speed_mps > 0.0:
 		resist += spec.rolling_resistance * weight
+		if trouble != null:
+			resist += trouble.holds_back() * spec.mass_kg
 	accel_mps2 = (traction - resist) / spec.mass_kg
 	# What the springs do with the push: a share of it more or less. The wheels don't feel it, so a setting never makes a car bog or spin.
 	var springs := _spring_share(moved, raw_rear / weight, weight)
@@ -350,6 +383,8 @@ func _update_shifting(input: RunInput, dt: float) -> void:
 			gear = _pending_gear
 			is_shifting = false
 			limiter_hit = false
+		return
+	if (input.shift_up or input.shift_down) and trouble != null and trouble.jams(self):
 		return
 	if input.shift_up:
 		if gear < spec.gear_count():

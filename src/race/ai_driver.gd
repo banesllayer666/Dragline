@@ -6,6 +6,9 @@ extends RefCounted
 
 ## From seeing the flag fall to letting go, for somebody quick.
 const FLAG_REACTION_S := 0.21
+## From something going wrong to the foot coming off, and the foot they keep on with a burst tyre.
+const FRIGHT_S := 0.35
+const LAME_FOOT := 0.35
 
 var profile: AiProfile
 var _rng := RandomNumberGenerator.new()
@@ -17,6 +20,7 @@ var _rollout_s := -1.0
 ## The pit's plan: shift earlier by this much, and the gear NOS comes on (-1 = their own call).
 var shift_offset_rpm := 0.0
 var nos_from := -1
+var _fright_s := 0.0
 
 
 func _init(p: AiProfile, seed: int) -> void:
@@ -53,14 +57,26 @@ func _drive(car: CarSim) -> RunInput:
 	var up := not car.is_shifting and car.gear < car.spec.gear_count() and car.engine_rpm >= _shift_target
 	var from := profile.nos_from_gear if nos_from < 0 else nos_from
 	var nos := from > 0 and car.gear >= from
-	return RunInput.make(1.0, false, up, false, nos)
+	var foot := 1.0 if car.trouble == null else _foot(car)
+	return RunInput.make(foot, false, up, false, nos and foot >= 1.0)
+
+
+## What a good driver does about trouble: off for an animal, gently home on a burst tyre, a short lift for a clutch that slips in
+## the last gear. Everything else is driven through.
+func _foot(car: CarSim) -> float:
+	var t := car.trouble
+	var off := t.animal_left_s > 0.0 or (t.kind == Trouble.TYRE and t.on) or (t.slipping and car.gear >= car.spec.gear_count())
+	_fright_s = _fright_s + 1.0 / 120.0 if off else 0.0
+	if _fright_s < FRIGHT_S:
+		return 1.0
+	return LAME_FOOT if t.kind == Trouble.TYRE else 0.0
 
 
 ## Seconds this car needs from transbrake release to leaving the stage beam (cached per driver).
 func rollout_time(spec: CarSpec) -> float:
 	if _rollout_s >= 0.0:
 		return _rollout_s
-	var car := CarSim.new(spec)
+	var car := CarSim.new(Trouble.without(spec))
 	for i in 120:
 		car.step(RunInput.make(1.0, true), 1.0 / 120.0)
 	var t := 0.0
