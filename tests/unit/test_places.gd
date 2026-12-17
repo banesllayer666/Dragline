@@ -153,9 +153,10 @@ func test_friendly_runs_pay_little_and_move_nobody():
 	var rep := c.reputation
 	assert_eq(g.challenge(far[-1]), "")
 	assert_eq(c.night.kind, "friendly")
+	var pot := int(c.night.pot)
 	assert_eq(c.money, money, "no entry")
 	c.finish_night(1, 2, 1)
-	assert_eq(c.money, money + Career.FRIENDLY_PRIZE)
+	assert_eq(c.money, money + Career.FRIENDLY_PRIZE + pot)
 	assert_eq(c.world.rank_of_player("harlan"), rank)
 	assert_eq(c.reputation, rep + 1)
 
