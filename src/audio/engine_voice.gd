@@ -8,6 +8,10 @@ const DIR := "res://audio/engines/"
 ## model -> engine layout.
 const LAYOUTS := {
 	"ashdown_bluebird": "v12", "ashdown_drover": "v8", "ashdown_falconer": "i6", "ashdown_meteor": "v10", "ashdown_paragon": "v12", "ashdown_requiem": "v8", "ashdown_wisp": "i4",
+	"brennwald_droschke": "i5", "kanzai_bongo": "i3", "nordvik_kloss": "i4", "vortek_caravan": "i4", "brennwald_duene": "flat4", "vortek_vandal": "v8", "nordvik_mus": "electric", 
+	"vortek_drifter": "v8", "brennwald_winter": "i5", "kanzai_suzume": "i4", "vortek_bellaire": "v8", "brennwald_konsul": "v12", "kanzai_tombo": "i6", "delorme_mistral": "i4", 
+	"vortek_shade": "v6", "ashdown_rogue": "v8", "brennwald_baron": "v10", "vortek_behemoth": "v8", "kanzai_kamakiri": "i4", "vortek_longnose": "v8", "delorme_tonnerre": "i4", 
+	"nordvik_storm": "electric",
 	"brennwald_blitz": "flat6", "brennwald_heck": "flat6", "brennwald_kasten": "flat4", "brennwald_kolibri": "i3", "brennwald_kurz": "i4", "brennwald_perle": "flat4",
 	"brennwald_rakete": "v8_flat", "brennwald_stark": "i6", "brennwald_sturm": "i5", "corvara_cuneo": "v12", "corvara_fulmine": "v12", "corvara_gelato": "i4", "corvara_lancetta": "i4",
 	"corvara_pulce": "i2", "corvara_tempesta": "v10", "corvara_zenit": "v12", "delorme_puce": "i4", "kanzai_arashi": "flat4", "kanzai_gale": "i4", "kanzai_kaminari": "i6",

@@ -17,6 +17,8 @@ const TRACTION_SUBSTEPS := 4
 const WHEELIE_THROTTLE_FACTOR := 0.6
 ## Once the front is up it stays up at least this long (no tick-to-tick flicker).
 const WHEELIE_MIN_S := 0.25
+## How much of what a good rear suspension shifts back, the same work keeps in front on a front-wheel drive.
+const FRONT_HOLD := 1.7
 ## Burnout: the tyres get this much hotter every second, and cool back towards the track afterwards.
 const BURNOUT_C_PER_S := 16.0
 const TYRE_COOL_S := 70.0
@@ -273,7 +275,7 @@ func _integrate_traction(drive_f: float, h: float) -> void:
 	var raw_rear := weight * spec.rear_weight_fraction + moved * spec.weight_transfer_mult
 	var rear_load := clampf(raw_rear, 0.0, weight)
 	if spec.drive == 1.0:  # front-wheel drive: what moves back is lost, and good suspension keeps it in front
-		rear_load = clampf(weight * (1.0 - spec.rear_weight_fraction) - moved * maxf(0.2, 2.0 - spec.weight_transfer_mult), weight * 0.15, weight)
+		rear_load = clampf(weight * (1.0 - spec.rear_weight_fraction) - moved * maxf(0.05, 1.0 - FRONT_HOLD * (spec.weight_transfer_mult - 1.0)), weight * 0.15, weight)
 	elif spec.drive == 2.0:
 		rear_load = weight
 	if raw_rear > weight and not spec.wheelie_bars and spec.drive == 0.0:

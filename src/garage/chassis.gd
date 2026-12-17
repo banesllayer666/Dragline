@@ -7,7 +7,8 @@ extends RefCounted
 ## Torque at the driven wheels a kind of car takes, against its weight on tyres of the usual size.
 const KINDS := {"Classic": 1.06, "Muscle": 1.28, "Hot hatch": 1.22, "Sports": 1.4, "Truck": 1.3, "Modern": 1.5, "Track": 1.9, "Supercar": 2.0, "Hypercar": 2.4}
 ## Open cars have no roof to hold them together; a rail or a race car is nothing but tubes.
-const OWN := {"ashdown_wisp": 0.7, "vortek_deuce": 0.85, "vortek_rail": 1.6, "vortek_outlaw": 1.5, "vortek_reaper": 1.3}
+const OWN := {"ashdown_wisp": 0.7, "vortek_deuce": 0.85, "vortek_rail": 1.6, "vortek_outlaw": 1.5, "vortek_reaper": 1.3,
+	"ashdown_rogue": 0.8, "vortek_bellaire": 0.8, "brennwald_duene": 0.75, "kanzai_bongo": 0.9, "vortek_vandal": 0.88, "vortek_shade": 0.92, "nordvik_kloss": 1.2, "kanzai_kamakiri": 1.3}
 const USUAL_RADIUS_M := 0.32
 ## No car twists as it left the factory: at least this much over what its own engine and tyres can do.
 const FACTORY_ROOM := 1.12
@@ -23,7 +24,7 @@ const CAGE_ET := 9.99
 const BAR := 1
 const CAGE := 2
 ## Race cars that are built as a cage.
-const CAGED: PackedStringArray = ["vortek_rail", "vortek_outlaw", "vortek_reaper"]
+const CAGED: PackedStringArray = ["vortek_rail", "vortek_outlaw", "vortek_reaper", "kanzai_kamakiri", "vortek_longnose"]
 const SAFE_AS_THEY_ARE: PackedStringArray = ["Modern", "Track", "Supercar", "Hypercar"]
 
 ## From the lightest to the stiffest, as a builder goes through them.
