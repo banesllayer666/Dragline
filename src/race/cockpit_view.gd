@@ -31,6 +31,12 @@ var revs := -1.0
 var pitch := 0.0
 var trauma := 0.0
 var lit: Array[String] = []
+## How dark the rubber is in your lane (x) and the others (y), and where each has a bump (0 = none): see Lanes.
+var lane_ink := Vector2.ONE
+var lane_bump := Vector2.ZERO
+## The line when it isn't the run's own (a head start), and somebody with a flag instead of lights.
+var finish_m := 0.0
+var flag_start := false
 ## Pictures made (tests check that it works headless).
 var draw_count := 0
 
@@ -173,13 +179,14 @@ func _wanted_look() -> Vector2:
 
 
 func _build() -> void:
-	var finish := run.finish_m if run != null else Timeslip.QUARTER_M
-	var key := str([venue_id, finish, _sides()])
+	var finish := finish_m if finish_m > 0.0 else (run.finish_m if run != null else Timeslip.QUARTER_M)
+	var key := str([venue_id, finish, _sides(), lane_ink, lane_bump, flag_start])
 	if key != _strip_built:
 		_strip_built = key
 		if strip != null:
 			strip.free()
-		strip = SeatStrip.make(venue_id, finish, _sides())
+		strip = SeatStrip.make(venue_id, finish, _sides(), flag_start)
+		strip.set_lanes(lane_ink, lane_bump)
 		world.add_child(strip)
 	key = str([model_id, livery.to_dict() if livery != null else {}, tyre_part, frame_part, driver_look.to_dict() if driver_look != null else {}])
 	if key != _built:
@@ -221,8 +228,8 @@ func _sides() -> Vector2:
 	for o in others:
 		out.x = minf(out.x, float(o.side))
 		out.y = maxf(out.y, float(o.side))
-	if out == Vector2.ZERO:  # a strip has two lanes
-		out.y = 1.0
+	if out == Vector2.ZERO:  # a strip has two lanes, and alone you are in the right one
+		out.x = -1.0
 	return out
 
 

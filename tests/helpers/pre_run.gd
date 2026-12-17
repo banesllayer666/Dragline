@@ -16,3 +16,4 @@ func run() -> void:
 	WorldState.all_open = true
 	Career.free_trips = true
 	Settings.hints = false
+	Lanes.enabled = false

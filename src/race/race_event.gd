@@ -40,6 +40,13 @@ var waited_min := 0.0
 var iced := false
 var dial_in := false
 var dials := {}
+## Who runs in which lane (one against one).
+var lanes := LaneChoice.new()
+## A grudge night: no clocks, so nothing about this race may say a time (see GrudgeRace, GrudgeNight).
+var no_times := false
+## Metres an entrant starts ahead of the line (entrant -> metres), and who may leave first (-1 = both on the flag).
+var ahead := {}
+var break_for := -1
 
 ## Standard bracket placement by bracket size: seed 1 meets the last seed, and the top two seeds
 ## can only meet in the final.
@@ -142,6 +149,7 @@ func next_race() -> Dictionary:
 func report(order: Array) -> void:
 	if is_done() or order.is_empty():
 		return
+	lanes.clear()
 	if entrants[int(order[0])].is_human:
 		human_race_wins += 1
 	if format == "best_of_3":
@@ -172,12 +180,14 @@ func simulate_ai_only_race(race_def: Dictionary) -> Array[int]:
 	var idx: Array = race_def.entrants
 	var specs: Array[CarSpec] = []
 	var profiles: Array[AiProfile] = []
+	lanes.settle(self, race_def)
 	for k in idx.size():
 		var e: Dictionary = entrants[idx[k]]
 		specs.append(race_spec(idx[k]))
 		profiles.append(e.profile if e.profile != null else AiProfile.get_profile("regular"))
 	var dl := race_dials(idx)
 	var race := AiDriver.simulate(specs, profiles, race_seed(), tree_type, [], finish_m, race_delays(idx), dl)
+	lanes.note(self, race_def, race)
 	var order: Array[int] = []
 	for r in race.results():
 		order.append(int(idx[r.lane]))
@@ -189,9 +199,9 @@ func race_seed() -> int:
 	return seed * 1000 + _races_run
 
 
-## Entrant `i`'s car as it runs at this event (tonight's conditions applied).
+## Entrant `i`'s car as it runs at this event (tonight's conditions applied, in its lane when it has one).
 func race_spec(i: int) -> CarSpec:
-	return entrant_spec(i) if conditions == null else conditions.apply(entrant_spec(i))
+	return entrant_spec(i) if conditions == null else conditions.apply(entrant_spec(i), lanes.side_of(i))
 
 
 ## The car of entrant `i`: an online player's snapshot, or the build's spec.
@@ -287,7 +297,7 @@ func _advance_if_round_done() -> void:
 
 func _round_label() -> String:
 	if format == "heads_up":
-		return "Heads-up"
+		return "Heads-up" if not no_times else "Grudge race"
 	match _round.size():
 		1:
 			return "Final"

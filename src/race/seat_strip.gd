@@ -12,7 +12,7 @@ const ROAD := """
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform vec3 road; uniform vec3 verge; uniform vec3 seam; uniform vec3 line;
-uniform float left; uniform float right; uniform float finish; uniform float nose; uniform float day = 0.0;
+uniform float left; uniform float right; uniform float finish; uniform float nose; uniform float day = 0.0; uniform vec2 ink = vec2(1.0); uniform vec2 bump = vec2(0.0);
 varying vec3 w;
 void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float dice(vec2 p) { return fract(sin(dot(mod(p, 977.0), vec2(12.9898, 78.233))) * 4375.85); }
@@ -28,7 +28,10 @@ void fragment() {
 	c = mix(c, seam, band(abs(mod(w.x, 9.0) - 4.5), 0.04, soft) * 0.8);
 	float lane = (fract(w.z / 3.7 + 0.5) - 0.5) * 3.7;
 	float rubber = band(abs(abs(lane) - 0.72), 0.17, 0.06) * (1.0 - smoothstep(30.0, 110.0, w.x)) * step(-14.0, w.x);
-	c = mix(c, vec3(0.05, 0.05, 0.06), rubber * 0.62);
+	float other = min(abs(floor(w.z / 3.7 + 0.5)), 1.0);
+	c = mix(c, vec3(0.05, 0.05, 0.06), min(rubber * 0.62 * mix(ink.x, ink.y, other), 0.95));
+	float sunk = mix(bump.x, bump.y, other);
+	c *= 1.0 - 0.45 * step(0.5, sunk) * step(sunk, w.x) * step(w.x, sunk + 2.5);
 	float dash = step(mod(w.x, 7.0), 3.2);
 	float outer = step(abs(w.z - left), 0.3) + step(abs(w.z - right), 0.3);
 	c = mix(c, line, band(abs(1.85 - abs(lane)), 0.05, soft) * max(dash, min(outer, 1.0)) * 0.9);
@@ -58,12 +61,14 @@ var _life := PackedFloat32Array()
 var _drift := PackedFloat32Array()
 var _next := 0
 var _owed := {}
+var _flag := false
 
 
 ## `sides`: lanes to the left (negative) and right of yours.
-static func make(venue: String, finish: float, sides: Vector2) -> SeatStrip:
+static func make(venue: String, finish: float, sides: Vector2, flag := false) -> SeatStrip:
 	var s := SeatStrip.new()
 	s.venue_id = venue
+	s._flag = flag
 	s._build(finish, (sides.x - 0.5) * LANE_M, (sides.y + 0.5) * LANE_M, sides)
 	return s
 
@@ -104,6 +109,12 @@ func _build(finish: float, left: float, right: float, sides: Vector2) -> void:
 		_puffs.append(m)
 	_life.resize(PUFFS)
 	_drift.resize(PUFFS)
+
+
+## How dark the rubber is in your lane (x) and in the others (y), and where each has a bump (0 = none).
+func set_lanes(ink: Vector2, bump: Vector2) -> void:
+	_road.set_shader_parameter("ink", ink)
+	_road.set_shader_parameter("bump", bump)
 
 
 ## `nose`: where your headlights start; `eye_x`: the sky goes with you.
@@ -252,7 +263,7 @@ func _person(tex: Texture2D, at: Vector3, k := 1.0) -> void:
 func _build_tree(z: float) -> void:
 	var where := WorldData.venue(venue_id)
 	var x := TREE_M
-	if where != null and where.flag_start:  # somebody with a flag instead
+	if _flag or where != null and where.flag_start:  # somebody with a flag instead
 		_person(People.onlooker(People.FLAG), Vector3(x, 0, z))
 		return
 	box(self, Vector3(0.1, 2.3, 0.1), Vector3(x, 1.15, z), Color("5a5e6a"))

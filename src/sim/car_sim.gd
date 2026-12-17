@@ -304,6 +304,8 @@ func _integrate_traction(drive_f: float, h: float) -> void:
 	if springs != 0.0:
 		accel_mps2 += traction * springs / spec.mass_kg
 	speed_mps = maxf(0.0, speed_mps + accel_mps2 * h)
+	if spec.lane_grip != 1.0 or spec.bump_at_m > 0.0:  # only the speed: the weight on the tyres doesn't change with the lane
+		speed_mps = maxf(0.0, speed_mps + traction * (Lanes.grip_at(spec, distance_m) - 1.0) / spec.mass_kg * h)
 	wheel_speed_mps = maxf(0.0, wheel_speed_mps + (drive_f - traction) / spec.wheel_inertia_kg * h)
 	if not is_shifting:
 		# Hard limiter: the engine can't spin the wheels past the limiter in this gear.

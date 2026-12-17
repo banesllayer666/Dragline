@@ -23,18 +23,21 @@ var green_time_s: float
 ## Where this race finishes (1/8, 1/4 or 1/2 mile, or a whole one on a test drive).
 var finish_m := QUARTER_M
 var _crossings := {}  ## mark (float) -> time (float)
+var _marks: Array = MARKS
 
 
 func _init(p_reference_time_s: float, p_green_time_s: float, p_finish_m := QUARTER_M) -> void:
 	reference_time_s = p_reference_time_s
 	green_time_s = p_green_time_s
 	finish_m = p_finish_m
+	if not MARKS.has(finish_m):  # a head start makes the way to the line shorter
+		_marks = MARKS + ([finish_m - TRAP_M, finish_m] as Array[float])
 
 
 func record(t_prev: float, front_prev: float, t_now: float, front_now: float) -> void:
 	if front_now <= front_prev:
 		return
-	for mark in MARKS:
+	for mark in _marks:
 		if not _crossings.has(mark) and front_prev < mark and mark <= front_now:
 			_crossings[mark] = t_prev + (mark - front_prev) / (front_now - front_prev) * (t_now - t_prev)
 

@@ -34,18 +34,26 @@ var stage_left_s := -1.0
 var slip_out := false
 ## Somebody else says what to do (Lesson).
 var taught := false
+## Who is in which lane, until you leave; what to do when somebody has the break; and the metres each lane starts ahead.
+var lane_text := ""
+var start_hint := ""
+var ahead: Array[float] = []
 
 
 ## The human's place by distance covered (1 = leading), or 0 outside a multi-car race.
 func current_place() -> int:
 	if lanes.size() < 2:
 		return 0
-	var mine := lanes[human_lane].front_m
+	var mine := _front(human_lane)
 	var place := 1
 	for i in lanes.size():
-		if i != human_lane and lanes[i].front_m > mine:
+		if i != human_lane and _front(i) > mine:
 			place += 1
 	return place
+
+
+func _front(i: int) -> float:
+	return lanes[i].front_m + (ahead[i] if i < ahead.size() else 0.0)
 
 
 func _draw() -> void:
@@ -66,6 +74,8 @@ func _draw() -> void:
 		_caption(font, 54, "%d of %d" % [current_place(), lanes.size()], C_TEXT)
 	if watch_text != "":
 		_caption(font, 70, watch_text, C_TEXT)
+	if lane_text != "" and run.phase < DragRun.Phase.RUNNING:
+		_caption(font, 86 if watch_text != "" else 70, lane_text, C_TEXT)
 	var hint := _hint() if not slip_out and not taught else ""
 	if hint != "":
 		_caption(font, 37, hint, C_TEXT)  # clear of the buttons
@@ -147,6 +157,10 @@ func _draw_flag(font: Font) -> void:
 		_lamp(Vector2(x, 15), C_STAGE, run.pre_stage_lit(), 3.0)
 		_lamp(Vector2(x, 27), C_STAGE, run.stage_lit(), 3.0)
 	draw_rect(Rect2(9, 34, 36, 1), Color("3a4056"))
+	if start_hint != "":  # nobody holds a flag: they watch each other
+		_plate(Rect2(5, 98, 44, 11), Color("1a1c26"))
+		draw_string(font, Vector2(6, 106), Lang.t("BREAK"), HORIZONTAL_ALIGNMENT_CENTER, 42, 8, PixelSkin.C_ACCENT)
+		return
 	var down := run.tree != null and run.time_s >= run.tree.green_time_s()
 	var up := run.tree != null and not down
 	var red := run.timeslip != null and run.timeslip.red_light()
@@ -233,6 +247,8 @@ func _hint() -> String:
 		DragRun.Phase.STAGED:
 			return "Staged! Let go, then hold TRANSBRAKE (%s)" % KeyBinds.hint("transbrake")
 		DragRun.Phase.TREE:
+			if start_hint != "":
+				return start_hint
 			if run.tree_type == ChristmasTree.TreeType.FLAG:
 				return "Full THROTTLE (%s). Let go of TRANSBRAKE (%s) when the flag drops" % [KeyBinds.hint("throttle"), KeyBinds.hint("transbrake")]
 			return "Full THROTTLE (%s). Let go of TRANSBRAKE (%s) on green" % [KeyBinds.hint("throttle"), KeyBinds.hint("transbrake")]

@@ -175,6 +175,8 @@ func night_at(v: Venue) -> Conditions:
 	if not v.roofed:
 		return tonight().street()
 	var c := Conditions.standard()
+	c.lane_grip = tonight().lane_grip.duplicate()
+	c.lane_bump = tonight().lane_bump.duplicate()
 	c.air_c = 14.0
 	c.humidity_pct = 70.0
 	c.track_c = 24.0
@@ -209,7 +211,10 @@ func settle_career_night() -> Dictionary:
 	var rank := career.world.rank_of_player(ladder) if ladder != "" else 0
 	var open := career.world.unlocked.size()
 	var champion := career.world.won
+	var stake: Dictionary = career.night.get("stake", {})
 	var pay := career.finish_night(place, field, wins, broke, drv, livery.sponsors)
+	if kind == GrudgeNight.KIND and place == 1:
+		pay = int(stake.get("amount", 0))  # (the bet paid it)
 	place_after_night()
 	var climbed := ""
 	if ladder != "" and career.world.rank_of_player(ladder) < rank:
@@ -226,6 +231,8 @@ func settle_career_night() -> Dictionary:
 		career.records.add_race({"day": on_day, "venue": at, "kind": kind, "rival": rival.id if rival != null else "", "won": false, "place": field, "of": field, "et": -1.0,
 			"rt": -1.0, "mph": -1.0, "finish": event.finish_m, "car": build.model.id, "pay": 0})
 	last_night_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else ("lost, and paid " + Career.fmt_money(career.last_loss) if career.last_loss > 0 else "no prize money")]
+	if kind == GrudgeNight.KIND:
+		last_night_message = GrudgeNight.message(place == 1, stake, rival)
 	last_night_message += climbed
 	if kind == "qualifying":
 		last_night_message = "Night over: " + career.meet_note
@@ -250,19 +257,20 @@ func record_race(run: DragRun, info: Dictionary) -> Array[String]:
 	var finished := slip != null and slip.is_complete()
 	var venue := str(career.night.get("venue", ""))
 	var v := WorldData.venue(venue)
-	var et := slip.et_s() if finished else -1.0
+	var timed: bool = not info.get("no_times", false)  # on a grudge night nobody knows
+	var et := slip.et_s() if finished and timed else -1.0
 	var before := career.records.best(run.finish_m)
 	career.records.add_race({"day": career.day, "venue": venue, "kind": info.kind, "rival": info.get("rival", ""), "won": info.get("won", false),
-		"place": int(info.get("place", 0)), "of": int(info.get("of", 1)), "et": et, "rt": slip.reaction_time_s() if slip != null and slip.has_left() else -1.0,
-		"mph": slip.mph() if finished else -1.0, "finish": run.finish_m, "car": build.model.id, "pay": 0})
+		"place": int(info.get("place", 0)), "of": int(info.get("of", 1)), "et": et, "rt": slip.reaction_time_s() if slip != null and slip.has_left() and timed else -1.0,
+		"mph": slip.mph() if finished and timed else -1.0, "finish": float(info.get("finish", run.finish_m)), "car": build.model.id, "pay": 0})
 	career.night["raced"] = true
 	var ups := run.car.shift_log.filter(func(s): return s.quality != "down")
 	var rival := AiProfile.get_profile(info.get("rival", "")) if info.get("rival", "") != "" else null
 	var done := Challenges.race(career, {"hired": info.get("hired", false), "won": info.get("won", false), "street": v != null and not v.legal, "rival_skill": rival.skill if rival != null else 0,
-		"finished": finished, "red_light": slip == null or slip.red_light(), "reaction": slip.reaction_time_s() if slip != null and slip.has_left() else 9.0,
+		"finished": finished, "red_light": slip == null or slip.red_light(), "reaction": slip.reaction_time_s() if slip != null and slip.has_left() and timed else 9.0,
 		"used_nos": run.data_log.nos.has(true), "shifts": ups.size(), "perfect": ups.all(func(s): return s.quality == "perfect"), "km": build.km,
 		"origin": build.origin, "category": build.model.category, "kind": info.kind, "margin": float(info.get("margin", 9.0)), "event_won": info.get("event_won", false),
-		"best": finished and not before.is_empty() and et < float(before.et)})
+		"best": finished and timed and not before.is_empty() and et < float(before.et)})
 	if not done.is_empty():
 		save_build()  # what was announced is paid, whatever happens next
 	return done
@@ -594,7 +602,7 @@ func race_spec() -> CarSpec:
 func after_run(run: DragRun, seed := -1, night: Conditions = null, venue := "", by := "") -> String:
 	if run == null or run.timeslip == null or not run.timeslip.has_left():
 		return ""
-	if not lesson:
+	if not lesson and (event == null or not event.no_times):
 		Notebook.write(build, run, night if night != null else tonight(), venue, career.day if career != null else 0, by)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed if seed >= 0 else Time.get_ticks_usec()
