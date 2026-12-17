@@ -26,6 +26,7 @@ const ALL := {
 	"twist": ["Your car twisted", "More torque reached the ground than the body takes, so it lost grip. Under Fit parts, Chassis makes it stiffer, for some weight. Service welds a tired shell up again. Newer cars take more from the start."],
 	"grudge": ["Grudge night", "No clocks here. Listen to what people say, then talk about money and the start. If they think you are slow, they give you more. If your car keeps winning, they want something for it."],
 	"roadweek": ["Road Week", "The car has to get there, run a good time, and get to the next one. Read what stays behind, pack the boot, and leave it some strength for the last day."],
+	"list": ["The List", "Everybody who races in this region, the strongest on top. The lamp shows who is next and what they ask. Press a photo to see more of them. After midnight you can race them from here too."],
 	"career": ["Money", "Rent, light, wages and the bank are paid every Sunday night. If you can't pay, you lose things."],
 }
 

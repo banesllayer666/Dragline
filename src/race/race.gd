@@ -176,6 +176,7 @@ func start_new_run(seed: int) -> void:
 					["Best: %.0f km/h, worth %s" % [Units.kmh(float(Session.career.night.get("best_mph", 0.0))), Career.fmt_money(Under.speed_prize(float(Session.career.night.get("best_mph", 0.0))))] if _speed_run() else "The strip is closed - 3 passes a night"] as Array[String], null, _key("garage") + " - garage")
 			return
 	_human_done = false
+	_shift_point = null
 	_results_shown = false
 	_ghost_run = null
 	if _ghost_card != null:
@@ -768,6 +769,7 @@ func _step_solo() -> void:
 			_tell_challenges(Session.record_race(run, {"hired": _driver_ai != null, "kind": str(Session.career.night.kind)}))
 		if _ghost_run != null:
 			hud.watch_text = ghost_result() if _ghost_run.you == null else ""
+		_tell_shift_point()
 		timeslip_panel.show_slip(run)
 		if _testing:
 			Session.note_test(run)
@@ -863,6 +865,7 @@ func _show_race_results() -> void:
 		footer = _key("restart") + " - next race"
 	else:
 		footer = "Out! %s - see the rest" % _key("restart")
+	_tell_shift_point()
 	timeslip_panel.show_results(label, lines, run.timeslip if not ev.no_times else null, footer, run.data_log.events)
 	_update_buttons()
 	Session.last_slip_lines = timeslip_panel.lines().duplicate()
@@ -985,6 +988,7 @@ func _update_views() -> void:
 	for i in lanes.size():
 		heard.append({"run": lanes[i], "view": lane_views[i], "revs": shown_revs[i], "front": _view_front[i]})
 	sound.advance(heard, h, hud.display_speed_mps, _lit_now, cockpit.visible, DT)
+	_count_row()
 	var mid_y := GROUND_Y - (lane_views.size() - 1) * lane_spacing(lane_views.size()) * 0.5
 	camera.position = Vector2(_view_front[h] * PX_PER_M + _lead, minf(135.0, mid_y - 40.0))
 	backdrop.scroll_x = camera.position.x
@@ -994,6 +998,41 @@ func _update_views() -> void:
 	hud.coach = Session.career == null or int(Session.career.records.sums.races) < 5
 	hud.stage_left_s = maxf(0.0, race.arm_timeout_s - (race.time_s - race._first_ready_s)) if race != null and race.tree == null and race._first_ready_s >= 0.0 else -1.0
 	hud.queue_redraw()
+
+
+## Your perfect shifts in a row, seen and heard. A miss says nothing: the count is just gone.
+func _count_row() -> void:
+	hud.yours = _driver_ai == null and (net_race == null or net_race.my_lane >= 0)
+	hud.row_age += DT
+	var was := int(hud.row.now)
+	hud.row = ShiftRow.of(run.car.shift_log)
+	if int(hud.row.now) > was:
+		hud.row_age = 0.0
+		if hud.yours:
+			sound.good_shift(int(hud.row.now))
+	if _asks_shift_point() and run.phase >= DragRun.Phase.RUNNING:
+		if _shift_point == null or not _shift_point.suits(run):
+			_shift_point = ShiftPoint.new(run)
+		_shift_point.work(SHIFT_POINT_US)
+
+
+## Whether the lamp was the right moment to shift, worked out on the way (µs a step).
+var _shift_point: ShiftPoint = null
+const SHIFT_POINT_US := 700
+
+
+## Not where nobody may know a time, and not for somebody who is paid to drive.
+func _asks_shift_point() -> bool:
+	return hud.yours and not Session.lesson and not (is_event_mode() and Session.event.no_times) and ShiftPoint.asked_for(run)
+
+
+## Onto the slip with it, unless there are more important things to read.
+func _tell_shift_point() -> void:
+	if run == null or not _asks_shift_point() or run.data_log.events.size() >= 3:
+		return
+	var words := ShiftPoint.words(run, _shift_point)
+	if words != "" and not run.data_log.events.any(func(e): return e.text == words):
+		run.data_log.events.append({"t": run.car.time_s, "text": words})
 
 
 func _show_mishaps(lanes: Array[DragRun], h: int) -> void:
@@ -1233,6 +1272,7 @@ func _show_online_results(m: Dictionary) -> void:
 		_:
 			footer = _key("restart") + " - next race"
 	var slip: Timeslip = net_race.my_run().timeslip if net_race.is_racing() else null
+	_tell_shift_point()
 	var notes: Array[Dictionary] = net_race.my_run().data_log.events if net_race.is_racing() else ([] as Array[Dictionary])
 	timeslip_panel.show_results(str(m.get("label", "")), lines, slip, footer, notes)
 	Session.last_slip_lines = timeslip_panel.lines().duplicate()

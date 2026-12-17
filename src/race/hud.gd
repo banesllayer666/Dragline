@@ -38,6 +38,10 @@ var taught := false
 var lane_text := ""
 var start_hint := ""
 var ahead: Array[float] = []
+## Perfect shifts in a row on this run (ShiftRow.of), how long ago the last one was, and whether you are the one who shifts.
+var row := {"now": 0, "best": 0, "good": 0, "of": 0}
+var row_age := 9.0
+var yours := true
 
 
 ## The human's place by distance covered (1 = leading), or 0 outside a multi-car race.
@@ -76,6 +80,8 @@ func _draw() -> void:
 		_caption(font, 70, watch_text, C_TEXT)
 	if lane_text != "" and run.phase < DragRun.Phase.RUNNING:
 		_caption(font, 86 if watch_text != "" else 70, lane_text, C_TEXT)
+	if yours and int(row.now) > 0 and not slip_out:
+		_draw_row(font)
 	var hint := _hint() if not slip_out and not taught else ""
 	if hint != "":
 		_caption(font, 37, hint, C_TEXT)  # clear of the buttons
@@ -84,6 +90,33 @@ func _draw() -> void:
 		if run.car.time_s - last.time_s < 1.5:
 			_caption(font, 37, "Gear %d: %s" % [last.to_gear, {"perfect": "perfect shift", "early": "too early", "late": "too late", "over_rev": "over-revved"}.get(last.quality, last.quality)],
 				_quality_color(last.quality))
+
+
+const ROW_POP_S := 0.18
+
+
+## How tall the number of good shifts is: a moment bigger when it goes up, unless the player wants less of that.
+func row_size() -> int:
+	return row_size_at_rest() + (6 if row_age < ROW_POP_S and not Settings.calm else 0)
+
+
+static func row_size_at_rest() -> int:
+	return 16
+
+
+## Perfect shifts in a row, under the buttons: the number, and a tick for each on a plate.
+func _draw_row(font: Font) -> void:
+	var n := int(row.now)
+	var words := Lang.t("in a row" if n > 1 else "good shift")
+	var wide := maxf(font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x, n * 9.0 - 2.0)
+	var r := Rect2(474.0 - wide - 30.0, 24, wide + 30.0, 25)
+	_plate(r, Color("1a1c26"))
+	draw_string(PixelSkin.font("head"), Vector2(r.position.x + 1, r.position.y + 12.5 + row_size() * 0.36), str(n), HORIZONTAL_ALIGNMENT_CENTER, 22, row_size(), C_GREEN)
+	draw_string(font, Vector2(r.position.x + 25, r.position.y + 10), words, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, C_TEXT)
+	for i in n:
+		var at := Vector2(r.position.x + 25 + i * 9, r.position.y + 14)
+		for p in [[0, 3], [1, 4], [2, 5], [3, 4], [4, 3], [5, 2], [6, 1]]:
+			draw_rect(Rect2(at + Vector2(p[0], p[1]), Vector2(1, 2)), C_GREEN)
 
 
 ## From the seat: only gear, speed and nitrous, small in the corner, for the dials that are hard to read.

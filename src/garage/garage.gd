@@ -5,8 +5,8 @@ extends Control
 const RACE_SCENE := "res://src/race/race.tscn"
 const TITLE_SCENE := "res://src/menu/title.tscn"
 ## Tabs that only exist in a career.
-const CAREER_TABS: PackedStringArray = ["career", "shop", "jobs", "drivers", "stats", "challenges", "travel", "offer", "market", "grudge", "roadweek"]
-const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "style", "log", "race", "friends", "computer", "stats", "challenges", "travel", "rival", "offer", "wait", "market", "testdrive", "grudge", "roadweek", "today"]
+const CAREER_TABS: PackedStringArray = ["career", "shop", "jobs", "drivers", "stats", "challenges", "travel", "offer", "market", "grudge", "roadweek", "list"]
+const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "style", "log", "race", "friends", "computer", "stats", "challenges", "travel", "rival", "offer", "wait", "market", "testdrive", "grudge", "roadweek", "list", "today"]
 ## Diagnosis tests: kind -> [cost $, hours, label].
 const SERVICE_TESTS := {"inspect": [0, 0.5, "Inspect"], "compression": [40, 1.0, "Compression test"],
 	"multimeter": [20, 0.5, "Multimeter"], "scan": [60, 0.5, "Scan tool"], "dyno": [80, 1.0, "Dyno pull"]}
@@ -126,6 +126,7 @@ var _notebook: NotebookPage
 var grudge_page: GrudgePage
 var _road: RoadWeekPage
 var _today: TodayPage
+var the_list: ListPage
 var _spins := {}
 var _dyno_graph: GraphView
 var _dyno_peaks: Label
@@ -1498,6 +1499,10 @@ func _tell_the_night() -> void:
 		news.append({"text": "Overnight: %s%s in bills, wages and what people owed you." % ["+" if bills > 0 else "", Career.fmt_money(bills)], "good": bills > 0})
 	if c.weekday() == "Mon" and RoadWeek.refusal(c, Session.build) == "":
 		news.append({"text": "Road Week takes names again: the list hangs in the diner.", "good": true})
+	for r in TheList.BOSSES:
+		var top := TheList.boss(r)
+		if top != "" and int(c.world.crossed.get(top, {}).get("day", -1)) == c.day - 1 and c.contract(top).is_empty():
+			news.push_front({"text": "%s: \"%s\"" % [AiProfile.get_profile(top).display_name, Lang.t(TheList.BOSSES[r].after)], "good": true})
 	news = news.slice(0, 5)
 
 
@@ -3329,7 +3334,7 @@ func _refresh_friends() -> void:
 
 const TAB_NAMES := {"career": "Bills and papers", "jobs": "Notice board", "drivers": "At the diner", "race": "Tonight's events", "friends": "Race with friends", "car": "Cars",
 	"shop": "Parts and tools", "style": "Paint and body", "parts": "Fit parts", "tune": "Tune", "dyno": "Dyno", "service": "Service", "log": "Run log", "computer": "Computer",
-	"stats": "Statistics", "challenges": "Challenges", "travel": "Highway", "rival": "Race them", "offer": "For sale", "wait": "Let time pass", "market": "Under the counter", "testdrive": "Test drive", "grudge": "Grudge night", "roadweek": "Road Week", "today": "Today's run"}
+	"stats": "Statistics", "challenges": "Challenges", "travel": "Highway", "rival": "Race them", "offer": "For sale", "wait": "Let time pass", "market": "Under the counter", "testdrive": "Test drive", "grudge": "Grudge night", "roadweek": "Road Week", "list": "The List", "today": "Today's run"}
 ## Windows with their own title for a page.
 const PAGE_NAMES := {"shop/storage": "Spare parts", "shop/junk": "Parts piles", "shop/new": "New parts", "shop/used": "Used parts", "shop/tools": "Tools and space", "shop/order": "Parts store",
 	"jobs/bay": "Customers' cars", "car/mine": "Your car", "car/garage": "Your cars", "car/new": "Price list", "car/used": "Used cars", "car/pick": "Choose a car", "drivers/sponsors": "Sponsors", "drivers/staff": "Looking for work",
@@ -3390,9 +3395,10 @@ func _ready() -> void:
 	_build_career_panel()
 	_build_drivers_panel()
 	_build_style_panel()
-	for name in ["computer", "challenges", "travel", "rival", "offer", "wait", "grudge", "today"]:
+	for name in ["computer", "challenges", "travel", "rival", "offer", "wait", "grudge", "list", "today"]:
 		_boxes[name] = _page(_panel(name), Rect2(0, 0, AREA.size.x, AREA.size.y))
 	grudge_page = GrudgePage.new(self, _boxes.grudge)
+	the_list = ListPage.new(self, _boxes.list)
 	_today = TodayPage.new(_boxes.today, start_today, _refresh, open_window.bind("friends"))
 	_paged("market", [["parts", "Parts"], ["cars", "Cars"], ["fixer", "The Fixer"]])
 	_paged("stats", [["races", "Races"], ["money", "Money"], ["bests", "Bests"]])
@@ -3562,6 +3568,7 @@ func _refresh_place() -> void:
 		b.queue_free()
 	_venue_signs.clear()
 	RoadCups.put_up(place_view, [])
+	ListBoard.put_up(place_view, null)
 	if _away():
 		_road.fill_place(place_view)
 		return
@@ -3583,6 +3590,8 @@ func _refresh_place() -> void:
 			thing.hint = "You have one" if Session.career.has_tool(thing.tool) else Career.fmt_money(Career.TOOLS[thing.tool]) + ". " + PartText.TOOL_USES[thing.tool]
 		if thing.has("go") and _shut(thing.go) != "":
 			thing.hint = "Races start at midnight" if thing.go == "meet" else "Closed until the morning"
+		if thing.id == "list":
+			thing.hint = ListBoard.hint(Session.career)
 		if thing.id == "dyno" and place == "garage" and career and not Session.career.has_tool("dyno"):
 			thing.hint = "You don't have one yet"
 		if thing.has("go") and career and not Career.free_trips and _shut(thing.go) == "" and Places.minutes(Session.last_stop, thing.go) > 0:
@@ -3596,6 +3605,7 @@ func _refresh_place() -> void:
 			folk.append([place_view.add_person(People.you(Session.driver_look), Vector2(minf(238.0 + CarSize.width(b.model.id, GARAGE_SCALE) / 2.0 + 24.0, 440.0), 242), GARAGE_SCALE * 1.18, true), "you"])
 			if career:
 				RoadCups.put_up(place_view, Session.career.records.cups)
+				ListBoard.put_up(place_view, Session.career)
 		"junkyard", "car_lot":
 			_park_offers("junkyard" if place == "junkyard" else "classified")
 		"dealership":
@@ -3855,9 +3865,14 @@ func open_window(name: String, page := "") -> void:
 		if name not in ["race", "travel"]:
 			race_message = ""
 	var from_computer := window_open and tab == "computer" and name != "computer"
+	var from_list := window_open and tab == "list" and name == "rival"
+	if name == "list":
+		_wanted_focus = the_list.arrive(window_open and tab == "rival")
 	_back_to = "computer" if from_computer else ("" if not window_open or name == "computer" else _back_to)
 	if _away():  # the road book is where everything starts from
 		_back_to = "roadweek" if window_open and name != "roadweek" else ""
+	if from_list:
+		_back_to = "list"
 	window_open = true
 	_page_only = page
 	if page != "" and sections(name).has(page):
@@ -4192,6 +4207,8 @@ func _refresh() -> void:
 				_today.refresh()
 			"roadweek":
 				_road.refresh()
+			"list":
+				the_list.refresh()
 	_refreshing = false
 	_pop_money()
 	_show_event()
@@ -4329,6 +4346,12 @@ func _stats_bests(box: VBoxContainer, c: Career) -> void:
 		var v := WorldData.venue(b.venue)
 		Kit.fact(card, "Car", CarCatalog.get_model(b.car).display_name if CarCatalog.get_model(b.car) != null else "?")
 		Kit.fact(card, "Where", "%s, day %d" % [v.display_name if v != null else "?", b.day])
+	if int(rec.row.n) > 0:
+		var at := WorldData.venue(rec.row.venue)
+		var shifts := Kit.card(box, "Perfect shifts in a row", 2)
+		Kit.fact(shifts, "Most in one run", str(int(rec.row.n)), PixelSkin.C_ACCENT)
+		Kit.fact(shifts, "Car", CarCatalog.get_model(rec.row.car).display_name if CarCatalog.get_model(rec.row.car) != null else "?")
+		Kit.fact(shifts, "Where", "%s, day %d" % [at.display_name if at != null else NotebookPage.ELSEWHERE.get(rec.row.venue, "Test pass"), rec.row.day])
 	var cars := Kit.card(box, "By car", 2)
 	for r in rec.by_car():
 		var m := CarCatalog.get_model(r.car)
@@ -4565,6 +4588,13 @@ func _refresh_rival_card() -> void:
 	Kit.fact(you, "Weight", "%d kg" % roundi(Session.build.to_spec().mass_kg))
 	Kit.fact(you, "Nitrous", "yes" if Session.build.parts.has("nos") else "no")
 	var deal := Kit.card(box)
+	var away := TheList.why_not(c, p.id, here() if c != null else "", v.id if v != null else "")  # from the List you can look at anybody
+	if away != "":
+		deal.add_child(Kit.wrapped(away, PixelSkin.C_ACCENT))
+	if c != null and (v == null or not TheList.is_at(c, p.id, v.id)):
+		return  # no terms with somebody who isn't there
+	if _back_to == "list":
+		Kit.fact(deal, "Where", v.display_name)
 	var kind := RaceTerms.kind_against(c, v, p.id)
 	var fee := Career.fmt_money(RaceTerms.entry(kind, v))
 	var win := Career.fmt_money(RaceTerms.prize(c, kind, v, 1, p.id))
@@ -4589,6 +4619,8 @@ func _refresh_rival_card() -> void:
 		var gain := prize + (pot if stake_pick == "" else (roundi(bet * odds_against(p)) if bet > 0 else 0))
 		Kit.figure(sums, "+" + Career.fmt_money(gain) + (" and their car" if stake_pick == "pink" else ""), "if you win", PixelSkin.C_GO)
 		Kit.figure(sums, "your car" if stake_pick == "pink" else Career.fmt_money(-(bet if bet > 0 else pot)), "if you lose", PixelSkin.C_BAD)
+		if away != "":
+			return  # what it is about, but nothing to agree on yet
 		deal.add_child(Kit.wrapped("Put more on it? They go up to %s, or race for pink slips: the winner keeps both cars." % Career.fmt_money(RaceTerms.bet_limit(p)), PixelSkin.C_DIM))
 		var stakes := HFlowContainer.new()
 		deal.add_child(stakes)
@@ -4610,13 +4642,16 @@ func _refresh_rival_card() -> void:
 				deal.add_child(Kit.wrapped(no + ".", PixelSkin.C_BAD))
 	var go := Kit.button(box, "Challenge %s" % p.display_name, challenge.bind(p.id), true)
 	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	go.disabled = v != null and v.legal and Session.tonight().wet
+	go.disabled = away != "" or v != null and v.legal and Session.tonight().wet
 
 
 ## Races a driver at the meet, whatever kind of race it is between you two here.
 func challenge(id: String) -> String:
 	var c := Session.career
 	var v := current_venue()
+	var away := TheList.why_not(c, id, here() if c != null else "", v.id if v != null else "")
+	if away != "":
+		return _race_refused(away)
 	return start_friendly(id) if RaceTerms.kind_against(c, v, id) == "friendly" else start_heads_up(id)
 
 

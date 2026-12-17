@@ -5,6 +5,7 @@ extends RefCounted
 ## An entry: {"day" (0 = no calendar), "venue", "air", "track", "wet", "street", "tyre" (°C at the launch), "finish" (m), "s18",
 ## "s201", "s402" (s; 0 = past the line), "et", "mph", "wrong": [texts], "by" (who drove, "" = you), "tune": {field: value, only what isn't the default},
 ## "swapped": [part ids fitted since the pass before, "-slot" for what came off]}; the newest one also has "parts": {slot: id}.
+## With gears to shift and you at the wheel also "row": [perfect shifts in a row, perfect ones, all] (ShiftRow).
 
 const KEEP := 60
 const DISTANCES := [Timeslip.EIGHTH_M, Timeslip.QUARTER_M, Timeslip.HALF_M, Timeslip.MILE_M]
@@ -38,6 +39,8 @@ static func write(b: CarBuild, run: DragRun, night: Conditions, venue := "", day
 	var e := {"day": day, "venue": venue, "air": snappedf(c.air_c, 0.5), "track": snappedf(c.track_c, 0.5), "wet": c.wet, "street": not c.prepped,
 		"tyre": roundf(run.launch_tyre_c), "finish": run.finish_m, "s18": snappedf(slip.sixty_ft_s(), 0.001),
 		"s201": snappedf(maxf(0.0, slip.eighth_et_s()), 0.001), "s402": snappedf(maxf(0.0, slip.quarter_et_s()), 0.001), "et": snappedf(slip.et_s(), 0.001), "mph": snappedf(slip.mph(), 0.1), "wrong": went_wrong(run), "by": by.left(TEXT_LEN), "tune": short_tune(b.clamped_tune()), "swapped": [], "parts": parts}
+	if by == "" and not ShiftRow.note(run).is_empty():
+		e["row"] = ShiftRow.note(run)
 	var book := b.notebook.duplicate()
 	if not book.is_empty():
 		var before: Dictionary = book[-1].duplicate()
@@ -241,6 +244,9 @@ static func _clean_entry(d) -> Dictionary:
 		for id in d.swapped.slice(0, Part.SLOTS.size()):
 			if id is String and (PartCatalog.get_part(id) != null or (id.begins_with("-") and Part.SLOTS.has(id.substr(1)))):
 				e.swapped.append(id)
+	var row := ShiftRow.clean(d.get("row"))
+	if not row.is_empty():
+		e["row"] = row
 	if d.get("parts") is Dictionary:
 		e["parts"] = {}
 		for slot in Part.SLOTS:

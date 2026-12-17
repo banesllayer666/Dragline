@@ -10,6 +10,7 @@ extends SceneTree
 ##   powershell -NoProfile -File tools/preview.ps1 road <folder> [pt|long] (Road Week: signing, packing, the road, the track, the evening, home)
 ##   powershell -NoProfile -File tools/preview.ps1 mishaps <folder>   (every breakdown as the race shows it, the animals, Service)
 ##   powershell -NoProfile -File tools/preview.ps1 today <folder> [long] (today's run: the page, the race and its card, test drives with a ghost)
+##   powershell -NoProfile -File tools/preview.ps1 list <folder> [pt|long] (the List on the wall and up close, perfect shifts in a row, the slip and the notebook)
 ##   powershell -NoProfile -File tools/preview.ps1 title <out.png>
 
 ## It starts careers and sandboxes, so it only runs in a save folder of its own (preview.ps1 sets one).

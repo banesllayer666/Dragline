@@ -23,6 +23,8 @@ var top := {}
 var sums := {"races": 0, "wins": 0, "streak": 0, "longest": 0}
 ## Cups on the shelf in the garage (RoadWeek), oldest first. They come along into New Game+.
 var cups: Array[Dictionary] = []
+## The most perfect shifts in a row in one run (ShiftRow), and where it was.
+var row := {"n": 0, "day": 0, "car": "", "venue": ""}
 
 
 static func group_of(text: String) -> String:
@@ -67,6 +69,13 @@ static func _key(finish_m: float, car := "") -> String:
 	return ("%d %s" % [roundi(finish_m), car]).strip_edges()
 
 
+## A run to the line, driven by you.
+func note_row(run: DragRun, day: int, car: String, venue: String) -> void:
+	var n: int = ShiftRow.of(run.car.shift_log).best
+	if n > int(row.n):
+		row = {"n": n, "day": day, "car": car, "venue": venue}
+
+
 func wins() -> int:
 	return sums.wins
 
@@ -103,7 +112,7 @@ func by_car() -> Array:
 
 
 func to_dict() -> Dictionary:
-	return {"races": races.duplicate(true), "days": days.duplicate(true), "books": books.duplicate(true), "top": top.duplicate(true), "sums": sums.duplicate(), "cups": cups.duplicate(true)}
+	return {"races": races.duplicate(true), "days": days.duplicate(true), "books": books.duplicate(true), "top": top.duplicate(true), "sums": sums.duplicate(), "cups": cups.duplicate(true), "row": row.duplicate()}
 
 
 ## A saved race, or {}.
@@ -129,6 +138,9 @@ static func from_dict(d) -> Records:
 			if not clean.is_empty() and (not out.top.has(k) or clean.et < out.top[k].et):
 				out.top[k] = clean
 	out.cups = RoadWeek.clean_cups(d.get("cups"))
+	var r = d.get("row")
+	if r is Dictionary and Career._num(r.get("n")) and Career._num(r.get("day")) and r.get("car") is String and r.get("venue") is String and int(r.n) > 0 and int(r.n) < NetProtocol.MAX_GEARS:
+		out.row = {"n": int(r.n), "day": int(r.day), "car": r.car, "venue": r.venue}
 	if d.get("sums") is Dictionary:
 		for k in out.sums:
 			if Career._num(d.sums.get(k)):
