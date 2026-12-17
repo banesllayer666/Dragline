@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_amvwb"]
+
+[resource]
+script = ExtResource("1_amvwb")
+display_name = "Vortek Bellaire"
+mass_kg = 1780.0
+torque_curve = PackedVector2Array(857, 414, 1714, 521, 2571, 560, 3429, 543, 4286, 470, 5143, 381, 5829, 302, 6000, 280)
+rev_limiter_rpm = 6000.0
+shift_light_rpm = 5600.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(2.46, 1.46, 1)
+final_drive = 3.4
+shift_time_s = 0.34
+tyre_grip = 1.45
+rear_weight_fraction = 0.45
+cg_height_m = 0.55
+wheelbase_m = 2.95
+drag_area_m2 = 0.96
+nos_hp = 75.0
+nos_capacity_s = 10.0
+handling = 0.26
+nos_hp_by_gear = PackedFloat32Array()
+boost_by_gear = PackedFloat32Array()
+torque_by_gear = PackedFloat32Array()

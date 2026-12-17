@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_w3l6t"]
+
+[resource]
+script = ExtResource("1_w3l6t")
+display_name = "Vortek Shade"
+mass_kg = 1600.0
+torque_curve = PackedVector2Array(871, 276, 1743, 428, 2614, 607, 3486, 690, 4357, 690, 5229, 656, 5926, 593, 6100, 566)
+rev_limiter_rpm = 6100.0
+shift_light_rpm = 5700.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(2.52, 1.88, 1.46, 1)
+final_drive = 3.4
+shift_time_s = 0.28
+tyre_grip = 1.45
+rear_weight_fraction = 0.45
+cg_height_m = 0.52
+wheelbase_m = 2.75
+drag_area_m2 = 0.8
+nos_hp = 75.0
+nos_capacity_s = 10.0
+handling = 0.42
+nos_hp_by_gear = PackedFloat32Array()
+boost_by_gear = PackedFloat32Array()
+torque_by_gear = PackedFloat32Array()

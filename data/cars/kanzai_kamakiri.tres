@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_lcki5"]
+
+[resource]
+script = ExtResource("1_lcki5")
+display_name = "Kanzai Kamakiri"
+mass_kg = 820.0
+torque_curve = PackedVector2Array(1214, 360, 2429, 558, 3643, 792, 4857, 900, 6071, 900, 7286, 855, 8257, 774, 8500, 738)
+rev_limiter_rpm = 8500.0
+shift_light_rpm = 8100.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.17, 2.05, 1.48, 1.16, 0.97)
+final_drive = 3.6
+shift_time_s = 0.22
+tyre_grip = 1.45
+rear_weight_fraction = 0.34
+cg_height_m = 0.44
+wheelbase_m = 2.6
+drag_area_m2 = 0.6
+nos_hp = 75.0
+nos_capacity_s = 10.0
+drive = 1.0
+nos_hp_by_gear = PackedFloat32Array()
+boost_by_gear = PackedFloat32Array()
+torque_by_gear = PackedFloat32Array()

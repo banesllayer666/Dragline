@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_bbnft"]
+
+[resource]
+script = ExtResource("1_bbnft")
+display_name = "Vortek Caravan"
+mass_kg = 1560.0
+torque_curve = PackedVector2Array(914, 176, 1829, 273, 2743, 387, 3657, 440, 4571, 440, 5486, 418, 6217, 378, 6400, 361)
+rev_limiter_rpm = 6400.0
+shift_light_rpm = 6000.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.35, 1.99, 1.33, 1, 0.68)
+final_drive = 3.9
+tyre_grip = 1.45
+rear_weight_fraction = 0.4
+cg_height_m = 0.64
+wheelbase_m = 2.85
+drag_area_m2 = 1.0
+nos_hp = 75.0
+nos_capacity_s = 10.0
+drive = 1.0
+handling = 0.36
+nos_hp_by_gear = PackedFloat32Array()
+boost_by_gear = PackedFloat32Array()
+torque_by_gear = PackedFloat32Array()

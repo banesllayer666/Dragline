@@ -1,0 +1,42 @@
+[gd_resource type="Resource" script_class="CarModel" format=3]
+
+[ext_resource type="Resource" path="res://data/cars/brennwald_winter.tres" id="1_gbvbs"]
+[ext_resource type="Script" path="res://src/garage/car_model.gd" id="2_y5asw"]
+[ext_resource type="Script" path="res://src/garage/tune.gd" id="3_dpf4a"]
+
+[sub_resource type="Resource" id="Resource_jjg16"]
+script = ExtResource("3_dpf4a")
+nos_jets_hp = PackedFloat32Array(75)
+nos_stage_from_gear = PackedInt32Array(1)
+gear_ratios = PackedFloat32Array()
+launch_rpm = 6000.0
+boost_by_gear = PackedFloat32Array()
+timing_by_gear = PackedFloat32Array()
+
+[resource]
+script = ExtResource("2_y5asw")
+id = "brennwald_winter"
+display_name = "Brennwald Winter"
+category = "Modern"
+price = 8200
+engine_family = "euro_six"
+chassis = "independent"
+base_spec = ExtResource("1_gbvbs")
+durability = 1.2
+afr_bias = 0.2
+stock_parts = {
+"cams": "e6_cams",
+"clutch": "stock_clutch",
+"differential": "stock_diff",
+"fuel_system": "stock_fuel",
+"gearbox": "stock_5spd",
+"heads": "e6_heads",
+"ignition": "stock_ignition",
+"intake": "e6_intake",
+"nos": "nos_single",
+"short_block": "e6_short_block",
+"suspension_front": "stock_front",
+"suspension_rear": "stock_rear",
+"tyres": "street_radial"
+}
+stock_tune = SubResource("Resource_jjg16")

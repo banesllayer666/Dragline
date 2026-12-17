@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_jut37"]
+
+[resource]
+script = ExtResource("1_jut37")
+display_name = "Vortek Longnose"
+torque_curve = PackedVector2Array(1029, 632, 2057, 806, 3086, 949, 4114, 1020, 5143, 1000, 6171, 908, 6994, 796, 7200, 755)
+rev_limiter_rpm = 7200.0
+shift_light_rpm = 6800.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(2.52, 1.88, 1.46, 1)
+final_drive = 3.9
+shift_time_s = 0.28
+tyre_grip = 1.45
+rear_weight_fraction = 0.56
+cg_height_m = 0.6
+wheelbase_m = 2.8
+drag_area_m2 = 0.9
+nos_hp = 75.0
+nos_capacity_s = 10.0
+handling = 0.34
+nos_hp_by_gear = PackedFloat32Array()
+boost_by_gear = PackedFloat32Array()
+torque_by_gear = PackedFloat32Array()

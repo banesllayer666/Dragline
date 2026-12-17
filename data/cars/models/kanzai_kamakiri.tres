@@ -1,0 +1,46 @@
+[gd_resource type="Resource" script_class="CarModel" format=3]
+
+[ext_resource type="Resource" path="res://data/cars/kanzai_kamakiri.tres" id="1_lxt8j"]
+[ext_resource type="Script" path="res://src/garage/car_model.gd" id="2_6rivd"]
+[ext_resource type="Script" path="res://src/garage/tune.gd" id="3_q5bma"]
+
+[sub_resource type="Resource" id="Resource_tqgor"]
+script = ExtResource("3_q5bma")
+nos_jets_hp = PackedFloat32Array(75)
+nos_stage_from_gear = PackedInt32Array(1)
+gear_ratios = PackedFloat32Array()
+launch_rpm = 5000.0
+rev_limiter_rpm = 8500.0
+shift_light_rpm = 8100.0
+boost_by_gear = PackedFloat32Array()
+timing_by_gear = PackedFloat32Array()
+
+[resource]
+script = ExtResource("2_6rivd")
+id = "kanzai_kamakiri"
+display_name = "Kanzai Kamakiri"
+category = "Track"
+price = 46000
+engine_family = "kanzai_i6"
+chassis = "independent"
+base_spec = ExtResource("1_lxt8j")
+durability = 0.5
+tyre_width = 1.24
+rev_add = 1500.0
+afr_bias = -0.05
+stock_parts = {
+"cams": "k6_cams",
+"clutch": "twin_disc",
+"differential": "stock_diff",
+"fuel_system": "race_fuel",
+"gearbox": "stock_5spd",
+"heads": "k6_heads",
+"ignition": "stock_ignition",
+"intake": "k6_intake",
+"nos": "nos_single",
+"short_block": "k6_short_block",
+"suspension_front": "drag_struts",
+"suspension_rear": "drag_irs",
+"tyres": "et_slick"
+}
+stock_tune = SubResource("Resource_tqgor")

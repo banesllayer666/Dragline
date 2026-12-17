@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_all1e"]
+
+[resource]
+script = ExtResource("1_all1e")
+display_name = "Brennwald Düne"
+mass_kg = 600.0
+torque_curve = PackedVector2Array(900, 121, 1800, 154, 2700, 181, 3600, 195, 4500, 191, 5400, 174, 6120, 152, 6300, 144)
+rev_limiter_rpm = 6300.0
+shift_light_rpm = 5900.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3, 1.95, 1.35, 1)
+final_drive = 4.2
+shift_time_s = 0.3
+tyre_grip = 1.45
+rear_weight_fraction = 0.64
+wheelbase_m = 2.0
+drag_area_m2 = 0.9
+nos_hp = 75.0
+nos_capacity_s = 10.0
+handling = 0.52
+nos_hp_by_gear = PackedFloat32Array()
+boost_by_gear = PackedFloat32Array()
+torque_by_gear = PackedFloat32Array()

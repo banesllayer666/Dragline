@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_pcxk4"]
+
+[resource]
+script = ExtResource("1_pcxk4")
+display_name = "Nordvik Mus"
+mass_kg = 1480.0
+torque_curve = PackedVector2Array(1114, 560, 2229, 560, 3343, 560, 4457, 560, 5571, 482, 6686, 403, 7577, 347, 7800, 325)
+idle_rpm = 300.0
+rev_limiter_rpm = 7800.0
+shift_light_rpm = 7400.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(1.18)
+final_drive = 4.3
+drivetrain_efficiency = 0.93
+shift_time_s = 0.1
+tyre_grip = 1.45
+rear_weight_fraction = 0.46
+wheelbase_m = 2.6
+drag_area_m2 = 0.72
+nos_hp = 75.0
+nos_capacity_s = 10.0
+drive = 1.0
+nos_hp_by_gear = PackedFloat32Array()
+boost_by_gear = PackedFloat32Array()
+torque_by_gear = PackedFloat32Array()

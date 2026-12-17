@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_h8wrp"]
+
+[resource]
+script = ExtResource("1_h8wrp")
+display_name = "Kanzai Suzume"
+mass_kg = 1170.0
+torque_curve = PackedVector2Array(1071, 136, 2143, 211, 3214, 299, 4286, 340, 5357, 340, 6429, 323, 7286, 292, 7500, 279)
+rev_limiter_rpm = 7500.0
+shift_light_rpm = 7100.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.17, 2.05, 1.48, 1.16, 0.97)
+final_drive = 4.1
+shift_time_s = 0.22
+tyre_grip = 1.45
+rear_weight_fraction = 0.58
+cg_height_m = 0.46
+wheelbase_m = 2.4
+drag_area_m2 = 0.62
+nos_hp = 75.0
+nos_capacity_s = 10.0
+handling = 0.6
+nos_hp_by_gear = PackedFloat32Array()
+boost_by_gear = PackedFloat32Array()
+torque_by_gear = PackedFloat32Array()

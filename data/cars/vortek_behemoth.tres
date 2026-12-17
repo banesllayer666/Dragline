@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_6lt7j"]
+
+[resource]
+script = ExtResource("1_6lt7j")
+display_name = "Vortek Behemoth"
+mass_kg = 2400.0
+torque_curve = PackedVector2Array(914, 856, 1829, 1090, 2743, 1283, 3657, 1380, 4571, 1352, 5486, 1228, 6217, 1076, 6400, 1021)
+rev_limiter_rpm = 6400.0
+shift_light_rpm = 6000.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.4, 2.18, 1.59, 1.23, 0.99, 0.8)
+final_drive = 3.6
+drivetrain_efficiency = 0.8
+shift_time_s = 0.12
+tyre_grip = 1.45
+cg_height_m = 0.62
+wheelbase_m = 2.95
+drag_area_m2 = 0.98
+nos_hp = 75.0
+nos_capacity_s = 10.0
+drive = 2.0
+handling = 0.46
+nos_hp_by_gear = PackedFloat32Array()
+boost_by_gear = PackedFloat32Array()
+torque_by_gear = PackedFloat32Array()
