@@ -24,9 +24,9 @@ for good until it is welded up again. A new slot, "chassis":
 |---|---|---|---|
 | Frame connectors | 25% | 8 kg | welder |
 | Seam-welded shell | 45% | 14 kg, many hours | welder |
-| Roll bar | 50% | 36 kg | welder |
-| Roll cage | 95% | 68 kg | welder |
-| Tube chassis | 190% | 30 kg, less than half a cage, very dear | welder |
+| Roll bar | 50% | 24 kg | none, it bolts in |
+| Roll cage | 95% | 50 kg | welder |
+| Tube chassis | 190% | 30 kg, lighter than a cage, very dear | welder |
 
 Bodywork that saves weight takes stiffness away: stripped out, fibreglass, carbon.
 

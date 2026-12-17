@@ -100,8 +100,8 @@ const PARTS := [
 	# What holds the car together (stage 21): stiffer, and nearly always heavier.
 	["frame", "frame_connectors", "Frame connectors", {"rigidity_add": 0.25, "mass_kg": 8.0}, 350, 5.0, "welder", 1, ANY],
 	["frame", "welded_shell", "Seam-welded shell", {"rigidity_add": 0.45, "mass_kg": 14.0}, 800, 24.0, "welder", 2, ANY],
-	["frame", "roll_bar", "Roll bar", {"rigidity_add": 0.5, "mass_kg": 36.0, "handling_add": 0.02, "protection": 1}, 1100, 10.0, "welder", 2, ANY],
-	["frame", "roll_cage", "Roll cage", {"rigidity_add": 0.95, "mass_kg": 68.0, "handling_add": 0.04, "protection": 2}, 2800, 18.0, "welder", 3, ANY],
+	["frame", "roll_bar", "Roll bar", {"rigidity_add": 0.5, "mass_kg": 24.0, "handling_add": 0.02, "protection": 1}, 700, 8.0, "", 2, ANY],
+	["frame", "roll_cage", "Roll cage", {"rigidity_add": 0.95, "mass_kg": 50.0, "handling_add": 0.04, "protection": 2}, 2200, 14.0, "welder", 3, ANY],
 	["frame", "tube_chassis", "Tube chassis", {"rigidity_add": 1.9, "mass_kg": 30.0, "handling_add": 0.06, "protection": 2}, 14500, 40.0, "welder", 3, ANY],
 ]
 
