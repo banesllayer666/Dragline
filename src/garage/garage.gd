@@ -1477,7 +1477,7 @@ func _tell_the_night() -> void:
 	for r in TheList.BOSSES:
 		var top := TheList.boss(r)
 		if top != "" and int(c.world.crossed.get(top, {}).get("day", -1)) == c.day - 1 and c.contract(top).is_empty():
-			news.push_front({"text": "%s: \"%s\"" % [AiProfile.get_profile(top).display_name, TheList.BOSSES[r].after], "good": true})
+			news.push_front({"text": "%s: \"%s\"" % [AiProfile.get_profile(top).display_name, Lang.t(TheList.BOSSES[r].after)], "good": true})
 	news = news.slice(0, 5)
 
 

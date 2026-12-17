@@ -139,7 +139,9 @@ func _photo(parent: Control, c: Career, p: Dictionary, big: bool) -> void:
 		title.add_child(Kit.picture(ListBoard.crown()))
 		title.add_child(name)
 		words.add_child(car)
-		words.add_child(Kit.wrapped("\"%s\"" % TheList.BOSSES[region]["after" if p.beaten else "before"], INK))
+		var said := Kit.wrapped("\"%s\"" % Lang.t(TheList.BOSSES[region]["after" if p.beaten else "before"]), INK)
+		said.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED  # translated inside its quotes: whole, it could be taken for another line
+		words.add_child(said)
 		words.add_child(_status(c, p))
 	else:
 		words.add_child(name)
