@@ -204,7 +204,6 @@ func _show_animal(lane: DragRun, t: Trouble, front: float, v: CarView, dt: float
 	if t.swerve_s > 0.0 and not _seen.has("swerve"):
 		_seen["swerve"] = true
 		Sound.play("burst", 1.5, -14.0)
-		Sound.hold("squeal", 0.8, 1.1)
 		_say("That was close!", C_OTHERS, 1.6)
 		race._kick(0.7)
 	_gone_s = _gone_s + dt if t.animal_left_s <= 0.0 else 0.0

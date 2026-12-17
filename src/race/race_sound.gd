@@ -81,7 +81,8 @@ func _happenings(run: DragRun, car: CarSim, speed_mps: float, lit: Array[String]
 	var racing := run.phase == DragRun.Phase.RUNNING
 	var burning := run.phase == DragRun.Phase.STAGING and car.wheel_speed_mps > 4.0
 	var slip := clampf((car.wheel_speed_mps - car.speed_mps) / 8.0, 0.0, 1.0)
-	Sound.hold("squeal", 0.9 if burning else (0.35 + 0.65 * slip if racing and car.wheelspin else 0.0), 0.92 + 0.2 * slip)
+	var thrown := racing and car.trouble != null and car.trouble.foot_left() < 1.0  # it comes round, or swerves
+	Sound.hold("squeal", 0.9 if burning or thrown else (0.35 + 0.65 * slip if racing and car.wheelspin else 0.0), 0.92 + 0.2 * slip)
 	Sound.hold("nos", 1.0 if racing and car.nos_active else 0.0)
 	Sound.hold("wind", clampf(speed_mps / 75.0, 0.0, 1.0) ** 1.5, 0.8 + speed_mps / 150.0)
 	if car.is_shifting and not _was.get("shift", false):

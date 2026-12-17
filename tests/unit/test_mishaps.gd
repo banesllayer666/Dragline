@@ -696,6 +696,23 @@ func test_a_ruined_car_does_not_go_again():
 	assert_eq(ev.wins, [0, 1] as Array[int])
 
 
+func test_fouled_plugs_are_cleaned_in_the_pits():
+	Session.save_path = SAVE
+	Session.build = _car([])
+	var ev := RaceEvent.best_of_3(RaceEvent.human_entrant("You", Session.build), RaceEvent.ai_entrant(AiProfile.get_profile("rookie")), 4)
+	Session.event = ev
+	Mishap.next = {"kind": Trouble.PLUG}
+	var r := _race()
+	_play(r)
+	assert_true(Session.build.has_fault(Mishap.PLUG_FAULT))
+	r.pit_open()
+	var b: Array = r._pit_panel.find_children("*", "Button", true, false).filter(func(x): return x.text == "Clean the plugs")
+	assert_eq(b.size(), 1)
+	b[0].pressed.emit()
+	assert_false(Session.build.has_fault(Mishap.PLUG_FAULT))
+	assert_eq(ev.waited_min, EngineHeat.WAIT_STEP_MIN, "it takes its time")
+
+
 func test_a_sign_is_on_the_slip():
 	Session.save_path = SAVE
 	Session.build = _car([])
@@ -805,6 +822,10 @@ func test_a_friends_car_breaks_on_your_screen_too():
 		car.trouble = Trouble.new(car.spec)
 	assert_true(lb.run_until(func(): return lb.is_done(1) and lb.is_done(2), 60.0))
 	assert_true(lb.clients[2].race.lanes[0].car.broken, "seen from the other car")
+	assert_eq(RemoteRun.new(_spec(Trouble.NO_START), ChristmasTree.TreeType.PRO, 1).start_left_s, Trouble.CRANK_MOST_S)
+	var far := RemoteRun.new(_spec(Trouble.NO_START), ChristmasTree.TreeType.PRO, 1)
+	far.apply({"f": -1.2, "v": 0.0, "w": 0.0, "sp": false, "n": false, "p": 0})
+	assert_eq(far.start_left_s, 0.0, "a friend's car that moves is running")
 	assert_string_contains(str(lb.last_results(2).rows[1].text), "engine")
 
 

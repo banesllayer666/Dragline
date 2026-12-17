@@ -1150,12 +1150,17 @@ func pit_lines() -> Array[String]:
 	return lines
 
 
-## The engine between two rounds: "wait" lets it cool while the others have patience, "ice" costs money. "" or why not.
+## The engine between two rounds: "wait" lets it cool while the others have patience, "ice" costs money, and fouled plugs can be
+## cleaned in the same time ("plugs"). "" or why not.
 func pit_engine(what: String) -> String:
 	if not pit_allowed():
 		return "Pit stops are between runs"
 	var why := EngineHeat.ice(Session.event, Session.build, Session.career) if what == "ice" else EngineHeat.wait(Session.event, Session.build)
-	if why == "" and what == "ice":
+	if why == "" and what == "plugs":
+		if Session.career != null:
+			Session.career.spend(mini(Mishap.PLUGS_PRICE, Session.career.money), "Cleaned the plugs")
+		Mishap.clean_plugs(Session.build)
+	if why == "" and what in ["ice", "plugs"]:
 		Session.save_build()
 	return why
 
@@ -1168,6 +1173,8 @@ func _pit_engine_row(rows: VBoxContainer, said: String) -> void:
 	r.add_child(Kit.wrapped("%s. %s" % [EngineHeat.words(ev.engine_c), said if said != "" else EngineHeat.waiting(ev)], PixelSkin.C_BAD if hot or said != "" else PixelSkin.C_TEXT))
 	var cool := Kit.button(r, "Let it cool, %d min" % int(EngineHeat.WAIT_STEP_MIN), func(): pit_open(pit_engine("wait")))
 	cool.disabled = EngineHeat.minutes_left(ev) < EngineHeat.WAIT_STEP_MIN
+	if Session.build.has_fault(Mishap.PLUG_FAULT):
+		Kit.button(r, "Clean the plugs", func(): pit_open(pit_engine("plugs"))).disabled = cool.disabled
 	if Session.build.effects().get("ice", false):
 		var ice := Kit.button(r, "Ice it" + (", $%d" % EngineHeat.ICE_PRICE if Session.career != null else ""), func(): pit_open(pit_engine("ice")))
 		ice.disabled = ev.iced
