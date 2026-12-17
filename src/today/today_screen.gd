@@ -7,6 +7,7 @@ signal started
 
 var page: TodayPage
 var back: Button
+var _scroll: ScrollContainer
 
 
 func _init() -> void:
@@ -21,12 +22,13 @@ func _ready() -> void:
 	dark.size = size
 	add_child(dark)
 	var plate := Panel.new()
-	plate.position = Vector2(36, 6)
-	plate.size = Vector2(408, 258)
+	plate.position = Vector2(36, 5)
+	plate.size = Vector2(408, 261)
 	add_child(plate)
 	var scroll := ScrollContainer.new()
-	scroll.position = Vector2(44, 10)
-	scroll.size = Vector2(392, 228)
+	_scroll = scroll
+	scroll.position = Vector2(44, 9)
+	scroll.size = Vector2(392, 232)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	add_child(scroll)
@@ -38,7 +40,7 @@ func _ready() -> void:
 	pad.add_child(box)
 	back = Button.new()
 	back.text = "Back"
-	back.position = Vector2(44, 243)
+	back.position = Vector2(44, 246)
 	back.pressed.connect(close)
 	add_child(back)
 	page = TodayPage.new(box, start, redraw)
@@ -56,6 +58,13 @@ func start() -> void:
 func redraw() -> void:
 	page.refresh()
 	(page.start_button if page.start_button != null else back).grab_focus.call_deferred()
+
+
+## Where there is nothing to stand on the page still moves.
+func _unhandled_input(event: InputEvent) -> void:
+	for a in [["ui_down", 22], ["ui_up", -22], ["ui_page_down", 160], ["ui_page_up", -160]]:
+		if event.is_action_pressed(a[0], true):
+			_scroll.scroll_vertical += a[1]
 
 
 func _process(_delta: float) -> void:

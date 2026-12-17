@@ -4,7 +4,7 @@ extends RefCounted
 ## The garage shows it in a window, the title screen on a plate of its own (TodayScreen).
 
 const CUP := ["d4f2ff", "5aa8dc", "1f5078"]
-const PICTURE := Vector2(96, 42)
+const PICTURE := Vector2(96, 33)
 
 var _box: VBoxContainer
 ## Start a try, and build the page anew (the host keeps the focus).
@@ -43,7 +43,9 @@ func _state() -> String:
 
 
 func refresh() -> void:
-	Kit.clear(_box)
+	for ch in _box.get_children():  # gone at once: what is still there would push the new page down, and the scroll with it
+		_box.remove_child(ch)
+		ch.queue_free()
 	_seen = _state()
 	var day := TodaysRun.today()
 	var ask := "%d|%d" % [day, Net.state]
@@ -55,16 +57,16 @@ func refresh() -> void:
 	head.add_child(Kit.heading("Today's run", PixelSkin.C_ACCENT))
 	head.add_child(Kit.dim(TodaysRun.date_text(day)))
 	Kit.note(_box, said)
-	_box.add_child(Kit.wrapped("Everybody gets the same car, strip and weather. You have three tries, and a try is used as soon as you line up. Your time starts when you leave, so only a red light can spoil it. There is no money in it, and your own car stays as it is."))
+	_start_row(day)
+	_box.add_child(Kit.wrapped("Everybody gets the same car, strip and weather. A try is used as soon as you line up. Your time starts when you leave, so only a red light can spoil it. There is no money in it, and your own car stays as it is.", PixelSkin.C_DIM))
 	var cols := Kit.row(_box, 6)
 	var left := Kit.column(cols, 4)
 	left.size_flags_stretch_ratio = 0.9
 	var right := Kit.column(cols, 4)
 	_car(left, TodaysRun.plan(day))
-	_tries(left, day)
+	_days(left, day)
+	_tries(right, day)
 	_board(right, day)
-	_start_row(day)
-	_days(day)
 	_wait = 2
 
 
@@ -140,7 +142,7 @@ func _board(col: VBoxContainer, day: int) -> void:
 	var card := Kit.card(col, "The board", 1)
 	card.add_child(Kit.wrapped(whose(day), PixelSkin.C_DIM, PixelSkin.SMALL))
 	var ready := TodaysRun.has_house(day)
-	var next := TodayTry.ghost_for(day) if ready else {}
+	var next := TodayTry.ghost_for(day) if ready and TodayBook.mine().tries_left(day) > 0 else {}
 	var list := rows(day)
 	for i in list.size():
 		var r: Dictionary = list[i]
@@ -149,7 +151,7 @@ func _board(col: VBoxContainer, day: int) -> void:
 		no.custom_minimum_size.x = 12
 		line.add_child(no)
 		line.add_child(Kit.wrapped(r.name, PixelSkin.C_ACCENT if r.you else PixelSkin.C_TEXT))
-		if not next.is_empty() and float(next.et) == r.et:
+		if not next.is_empty() and absf(float(next.et) - r.et) < 0.0005 and next.name == r.name:
 			line.add_child(Kit.text("you race this one", PixelSkin.C_GO, PixelSkin.SMALL))
 		line.add_child(Kit.strong("%.3f s" % r.et, PixelSkin.C_ACCENT if r.you else PixelSkin.C_TEXT))
 	if not ready:
@@ -183,6 +185,7 @@ func _start_row(day: int) -> void:
 ## The list of who to race, also for test drives.
 static func choice(now: String, picked: Callable) -> OptionButton:
 	var o := OptionButton.new()
+	o.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	for c in NextGhost.CHOICES:
 		o.add_item(c[1])
 		if c[0] == now:
@@ -191,16 +194,17 @@ static func choice(now: String, picked: Callable) -> OptionButton:
 	return o
 
 
-func _days(day: int) -> void:
+func _days(left: VBoxContainer, day: int) -> void:
 	var book := TodayBook.mine()
-	var r := Kit.row(Kit.card(_box), 8)
+	var r := Kit.row(Kit.card(left), 8)
 	var cup := Kit.picture(cup_picture())
 	cup.modulate = Color.WHITE if book.trophies > 0 else Color(0.35, 0.35, 0.4)
 	r.add_child(cup)
 	var col := Kit.column(r, 0)
 	var row := book.row_on(day)
-	col.add_child(Kit.wrapped("Trophies: %d. Days in a row with a time: %d." % [book.trophies, row]))
-	col.add_child(Kit.wrapped("Seven in a row make a trophy. " + ("You have missed a day since the last one, and that is forgiven once." if row > 0 and book.missed else "If you miss one day, the count goes on."), PixelSkin.C_DIM, PixelSkin.SMALL))
+	col.add_child(Kit.wrapped("Trophies: %d" % book.trophies))
+	col.add_child(Kit.wrapped("Days in a row with a time: %d" % row))
+	col.add_child(Kit.wrapped("Seven make a trophy. " + ("Your missed day is forgiven." if row > 0 and book.missed else "One missed day is forgiven."), PixelSkin.C_DIM, PixelSkin.SMALL))
 
 
 static func cup_picture() -> Texture2D:

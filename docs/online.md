@@ -45,6 +45,12 @@ One TCP port; it speaks WebSocket, so it works on a LAN, over Tailscale, or behi
 
 Every complete quarter-mile you drive while connected counts for the **friends ladder** (your best per class: Street, Sport, Open by power to weight). Press a row in the FRIENDS tab to race that run as a ghost. Your own best runs are kept on your PC: RACE tab, **Race your best run**, also offline. The server keeps the ladder in its user folder (`hall_server.json`, or `hall.json` when someone hosts from their game).
 
+## Today's run
+
+Everybody drives the same car on the same strip in the same weather, given by the date (in world time). It is on the title screen and on the office computer, and works without a server. While you are connected, your best of three tries goes to the **server's board of the day**, and the ghost just ahead of you comes back to race. The server only takes runs in the car of the day whose samples fit their time, at most three a day for a name, and keeps seven days (`hall_server_days.json` beside the ladder). A server without this board says nothing, and the page then says that it only shows your own times.
+
+In test drives **Race against** puts a ghost beside you too: your best run, or the one just quicker than your best.
+
 ## Bets and pink slips between friends
 
 Pick a stake next to **Create room** (heads-up only, both players in a career). Each of you sees the other's car and its value and presses **Accept**; then the host can start. Real career money and cars change hands. Leaving or losing the connection during the race loses; if you missed the result, connect to the same server again and it tells you. If the server crashed, the stake is called off. Until it is settled your car can't be changed, sold or raced.

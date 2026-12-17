@@ -155,7 +155,7 @@ func note_test(run: DragRun) -> void:
 	var key := "%s %d" % [build.model.id, roundi(run.finish_m)]
 	var et := run.timeslip.et_s()
 	if et > 0.0 and (not test_bests.has(key) or et < float(test_bests[key].et)):
-		test_bests[key] = {"et": et, "mph": run.timeslip.mph(), "ghost": Ghost.of(run, livery).merged({"name": "You"}, true) if Ghost.from_green_s(run) >= 0.0 else {}}
+		test_bests[key] = {"et": et, "mph": run.timeslip.mph(), "ghost": Ghost.of(run, livery, true).merged({"name": "You"}, true)}
 
 
 func test_best(m: float) -> Dictionary:

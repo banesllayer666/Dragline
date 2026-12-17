@@ -89,6 +89,7 @@ var _ghost_run: GhostRun = null
 ## Today's run (Session.begin_today), or null; and the ghosts a test drive can race.
 var _today: TodayTry = null
 var _ghosts := NextGhost.new()
+var _ghost_card: TodayCard = null
 
 
 func _ready() -> void:
@@ -177,6 +178,9 @@ func start_new_run(seed: int) -> void:
 	_human_done = false
 	_results_shown = false
 	_ghost_run = null
+	if _ghost_card != null:
+		_ghost_card.queue_free()
+		_ghost_card = null
 	_close_lane_card()
 	_jumped = false
 	timeslip_panel.visible = false
@@ -763,12 +767,14 @@ func _step_solo() -> void:
 		if Session.career != null and not Session.career.night.is_empty():
 			_tell_challenges(Session.record_race(run, {"hired": _driver_ai != null, "kind": str(Session.career.night.kind)}))
 		if _ghost_run != null:
-			hud.watch_text = ghost_result()
+			hud.watch_text = ghost_result() if _ghost_run.you == null else ""
 		timeslip_panel.show_slip(run)
 		if _testing:
 			Session.note_test(run)
 			if Session.test_against == NextGhost.NEXT and run.finish_m == Timeslip.QUARTER_M:
 				NextGhost.ask_ladder(Ghost.car_class(run.car.spec), float(Session.test_best(run.finish_m).get("et", 0.0)))
+			if Session.test_against != NextGhost.NOBODY and run.timeslip != null and run.timeslip.is_complete():
+				_ghost_card = TodayCard.open(_ui, "%.3f s" % run.timeslip.et_s(), Units.distance(run.finish_m), TodayTry.ghost_lines(Session.ghost if _ghost_run != null else {}, run.timeslip.et_s(), _ghosts.for_test(Session.test_against, run.car.spec, run.finish_m)))
 		Session.last_slip_lines = timeslip_panel.lines().duplicate()
 
 
@@ -1518,8 +1524,6 @@ func ghost_result() -> String:
 		return "%s won" % _ghost_name()
 	if Ghost.from_green_s(run) < 0.0:
 		return "Red light - %s won" % _ghost_name()
-	if _ghost_run.you != null:
-		return TodayTry.told(Session.ghost, float(Session.ghost.et) - run.timeslip.et_s())
 	var mine := Ghost.from_green_s(run) + run.timeslip.et_s()
 	var gap := _ghost_run.total_s() - mine
 	if gap > 0.0:

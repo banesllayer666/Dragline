@@ -25,6 +25,7 @@ A side-scrolling pixel-art drag racing game (Godot 4.8, GDScript): build and tun
 - New or used: new cars cost more, last longer and have a warranty; used ones have mileage, lose performance as they wear and may hide faults (have them inspected).
 - Random events: some mornings something happens in the garage, and some race nights bring a surprise.
 - After a crash the title offers the folder with `crash_report.txt` (what the player did last, graphics card, log): send that file.
+- Today's run: one race a day with the same car, strip and weather for everybody (`src/today`), three tries, house ghosts to beat, a board on the friends server and a trophy for seven days. It never touches a career.
 - Friends: live races, a ladder by class, ghosts, bets and pink slips; see [docs/online.md](docs/online.md), and [docs/deploy-server.md](docs/deploy-server.md) to put the server on your own machine.
 - Tests (all headless): `powershell -NoProfile -File tools/run_tests.ps1`
 - Build: `powershell -NoProfile -File tools/build.ps1` makes `export/RedlineGarage-<version>-windows.zip` for friends, the Linux friends server and a server pack for ARM (needs Godot's export templates).

@@ -57,10 +57,10 @@ func _ready() -> void:
 	pair2.add_theme_constant_override("separation", 4)
 	for b in [["continue", "Continue career", continue_career],
 			["plus", "New Game+", new_game_plus],
-			["today", "Today's run", show_today],
 			["normal", "New career - Normal", func(): new_career("normal")],
 			["hardcore", "New career - Hardcore (broke = over)", func(): new_career("hardcore")],
 			["sandbox", "Sandbox garage (free parts)", sandbox],
+			["today", "Today's run", show_today],
 			["lesson", "Learn to race", learn],
 			["glossary", "Glossary", show_glossary],
 			["controls", "Settings", show_controls],
@@ -70,7 +70,7 @@ func _ready() -> void:
 		btn.text = b[1]
 		btn.pressed.connect(b[2])
 		btn.visible = b[0] != "quit" or not Web.on()  # a browser tab is closed by its own cross
-		var into: Control = {"lesson": pair, "glossary": pair, "controls": pair2, "quit": pair2}.get(b[0], box)
+		var into: Control = {"today": pair, "lesson": pair, "glossary": pair2, "controls": pair2, "quit": pair2}.get(b[0], box)
 		if into != box:
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			if into.get_parent() == null:

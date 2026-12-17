@@ -31,11 +31,11 @@ static func after(pool: Array, et: float) -> Dictionary:
 	return out
 
 
-## `mine` = your best as a ghost, or {}; `et` = its time when there is one without a ghost (a red light on a test drive).
-static func choose(how: String, mine: Dictionary, pool: Array, et := 0.0) -> Dictionary:
+## `mine` = your best as a ghost, or {}.
+static func choose(how: String, mine: Dictionary, pool: Array) -> Dictionary:
 	if how == NOBODY:
 		return {}
-	var next := after(pool, float(mine.get("et", et))) if how == NEXT else {}
+	var next := after(pool, float(mine.get("et", 0.0))) if how == NEXT else {}
 	return next if not next.is_empty() else mine
 
 
@@ -101,7 +101,7 @@ func for_test(how: String, spec: CarSpec, finish_m: float) -> Dictionary:
 		pool.append_array(fetched)
 		if not kept.is_empty():
 			pool.append(kept)
-	return choose(how, mine, pool, float(Session.test_best(finish_m).get("et", 0.0)))
+	return choose(how, mine, pool)
 
 
 ## Asks the friends server for the ghost just ahead of `et` on its ladder; it is there for the run after this one.

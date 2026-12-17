@@ -574,6 +574,32 @@ func test_the_friend_just_ahead_is_the_next_ghost():
 	assert_eq(TodayTry.ghost_for(DAY), {})
 
 
+## With words a third longer than in English nothing runs out of its box.
+func test_the_page_holds_longer_words():
+	_online()
+	var h := TodaysRun.house(DAY)
+	TodayBook.mine().begin_try(DAY)
+	TodayBook.mine().end_try(DAY, _lap())
+	var rows := []
+	for i in DayBoard.TOP:
+		rows.append({"name": "WWWWWWWWWWWWWWWW", "et": float(h[0].et) + i, "mph": 99.0})
+	Net.receive({"t": "day_board", "day": DAY, "of": 14, "place": 2, "et": 12.0, "rows": rows, "before": [{"day": DAY - 1, "name": "WWWWWWWWWWWWWWWW", "et": 12.0}]})
+	var s: TodayScreen = add_child_autofree(TodayScreen.new())
+	await wait_process_frames(2)
+	for c in s.find_children("*", "", true, false):
+		if (c is Label or c is Button) and c.text.length() > 3:
+			c.text += " " + "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua".left(ceili(c.text.length() * 0.3))
+	await wait_process_frames(3)
+	var seen := 0
+	for c: Control in s.find_children("*", "Control", true, false):
+		if c is Label or c is Button:
+			seen += 1
+			assert_lte(c.get_global_rect().end.x, 436.0, c.text)
+			assert_false(c.clip_text and c.get_minimum_size().x > c.size.x, c.text)
+	assert_gt(seen, 30)
+	assert_eq(s._scroll.scroll_vertical, 0, "the page starts at its top")
+
+
 # --- the race ----------------------------------------------------------------------------------------
 
 func _open_race() -> Node:
@@ -766,6 +792,7 @@ func test_a_test_drive_against_the_next_ghost():
 	_drive(r)
 	var mine := float(Session.test_best(Timeslip.EIGHTH_M).et)
 	var beaten := mine < float(Session.ghost.et)
+	assert_not_null(r._ghost_card)
 	r.restart()
 	assert_true(Session.ghost.name == "You" or float(Session.ghost.et) < mine)
 	assert_true(beaten)
@@ -777,6 +804,7 @@ func test_a_test_drive_against_the_next_ghost():
 	Session.ghost = {}
 	r.restart()
 	assert_null(r._ghost_run)
+	assert_null(r._ghost_card)
 
 
 func test_the_ladders_ghost_just_ahead_is_asked_for():
@@ -787,3 +815,14 @@ func test_the_ladders_ghost_just_ahead_is_asked_for():
 	NextGhost.ask_ladder("Street", 9.0)
 	NextGhost.ask_ladder("Open", 9.0)
 	assert_eq(_of("get_ghost").size(), 1)
+
+
+func test_lines_put_together_can_be_translated():
+	var t := Lang.Lines.new()
+	t.take({"Try %d of %d. %s": "Tentativa %d de %d. %s", "You race %s: %.3f s": "Corres contra %s: %.3f s", "Easy ghost": "o fantasma fácil", "%s. This try has no time.": "%s. Sem tempo.",
+		"Red light": "Vermelho", "Next time you race %s: %.3f s.": "A seguir, %s: %.3f s.", "%d December %d": "%d de dezembro de %d", "Best: %.3f s at %.0f km/h": "Melhor: %.3f s a %.0f km/h",
+		"Fitted: %s": "Montado: %s", "ET slicks": "Slicks", "Roll bar": "Arco", "From the friends server. You are number %d of %d.": "Do servidor. És o número %d de %d."})
+	for l in [["Try 1 of 3. You race Easy ghost: 10.189 s", "Tentativa 1 de 3. Corres contra o fantasma fácil: 10.189 s"], ["Red light. This try has no time.", "Vermelho. Sem tempo."],
+			["Next time you race Easy ghost: 8.748 s.", "A seguir, o fantasma fácil: 8.748 s."], ["17 December 2026", "17 de dezembro de 2026"], ["Best: 8.866 s at 255 km/h", "Melhor: 8.866 s a 255 km/h"],
+			["Fitted: ET slicks, Roll bar", "Montado: Slicks, Arco"], ["From the friends server. You are number 2 of 14.", "Do servidor. És o número 2 de 14."]]:
+		assert_eq(t.line(l[0]), l[1])

@@ -84,19 +84,23 @@ func finished(run: DragRun) -> void:
 		lines.append(["Your best time today.", PixelSkin.C_GO])
 	else:
 		lines.append(["Your best today is still %.3f s." % book.best_et(day), PixelSkin.C_TEXT])
-	if why == "" and not Session.ghost.is_empty():
-		var gap := float(Session.ghost.et) - float(g.et)
-		lines.append([told(Session.ghost, gap), PixelSkin.C_GO if gap > 0.0 else PixelSkin.C_TEXT])
+	lines.append_array(ghost_lines(Session.ghost, float(g.et) if why == "" else 0.0, ghost_for(day) if tries_left() > 0 else {}))
 	if book.trophies > had:
 		lines.append(["Seven days with a time: a trophy for you.", PixelSkin.C_ACCENT])
-	if tries_left() > 0:
-		var next := ghost_for(day)
-		if not next.is_empty():
-			lines.append([("Next time you race your best run: %.3f s." if next.name == "You" else "Next time you race %s: %%.3f s." % next.name) % float(next.et), PixelSkin.C_TEXT])
 	close_card()
-	card = TodayCard.open(_race._ui, "%.3f s" % float(g.et) if why == "" else "No time", "Try %d of %d" % [number(), TodaysRun.TRIES], lines, tries_left() > 0)
-	card.again.connect(_race.restart)
-	card.board.connect(_race.go_to_garage)
+	card = TodayCard.open(_race._ui, "%.3f s" % float(g.et) if why == "" else "No time", "Try %d of %d" % [number(), TodaysRun.TRIES], lines)
+	card.add_buttons(_race.restart if tries_left() > 0 else Callable(), _race.go_to_garage)
+
+
+## How it went against `g`, and who comes `next`: lines for a card. No time (0): only the second.
+static func ghost_lines(g: Dictionary, et: float, next: Dictionary) -> Array:
+	var out := []
+	if et > 0.0 and not g.is_empty():
+		var gap := float(g.et) - et
+		out.append([told(g, gap), PixelSkin.C_GO if gap > 0.0 else PixelSkin.C_TEXT])
+	if not next.is_empty():
+		out.append(["Next time you race your best run: %.3f s." % float(next.et) if next.name == "You" else "Next time you race %s: %.3f s." % [next.name, float(next.et)], PixelSkin.C_TEXT])
+	return out
 
 
 ## Who was quicker from the start line to the finish, and by how much.

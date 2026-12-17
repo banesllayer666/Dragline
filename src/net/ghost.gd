@@ -34,9 +34,9 @@ static func from_run(run: DragRun, look: Livery) -> Dictionary:
 	return of(run, look) if run != null and run.finish_m == Timeslip.QUARTER_M else {}
 
 
-## The ghost of a finished run over any distance, or {} (not finished, red light).
-static func of(run: DragRun, look: Livery) -> Dictionary:
-	if run == null or run.tree == null or run.timeslip == null or not run.timeslip.is_complete() or from_green_s(run) < 0.0 or run.data_log.size() < 10:
+## The ghost of a finished run over any distance, or {} (not finished, red light unless `red_too`).
+static func of(run: DragRun, look: Livery, red_too := false) -> Dictionary:
+	if run == null or run.tree == null or run.timeslip == null or not run.timeslip.is_complete() or (from_green_s(run) < 0.0 and not red_too) or run.data_log.size() < 10:
 		return {}
 	var d := []
 	var v := []
