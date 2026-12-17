@@ -1,9 +1,28 @@
 extends RefCounted
-## Road Week on pictures (tools/preview.ps1 road <folder> [pt]): the sheet, the boot, every stage of a day, trouble, and home.
+## Road Week on pictures (tools/preview.ps1 road <folder> [pt|long]): the sheet, the boot, every stage of a day, trouble, and home.
+## "long" makes every text a quarter longer, as other languages do, to see what gets cut off before there is a translation.
+
+var _long := false
+var _draw
 
 
-func run(p: RefCounted, dir: String, pt := false) -> void:
-	var root: Window = p.root
+## (Called like the tool's own, so that a page can be stretched first.)
+func _shot(g: Control, path: String) -> void:
+	if _long:
+		await g.get_tree().process_frame
+		for x in g.find_children("*", "Control", true, false):
+			if (x is Label or x is Button) and not x.has_meta("longer") and RegEx.create_from_string("[a-z]{3}").search(x.text) != null:
+				x.set_meta("longer", true)
+				x.text += " " + x.text.left(x.text.length() / 4)
+	await _draw._shot(g, path)
+
+
+func run(draw: RefCounted, dir: String, how := "") -> void:
+	var p = self
+	_draw = draw
+	_long = how == "long"
+	var pt := how == "pt"
+	var root: Window = draw.root
 	var s: Node = root.get_node("Session")
 	DayEvents.enabled = false
 	Settings.hints = false

@@ -671,7 +671,7 @@ static func choices(c: Career, b: CarBuild) -> Array:
 	var at := spare_for(c, b, slot)
 	if at >= 0:
 		var p := PartCatalog.get_part(c.inventory[at].part)
-		out.append({"id": "fit", "label": "Fit the one from the boot: %s" % PartLine.part_name(p, c.inventory[at].get("line")), "hours": c.fit_hours(p), "hint": "that settles it"})
+		out.append({"id": "fit", "label": "Fit the spare: %s" % PartLine.part_name(p, c.inventory[at].get("line")), "hours": c.fit_hours(p), "hint": "that settles it"})
 	if not e.grave and slot in PATCHABLE and int(r.patches) > 0:
 		out.append({"id": "patch", "label": "Mend it with hoses, belts and fuses", "hours": 0.75, "hint": "you have %d left then" % (int(r.patches) - 1)})
 	if not e.grave and KIND_OF[slot] == "heat" and r.water:

@@ -1406,6 +1406,8 @@ func _tell_the_night() -> void:
 			news.append({"text": n.text, "good": n.text.begins_with("Delivered")})
 	if bills != 0:
 		news.append({"text": "Overnight: %s%s in bills, wages and what people owed you." % ["+" if bills > 0 else "", Career.fmt_money(bills)], "good": bills > 0})
+	if c.weekday() == "Mon" and RoadWeek.refusal(c, Session.build) == "":
+		news.append({"text": "Road Week takes names again: the list hangs in the diner.", "good": true})
 	news = news.slice(0, 5)
 
 

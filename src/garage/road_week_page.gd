@@ -314,7 +314,10 @@ func _trouble(box: VBoxContainer, c: Career) -> void:
 	card.add_child(Kit.text(RoadWeek.event_title(c), PixelSkin.C_ACCENT, PixelSkin.TITLE, "head"))
 	card.add_child(Kit.wrapped(RoadWeek.event_text(c)))
 	card.add_child(Kit.dim("It is %s, and the track closes at %s." % [c.clock_text(), RoadWeek.time_text(RoadWeek.CLOSES)]))
-	for x in RoadWeek.choices(c, Session.build):
+	# What still leaves time for a pass comes first, so that nobody presses the end of the week by habit.
+	var all := RoadWeek.choices(c, Session.build)
+	var good := func(x) -> bool: return x.id != "home" and RoadWeek.passes_from(c.clock_h() + float(x.hours)) > 0 and RoadWeek.choice_refusal(c, x) == ""
+	for x in all.filter(good) + all.filter(func(x): return not good.call(x)):
 		var no := RoadWeek.choice_refusal(c, x)
 		var at := c.clock_h() + float(x.hours)
 		var row := Kit.row(card, 6)
@@ -326,7 +329,9 @@ func _trouble(box: VBoxContainer, c: Career) -> void:
 		var cost: Array[String] = []
 		if x.has("price"):
 			cost.append(Career.fmt_money(int(x.price)))
-		if x.id != "home":
+		if x.id == "home":
+			cost.append("%s for the days that counted" % Career.fmt_money(RoadWeek.consolation(c.road.region, c.road["class"], c.road.mine.size())))
+		else:
 			cost.append(("no time lost, " if float(x.hours) == 0.0 else _hm(float(x.hours)) + ", ") + "there at %s, %s" % [RoadWeek.time_text(at), passes_text(RoadWeek.passes_from(at))])
 		var col := Kit.column(row, -1)
 		col.add_child(Kit.wrapped(no if no != "" else ", ".join(cost), PixelSkin.C_BAD if no != "" or (x.id != "home" and RoadWeek.passes_from(at) < 1) else PixelSkin.C_TEXT, PixelSkin.SMALL))
@@ -345,13 +350,12 @@ func answer(id: String) -> void:
 
 func _track(box: VBoxContainer, c: Career) -> void:
 	var b := Session.build
-	var v := RoadWeek.venue(c)
 	var n := RoadWeek.passes_left(c, b)
 	var best := float(c.road.best)
 	var no := RoadWeek.pass_refusal(c, b)
 	var top := Kit.row(Kit.card(box), 8)
 	Kit.figure(top, "%.3f s" % best if best > 0.0 else "no time", "best of %d today" % int(c.road.passes) if int(c.road.passes) > 0 else "your best pass today counts", PixelSkin.C_ACCENT)
-	Kit.figure(top, c.clock_text(), "%s, open %s to %s" % [v.display_name, RoadWeek.time_text(RoadWeek.OPENS), RoadWeek.time_text(RoadWeek.CLOSES)])
+	Kit.figure(top, c.clock_text(), "the strip is open %s to %s" % [RoadWeek.time_text(RoadWeek.OPENS), RoadWeek.time_text(RoadWeek.CLOSES)])
 	Kit.figure(top, str(n), "more passes, 1 h each", PixelSkin.C_TEXT if n > 0 else PixelSkin.C_BAD)
 	var feel := "Air %d°C, track %d°C. Power %+d%%, grip %+d%% against a normal night." % [roundi(c.conditions.air_c), roundi(c.conditions.track_c), roundi((c.conditions.power_factor(0.0) - 1.0) * 100.0), roundi((c.conditions.grip_factor() - 1.0) * 100.0)]
 	box.add_child(Kit.wrapped(feel + " It is the same for all eight.", PixelSkin.C_DIM))
@@ -366,6 +370,8 @@ func _track(box: VBoxContainer, c: Career) -> void:
 		Kit.ask(stop, "No time means it is over. Press again", close_day)
 	elif n > 0:
 		Kit.ask(stop, "Pack up with %.3f s? Press again" % best, close_day)
+	if RoadWeek.laid_up(c, b) != "":
+		_favour(acts, c)
 	box.add_child(Kit.wrapped("Every pass wears the car, and tomorrow is another road. You can work on it here too: the clock runs." if int(c.road.day) < RoadWeek.DAYS else "The last day: nothing to save up for, except the drive home on our lorry.", PixelSkin.C_DIM))
 	_ways(box, c)
 
@@ -404,17 +410,23 @@ func _evening(box: VBoxContainer, c: Career) -> void:
 			box.add_child(Kit.wrapped("%s is out: %s." % [AiProfile.get_profile(e.id).display_name, e.why], PixelSkin.C_DIM))
 	var acts := Kit.row(box, 6)
 	Kit.button(acts, "To the prize-giving" if last else "Sleep", sleep, true)
-	var gift := RoadWeek.favour_part(c, Session.build)
-	if c.road.favour != "" and not last:
-		var who := AiProfile.get_profile(c.road.favour).display_name
-		if gift.is_empty():
-			acts.add_child(Kit.wrapped("%s still owes you one." % who, PixelSkin.C_DIM))
-		else:
-			Kit.button(acts, "Ask %s for a part" % who, ask_favour)
-			acts.add_child(Kit.wrapped("They have this: %s" % PartCatalog.get_part(gift.part).display_name, PixelSkin.C_DIM, PixelSkin.SMALL))
 	if not last:
+		_favour(acts, c)
 		_ways(box, c)
 	_rows(Kit.card(box, "", 1), rows)
+
+
+## Somebody who owes you one, and what they would give you for your car.
+func _favour(acts: Control, c: Career) -> void:
+	if c.road.favour == "":
+		return
+	var gift := RoadWeek.favour_part(c, Session.build)
+	var who := AiProfile.get_profile(c.road.favour).display_name
+	if gift.is_empty():
+		acts.add_child(Kit.wrapped("%s still owes you one." % who, PixelSkin.C_DIM))
+		return
+	Kit.button(acts, "Ask %s for a part" % who, ask_favour)
+	acts.add_child(Kit.wrapped("They have this: %s" % PartCatalog.get_part(gift.part).display_name, PixelSkin.C_DIM, PixelSkin.SMALL))
 
 
 func ask_favour() -> void:
@@ -476,7 +488,12 @@ func _in_the_boot(box: VBoxContainer, c: Career) -> void:
 			left = " (%d left)" % int(c.road.patches)
 		elif id == "water" and not c.road.water:
 			left = " (used up)"
-		Kit.fact(tools, RoadWeek.KIT[id].name + left, RoadWeek.KIT[id].what)
+		var r := Kit.row(tools)
+		var name := Kit.strong(RoadWeek.KIT[id].name + left)
+		name.custom_minimum_size.x = 128
+		name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		r.add_child(name)
+		r.add_child(Kit.wrapped(RoadWeek.KIT[id].what, PixelSkin.C_DIM, PixelSkin.SMALL))
 	if c.road.kit.is_empty():
 		tools.add_child(Kit.wrapped("Nothing. You have nerve.", PixelSkin.C_DIM))
 	for i in c.inventory.size():
