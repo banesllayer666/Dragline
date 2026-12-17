@@ -76,7 +76,7 @@ func test_tune_spinbox_respects_clamp():
 	garage.select_tab("tune")
 	garage.set_tune("boost_psi", 40.0)
 	assert_eq(Session.build.tune.boost_psi, 12.0)
-	assert_eq(garage.spin_value("boost_psi"), 12.0)
+	assert_almost_eq(garage.spin_value("boost_psi"), Units.bar(12.0), 0.03, "shown in bar")
 	garage.set_tune("gear_3", 2.5)
 	var r: PackedFloat32Array = Session.build.tune.gear_ratios
 	assert_lt(r[2], r[1])

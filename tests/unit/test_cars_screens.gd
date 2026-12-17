@@ -62,11 +62,11 @@ func test_sandbox_picks_any_model():
 	assert_string_contains(garage.summary_lines()[0], "Kanzai Shiro")
 
 
-func test_stake_picker_only_on_the_street():
+func test_stake_picker_on_the_strip_and_on_the_street():
 	_open()
 	garage.select_venue("harlan_dragway")
 	garage.select_tab("race")
-	assert_false(garage._stake_pick.visible)
+	assert_true(garage._stake_pick.visible)
 	garage.select_venue("mill_road")
 	assert_true(garage._stake_pick.visible)
 	garage.set_stake("bet:250")
@@ -96,13 +96,15 @@ func test_refused_pink_slip_costs_nothing():
 	assert_true(Session.career.night.is_empty())
 
 
-func test_stake_is_ignored_at_the_strip():
+func test_a_bet_counts_at_the_strip_too():
 	_open()
-	garage.set_stake("pink")
 	garage.select_venue("harlan_dragway")
 	var id: String = Session.career.world.callout_targets("harlan", [])[0]
+	garage.set_stake("pink")
+	assert_string_contains(garage.start_heads_up(id), "second car", "not with your only car")
+	garage.set_stake("bet:100")
 	assert_eq(garage.start_heads_up(id), "")
-	assert_false(Session.career.night.has("stake"))
+	assert_eq(int(Session.career.night.stake.amount), 100)
 
 
 func test_opponent_choice_survives_a_refresh():
