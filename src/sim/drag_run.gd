@@ -30,6 +30,9 @@ var launch_tyre_c := 0.0
 var finish_m := Timeslip.QUARTER_M
 ## false when a MultiRace arms a shared tree for every lane.
 var auto_arm := true
+## A car that won't start: how long the starter still has to turn, and whether it turns now.
+var start_left_s := 0.0
+var cranking := false
 
 var tree_type: ChristmasTree.TreeType
 var _rng := RandomNumberGenerator.new()
@@ -43,6 +46,7 @@ func _init(car_spec: CarSpec, p_tree_type: ChristmasTree.TreeType, seed: int) ->
 	data_log.events = car.events  # fault clues land in the log
 	tree_type = p_tree_type
 	_rng.seed = seed
+	start_left_s = Trouble.crank_s(car_spec)
 
 
 ## Staged and holding the transbrake on the last tick.
@@ -102,7 +106,7 @@ func step(input: RunInput, dt: float) -> void:
 			front_m = _launch_front_m + car.distance_m
 			data_log.record(time_s - _launch_time_s - dt, car)
 			if car.broken:
-				disqualify("Broke: %s" % car.spec.break_reason)
+				disqualify("Broke: %s" % car.broke_what)
 	if timeslip != null:
 		timeslip.record(prev_time, prev_front, time_s, front_m)
 		if timeslip.is_complete():
@@ -111,6 +115,9 @@ func step(input: RunInput, dt: float) -> void:
 
 func _step_staging(input: RunInput, dt: float) -> void:
 	_holding = input.transbrake
+	if start_left_s > 0.0:
+		_start_engine(input, dt)
+		return
 	# Before the beams, both pedals = burnout (line lock on, rear tyres spinning).
 	if front_m < PRE_STAGE_M and input.throttle > 0.5 and input.transbrake:
 		car.burnout(dt)
@@ -125,7 +132,23 @@ func _step_staging(input: RunInput, dt: float) -> void:
 		return
 	if stage_lit():
 		phase = Phase.STAGED
-	if auto_arm and phase == Phase.STAGED and input.transbrake:
+	if auto_arm and phase == Phase.STAGED and input.transbrake and time_s >= Trouble.start_waits_s(car.spec):
 		tree = ChristmasTree.new(tree_type, time_s + ChristmasTree.roll_delay(tree_type, _rng))
 		timeslip = Timeslip.new(tree.reference_time_s(), tree.green_time_s(), finish_m)
 		phase = Phase.TREE
+
+
+## The engine is dead until the starter has turned it long enough: any throttle turns it.
+func _start_engine(input: RunInput, dt: float) -> void:
+	cranking = input.throttle > 0.05
+	car.crank(cranking, dt)
+	_holding = false
+	if not cranking:
+		return
+	start_left_s -= dt
+	if start_left_s <= 0.0:
+		start_left_s = 0.0
+		cranking = false
+		car.engine_rpm = car.spec.idle_rpm
+		car.trouble.on = true
+		car._log("mishap", "It wouldn't start at first")

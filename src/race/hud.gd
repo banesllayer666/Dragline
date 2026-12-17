@@ -236,6 +236,8 @@ func _nos_color() -> Color:
 func _hint() -> String:
 	match run.phase:
 		DragRun.Phase.STAGING:
+			if run.start_left_s > 0.0:
+				return "It won't start: hold THROTTLE (%s) until the engine catches%s" % [KeyBinds.hint("throttle"), "   (%d s left)" % ceili(stage_left_s) if stage_left_s >= 0.0 else ""]
 			if not run.pre_stage_lit() and run.car.tyre_state() < 0:
 				return "Burnout: THROTTLE (%s) + TRANSBRAKE (%s) until the tyres are in the green" % [KeyBinds.hint("throttle"), KeyBinds.hint("transbrake")]
 			if run.car.tyre_state() > 0:
@@ -245,6 +247,8 @@ func _hint() -> String:
 			var left := "   (%d s left)" % ceili(stage_left_s) if stage_left_s >= 0.0 else ""
 			return "Hold THROTTLE (%s) to roll forward until both white lamps are lit%s" % [KeyBinds.hint("throttle"), left]
 		DragRun.Phase.STAGED:
+			if run.time_s < Trouble.start_waits_s(run.car.spec):
+				return "Nobody starts until the track is clear"
 			return "Staged! Let go, then hold TRANSBRAKE (%s)" % KeyBinds.hint("transbrake")
 		DragRun.Phase.TREE:
 			if start_hint != "":
@@ -253,7 +257,7 @@ func _hint() -> String:
 				return "Full THROTTLE (%s). Let go of TRANSBRAKE (%s) when the flag drops" % [KeyBinds.hint("throttle"), KeyBinds.hint("transbrake")]
 			return "Full THROTTLE (%s). Let go of TRANSBRAKE (%s) on green" % [KeyBinds.hint("throttle"), KeyBinds.hint("transbrake")]
 		DragRun.Phase.RUNNING:
-			if coach and not from_ai:
+			if coach and not from_ai and (run.car.trouble == null or not run.car.trouble.on):
 				var car := run.car
 				if car.gear < car.spec.gear_ratios.size() and (car.gear <= 2 or car.shift_light_on()):
 					return "Shift up (%s) when the red lamp lights" % KeyBinds.hint("shift_up")

@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_8b5uq"]
+
+[resource]
+script = ExtResource("1_8b5uq")
+id = "broken_gearbox"
+display_name = "Damaged gearbox"
+category = "mechanical"
+slot = "gearbox"
+test = "inspect"
+effects = {
+"shift_mult": 1.8
+}
+clue = "Bent shift forks - every shift takes much longer"
+earned = true

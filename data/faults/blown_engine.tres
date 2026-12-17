@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_dtokm"]
+
+[resource]
+script = ExtResource("1_dtokm")
+id = "blown_engine"
+display_name = "Ruined engine"
+category = "mechanical"
+slot = "short_block"
+test = "compression"
+effects = {
+"break_part": "engine"
+}
+clue = "A hole in the block and oil everywhere"
+earned = true

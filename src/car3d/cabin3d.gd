@@ -357,7 +357,7 @@ func advance(run: DragRun, revs: float, speed_mps: float, push: float, sway: flo
 		var car := run.car
 		gauges.set_needle("rpm", revs / gauges.rpm_top(), dt * 1.6)
 		gauges.set_needle("mph", speed_mps * Timeslip.MPS_TO_MPH / GaugeFace.TOP_MPH, dt)
-		gauges.set_needle("boost", clampf(car.spec.boost_in(revs, car.gear) / 30.0, 0.0, 1.0) if car.spec.boost_psi > 0.0 else 0.0, dt)
+		gauges.set_needle("boost", clampf(car.boost_now(revs) / 30.0, 0.0, 1.0) if car.spec.boost_psi > 0.0 else 0.0, dt)
 		gauges.set_needle("nos", car.nos_remaining_s / maxf(car.spec.nos_capacity_s, 0.001), dt)
 		reach = move_toward(reach, 1.0 if car.is_shifting else 0.0, dt * (14.0 if car.is_shifting else 5.0))
 		var share := revs / maxf(car.spec.shift_light_rpm, 1.0)

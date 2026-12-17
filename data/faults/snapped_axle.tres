@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_sucry"]
+
+[resource]
+script = ExtResource("1_sucry")
+id = "snapped_axle"
+display_name = "Snapped axle"
+category = "mechanical"
+slot = "differential"
+test = "inspect"
+effects = {
+"break_part": "axle"
+}
+clue = "One half of the axle turns, the other doesn't"
+earned = true

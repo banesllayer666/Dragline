@@ -19,6 +19,12 @@ func apply(s: Dictionary) -> void:
 	car.wheelspin = s.sp
 	car.nos_active = s.n
 	phase = p as Phase
+	if phase != Phase.STAGING or front_m > START_FRONT_M or s.get("m", false):
+		start_left_s = 0.0  # it runs
+	if s.get("m") is bool and s.m and car.trouble != null and not car.trouble.on:
+		car.trouble.on = true
+		if Trouble.STOPS.has(car.trouble.kind):
+			car.stop_driving(Trouble.STOPS[car.trouble.kind])
 
 
 func step(_input: RunInput, dt: float) -> void:

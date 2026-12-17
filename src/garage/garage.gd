@@ -339,6 +339,9 @@ func _at_venue(ev: RaceEvent, v: Venue, street := false) -> RaceEvent:
 	ev.conditions = Session.night_at(v) if not street or v.roofed else Session.tonight().street()
 	if v.flag_start:
 		ev.tree_type = ChristmasTree.TreeType.FLAG
+	ev.mishaps = Mishap.share()
+	ev.on_road = street or not v.legal
+	ev.animals = not v.roofed
 	_surprise(ev)
 	return ev
 
@@ -421,6 +424,8 @@ func test_drive(m: float) -> String:
 			no = "Your car is at stake against %s" % c.friend_stake.against
 		elif c.on_road():
 			no = "You are away on Road Week"
+	if no == "":
+		no = Mishap.refusal(Session.build)
 	if no == "" and not Net.my_room().is_empty():
 		no = "Leave the friends room first"
 	if no != "":
@@ -695,6 +700,8 @@ func _refresh_log() -> void:
 		lift += 1 if log.wheelie[i] else 0
 	_log_label.text = "AFR %.1f.   Wheelspin for %.2f s, wheelie for %.2f s." % [
 		log.afr[0], spin / DataLog.SAMPLE_HZ, lift / DataLog.SAMPLE_HZ]
+	if not log.events.is_empty():  # what went wrong matters more
+		_log_label.text = ".   ".join(log.events.slice(-3).map(func(e): return Lang.t(e.text))) + "."
 	var series: Array[Dictionary] = [
 		{"x": log.t_s, "y": log.rpm, "color": C_RPM, "label": "rpm"},
 		{"x": log.t_s, "y": _times(log.speed_mph, Units.KMH_PER_MPH), "color": C_SPEED, "label": "km/h"},
@@ -742,6 +749,8 @@ func friends_disconnect() -> void:
 
 ## `stake` (heads-up only): "", "bet:<dollars>" or "pink".
 func create_room(format: String, room_size: int, stake := "") -> void:
+	if _ruined_for_friends():
+		return
 	var st := _friend_stake(stake)
 	if not st.is_empty():
 		var no := "Stakes are for heads-up rooms" if format != "heads_up" else Session.friend_stake_refusal(st)
@@ -750,7 +759,17 @@ func create_room(format: String, room_size: int, stake := "") -> void:
 			_refresh()
 			return
 	Net.send_car()
-	Net.send({"t": "create_room", "format": format, "size": room_size, "stake": st})
+	Net.send({"t": "create_room", "format": format, "size": room_size, "stake": st, "breakdowns": Mishap.setting()})
+
+
+## Nobody can bring a car that doesn't run.
+func _ruined_for_friends() -> bool:
+	var no := Mishap.refusal(Session.build)
+	if no == "":
+		return false
+	Net.last_error = no
+	_refresh()
+	return true
 
 
 static func _friend_stake(s: String) -> Dictionary:
@@ -802,6 +821,8 @@ func give_up_stake() -> void:
 
 
 func join_room(id: int) -> void:
+	if _ruined_for_friends():
+		return
 	Net.send_car()
 	Net.send({"t": "join_room", "room": id})
 
@@ -826,6 +847,8 @@ func leave_room() -> void:
 
 
 func start_room() -> void:
+	if _ruined_for_friends():
+		return
 	Net.send_car()  # race with the car as it is now
 	var theirs := _their_offer()
 	Net.send({"t": "start_room"} if theirs.is_empty() else {"t": "start_room", "seen": theirs})
@@ -993,6 +1016,39 @@ func replace_part(slot: String) -> String:
 	var msg := "Replaced %s: %s, %.1f h" % [title, "free (warranty)" if free else "$%d" % cost, hours]
 	_set_service_result([msg] as Array[String])
 	return msg
+
+
+## The way out when a new block or axle is too dear: used pieces from the junkyard. Who has no money still gets it going.
+func patch_part(slot: String) -> String:
+	var b := Session.build
+	if not Mishap.patchable(b).has(slot):
+		return "Nothing to patch up there"
+	var cost := Mishap.patch_price(Session.career.money) if Session.career != null else 0
+	var why := Session.can_work(Mishap.PATCH_HOURS, cost, true)
+	if why != "":
+		return why
+	Mishap.patch(b, slot)
+	return _repaired("Patched up the %s: $%d, %.1f h. It won't last" % [PartText.slot(slot).to_lower(), cost, Mishap.PATCH_HOURS], cost, Mishap.PATCH_HOURS, "Patched up the " + PartText.slot(slot).to_lower())
+
+
+## A fouled plug only needs a brush.
+func clean_plugs() -> String:
+	if not Session.build.has_fault(Mishap.PLUG_FAULT):
+		return "The plugs are clean"
+	var cost := mini(Mishap.PLUGS_PRICE, Session.career.money) if Session.career != null else 0
+	var why := Session.can_work(Mishap.PLUGS_HOURS, cost)
+	if why != "":
+		return why
+	Mishap.clean_plugs(Session.build)
+	return _repaired("Cleaned the plugs: $%d, %.1f h" % [cost, Mishap.PLUGS_HOURS], cost, Mishap.PLUGS_HOURS, "Cleaned the plugs")
+
+
+func _repaired(said: String, cost: int, hours: float, what: String) -> String:
+	Session.charge(cost, hours, what, true)
+	if Net.state == Net.State.ONLINE:
+		Net.send_car()
+	_set_service_result([said] as Array[String])
+	return said
 
 
 func _mend_hours() -> float:
@@ -1368,6 +1424,10 @@ func _job_done(msg: String) -> String:
 ## In a career, pays tonight's entry; false (with race_message set) if it can't be paid.
 func _career_entry(kind: String, v: Venue = null, opponent := "", stake := {}) -> bool:
 	if Session.career == null:
+		race_message = Mishap.refusal(Session.build)
+		if race_message != "":
+			_refresh()
+			return false
 		return true
 	var why := Session.career.start_night(kind, v.id if v != null else "", opponent, stake)
 	if why == Career.RAIDED:
@@ -2502,10 +2562,19 @@ func _refresh_service() -> void:
 				_road.fault_row(card, fault)
 				continue
 			var fix := Kit.row(card)
+			if f.id == Mishap.PLUG_FAULT:
+				fix.add_child(Kit.wrapped("Cleaning is enough. Too much fuel does it: see the mixture under Tune.", PixelSkin.C_DIM))
+				Kit.button(fix, "Clean it, $%d, %s" % [Mishap.PLUGS_PRICE, _hours(Mishap.PLUGS_HOURS)], func(): _say_service(clean_plugs()), true)
+				continue
 			fix.add_child(Kit.wrapped("%s: a new one fixes it." % PartText.slot(fault.slot), PixelSkin.C_DIM))
 			Kit.button(fix, "Fix, " + _replace_price(fault.slot), func(): _say_service(replace_part(fault.slot)), true)
+			if Mishap.patchable(b).has(fault.slot) and f.id in [Mishap.ENGINE_FAULT, Mishap.AXLE_FAULT]:
+				var old := Kit.row(card)
+				old.add_child(Kit.wrapped("Or used pieces from the junkyard. They won't last.", PixelSkin.C_DIM))
+				Kit.button(old, "Patch it up, $%d, %s" % [Mishap.patch_price(Session.career.money) if Session.career != null else 0, _hours(Mishap.PATCH_HOURS)], func(): _say_service(patch_part(fault.slot)))
 	if not b.model.is_electric():
 		Plugs.show(Kit.card(_service_box, "Spark plugs after the last run", 2), b.plugs, PixelSkin.FONT_SIZE)
+	_show_risks(b)
 	var list := Kit.card(_service_box, "", 2)
 	var head := Kit.row(list)
 	head.add_child(Kit.fill(Kit.heading("Wear")))
@@ -2531,6 +2600,22 @@ func _refresh_service() -> void:
 		_service_box.add_child(Kit.dim("Workshop so far: $%d and %.1f h" % [Session.workshop_money, Session.workshop_hours], PixelSkin.SMALL))
 
 
+## What is likeliest to break on the next run, the worst three.
+func _show_risks(b: CarBuild) -> void:
+	if Mishap.share() <= 0.0:
+		return
+	var card := Kit.card(_service_box, "What may break next", 2)
+	var night := Session.tonight()
+	var s := night.apply(b.to_spec())
+	var all := Mishap.chances(b, s, {"air": night.air_c})
+	var near := all.keys().filter(func(k): return all[k] >= Mishap.TELL_FROM)
+	near.sort_custom(func(x, y): return all[x] > all[y])
+	for k in near.slice(0, 3):
+		Kit.fact(card, Mishap.named(Mishap.MAY[k], s), Mishap.odds_text(all[k]), PixelSkin.C_BAD if all[k] >= Mishap.SIGN_FROM else PixelSkin.C_TEXT)
+	if near.is_empty():
+		card.add_child(Kit.dim("Nothing is close to breaking."))
+
+
 ## What a new part in a slot costs: "$150, 1 h".
 func _replace_price(slot: String) -> String:
 	var p: Part = Session.build.parts[slot]
@@ -2544,7 +2629,7 @@ static func _hours(h: float) -> String:
 
 ## A refusal is said where the results go (what worked has already been said there).
 func _say_service(answer: String) -> void:
-	if not answer.begins_with("Replaced") and not answer.begins_with("Welded"):
+	if not ["Replaced", "Welded", "Patched", "Cleaned"].any(func(w): return answer.begins_with(w)):
 		_set_service_result([answer] as Array[String])
 
 
@@ -3151,7 +3236,7 @@ func _build_friends_panel() -> void:
 		_friend_stake_pick.add_item(_stake_name(s))
 	row3.add_child(_friend_stake_pick)
 	Kit.button(row3, "Open a room", func(): create_room(FORMATS[maxi(_format_select.selected, 0)][0], int(_size_spin.value), STAKES[maxi(_friend_stake_pick.selected, 0)]))
-	_rooms_card.add_child(Kit.dim("Computer drivers fill the empty places.", PixelSkin.SMALL))
+	_rooms_card.add_child(Kit.dim("Computer drivers fill the empty places. Breakdowns are as in the settings of who opens the room.", PixelSkin.SMALL))
 	_ladder_box = Kit.card(box, "")
 
 
@@ -3357,6 +3442,8 @@ func _hint(id: String) -> void:
 		old.queue_free()
 	if id == "garage" and Session.build.shell > 0.0 and not Hints.due(id):
 		id = "twist"
+	elif id == "garage" and Session.advice != "" and not Hints.due(id):
+		id = "breakdown"
 	if Hints.due(id) and is_inside_tree() and event_card == null:
 		Hints.show_over(self, id, window_open or id in ["town", "meet"])
 

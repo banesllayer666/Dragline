@@ -30,6 +30,8 @@ var backdrop: BackdropView
 var car_view: CarView
 var lane_views: Array[CarView] = []
 var camera: Camera2D
+## Breakdowns and animals, as you see and hear them.
+var mishaps: MishapShow
 ## Smoke and flames, the screen overlay, and how hard the camera is shaking (0..1). All for show.
 var fx: RaceFx
 var overlay: RaceOverlay
@@ -119,6 +121,13 @@ func _ready() -> void:
 	_ui.add_child(overlay)
 	hud = Hud.new()
 	_ui.add_child(hud)
+	mishaps = MishapShow.new()
+	mishaps.race = self
+	mishaps.fx = fx
+	mishaps.overlay = overlay
+	mishaps.cockpit = cockpit
+	add_child(mishaps)
+	_ui.add_child(mishaps.signs)
 	timeslip_panel = TimeslipPanel.new()
 	_ui.add_child(timeslip_panel)
 	_build_buttons(_ui)
@@ -166,6 +175,7 @@ func start_new_run(seed: int) -> void:
 	timeslip_panel.visible = false
 	fx.clear()
 	overlay.clear()
+	mishaps.start()
 	trauma = 0.0
 	_lead = CAMERA_LEAD_PX
 	_wheel_up = 0.0
@@ -187,7 +197,11 @@ func start_new_run(seed: int) -> void:
 		race = null
 		human_lane = 0
 		var v := WorldData.venue(track_view.venue_id)
-		spec = (Session.night_at(v) if _speed_run() else Session.tonight()).apply(Session.race_spec(), _solo_lane())  # wear and faults change between passes
+		var night := Session.night_at(v) if _speed_run() else Session.tonight()
+		spec = night.apply(Session.race_spec(), _solo_lane())  # wear and faults change between passes
+		var far: float = v.finish_m if _speed_run() else (Session.test_drive_m if _testing else Timeslip.QUARTER_M)
+		Mishap.before_run(spec, Session.build, far, {"air": night.air_c, "launches": _runs_here}, _runs_here == 0 and Session.test_passes == 0,
+				_testing or (v != null and not v.legal), v != null and v.roofed)
 		run = DragRun.new(spec, ChristmasTree.TreeType.FLAG if _speed_run() else tree_type, seed)
 		if _speed_run():
 			run.finish_m = v.finish_m
@@ -265,6 +279,8 @@ func _break_hint() -> String:
 ## Alone on the airfield road, for the sake of knowing (TestGround).
 var _testing := false
 var _tested := 0
+## Your runs since you came here, one right after the other.
+var _runs_here := 0
 
 
 ## Alone through the Long Tunnel for money (Under).
@@ -340,6 +356,10 @@ func restart() -> void:
 		_online_restart()
 	elif not is_event_mode():
 		_wear_if_abandoned()
+		var ruined := Mishap.refusal(Session.build)
+		if ruined != "" and _human_done:
+			overlay.show_banner(ruined, Color("ff6b5e"), 5.0, 60.0)
+			return
 		start_new_run(Time.get_ticks_usec())
 	elif _results_shown:
 		continue_event()
@@ -498,11 +518,14 @@ func _build_event_race(seed: int) -> void:
 		else:
 			specs.append(ev.race_spec(race_def.entrants[k]))
 			_ai_drivers[k] = AiDriver.new(e.profile, seed * 8 + k)
+	Mishap.before_race(ev, race_def.entrants, specs)
 	if ev.no_times:
 		race = GrudgeRace.new(specs, seed, ev.finish_m, race_def.entrants.map(func(i): return ev.ahead.get(i, 0.0)), race_def.entrants.find(ev.break_for), ev.break_for == race_def.entrants[human_lane])
 	else:
 		race = MultiRace.new(specs, ev.tree_type, seed, ev.finish_m, ev.race_delays(race_def.entrants), ev.race_dials(race_def.entrants))
 	run = race.lanes[maxi(human_lane, 0)]
+	if human_lane >= 0 and Mishap.refusal(Session.build) != "":  # broken in the run before: the other one drives alone
+		run.disqualify("The car is ruined")
 	_set_lane_views(specs.size())
 
 
@@ -716,6 +739,7 @@ func _step_event() -> void:
 
 func _on_human_finished() -> void:
 	_human_done = true
+	_runs_here += 1
 	_count_test_pass()
 	var clocks := not (race != null and is_event_mode() and Session.event.no_times)
 	if _driver_ai == null and clocks:
@@ -726,10 +750,23 @@ func _on_human_finished() -> void:
 	if run.timeslip != null and run.timeslip.has_left() and Knock.words(run.car.spec.knock_room) != "":
 		run.data_log.events.append({"t": run.car.time_s, "text": Knock.words(run.car.spec.knock_room)})
 	Session.after_run(run, -1, _night(), "friends" if net_race != null else track_view.venue_id, _driver_ai.profile.display_name if _driver_ai != null else "")
+	_what_now()
 	if race != null and is_event_mode() and run.timeslip != null and run.timeslip.has_left():
 		EngineHeat.ran(Session.event, Session.build)
 	if Net.state == Net.State.ONLINE:
 		Net.send_car()  # a new fault changes the car for the next event
+
+
+## On the slip and in the run log: what to do about what happened, and what the car says is near.
+func _what_now() -> void:
+	if run.timeslip == null or not run.timeslip.has_left():
+		return
+	if Session.advice != "":
+		run.data_log.events.append({"t": run.car.time_s, "text": Session.advice})
+	elif Mishap.share() > 0.0 and not Session.lesson:
+		var near := Mishap.sign_of(Session.build)
+		if not near.is_empty():
+			run.data_log.events.append({"t": run.car.time_s, "text": near.text})
 
 
 ## The air and the track this race runs in.
@@ -873,6 +910,7 @@ func _update_views() -> void:
 		else:
 			_view_front[i] = lane.front_m + _ahead[i]
 		var v := lane_views[i]
+		v.scale.x = v.scale.y  # a car that came round is drawn narrower (MishapShow)
 		v.position = Vector2(_view_front[i] * PX_PER_M, lane_y(i))
 		var finished := lane.phase == DragRun.Phase.FINISHED
 		v.update_state(0.0, lane.car.wheelspin and lane.phase == DragRun.Phase.RUNNING, lane.car.nos_active and not finished, 0.0, PX_PER_M)
@@ -884,6 +922,7 @@ func _update_views() -> void:
 		hud.human_lane = h
 	hud.display_speed_mps = _coast[h] if lanes[h].phase == DragRun.Phase.FINISHED else lanes[h].car.speed_mps
 	hud.revs = shown_revs[h]
+	_show_mishaps(lanes, h)
 	_animate_screen(lanes[h])
 	var heard := []
 	for i in lanes.size():
@@ -896,8 +935,17 @@ func _update_views() -> void:
 	hud.slip_out = timeslip_panel.visible or lane_card != null
 	hud.from_ai = _driver_ai != null
 	hud.coach = Session.career == null or int(Session.career.records.sums.races) < 5
-	hud.stage_left_s = maxf(0.0, MultiRace.ARM_TIMEOUT_S - (race.time_s - race._first_ready_s)) if race != null and race.tree == null and race._first_ready_s >= 0.0 else -1.0
+	hud.stage_left_s = maxf(0.0, race.arm_timeout_s - (race.time_s - race._first_ready_s)) if race != null and race.tree == null and race._first_ready_s >= 0.0 else -1.0
 	hud.queue_redraw()
+
+
+func _show_mishaps(lanes: Array[DragRun], h: int) -> void:
+	var speeds: Array[float] = []
+	var names: Array[String] = []
+	for i in lanes.size():
+		speeds.append(_coast[i] if lanes[i].phase == DragRun.Phase.FINISHED else lanes[i].car.speed_mps)
+		names.append(lane_views[i].label)
+	mishaps.advance(lanes, lane_views, _view_front, speeds, names, h, net_race == null or net_race.my_lane >= 0, DT)
 
 
 func _show_revs(lanes: Array[DragRun]) -> void:
@@ -951,7 +999,8 @@ func _animate_lane(i: int, lane: DragRun, v: CarView, finished: bool) -> void:
 			fx.sparks(v.position + Vector2(-50, -4) * size, px_s)
 			if i == human_lane:
 				_kick(1.0)
-		fx.breakdown(i, v.position + Vector2(-24, -20) * size, px_s, DT)
+		if car.trouble == null or car.trouble.kind != Trouble.AXLE:  # an axle doesn't burn
+			fx.breakdown(i, v.position + Vector2(-24, -20) * size, px_s, DT)
 	_was_shifting[i] = car.is_shifting
 	_was_running[i] = lane.phase == DragRun.Phase.RUNNING
 	_was_broken[i] = car.broken
@@ -1214,12 +1263,17 @@ func pit_lines() -> Array[String]:
 	return lines
 
 
-## The engine between two rounds: "wait" lets it cool while the others have patience, "ice" costs money. "" or why not.
+## The engine between two rounds: "wait" lets it cool while the others have patience, "ice" costs money, and fouled plugs can be
+## cleaned in the same time ("plugs"). "" or why not.
 func pit_engine(what: String) -> String:
 	if not pit_allowed():
 		return "Pit stops are between runs"
 	var why := EngineHeat.ice(Session.event, Session.build, Session.career) if what == "ice" else EngineHeat.wait(Session.event, Session.build)
-	if why == "" and what == "ice":
+	if why == "" and what == "plugs":
+		if Session.career != null:
+			Session.career.spend(mini(Mishap.PLUGS_PRICE, Session.career.money), "Cleaned the plugs")
+		Mishap.clean_plugs(Session.build)
+	if why == "" and what in ["ice", "plugs"]:
 		Session.save_build()
 	return why
 
@@ -1232,6 +1286,8 @@ func _pit_engine_row(rows: VBoxContainer, said: String) -> void:
 	r.add_child(Kit.wrapped("%s. %s" % [EngineHeat.words(ev.engine_c), said if said != "" else EngineHeat.waiting(ev)], PixelSkin.C_BAD if hot or said != "" else PixelSkin.C_TEXT))
 	var cool := Kit.button(r, "Let it cool, %d min" % int(EngineHeat.WAIT_STEP_MIN), func(): pit_open(pit_engine("wait")))
 	cool.disabled = EngineHeat.minutes_left(ev) < EngineHeat.WAIT_STEP_MIN
+	if Session.build.has_fault(Mishap.PLUG_FAULT):
+		Kit.button(r, "Clean the plugs", func(): pit_open(pit_engine("plugs"))).disabled = cool.disabled
 	if Session.build.effects().get("ice", false):
 		var ice := Kit.button(r, "Ice it" + (", $%d" % EngineHeat.ICE_PRICE if Session.career != null else ""), func(): pit_open(pit_engine("ice")))
 		ice.disabled = ev.iced

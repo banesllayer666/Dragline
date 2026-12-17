@@ -87,6 +87,11 @@ extends Resource
 ## The lane it runs in (Conditions, Lanes): × grip where it leaves, and how far out there is a bump (0 = none).
 @export var lane_grip: float = 1.0
 @export var bump_at_m: float = 0.0
+## What goes wrong on this run, rolled before it (Trouble's kinds, 0 = nothing), from which metre on (below 0: before the start),
+## and how badly: 0..1, read by each kind in its own way (see Trouble, Mishap).
+@export var mishap: float = 0.0
+@export var mishap_at_m: float = -1.0
+@export var mishap_strength: float = 0.0
 
 const BOOST_EFFICIENCY := 0.7
 const ATMOSPHERE_PSI := 14.7

@@ -29,6 +29,9 @@ var my_et := {}
 var _dice := RandomNumberGenerator.new()
 var _tuned := ""
 var _won_today := false
+## Runs raced, and the breakdowns on them by name (none while Mishap is switched off).
+var runs_raced := 0
+var mishaps := {}
 
 
 func _init(kind := "decent", difficulty := "normal", seed := 1) -> void:
@@ -114,8 +117,17 @@ func _repair() -> void:
 	var before := c.money
 	for f in build.faults.duplicate():
 		var fault := FaultCatalog.get_fault(f.id)
-		if fault != null:
+		if f.id == Mishap.PLUG_FAULT:
+			if c.hours_left >= Mishap.PLUGS_HOURS and c.spend(mini(c.money, Mishap.PLUGS_PRICE), "Cleaned the plugs"):
+				c.use_hours(Mishap.PLUGS_HOURS)
+				Mishap.clean_plugs(build)
+		elif fault != null:
 			_replace(fault.slot)
+	for slot in Mishap.patchable(build):  # no money for a new one
+		if c.hours_left > 0.0 and c.spend(Mishap.patch_price(c.money), "Patched up the car"):
+			Mishap.patch(build, slot)
+			c.use_hours_spanning(Mishap.PATCH_HOURS)
+			build.apart = build.apart or c.carry_hours > 0.0
 	for slot in build.parts.keys():
 		if float(build.wear.get(slot, 0.0)) > (55.0 if slot in ["tyres", "clutch"] else 75.0):
 			_replace(slot)
@@ -255,11 +267,40 @@ func _drivers(region: String) -> Array:
 
 
 ## The share of races won against a driver, from both cars' times and both drivers' hands.
-func _chance(id: String, finish: float) -> float:
+func _chance(id: String, finish: float, late := 0.0) -> float:
 	var p := AiProfile.get_profile(id)
-	var gap: float = rival_et(p, finish) + p.reaction_mean_s - best_et(finish) - who.react - float(who.shift) * 0.0001
+	var gap: float = rival_et(p, finish) + p.reaction_mean_s - best_et(finish) - who.react - float(who.shift) * 0.0001 - late
 	var spread: float = sqrt(pow(p.reaction_spread_s, 2.0) + pow(who.spread, 2.0) + 0.0016)
 	return clampf(0.5 + 0.5 * tanh(gap / spread / 1.25), 0.01, 0.99)
+
+
+## What each breakdown costs on a quarter mile, in seconds; the others end the run.
+const COSTS_S := {Trouble.TYRE: 0.6, Trouble.STUCK: 2.5, Trouble.TURBO: 1.3, Trouble.PLUG: 0.5, Trouble.NO_START: 0.0, Trouble.CLUTCH: 0.4}
+
+
+## One run against somebody: by the odds, unless something breaks on either car.
+func _wins(id: String, finish: float) -> bool:
+	runs_raced += 1
+	if Mishap.share() <= 0.0 or runs_raced <= Mishap.QUIET_RACES:
+		return _dice.randf() < _chance(id, finish)
+	var kind := _breakdown(finish)
+	if kind != Trouble.NONE:
+		mishaps[Mishap.KEYS[kind]] = int(mishaps.get(Mishap.KEYS[kind], 0)) + 1
+		var odds := _chance(id, finish, float(COSTS_S.get(kind, INF))) if COSTS_S.has(kind) else 0.0
+		Mishap.mark(build, kind, _dice)
+		return _dice.randf() < odds
+	if Mishap.refusal(build) != "":
+		return false
+	if _dice.randf() < Mishap.RIVAL_CHANCE * 0.6 * Mishap.share():  # most of theirs cost them the race
+		return true
+	return _dice.randf() < _chance(id, finish)
+
+
+## The dice for the own car, as before a real run.
+func _breakdown(finish: float) -> int:
+	var s := build.to_spec()
+	Mishap.roll(s, Mishap.risk(build, s), finish, _dice, Mishap.share())
+	return int(s.mishap) if s.mishap_strength >= 1.0 or not int(s.mishap) in [Trouble.TYRE, Trouble.ENGINE] else Trouble.NONE  # it neither overheats its tyres nor sits on the limiter
 
 
 static var _rivals := {}
@@ -288,7 +329,7 @@ func _race(kind: String, v: Venue, id: String) -> void:
 		var mine := 0
 		var theirs := 0
 		while mine < 2 and theirs < 2:
-			if _dice.randf() < _chance(id, v.finish_m):
+			if _wins(id, v.finish_m):
 				mine += 1
 			else:
 				theirs += 1
@@ -302,12 +343,12 @@ func _race(kind: String, v: Venue, id: String) -> void:
 		for r in 3:
 			runs += 1
 			var p: AiProfile = rivals[_dice.randi_range(0, rivals.size() - 1)] if r < 2 else rivals[-1]
-			if _dice.randf() >= _chance(p.id, v.finish_m):
+			if not _wins(p.id, v.finish_m):
 				won = false
 				place = [5, 3, 2][r]
 				break
 	else:
-		won = _dice.randf() < _chance(id, v.finish_m)
+		won = _wins(id, v.finish_m)
 		place = 1 if won else 2
 	var spec := build.to_spec()
 	var pass_log: Dictionary = Tuner.pass_of(spec, v.finish_m, nos_from, 0.0, true)
