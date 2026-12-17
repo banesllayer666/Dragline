@@ -93,6 +93,24 @@ static func went_wrong(run: DragRun) -> Array:
 	return out.slice(0, MAX_WRONG)
 
 
+## What goes along when the car is at stake: the best pass over every distance and the newest ones. (The whole book would be too
+## big to send, and a server would have to keep it.)
+const BRIEF := 10
+
+
+static func in_brief(book: Array) -> Array:
+	var best := {}
+	for i in book.size():
+		var d: float = book[i].finish
+		if not best.has(d) or book[i].et < book[best[d]].et:
+			best[d] = i
+	var out := []
+	for i in book.size():
+		if i >= book.size() - BRIEF or best.values().has(i):
+			out.append(book[i])
+	return out
+
+
 # --- settings -------------------------------------------------------------------
 
 ## A tune as it is kept: only what isn't the default, rounded.

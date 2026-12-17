@@ -41,7 +41,7 @@ func _ready() -> void:
 			printerr("Can't listen on port %d" % o.port)
 			get_tree().quit(1)
 			return
-		print("Redline Garage friends server %s listening on port %d" % [NetProtocol.VERSION, o.port])
+		print("Redline Garage friends server %s listening on port %d" % [NetProtocol.version(), o.port])
 
 
 ## Only a game with a window follows the monitor (not servers, tests or the self-test).

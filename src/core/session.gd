@@ -311,7 +311,7 @@ func friend_stake_refusal(stake: Dictionary) -> String:
 
 ## What you agree to when you accept a stake: this career and this car, as they are now.
 func stake_ticket(stake: Dictionary) -> Dictionary:
-	return {"stake": stake, "career": career, "car": CarSave.to_dict(build, livery)}
+	return {"stake": stake, "career": career, "car": CarSave.for_stake(CarSave.to_dict(build, livery))}
 
 
 ## The server wants to start a race for a stake. If everything is still as agreed the car is locked, bet money is put
@@ -323,8 +323,7 @@ func begin_friend_stake(msg: Dictionary, ticket: Dictionary) -> String:
 	var amount := int(st.get("amount", 0))
 	if msg.get("type") != st.type or int(msg.get("amount", 0)) != amount:
 		return "The stake isn't the one you agreed to"
-	var car := CarSave.to_dict(build, livery)
-	if car != ticket.car:
+	if CarSave.for_stake(CarSave.to_dict(build, livery)) != ticket.car:
 		return "You agreed to race another car"
 	var why := friend_stake_refusal(st)
 	if why != "":

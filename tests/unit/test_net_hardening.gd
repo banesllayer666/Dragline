@@ -73,16 +73,16 @@ func test_floods_are_stopped():
 	var s := NetServer.new(Lobby.new("key"))
 	var said := {}
 	for i in 40:
-		var a := s.allowance(1, {"t": "create_room"})
+		var a := s.spend(1, 100) and s.may(1, {"t": "create_room"})
 		said[a] = said.get(a, 0) + 1
-	assert_eq([said.get("ok"), said.get("skip")], [12, 28], "rooms by the thousand")
+	assert_eq([said.get(true), said.get(false)], [12, 28], "rooms by the thousand")
 	for i in 400:
-		said = {"last": s.allowance(1, {"t": "state"})}
-	assert_eq(said.last, "flood")
+		said = {"last": s.spend(1, 100)}
+	assert_false(said.last)
 	# Racing never comes near it: 25 messages a second for a minute.
 	for sec in 60:
 		for i in 25:
-			assert_eq(s.allowance(2, {"t": "state"}), "ok")
+			assert_true(s.spend(2, 200) and s.may(2, {"t": "state"}))
 		s._refill(1.0)
 
 

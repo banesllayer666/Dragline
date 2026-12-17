@@ -24,6 +24,14 @@ static func to_dict(build: CarBuild, livery: Livery) -> Dictionary:
 	return d
 
 
+## The car of `d` (to_dict) as it is put up against a friend's: with its notebook in brief.
+static func for_stake(d: Dictionary) -> Dictionary:
+	var out := d.duplicate()
+	if out.get("notebook") is Array:
+		out["notebook"] = Notebook.in_brief(out.notebook)
+	return out
+
+
 ## The car in `d`, or null if its model, parts or tune can't be used.
 static func parse(d) -> CarBuild:
 	if not (d is Dictionary):

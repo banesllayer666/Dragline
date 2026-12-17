@@ -3242,6 +3242,8 @@ func _refresh_friends() -> void:
 		var yours: bool = not mine.is_empty() and int(r.id) == int(mine.id)
 		var line := Kit.row(_rooms_list)
 		line.add_child(Kit.wrapped(_room_text(r), PixelSkin.C_ACCENT if yours else PixelSkin.C_TEXT))
+		if NetProtocol.is_number(r.get("breakdowns")):  # part of what both agree to
+			line.add_child(Kit.dim("Breakdowns: " + SettingsScreen.BREAKDOWNS[clampi(int(r.breakdowns), 0, 2)][0], PixelSkin.SMALL))
 		if yours:
 			Kit.button(line, "Leave", leave_room)
 			Kit.button(line, "Start", start_room, true).disabled = int(r.host) != Net.my_id

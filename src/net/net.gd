@@ -117,7 +117,7 @@ func connect_client(address: String, name: String, key: String) -> void:
 		client = null
 		last_error = "Can't connect to %s" % address
 		return
-	_hello = {"t": "hello", "name": name, "key": key, "version": NetProtocol.VERSION}
+	_hello = {"t": "hello", "name": name, "key": key, "version": NetProtocol.version()}
 	_hello_sent = false
 	state = State.CONNECTING
 
@@ -200,6 +200,8 @@ func receive(msg: Dictionary) -> void:
 			if note != "":
 				stake_note = note
 				send_car()  # it may be another car now
+			if Session.career != null and Session.career.friend_stake.get("id") != msg.get("id"):
+				send({"t": "stake_settled", "id": msg.get("id")})  # the server needn't keep it for us
 		"ladder":
 			if msg.get("classes") is Dictionary:
 				ladder = msg.classes
