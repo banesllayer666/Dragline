@@ -29,7 +29,7 @@ func _initialize() -> void:
 		printerr("Can't listen on port %d (error %d)" % [port, err])
 		quit(1)
 		return
-	print("Redline Garage friends server %s listening on port %d" % [NetProtocol.VERSION, port])
+	print("Redline Garage friends server %s listening on port %d" % [NetProtocol.version(), port])
 
 
 func _process(delta: float) -> bool:

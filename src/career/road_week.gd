@@ -1160,8 +1160,8 @@ static func clean_cups(list) -> Array[Dictionary]:
 	for d in list if list is Array else []:
 		if not (d is Dictionary) or d.get("what") != "road_week" or not ["day", "place", "avg"].all(func(k): return Career._num(d.get(k))) or not (d.get("class") is String) or not Ghost.CLASSES.has(d["class"]):
 			continue
-		out.append({"what": "road_week", "day": int(d.day), "region": d.region if d.get("region") is String else "", "class": d["class"], "place": clampi(int(d.place), 1, FIELD + 1), "avg": float(d.avg),
-			"car": d.car if d.get("car") is String else ""})
+		out.append({"what": "road_week", "day": int(d.day), "region": d.region.left(40) if d.get("region") is String else "", "class": d["class"], "place": clampi(int(d.place), 1, FIELD + 1), "avg": float(d.avg),
+			"car": d.car.left(40) if d.get("car") is String else ""})
 	return out
 
 
@@ -1180,7 +1180,7 @@ static func _clean_last(d) -> Dictionary:
 	for x in d.rows if d.get("rows") is Array else []:
 		if x is Dictionary and x.get("id") is String and x.get("name") is String and Career._num(x.get("avg")) and Career._num(x.get("out")):
 			rows.append({"id": x.id, "name": x.name, "times": _times(x.get("times")), "avg": float(x.avg), "out": int(x.out), "why": str(x.get("why", "")), "style": str(x.get("style", ""))})
-	return {"day": int(d.day), "region": d.region if d.get("region") is String else "", "class": d["class"], "days": clampi(int(d.days), 0, DAYS), "place": clampi(int(d.place), 0, FIELD + 1), "avg": float(d.avg), "pay": int(d.pay),
+	return {"day": int(d.day), "region": d.region.left(40) if d.get("region") is String else "", "class": d["class"], "days": clampi(int(d.days), 0, DAYS), "place": clampi(int(d.place), 0, FIELD + 1), "avg": float(d.avg), "pay": int(d.pay),
 		"why": str(d.get("why", "")), "rows": rows}
 
 

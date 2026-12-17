@@ -7,6 +7,13 @@ extends RefCounted
 const VERSION := "rg-0.18"
 const DEFAULT_PORT := 7777
 
+
+## What this build says it speaks. A preview (tools/build.ps1 -Preview) is never let in by a stable server, nor the other way round:
+## a career that is only tried out must not race for somebody's real car.
+static func version(preview := Preview.on()) -> String:
+	return VERSION + ("-preview" if preview else "")
+
+
 const FLOAT_FIELDS: PackedStringArray = ["mass_kg", "idle_rpm", "rev_limiter_rpm", "shift_light_rpm",
 	"launch_rpm", "final_drive", "drivetrain_efficiency", "shift_time_s", "tyre_radius_m", "tyre_grip",
 	"rear_weight_fraction", "cg_height_m", "wheelbase_m", "drag_area_m2", "rolling_resistance", "nos_hp",
@@ -67,6 +74,8 @@ const LIMITS := {
 	"hold_rate": [0.1, 5.0], "track_grip": [0.1, 2.0], "lane_grip": [0.5, 1.5], "bump_at_m": [0.0, 1000.0],
 	"mishap": [0.0, 9.0], "mishap_at_m": [-10.0, 2000.0], "mishap_strength": [0.0, 1.0],
 }
+## Shares of what the engine gives; a car's class doesn't look at them, so more than all of it would be a way around it.
+const SHARES: PackedStringArray = ["boost_by_gear", "torque_by_gear"]
 const MAX_CURVE := 256
 const MAX_GEARS := 12
 
@@ -113,7 +122,7 @@ static func spec_from_dict(d) -> CarSpec:
 			return null
 		var packed := PackedFloat32Array()
 		for v in arr:
-			if not is_number(v) or float(v) < 0.0 or float(v) > 3000.0:
+			if not is_number(v) or float(v) < 0.0 or float(v) > (1.0 if SHARES.has(f) else 3000.0):
 				return null
 			packed.append(float(v))
 		s.set(f, packed)

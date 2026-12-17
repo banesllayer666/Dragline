@@ -13,6 +13,7 @@ const bare = s => String(s ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 export const MAX_NAME = 16; // as on the friends server
 export const MAX_DEVICES = 10;
 export const KEEP = 3; // older careers kept beside the last one
+export const UNUSED_MS = 30 * 86400e3; // a name that never saved anything may go after this, when there is no room for new ones
 
 /** The name as the friends server takes it, or ''. */
 export function cleanName(v) {
@@ -34,18 +35,51 @@ export function summary(text) {
   } catch { return null; }
 }
 
-export function openStore(dir, { maxPlayers = 2000 } = {}) {
+export function openStore(dir, { maxPlayers = 2000, maxBytes = 500e6, log = () => {} } = {}) {
   fs.mkdirSync(path.join(dir, 'saves'), { recursive: true });
   const file = path.join(dir, 'players.json');
-  let db = { players: {}, tokens: {}, codes: {} };
-  try { db = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  let db = null, broken = null;
+  for (const f of [file, file + '.bak']) {
+    try {
+      const d = JSON.parse(fs.readFileSync(f, 'utf8'));
+      if (!d?.players || !d.tokens || !d.codes) throw new Error('not the list of players');
+      db = d;
+    } catch (e) { if (e.code !== 'ENOENT') broken ??= e; continue; }
+    if (f !== file) { // the list before the last change: whoever saved then is one behind, so everybody gets theirs from here once more
+      log('players.json could not be read; using the one before it');
+      if (fs.existsSync(file)) fs.renameSync(file, file + '.bad');
+      for (const p of Object.values(db.players)) if (p.rev) p.rev++;
+    }
+    break;
+  }
+  if (!db && broken) throw broken;
+  db ??= { players: {}, tokens: {}, codes: {} };
 
-  const write = (f, text) => { // whole or not at all
-    fs.writeFileSync(f + '.tmp', text, { mode: 0o600 });
-    fs.renameSync(f + '.tmp', f);
+  const write = (f, text, old = '') => { // whole or not at all, also when the power goes; old: where the one it replaces goes
+    try {
+      const to = fs.openSync(f + '.tmp', 'w', 0o600);
+      try { fs.writeFileSync(to, text); fs.fsyncSync(to); } finally { fs.closeSync(to); }
+      if (old && fs.existsSync(f)) fs.renameSync(f, old);
+      fs.renameSync(f + '.tmp', f);
+    } catch (e) { fs.rmSync(f + '.tmp', { force: true }); throw e; }
   };
-  const flush = () => write(file, JSON.stringify(db));
+  const flush = () => write(file, JSON.stringify(db), file + '.bak');
   const saveFile = (id, old = 0) => path.join(dir, 'saves', id + (old ? '.' + old : '') + '.json');
+
+  // What the careers take on the disk: player -> the size of the last one and of the older ones.
+  const sizes = new Map();
+  const sizesOf = p => { if (!sizes.has(p.id)) sizes.set(p.id, Array.from({ length: KEEP + 1 }, (_, n) => fs.statSync(saveFile(p.id, n), { throwIfNoEntry: false })?.size ?? 0)); return sizes.get(p.id); };
+  let used = Object.values(db.players).reduce((a, p) => a + sizesOf(p).reduce((x, y) => x + y, 0), 0);
+  const setSize = (p, n, to) => { const s = sizesOf(p); used += to - s[n]; s[n] = to; };
+  /** Makes room by giving up one older career, of whoever was here longest ago. False: there are none left. */
+  function reclaim() {
+    const p = Object.values(db.players).filter(x => sizesOf(x).slice(1).some(Boolean)).sort((a, b) => a.seen - b.seen)[0];
+    if (!p) return false;
+    const n = sizesOf(p).findLastIndex(Boolean);
+    fs.rmSync(saveFile(p.id, n), { force: true });
+    setSize(p, n, 0);
+    return true;
+  }
 
   function newToken(p) {
     const token = crypto.randomBytes(24).toString('base64url');
@@ -84,7 +118,11 @@ export function openStore(dir, { maxPlayers = 2000 } = {}) {
       const n = cleanName(name);
       if (!n) return { error: 'name' };
       if (this.byName(n)) return { error: 'taken' };
-      if (this.count() >= maxPlayers) return { error: 'full' };
+      if (this.count() >= maxPlayers) {
+        const unused = Object.values(db.players).filter(p => !p.rev && Math.max(p.seen, p.created) < Date.now() - UNUSED_MS).sort((a, b) => a.seen - b.seen)[0];
+        if (!unused) return { error: 'full' };
+        this.remove(unused);
+      }
       const p = { id: crypto.randomBytes(8).toString('hex'), name: n, created: Date.now(), seen: Date.now(), rev: 0, tokens: [], code: null };
       db.players[p.id] = p;
       const token = newToken(p), code = giveCode(p);
@@ -115,9 +153,11 @@ export function openStore(dir, { maxPlayers = 2000 } = {}) {
     /** An older career becomes the last one; the one it replaces is kept in its place. */
     restore(p, n) {
       if (![1, 2, 3].includes(n) || !fs.existsSync(saveFile(p.id, n))) return false;
-      const old = fs.readFileSync(saveFile(p.id, n), 'utf8'), now = fs.readFileSync(saveFile(p.id), 'utf8');
-      write(saveFile(p.id, n), now);
+      const old = fs.readFileSync(saveFile(p.id, n), 'utf8'), now = this.load(p);
+      if (now !== null) write(saveFile(p.id, n), now);
       write(saveFile(p.id), old);
+      if (now !== null) setSize(p, n, Buffer.byteLength(now));
+      setSize(p, 0, Buffer.byteLength(old));
       p.rev++;
       p.sum = summary(old);
       flush();
@@ -127,26 +167,34 @@ export function openStore(dir, { maxPlayers = 2000 } = {}) {
       for (const t of p.tokens) delete db.tokens[t];
       delete db.codes[p.code];
       delete db.players[p.id];
-      for (let i = 0; i <= KEEP; i++) fs.rmSync(saveFile(p.id, i), { force: true });
+      for (let i = 0; i <= KEEP; i++) { fs.rmSync(saveFile(p.id, i), { force: true }); setSize(p, i, 0); }
+      sizes.delete(p.id);
       flush();
     },
     load(p) {
       if (!p.rev) return null;
       try { return fs.readFileSync(saveFile(p.id), 'utf8'); } catch { return null; }
     },
-    /** Keeps a career if it follows the one we have: the new number, or null when another device saved meanwhile. */
+    /** How much the careers take on the disk. */
+    used: () => used,
+    /** Keeps a career if it follows the one we have: the new number, null when another device saved meanwhile, or 'full'. */
     save(p, rev, text) {
       if (rev !== p.rev) return null;
+      const size = Buffer.byteLength(text), s = sizesOf(p);
       // The older ones stay an hour apart, so a bad evening can be undone and not just the last click.
-      if (Date.now() - (p.kept ?? 0) > 3.6e6) {
-        for (let i = KEEP; i > 0; i--) if (fs.existsSync(saveFile(p.id, i - 1))) fs.copyFileSync(saveFile(p.id, i - 1), saveFile(p.id, i));
+      let keep = Date.now() - (p.kept ?? 0) > 3.6e6;
+      while (used + size - s[keep ? KEEP : 0] > maxBytes) if (!reclaim()) { if (!keep) break; keep = false; }
+      if (used + size - s[0] > maxBytes && !keep && size > s[0]) return 'full'; // a career that doesn't grow can always be saved
+      if (keep) {
+        for (let i = KEEP; i > 0; i--) if (fs.existsSync(saveFile(p.id, i - 1))) { fs.copyFileSync(saveFile(p.id, i - 1), saveFile(p.id, i)); setSize(p, i, s[i - 1]); }
         p.kept = Date.now();
       }
       write(saveFile(p.id), text);
+      setSize(p, 0, size);
       p.rev++;
       p.sum = summary(text);
       p.seen = Date.now();
-      flush();
+      try { flush(); } catch (e) { p.rev--; throw e; } // not saved, so the page tries again with the same number
       return p.rev;
     },
   };

@@ -123,7 +123,7 @@ func test_dropping_out_loses_and_the_result_waits():
 	assert_eq(_got(4, "stake_result")[0].winner, "Ana")
 	lb.send(4, {"t": "stake_status", "id": "never-heard-of-it"})
 	lb.tick()
-	assert_true(_got(4, "stake_result")[1].void)
+	assert_true(_got(4, "stake_result")[-1].void)
 
 
 func test_both_gone_voids_the_stake():

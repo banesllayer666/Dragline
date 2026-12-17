@@ -42,7 +42,9 @@ func _ready() -> void:
 	logo.position = Vector2(16, 14)
 	add_child(logo)
 	var ver := Label.new()
-	ver.text = "version %s" % ProjectSettings.get_setting("application/config/version")
+	ver.text = ("Preview of version %s. Your real career stays as it is." if Preview.on() else "version %s") % ProjectSettings.get_setting("application/config/version")
+	if Preview.on():
+		ver.add_theme_color_override("font_color", PixelSkin.C_ACCENT)
 	ver.position = Vector2(4, 256)
 	add_child(ver)
 	_status = Label.new()
