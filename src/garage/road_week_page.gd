@@ -92,7 +92,7 @@ func _sheet(box: VBoxContainer, c: Career) -> void:
 		Kit.note(box, no)
 		return
 	var top := Kit.row(Kit.card(box), 8)
-	Kit.figure(top, cls, "your class, by power and weight", PixelSkin.C_ACCENT)
+	Kit.figure(top, cls + " class", "yours, by power and weight", PixelSkin.C_ACCENT)
 	Kit.figure(top, Career.fmt_money(RoadWeek.entry(c)), "entry: petrol, bed and breakfast")
 	Kit.figure(top, Career.fmt_money(RoadWeek.prize(c.world.region, cls, 1)), "to win, %s for the last of 8" % Career.fmt_money(RoadWeek.prize(c.world.region, cls, 8)), PixelSkin.C_GO)
 	var pace := RoadWeek.pace(c.world.region, cls)
@@ -358,7 +358,7 @@ func _track(box: VBoxContainer, c: Career) -> void:
 	var top := Kit.row(Kit.card(box), 8)
 	Kit.figure(top, "%.3f s" % best if best > 0.0 else "no time", "best of %d today" % int(c.road.passes) if int(c.road.passes) > 0 else "your best pass today counts", PixelSkin.C_ACCENT)
 	Kit.figure(top, c.clock_text(), "the strip is open %s to %s" % [RoadWeek.time_text(RoadWeek.OPENS), RoadWeek.time_text(RoadWeek.CLOSES)])
-	Kit.figure(top, str(n), "more passes, 1 h each", PixelSkin.C_TEXT if n > 0 else PixelSkin.C_BAD)
+	Kit.figure(top, str(n), "more passes, 1 h each" if n != 1 else "more pass, 1 h", PixelSkin.C_TEXT if n > 0 else PixelSkin.C_BAD)
 	var feel := "Air %d°C, track %d°C. Power %+d%%, grip %+d%% against a normal night." % [roundi(c.conditions.air_c), roundi(c.conditions.track_c), roundi((c.conditions.power_factor(0.0) - 1.0) * 100.0), roundi((c.conditions.grip_factor() - 1.0) * 100.0)]
 	box.add_child(Kit.wrapped(feel + " It is the same for all eight.", PixelSkin.C_DIM))
 	if no != "":

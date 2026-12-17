@@ -605,8 +605,20 @@ const NOUN := {"tyres": "tyre", "cooling": "radiator", "short_block": "engine bl
 const NEVER_GRAVE: PackedStringArray = ["tyres", "short_block", "heads", "cams", "cooling"]
 
 
+## The same on an electric car, and what it does instead of running out of petrol.
+const ELECTRIC_NOUN := {"short_block": "motor", "heads": "inverter", "cams": "controller", "fuel_system": "battery", "ignition": "control box", "intake": "cooling", "gearbox": "reduction gear"}
+const ELECTRIC_FUEL := ["No charge", "It runs on the flat and gives up on every hill. The gauge says half full, but nothing comes. It is the {part}.", "It stops on a hill without a sound and stays there. The {part} has given up for good."]
+
+
 static func noun(slot: String) -> String:
+	if Session.build != null and Session.build.model.is_electric() and ELECTRIC_NOUN.has(slot):
+		return ELECTRIC_NOUN[slot]
 	return NOUN.get(slot, PartText.slot(slot).to_lower())
+
+
+static func _trouble(slot: String) -> Array:
+	var kind: String = KIND_OF[slot]
+	return ELECTRIC_FUEL if kind == "fuel" and Session.build != null and Session.build.model.is_electric() else TROUBLE[kind]
 
 
 static func _breakdown(c: Career, b: CarBuild, why: Array, dice: RandomNumberGenerator) -> Dictionary:
@@ -630,14 +642,14 @@ static func grave_chance(b: CarBuild, slot: String) -> float:
 
 static func event_title(c: Career) -> String:
 	var e: Dictionary = c.road.event
-	return "Somebody waves" if e.kind == "stranded" else TROUBLE[KIND_OF[e.slot]][0]
+	return "Somebody waves" if e.kind == "stranded" else _trouble(e.slot)[0]
 
 
 static func event_text(c: Career) -> String:
 	var e: Dictionary = c.road.event
 	if e.kind == "stranded":
 		return "%s stands beside the road with the bonnet up. One of the seven, and no truck in sight." % AiProfile.get_profile(e.id).display_name
-	return TROUBLE[KIND_OF[e.slot]][2 if e.grave else 1].replace("{part}", noun(e.slot))
+	return _trouble(e.slot)[2 if e.grave else 1].replace("{part}", noun(e.slot))
 
 
 static func lorry_price(c: Career) -> int:

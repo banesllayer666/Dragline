@@ -206,7 +206,7 @@ var challenges_done := 0
 var orders: Array[Dictionary] = []
 var records := Records.new()
 ## What was said on grudge night (GrudgeNight).
-var grudge := {}
+var grudge := {"day": -1, "talks": {}, "respect": {}}
 ## This morning's event waiting for an answer (DayEvents), or {}; and the one before it.
 var event := {}
 var last_event := ""
