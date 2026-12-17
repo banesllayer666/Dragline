@@ -91,7 +91,7 @@ func run(p: RefCounted, dir: String, pt := false) -> void:
 func _part(p: RefCounted, g: Control, slot: String, id: String, path: String) -> void:
 	g.close_window()
 	g.open_window("parts")
-	g._slot_select.select(Part.SLOTS.find(slot))
+	g.show_slot(slot)
 	g._refresh_parts()
 	for i in g._part_list.item_count:
 		if id != "" and str(g._part_list.get_item_metadata(i).id) == id:

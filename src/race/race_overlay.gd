@@ -14,6 +14,8 @@ var _banner_colour := Color.WHITE
 var _banner_t := 0.0
 var _banner_s := 0.0
 var _banner_y := 92.0
+## How far left a banner may begin: not over the thermometer while it is up.
+var left := 8.0
 var _confetti: Array[Dictionary] = []
 
 
@@ -88,7 +90,7 @@ func _draw() -> void:
 	var k := clampf(_banner_t / SLIDE_S, 0.0, 1.0)
 	if _banner_s > 0.0:
 		k = minf(k, clampf((_banner_s - _banner_t) / SLIDE_S, 0.0, 1.0))
-	var x := lerpf(-w - 4.0, maxf(8.0, 152.0 - w / 2.0), 1.0 - pow(1.0 - k, 3.0))
+	var x := lerpf(-w - 4.0, maxf(left, 152.0 - w / 2.0), 1.0 - pow(1.0 - k, 3.0))
 	var h := fs + 10.0
 	draw_rect(Rect2(x - 2, _banner_y - 2, w + 4, h + 4), Color("0c0c14"))
 	draw_rect(Rect2(x, _banner_y, w, h), Color("1a1c26"))

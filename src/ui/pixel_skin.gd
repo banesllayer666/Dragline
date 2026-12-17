@@ -2,7 +2,8 @@ class_name PixelSkin
 extends RefCounted
 ## The game's look for text, buttons, panels, lists and fields, used by every screen. Type and controls are drawn at
 ## the monitor's own resolution (the pixel art stays pixel art), in Barlow, the face of road signs and number plates.
-## Colour means what it means on the starting lights: amber is chosen or waiting, green goes, red costs or is wrong.
+## Colour means what it means on the starting lights: amber is chosen or waiting, green goes, red costs or is wrong. What the
+## keyboard or the gamepad stands on has a white frame.
 
 const C_ASPHALT := Color("14161d")
 const C_STEEL := Color("262b38")
@@ -11,6 +12,7 @@ const C_RAIL := Color("454e62")
 const C_TEXT := Color("f2eee3")
 const C_DIM := Color("a9b0bf")
 const C_ACCENT := Color("ffb22e")
+const C_CHOSEN := Color("4a3c22")
 const C_GO := Color("43d46c")
 const C_BAD := Color("ff6b5e")
 const C_PAPER := Color("f4efe1")
@@ -74,7 +76,7 @@ static func theme() -> Theme:
 	t.set_stylebox("panel", "ItemList", field_box())
 	t.set_stylebox("focus", "ItemList", button_box("focus"))
 	for state in ["selected", "selected_focus", "hovered_selected", "hovered_selected_focus"]:
-		t.set_stylebox(state, "ItemList", _box(Color("4a3c22"), C_ACCENT, 0.5, 2, 2))
+		t.set_stylebox(state, "ItemList", _box(C_CHOSEN, C_ACCENT, 0.5, 2, 2))
 	t.set_stylebox("hovered", "ItemList", flat_box(C_STEEL_LIGHT))
 	t.set_color("font_color", "ItemList", C_TEXT)
 	t.set_color("font_selected_color", "ItemList", Color.WHITE)
@@ -92,6 +94,11 @@ static func theme() -> Theme:
 	t.set_stylebox("scroll", "VScrollBar", _box(Color(1, 1, 1, 0.06), Color.TRANSPARENT, 0.0, 1.5, 1.5))
 	for state in ["grabber", "grabber_highlight", "grabber_pressed"]:
 		t.set_stylebox(state, "VScrollBar", _box(C_ACCENT if state == "grabber_pressed" else Color("6f7a92"), Color.TRANSPARENT, 0.0, 1.5, 1.5))
+	t.set_stylebox("slider", "HSlider", _box(Color("0e1016"), C_RAIL, 0.5, 2, 2))
+	t.set_stylebox("grabber_area", "HSlider", flat_box(Color(C_ACCENT, 0.7)))
+	t.set_stylebox("grabber_area_highlight", "HSlider", flat_box(C_ACCENT))
+	t.set_icon("grabber", "HSlider", _grip_icon(C_DIM))
+	t.set_icon("grabber_highlight", "HSlider", _grip_icon(Color.WHITE))  # under the pointer or the focus
 	for c in ["HBoxContainer", "VBoxContainer"]:
 		t.set_constant("separation", c, 4)
 	for c in ["HFlowContainer", "GridContainer"]:
@@ -115,15 +122,15 @@ static func make_primary(b: Button, colour := C_GO) -> Button:
 
 static func button_box(state: String) -> StyleBoxFlat:
 	match state:
-		"focus":
-			var f := _box(Color.TRANSPARENT, C_ACCENT, 1.0, 6, 3)
+		"focus":  # white: amber is what was chosen, and on a green button it can hardly be seen
+			var f := _box(Color.TRANSPARENT, Color.WHITE, 1.0, 6, 3)
 			f.draw_center = false
-			f.set_expand_margin_all(1.5)  # a gap, so it shows on green and red buttons too
+			f.set_expand_margin_all(2.0)  # a dark gap, so it shows on green and red buttons too
 			return f
 		"hover":
 			return _box(C_STEEL_LIGHT.lightened(0.08), Color("6f7a92"), 0.5, 6, 3)
-		"pressed", "hover_pressed":
-			return _box(Color("1a1e28"), C_ACCENT, 0.5, 6, 3)
+		"pressed", "hover_pressed":  # chosen: filled, never only a frame (that is the focus)
+			return _box(C_CHOSEN, Color(C_ACCENT, 0.35), 0.5, 6, 3)
 		"disabled":
 			return _box(Color(C_STEEL, 0.45), Color(C_RAIL, 0.5), 0.5, 6, 3)
 	return _box(C_STEEL_LIGHT, C_RAIL, 0.5, 6, 3)
@@ -187,6 +194,13 @@ static func _dot_icon(on: bool) -> ImageTexture:
 	var img := Image.create(5, 5, false, Image.FORMAT_RGBA8)
 	if on:
 		img.fill_rect(Rect2i(1, 1, 3, 3), C_ACCENT)
+	return ImageTexture.create_from_image(img)
+
+
+static func _grip_icon(c: Color) -> ImageTexture:
+	var img := Image.create(6, 11, false, Image.FORMAT_RGBA8)
+	img.fill(c)
+	_frame(img, 0, C_INK)
 	return ImageTexture.create_from_image(img)
 
 

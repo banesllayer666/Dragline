@@ -468,8 +468,8 @@ const SOOT_SIGN := "The plugs are black with soot"
 ## The same for who looks under Service.
 const MAY := {"tyre": "A tyre bursts", "engine": "The engine lets go", "stuck": "The gearbox sticks", "turbo": "The turbo fails", "plug": "A plug fouls",
 	"no_start": "It won't start", "clutch": "The clutch slips", "axle": "An axle snaps"}
-const BANNERS := {Trouble.TYRE: "A TYRE BURST! Foot off", Trouble.ENGINE: "The engine let go!", Trouble.STUCK: "Stuck in gear! Keep going", Trouble.TURBO: "The turbo failed! No more boost",
-	Trouble.PLUG: "One cylinder is missing: a fouled plug", Trouble.NO_START: "It won't start!", Trouble.CLUTCH: "The clutch slips! Shift up", Trouble.AXLE: "An axle snapped!"}
+const BANNERS := {Trouble.TYRE: "A TYRE BURST! Let go of THROTTLE (%s)", Trouble.ENGINE: "The engine let go!", Trouble.STUCK: "Stuck in gear! Keep going", Trouble.TURBO: "The turbo failed! No more boost",
+	Trouble.PLUG: "One cylinder is missing: a fouled plug", Trouble.NO_START: "It won't start!", Trouble.CLUTCH: "The clutch slips! Shift up (%s)", Trouble.AXLE: "An axle snapped!"}
 const RIVALS := {Trouble.TYRE: "%s burst a tyre!", Trouble.ENGINE: "%s's engine let go!", Trouble.STUCK: "%s is stuck in gear!", Trouble.TURBO: "%s's turbo failed!",
 	Trouble.PLUG: "%s is missing a cylinder", Trouble.NO_START: "%s's car won't start. Wait for it", Trouble.CLUTCH: "%s's clutch slips!", Trouble.AXLE: "%s snapped an axle!"}
 const LAMPS := {Trouble.TYRE: "TYRE", Trouble.ENGINE: "ENGINE", Trouble.STUCK: "GEARBOX", Trouble.TURBO: "BOOST", Trouble.PLUG: "IGNITION", Trouble.NO_START: "STARTER",
@@ -505,6 +505,12 @@ static func odds_text(c: float) -> String:
 	return "about 1 run in %d" % maxi(2, roundi(1.0 / maxf(c, 0.0001)))
 
 
+## The banner of your own car's breakdown, with the key that helps.
+static func banner(kind: int, s: CarSpec) -> String:
+	var text := named(BANNERS[kind], s)
+	return text % KeyBinds.hint("shift_up" if kind == Trouble.CLUTCH else "throttle") if "%s" in text else text
+
+
 static func animal_banner(at_m: float) -> String:
 	var who := Trouble.animal(at_m)
-	return "A %s on the road! Foot off" % who if at_m >= 0.0 else "A %s on the track. The crew is chasing it" % who
+	return "A %s! Let go of THROTTLE (%s)" % [who, KeyBinds.hint("throttle")] if at_m >= 0.0 else "A %s on the track. The crew is chasing it" % who

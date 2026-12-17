@@ -180,6 +180,7 @@ func start_new_run(seed: int) -> void:
 	_lead = CAMERA_LEAD_PX
 	_wheel_up = 0.0
 	_wheel_down = 0.0
+	hud.brake_on = false
 	if _online:
 		if Net.pending_race.is_empty() and net_race != null:
 			return
@@ -273,6 +274,8 @@ func _break_hint() -> String:
 	var gr := race as GrudgeRace
 	if gr == null or gr.break_lane < 0 or human_lane < 0:
 		return ""
+	if Settings.brake_once:
+		return ("Your break: press TRANSBRAKE (%s) again when you like" if gr.break_lane == human_lane else "Their break: press TRANSBRAKE (%s) again when they move") % _key("transbrake")
 	return ("Your break: let go of TRANSBRAKE (%s) when you like" if gr.break_lane == human_lane else "Their break: let go of TRANSBRAKE (%s) when they move") % _key("transbrake")
 
 
@@ -300,7 +303,7 @@ func _passes() -> int:
 func read_input() -> RunInput:
 	var i := RunInput.make(
 		Input.get_action_strength("throttle"),
-		Input.is_action_pressed("transbrake"),
+		_brake(),
 		Input.is_action_just_pressed("shift_up") or _wheel_up >= 1.0,
 		Input.is_action_just_pressed("shift_down") or _wheel_down >= 1.0,
 		Input.is_action_pressed("nos"))
@@ -309,6 +312,24 @@ func read_input() -> RunInput:
 	if _wheel_down >= 1.0:
 		_wheel_down -= 1.0
 	return stop_at_the_beam(i)
+
+
+## The transbrake as the player has it (Settings.brake_once): held down, or one press on and the next one off. Once the car has left
+## it means nothing more.
+func _brake() -> bool:
+	var down := Input.is_action_pressed("transbrake")
+	var pressed := down and not _brake_was  # a press, however long it is held
+	_brake_was = down
+	if not Settings.brake_once:
+		return down
+	if run == null or run.phase >= DragRun.Phase.RUNNING:
+		hud.brake_on = false
+	elif pressed:
+		hud.brake_on = not hud.brake_on
+	return hud.brake_on
+
+
+var _brake_was := false
 
 
 ## Rolling up with the throttle held stops when the car is staged. Let go and press again to creep in deeper.
@@ -325,7 +346,7 @@ func stop_at_the_beam(i: RunInput) -> RunInput:
 
 ## Mouse wheel notches press and release in one frame, so they are latched here for read_input.
 func _input(event: InputEvent) -> void:
-	var pit_key: bool = (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_P) or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_DPAD_DOWN)
+	var pit_key := event.is_action_pressed("pit") and not event.is_echo()
 	if _pit_panel == null and pit_key and pit_allowed():
 		get_viewport().set_input_as_handled()
 		pit_open()
@@ -334,7 +355,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		pit_close()
 		return
-	if menu == null and _pit_panel == null and event.is_action_pressed("ui_cancel"):
+	if menu == null and _pit_panel == null and not event.is_echo() and (event.is_action_pressed("menu") or (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE)):
 		get_viewport().set_input_as_handled()
 		open_menu()
 		return
@@ -459,7 +480,7 @@ func _build_buttons(ui: CanvasLayer) -> void:
 	box.theme = PixelSkin.theme()
 	ui.add_child(box)
 	box.resized.connect(func(): box.position.x = minf(300.0, 476.0 - box.size.x))  # long key names stay on the screen
-	for b_spec in [["menu", "Esc menu", open_menu], ["restart", _key("restart") + " restart", ask_restart], ["tree", _key("toggle_tree") + " tree", toggle_tree], ["view", _key("view") + " view", toggle_view], ["pit", "P pit stop", pit_open],
+	for b_spec in [["menu", _key("menu") + " menu", open_menu], ["restart", _key("restart") + " restart", ask_restart], ["tree", _key("toggle_tree") + " tree", toggle_tree], ["view", _key("view") + " view", toggle_view], ["pit", _key("pit") + " pit stop", pit_open],
 			["garage", _key("garage") + " leave", go_to_garage]]:
 		var b := Button.new()
 		b.text = b_spec[1]
@@ -853,9 +874,16 @@ static func _key(action: String) -> String:
 	return KeyBinds.hint(action)
 
 
+## Whether the buttons name a gamepad's controls now.
+var _named_for_pad := false
+
+
 func _update_buttons() -> void:
 	if buttons.is_empty():
 		return
+	_named_for_pad = KeyBinds.on_pad
+	for n in [["menu", "menu", " menu"], ["tree", "toggle_tree", " tree"], ["view", "view", " view"], ["pit", "pit", " pit stop"], ["garage", "garage", " leave"]]:
+		buttons[n[0]].text = _key(n[1]) + n[2]
 	var b: Button = buttons.restart
 	var r := _key("restart")
 	if _online:
@@ -933,6 +961,10 @@ func _update_views() -> void:
 	backdrop.scroll_x = camera.position.x
 	backdrop.ground_y = track_view.top_y() - 40.0 - camera.position.y + 135.0
 	hud.slip_out = timeslip_panel.visible or lane_card != null
+	hud.quiet = overlay.banner() != ""
+	overlay.left = hud.clear_x() if run.phase < DragRun.Phase.RUNNING else 8.0
+	if _named_for_pad != KeyBinds.on_pad:
+		_update_buttons()
 	hud.from_ai = _driver_ai != null
 	hud.coach = Session.career == null or int(Session.career.records.sums.races) < 5
 	hud.stage_left_s = maxf(0.0, race.arm_timeout_s - (race.time_s - race._first_ready_s)) if race != null and race.tree == null and race._first_ready_s >= 0.0 else -1.0
@@ -1293,6 +1325,14 @@ func _pit_engine_row(rows: VBoxContainer, said: String) -> void:
 		ice.disabled = ev.iced
 
 
+var _pad := PadStep.new()
+
+
+func _process(delta: float) -> void:
+	if _pit_panel != null:
+		_pad.advance(get_viewport().gui_get_focus_owner(), PadStep.way(), delta)
+
+
 ## A small panel with the pit adjustments (opened with the Pit button). `said`: why the last thing asked for didn't work.
 func pit_open(said := "") -> void:
 	if not pit_allowed():
@@ -1377,9 +1417,11 @@ func pit_open(said := "") -> void:
 		pit_close()
 		continue_event())
 	now.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	# Nobody is driving now, so the keyboard and the gamepad may walk through it.
+	# Nobody is driving now, so the keyboard and the gamepad may walk through it. (A number box is stood on in its field.)
 	for c in box.get_children():
 		c.focus_mode = Control.FOCUS_ALL if not c is SpinBox else Control.FOCUS_NONE
+		if c is SpinBox:
+			c.get_line_edit().focus_mode = Control.FOCUS_ALL
 	if done.is_inside_tree():
 		done.grab_focus()
 

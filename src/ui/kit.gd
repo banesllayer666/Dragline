@@ -133,14 +133,23 @@ static func note(parent: Control, s: String, good := false) -> void:
 
 ## Advice: like a note, but neither good nor bad.
 static func tip(parent: Control, s: String) -> void:
-	if s == "":
-		return
+	if s != "":
+		_amber(parent, "Next: " + s, PixelSkin.SMALL)
+
+
+## An answer that is neither yes nor no.
+static func offer(parent: Control, s: String) -> void:
+	if s != "":
+		_amber(parent, s, PixelSkin.FONT_SIZE)
+
+
+static func _amber(parent: Control, s: String, size: int) -> void:
 	var box := PixelSkin.flat_box(Color(PixelSkin.C_ASPHALT, 0.9), 5)
 	box.content_margin_top = 2
 	box.content_margin_bottom = 2
 	box.border_color = PixelSkin.C_ACCENT
 	box.border_width_left = 2
-	card(parent, "", 0, box).add_child(wrapped("Next: " + s, PixelSkin.C_TEXT, PixelSkin.SMALL))
+	card(parent, "", 0, box).add_child(wrapped(s, PixelSkin.C_TEXT, size))
 
 
 static func picture(tex: Texture2D, area := Vector2.ZERO) -> TextureRect:
@@ -173,6 +182,7 @@ static func ask(b: Button, question: String, action: Callable) -> Button:
 	for c in b.pressed.get_connections():
 		b.pressed.disconnect(c.callable)
 	var was := b.text
+	var ink = b.get_theme_color("font_color") if b.has_theme_color_override("font_color") else null  # (a green button's is dark)
 	var later := Timer.new()  # goes with the button when its list is rebuilt
 	later.one_shot = true
 	later.wait_time = 4.0
@@ -185,12 +195,16 @@ static func ask(b: Button, question: String, action: Callable) -> Button:
 			return
 		b.set_meta("asked", true)
 		b.text = question
-		b.add_theme_color_override("font_color", PixelSkin.C_BAD.lightened(0.35))
+		if ink == null:  # on green or red the words stay as they are: red on green can't be read
+			b.add_theme_color_override("font_color", PixelSkin.C_BAD.lightened(0.35))
 		later.start())
 	later.timeout.connect(func():
 		b.set_meta("asked", false)
 		b.text = was
-		b.remove_theme_color_override("font_color"))
+		if ink != null:
+			b.add_theme_color_override("font_color", ink)
+		else:
+			b.remove_theme_color_override("font_color"))
 	return b
 
 

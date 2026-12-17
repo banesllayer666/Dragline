@@ -3,12 +3,12 @@ extends SceneTree
 ## in-memory canvas. A close likeness for checking art and layout, not a pixel-exact screenshot.
 ##   powershell -NoProfile -File tools/preview.ps1 race <venue> <model> <rival model> <out.png> [lanes]
 ##   powershell -NoProfile -File tools/preview.ps1 garage <tab> <out.png> [career]
-##   powershell -NoProfile -File tools/preview.ps1 all <folder>        (every garage screen of a rich career, the sandbox's, title, controls)
+##   powershell -NoProfile -File tools/preview.ps1 all <folder> [pt]   (every garage screen of a rich career, the sandbox's, title, controls, settings, glossary)
 ##   powershell -NoProfile -File tools/preview.ps1 setup <folder> [pt]   (the Advanced page and the notebook, empty and full)
 ##   powershell -NoProfile -File tools/preview.ps1 book <folder> [pt]    (pictures for the glossary)
 ##   powershell -NoProfile -File tools/preview.ps1 nights <folder> [long] (choosing a lane, and grudge night; long = as long as Portuguese)
 ##   powershell -NoProfile -File tools/preview.ps1 road <folder> [pt|long] (Road Week: signing, packing, the road, the track, the evening, home)
-##   powershell -NoProfile -File tools/preview.ps1 mishaps <folder>   (every breakdown as the race shows it, the animals, Service)
+##   powershell -NoProfile -File tools/preview.ps1 mishaps <folder> [pt]  (every breakdown as the race shows it, the animals, Service)
 ##   powershell -NoProfile -File tools/preview.ps1 title <out.png>
 
 ## It starts careers and sandboxes, so it only runs in a save folder of its own (preview.ps1 sets one).

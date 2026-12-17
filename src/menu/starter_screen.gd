@@ -53,7 +53,7 @@ func _ready() -> void:
 	add_child(row)
 	for i in Starters.ALL.size():
 		var s: Dictionary = Starters.ALL[i]
-		var b := Kit.button(row, CarCatalog.get_model(s.id).display_name, pick.bind(i))
+		var b := Kit.button(row, CarCatalog.get_model(s.id).display_name, press.bind(i))
 		b.icon = CarThumb.texture(s.id, Starters.look(s.id))
 		b.expand_icon = true
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -71,6 +71,13 @@ func _ready() -> void:
 	add_child(_engine)
 	pick(0)
 	cards[0].grab_focus.call_deferred()
+
+
+## A card pressed when its car already stands there leads on to taking it.
+func press(i: int) -> void:
+	if i == picked:
+		take.grab_focus()
+	pick(i)
 
 
 func pick(i: int) -> void:

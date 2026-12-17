@@ -5,7 +5,7 @@ extends RefCounted
 
 ## action -> what the player calls it, in the order of the CONTROLS screen.
 const ACTIONS := {"throttle": "Throttle", "transbrake": "Transbrake", "shift_up": "Shift up", "shift_down": "Shift down",
-	"nos": "Nitrous", "restart": "Restart / next", "toggle_tree": "Change tree", "garage": "Back to garage", "view": "Driver's seat"}
+	"nos": "Nitrous", "restart": "Restart / next", "toggle_tree": "Change tree", "garage": "Back to garage", "view": "Driver's seat", "pit": "Pit stop", "menu": "Menu"}
 const SLOTS: PackedStringArray = ["key1", "key2", "mouse", "pad"]
 const SLOT_NAMES := {"key1": "Key", "key2": "Key 2", "mouse": "Mouse", "pad": "Gamepad"}
 ## The wheel gives single notches, so it can shift gears but not be held.
@@ -35,6 +35,8 @@ static func defaults() -> Dictionary:
 		var set = ProjectSettings.get_setting("input/" + a)
 		for e in (set.events if set is Dictionary else []):
 			var c = code_of(e)
+			if a == "menu" and e is InputEventKey:  # Esc can't be given to anything else, and always opens it
+				c = int(e.physical_keycode)
 			if c == null:
 				continue
 			for s in _slots_for(e):
@@ -165,6 +167,8 @@ static func name_of(slot: String, c) -> String:
 	if slot == "pad":
 		return PAD_NAMES.get(str(c).substr(1).to_int(), "Pad " + str(c).substr(1)) if str(c).begins_with("b") else AXIS_NAMES.get(str(c).substr(1), str(c))
 	var k := int(c)
+	if k == KEY_ESCAPE:
+		return "Esc"
 	if DisplayServer.get_name() != "headless" and not Web.on():  # a browser doesn't tell the keyboard's layout
 		var local := DisplayServer.keyboard_get_keycode_from_physical(k)
 		k = local if local != 0 else k
@@ -190,7 +194,7 @@ static func hint(action: String) -> String:
 		var c = _binds.get(action, {}).get(s)
 		if c != null:
 			return name_of(s, c) + (" mouse" if s == "mouse" and int(c) <= 3 else "")
-	return "?"
+	return "?" if action != "menu" else "Esc"
 
 
 static func to_dict() -> Dictionary:
@@ -237,4 +241,6 @@ static func _clean(action: String, slot: String, c):
 	var n := int(c)
 	if slot == "mouse":
 		return n if MOUSE_NAMES.has(n) and (not WHEEL.has(n) or WHEEL_ACTIONS.has(action)) else null
+	if n == KEY_ESCAPE and action == "menu":
+		return n
 	return n if n > 0 and n != KEY_ESCAPE and n != KEY_F11 and OS.get_keycode_string(n) != "" else null

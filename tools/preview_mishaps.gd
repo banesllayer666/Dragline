@@ -6,8 +6,11 @@ const CASES := [[Trouble.TYRE, 150.0, 0.4], [Trouble.TYRE, 150.0, 2.0], [Trouble
 	[Trouble.NO_START, 0.0, 1.5], [Trouble.CLUTCH, 8.0, 0.7], [Trouble.AXLE, 1.0, 0.5], [Trouble.ANIMAL, 60.0, 0.5], [Trouble.ANIMAL, 60.1, 1.15], [Trouble.ANIMAL, -1.0, 2.0], [Trouble.ANIMAL, -1.2, 3.1]]
 
 
-func run(p: RefCounted, dir: String) -> void:
+func run(p: RefCounted, dir: String, pt := false) -> void:
 	var s: Node = p.root.get_node("Session")
+	if pt:
+		Settings.language = "pt_PT"
+		Lang.apply()
 	Mishap.enabled = true
 	Settings.hints = false
 	_animals(p, dir + "/animals.png")

@@ -921,7 +921,7 @@ static func _deal_name(deal: Dictionary) -> String:
 
 
 func _process(delta: float) -> void:
-	_pad_step(delta)
+	_pad.advance(get_viewport().gui_get_focus_owner(), PadStep.way(), delta)
 	if not Net.pending_race.is_empty():
 		Session.event = null
 		Session.save_build()
@@ -1991,10 +1991,15 @@ func show_section(name: String, id: String, mark := true) -> void:
 		return
 	pg.now = id
 	for k in pg.boxes:
-		_scroll_over(pg.boxes[k]).visible = k == id
+		var sc := _scroll_over(pg.boxes[k])
+		sc.visible = k == id
+		if pg.has("foot"):
+			sc.size.y = AREA.size.y - sc.position.y - float(pg.foot.get(k, 0.0))
 		var b: Button = pg.buttons[k]
 		b.add_theme_stylebox_override("normal", PixelSkin.button_box("pressed" if k == id else "normal"))
 		b.add_theme_color_override("font_color", PixelSkin.C_ACCENT if k == id else PixelSkin.C_DIM)
+	if name == "tune" and _tune_help != null:
+		_tune_help.visible = id == "main"
 	if name == "style" and _style_stand != null and window_open:
 		_refresh_style()
 	if mark:
@@ -2300,7 +2305,8 @@ func _build_parts_panel() -> void:
 	var p := _panel("parts")
 	_slot_select = ItemList.new()
 	_slot_select.size = Vector2(112, AREA.size.y)
-	for slot in Part.SLOTS:
+	_slot_select.add_theme_constant_override("v_separation", 0)  # all of them in view
+	for slot in PartText.ORDER:
 		_slot_select.add_item(PartText.slot(slot))
 	_slot_select.select(0)
 	_slot_select.item_selected.connect(func(_i): _part_list.deselect_all(); _reason.text = ""; _refresh())
@@ -2336,15 +2342,22 @@ func _build_parts_panel() -> void:
 
 func _current_slot() -> String:
 	var sel := _slot_select.get_selected_items()
-	return Part.SLOTS[sel[0] if not sel.is_empty() else 0]
+	return PartText.ORDER[sel[0] if not sel.is_empty() else 0]
+
+
+## Opens the drawer of a slot.
+func show_slot(slot: String) -> void:
+	_slot_select.select(maxi(0, PartText.ORDER.find(slot)))
 
 
 func _refresh_parts() -> void:
 	var slot := _current_slot()
 	var current: Part = Session.build.parts.get(slot)
 	_installed.text = "%s: %s" % [PartText.slot(slot), "nothing fitted" if current == null else _fitted_name(slot)]
-	for i in Part.SLOTS.size():
-		_slot_select.set_item_custom_fg_color(i, PixelSkin.C_TEXT if Session.build.parts.has(Part.SLOTS[i]) else Color("7b8394"))
+	for i in PartText.ORDER.size():
+		var there := Session.build.parts.has(PartText.ORDER[i])
+		_slot_select.set_item_text(i, PartText.slot(PartText.ORDER[i]) if there else "%s: none" % PartText.slot(PartText.ORDER[i]))
+		_slot_select.set_item_custom_fg_color(i, PixelSkin.C_TEXT if there else Color("7b8394"))
 	var sel := _part_list.get_selected_items()
 	var chosen: Dictionary = _part_list.get_item_metadata(sel[0]) if not sel.is_empty() else {}
 	_part_list.clear()
@@ -2378,8 +2391,36 @@ const TUNE_NAMES := {"afr": ["Air / fuel", ""], "ignition_adv_deg": ["Ignition a
 	"front_shock": ["Front shock", ""], "rear_shock": ["Rear shock", ""], "final_drive": ["Final drive", ""]}
 
 
+## What a setting does, said under the page while you stand on it or point at it.
+const TUNE_HELP := {"afr": "Air / fuel: lower is more fuel, which is cooler and safer. Higher gives power up to a point, then it knocks.",
+	"ignition_adv_deg": "Ignition advance: an earlier spark gives power until the engine knocks. The dyno shows where that is.",
+	"boost_psi": "Boost: more power, more heat. The last fifth is what makes an engine knock and a turbo fail.",
+	"launch_rpm": "Launch at: too low and the engine bogs down, too high and the tyres spin.",
+	"shift_light_rpm": "Shift light: where the lamp lights. Best a little after the highest point of the power curve.",
+	"rev_limiter_rpm": "Rev limiter: the engine goes no further. Sitting on it wears the engine out.",
+	"tyre_pressure_psi": "Tyres: 0 is the best pressure for these tyres. Anything else costs grip.",
+	"ballast_kg": "Ballast: weight in the boot. More grip on the rear wheels, and more to move.",
+	"front_shock": "Front shock: higher moves more weight to the rear when you leave, and the car is harder to hold.",
+	"rear_shock": "Rear shock: higher moves more weight to the rear when you leave, and the car is harder to hold.",
+	"final_drive": "Final drive: a higher number pulls harder and runs out of revs sooner. Cross the line near the top of your last gear.",
+	"gear": "A higher number pulls harder and ends sooner. Small steps between the gears keep the engine where it is strong.",
+	"nos_jet": "Nitrous: the power this stage adds. More than the engine block takes will break it.",
+	"nos_from": "Nitrous: the gear this stage starts in. In first it often only spins the tyres."}
+const TUNE_HELP_START := "Stand on a number and you read here what it does. The usual settings are never bad."
+var _tune_help: Label
+
+
+func _tell_tune(field: String) -> void:
+	_tune_help.text = TUNE_HELP.get(field, TUNE_HELP.get(field.rstrip("_0123456789"), TUNE_HELP_START))
+
+
 func _build_tune_panel() -> void:
 	_paged("tune", [["main", "Settings"], ["advanced", "Advanced"]])
+	_pages.tune["foot"] = {"main": 24.0}
+	_tune_help = Kit.wrapped(TUNE_HELP_START, PixelSkin.C_DIM)
+	_tune_help.position = Vector2(2, AREA.size.y - 22)
+	_tune_help.size = Vector2(AREA.size.x - 6, 22)
+	_panels.tune.add_child(_tune_help)
 	_advanced = AdvancedPage.new(self, _pages.tune.boxes.advanced)
 	_tune_box = _pages.tune.boxes.main
 	var cols := Kit.row(_tune_box)
@@ -2434,10 +2475,16 @@ func _add_spin(parent: Control, field: String, lo: float, hi: float, step: float
 		if not _refreshing:
 			set_tune(field, v / by))
 	row.add_child(sb)
+	row.mouse_entered.connect(_tell_tune.bind(field))
+	sb.mouse_entered.connect(_tell_tune.bind(field))
+	sb.get_line_edit().mouse_entered.connect(_tell_tune.bind(field))
+	sb.get_line_edit().focus_entered.connect(_tell_tune.bind(field))
+	sb.get_line_edit().accessibility_name = Lang.t(name_unit[0])
 	_spins[field] = sb
 
 
 func _refresh_tune() -> void:
+	_tune_help.visible = _pages.tune.now == "main"
 	_advanced.refresh()
 	var t := Session.build.clamped_tune()
 	for f in SCALAR_FIELDS:
@@ -3376,6 +3423,10 @@ func _ready() -> void:
 	_build_style_panel()
 	for name in ["computer", "challenges", "travel", "rival", "offer", "wait", "grudge"]:
 		_boxes[name] = _page(_panel(name), Rect2(0, 0, AREA.size.x, AREA.size.y))
+	_scroll_over(_boxes.rival).size.y = AREA.size.y - 22  # the way to the line stays in view under it
+	_rival_foot = Kit.row(_panels.rival, 8)
+	_rival_foot.position = Vector2(0, AREA.size.y - 18)
+	_rival_foot.size = Vector2(AREA.size.x - 3, 17)
 	grudge_page = GrudgePage.new(self, _boxes.grudge)
 	_paged("market", [["parts", "Parts"], ["cars", "Cars"], ["fixer", "The Fixer"]])
 	_paged("stats", [["races", "Races"], ["money", "Money"], ["bests", "Bests"]])
@@ -3565,7 +3616,7 @@ func _refresh_place() -> void:
 		if thing.has("go") and _shut(thing.go) != "":
 			thing.hint = "Races start at midnight" if thing.go == "meet" else "Closed until the morning"
 		if thing.id == "dyno" and place == "garage" and career and not Session.career.has_tool("dyno"):
-			thing.hint = "You don't have one yet"
+			thing.hint = "Your notebook. The dyno is sold in the speed shop"
 		if thing.has("go") and career and not Career.free_trips and _shut(thing.go) == "" and Places.minutes(Session.last_stop, thing.go) > 0:
 			thing.hint += ". %d minutes" % Places.minutes(Session.last_stop, thing.go)
 		place_view.add_thing(thing)
@@ -3849,7 +3900,7 @@ func open_window(name: String, page := "") -> void:
 			var sc := _scroll_over(_pages[name].boxes[id])
 			var top: float = _pages[name].get("top", 20.0)
 			sc.position.y = top if page == "" or top > 20.0 else 0.0
-			sc.size.y = AREA.size.y - sc.position.y
+			sc.size.y = AREA.size.y - sc.position.y - float(_pages[name].get("foot", {}).get(id, 0.0))
 	if name != tab or not _window.visible:
 		_fade_in(_panels[name])
 		if name == "dyno":
@@ -3940,25 +3991,7 @@ func _focus_window() -> void:
 
 ## The button a thing in a place leads to, when its window shows several (the welder: "tool welder").
 var _wanted_focus := ""
-## A gamepad steps a number with left and right, faster when held.
-var _pad_hold := 0.0
-
-
-func _pad_step(delta: float) -> void:
-	var at := get_viewport().gui_get_focus_owner()
-	if not (at is LineEdit) or not (at.get_parent() is SpinBox):
-		return
-	var way := 0
-	for pad in Input.get_connected_joypads():
-		way += int(Input.is_joy_button_pressed(pad, JOY_BUTTON_DPAD_RIGHT)) - int(Input.is_joy_button_pressed(pad, JOY_BUTTON_DPAD_LEFT))
-	if way == 0:
-		_pad_hold = 0.0
-		return
-	var before := _pad_hold
-	_pad_hold += delta
-	if before == 0.0 or (_pad_hold > 0.4 and int(_pad_hold * 14.0) != int(before * 14.0)):
-		var sb: SpinBox = at.get_parent()
-		sb.value += signi(way) * sb.step * (10.0 if _pad_hold > 2.0 else 1.0)
+var _pad := PadStep.new()
 
 
 ## Pages without anything to stand on still move.
@@ -4505,9 +4538,13 @@ func start_special() -> String:
 
 # --- a rival, a car for sale ---------------------------------------------------------------------
 
+var _rival_foot: HBoxContainer
+
+
 func _refresh_rival_card() -> void:
 	var box: VBoxContainer = _boxes.rival
 	Kit.clear(box)
+	Kit.clear(_rival_foot)
 	var p := AiProfile.get_profile(rival_id)
 	if p == null:
 		return
@@ -4515,8 +4552,8 @@ func _refresh_rival_card() -> void:
 	var v := current_venue()
 	Kit.note(box, race_message)
 	var head := Kit.row(Kit.card(box), 10)
-	head.add_child(Kit.picture(ArtLibrary.portrait(p.id)))
-	var col := Kit.column(head, 1)
+	head.add_child(Kit.picture(ArtLibrary.portrait(p.id), Vector2(42, 48)))
+	var col := Kit.column(head, 0)
 	col.add_child(Kit.text(p.display_name, PixelSkin.C_TEXT, PixelSkin.TITLE, "head"))
 	if p.personality != "":
 		col.add_child(Kit.wrapped(p.personality, PixelSkin.C_DIM))
@@ -4527,7 +4564,7 @@ func _refresh_rival_card() -> void:
 			col.add_child(Kit.text("Beaten" if c.world.has_beaten(p.id) else "Still to beat: the first win pays best", PixelSkin.C_GO if c.world.has_beaten(p.id) else PixelSkin.C_ACCENT))
 	head.add_child(Kit.picture(CarThumb.texture(p.car_id(), p.look())))
 	var cols := Kit.row(box)
-	var them := Kit.card(cols, "What people say")
+	var them := Kit.card(cols, "What people say", 1)
 	Kit.fact(them, "Driver", "%s, skill %s" % [skill_word(p), Kit.of_five(p.skill)])
 	Kit.fact(them, "At the lights", ["", "half asleep", "fair", "sharp", "very sharp", "like a machine"][clampi(p.skill, 1, 5)])
 	Kit.fact(them, "Car", CarCatalog.get_model(p.car_id()).display_name)
@@ -4537,13 +4574,13 @@ func _refresh_rival_card() -> void:
 	else:
 		Kit.fact(them, "Power", "about %d hp" % rival_hp(p))
 		Kit.fact(them, "Nitrous", "yes" if p.nos_from_gear > 0 else "not seen")
-	var you := Kit.card(cols, "You")
+	var you := Kit.card(cols, "You", 1)
 	var mine: float = Dyno.run(Session.build.to_spec()).peak_hp
 	Kit.fact(you, "Car", Session.build.model.display_name)
 	Kit.fact(you, "Power", "%d hp" % roundi(mine), PixelSkin.C_GO if mine >= rival_hp(p) else PixelSkin.C_BAD)
 	Kit.fact(you, "Weight", "%d kg" % roundi(Session.build.to_spec().mass_kg))
 	Kit.fact(you, "Nitrous", "yes" if Session.build.parts.has("nos") else "no")
-	var deal := Kit.card(box)
+	var deal := Kit.card(box, "", 2)
 	var kind := RaceTerms.kind_against(c, v, p.id)
 	var fee := Career.fmt_money(RaceTerms.entry(kind, v))
 	var win := Career.fmt_money(RaceTerms.prize(c, kind, v, 1, p.id))
@@ -4563,6 +4600,7 @@ func _refresh_rival_card() -> void:
 	if c != null and not (v.legal and Session.tonight().wet):
 		var pot := RaceTerms.pot(c, kind, v, p.id)
 		var sums := Kit.row(deal, 12)
+		deal.move_child(sums, 0)
 		var prize := RaceTerms.prize(c, kind, v, 1, p.id)
 		var bet := stake_pick.get_slice(":", 1).to_int() if stake_pick.begins_with("bet:") else 0  # more on it takes the place of the usual pot
 		var gain := prize + (pot if stake_pick == "" else (roundi(bet * odds_against(p)) if bet > 0 else 0))
@@ -4582,14 +4620,16 @@ func _refresh_rival_card() -> void:
 			deal.add_child(Kit.text("If you win, the bet pays x%.2f." % odds_against(p), PixelSkin.C_ACCENT))
 	if c != null:
 		var sent := _sent_driver()
-		deal.add_child(Kit.wrapped("%sRacing takes the evening: the day ends after it." % (AiProfile.get_profile(sent).display_name + " drives your car tonight (change it in Tonight's events). " if sent != "" else ""), PixelSkin.C_DIM))
+		if sent != "":
+			deal.add_child(Kit.wrapped("%s drives your car tonight (change it in Tonight's events)." % AiProfile.get_profile(sent).display_name, PixelSkin.C_DIM))
 		if stake_pick != "":
 			var no := c.stake_refusal(_stake_against(p), v.id, p, Session.build, odds_against(p) if stake_pick == "pink" else -1.0)
 			if no != "":
 				deal.add_child(Kit.wrapped(no + ".", PixelSkin.C_BAD))
-	var go := Kit.button(box, "Challenge %s" % p.display_name, challenge.bind(p.id), true)
-	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	var go := Kit.button(_rival_foot, "Challenge %s" % p.display_name, challenge.bind(p.id), true)
 	go.disabled = v != null and v.legal and Session.tonight().wet
+	if c != null:
+		_rival_foot.add_child(Kit.wrapped("Racing takes the evening: the day ends after it.", PixelSkin.C_DIM, PixelSkin.SMALL))
 
 
 ## Races a driver at the meet, whatever kind of race it is between you two here.
@@ -4827,7 +4867,7 @@ func _refresh_shop() -> void:
 
 ## The bench, with the drawer of that slot open.
 func _to_the_bench(slot: String) -> void:
-	_slot_select.select(Part.SLOTS.find(slot))
+	show_slot(slot)
 	_part_list.deselect_all()
 	open_window("parts")
 
@@ -4986,6 +5026,7 @@ func _refresh_part_info() -> void:
 	_fit_button.text = "Fit this part"
 	if sel.is_empty():
 		_part_info.text = "Pick a part to see what it does."
+		_fit_button.disabled = true
 		return
 	var row: Dictionary = _part_list.get_item_metadata(sel[0])
 	var p := PartCatalog.get_part(row.id)

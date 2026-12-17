@@ -31,7 +31,7 @@ func run(p_tree: SceneTree, a: PackedStringArray) -> void:
 			_controls(cv, g)
 			cv.save(a[2])
 		"all":
-			await load("res://tools/preview_all.gd").new().run(self, a[1])
+			await load("res://tools/preview_all.gd").new().run(self, a[1], a.size() > 2)
 		"setup":
 			await load("res://tools/preview_setup.gd").new().run(self, a[1], a.size() > 2)
 		"book":
@@ -41,7 +41,7 @@ func run(p_tree: SceneTree, a: PackedStringArray) -> void:
 		"road":
 			await load("res://tools/preview_road.gd").new().run(self, a[1], a[2] if a.size() > 2 else "")
 		"mishaps":
-			await load("res://tools/preview_mishaps.gd").new().run(self, a[1])
+			await load("res://tools/preview_mishaps.gd").new().run(self, a[1], a.size() > 2)
 		"title":
 			var t: Control = load("res://src/menu/title.tscn").instantiate()
 			root.add_child(t)
