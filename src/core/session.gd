@@ -620,6 +620,8 @@ func after_run(run: DragRun, seed := -1, night: Conditions = null, venue := "", 
 		return ""
 	if not lesson and (event == null or not event.no_times):
 		Notebook.write(build, run, night if night != null else tonight(), venue, career.day if career != null else 0, by)
+	if career != null and by == "" and not lesson and run.timeslip.is_complete():
+		career.records.note_row(run, career.day, build.model.id, venue)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed if seed >= 0 else Time.get_ticks_usec()
 	var want := build.tune.fuel

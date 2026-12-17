@@ -4298,6 +4298,12 @@ func _stats_bests(box: VBoxContainer, c: Career) -> void:
 		var v := WorldData.venue(b.venue)
 		Kit.fact(card, "Car", CarCatalog.get_model(b.car).display_name if CarCatalog.get_model(b.car) != null else "?")
 		Kit.fact(card, "Where", "%s, day %d" % [v.display_name if v != null else "?", b.day])
+	if int(rec.row.n) > 0:
+		var at := WorldData.venue(rec.row.venue)
+		var shifts := Kit.card(box, "Perfect shifts in a row", 2)
+		Kit.fact(shifts, "Most in one run", str(int(rec.row.n)), PixelSkin.C_ACCENT)
+		Kit.fact(shifts, "Car", CarCatalog.get_model(rec.row.car).display_name if CarCatalog.get_model(rec.row.car) != null else "?")
+		Kit.fact(shifts, "Where", "%s, day %d" % [at.display_name if at != null else NotebookPage.ELSEWHERE.get(rec.row.venue, "Test pass"), rec.row.day])
 	var cars := Kit.card(box, "By car", 2)
 	for r in rec.by_car():
 		var m := CarCatalog.get_model(r.car)

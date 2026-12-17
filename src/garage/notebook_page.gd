@@ -126,6 +126,8 @@ func _show_pass() -> void:
 			marks.add_child(time)
 	card.add_child(Kit.wrapped(where_text(e), PixelSkin.C_DIM, PixelSkin.SMALL))
 	card.add_child(Kit.wrapped(night_text(e), PixelSkin.C_DIM, PixelSkin.SMALL))
+	if ShiftRow.words(e) != "":
+		card.add_child(Kit.wrapped(ShiftRow.words(e), PixelSkin.C_GO if int(e.row[1]) == int(e.row[2]) else PixelSkin.C_DIM, PixelSkin.SMALL))
 	if not e.wrong.is_empty():
 		_page.add_child(Kit.wrapped("\n".join(e.wrong), PixelSkin.C_BAD, PixelSkin.SMALL))
 	var book: Array = Session.build.notebook

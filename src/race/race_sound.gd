@@ -98,6 +98,17 @@ func _happenings(run: DragRun, car: CarSim, speed_mps: float, lit: Array[String]
 	_lit = lit.duplicate()
 
 
+## Another perfect shift: a short ring, a step higher for every one in the row.
+func good_shift(n: int) -> void:
+	Sound.play("row", row_pitch(n))
+
+
+## Up a scale of five notes, so that any two in a row sound right together.
+static func row_pitch(n: int) -> float:
+	var k := clampi(n, 1, 12) - 1
+	return pow(2.0, ([0, 2, 4, 7, 9][k % 5] + 12 * (k / 5)) / 12.0)
+
+
 func hush() -> void:
 	mine.stop()
 	for o in others:
