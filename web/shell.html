@@ -99,6 +99,7 @@ async function play() {
   document.body.className = 'on';
   try {
     await new Engine(CONFIG).startGame({onProgress(now, all) {
+      if (!$('fill')) return; // the game is already up
       if (all > 0) $('fill').style.width = Math.round(now / all * 100) + '%';
       if (all > 0 && now >= all) $('note').textContent = 'Starting.';
     }});
