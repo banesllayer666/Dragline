@@ -12,7 +12,7 @@ const LIT := Color("ffd25a")
 static var _made := {}
 
 
-## Hangs the board up as it is now; without a career it comes off the wall.
+## Hangs the picture of the board up as it is now; without a career it comes off the wall.
 static func put_up(view: PlaceView, c: Career) -> void:
 	for n in view.get_children():
 		if n.has_meta("the_list"):
@@ -29,10 +29,14 @@ static func put_up(view: PlaceView, c: Career) -> void:
 	t.set_meta("the_list", true)
 	view.add_child(t)
 	view.move_child(t, view.life.get_index())
-	var done := all.filter(func(p): return p.beaten).size()
-	var next := AiProfile.get_profile(TheList.next(c, r)) if TheList.next(c, r) != "" else null
-	var count := "%d of %d crossed out" % [done, all.size()]
-	view.add_thing({"id": "list", "name": "The List", "hint": count if next == null else "%s is next. %s" % [next.display_name, count], "at": AT, "open": "list"})
+
+
+## What the tag on it says: who is next, and how far you are (the thing itself is in Places).
+static func hint(c: Career) -> String:
+	var all := TheList.people(c, c.world.region)
+	var count := "%d of %d crossed out" % [all.filter(func(p): return p.beaten).size(), all.size()]
+	var next := TheList.next(c, c.world.region)
+	return count if next == "" else "%s is next. %s" % [AiProfile.get_profile(next).display_name, count]
 
 
 ## Their faces on cork: the strongest on top, the others in two rows under them.

@@ -1476,7 +1476,7 @@ func _tell_the_night() -> void:
 		news.append({"text": "Road Week takes names again: the list hangs in the diner.", "good": true})
 	for r in TheList.BOSSES:
 		var top := TheList.boss(r)
-		if c.world.crossed.get(top, {}).get("day", 0) == c.day - 1 and c.contract(top).is_empty():
+		if top != "" and int(c.world.crossed.get(top, {}).get("day", -1)) == c.day - 1 and c.contract(top).is_empty():
 			news.push_front({"text": "%s: \"%s\"" % [AiProfile.get_profile(top).display_name, TheList.BOSSES[r].after], "good": true})
 	news = news.slice(0, 5)
 
@@ -3561,6 +3561,8 @@ func _refresh_place() -> void:
 			thing.hint = "You have one" if Session.career.has_tool(thing.tool) else Career.fmt_money(Career.TOOLS[thing.tool]) + ". " + PartText.TOOL_USES[thing.tool]
 		if thing.has("go") and _shut(thing.go) != "":
 			thing.hint = "Races start at midnight" if thing.go == "meet" else "Closed until the morning"
+		if thing.id == "list":
+			thing.hint = ListBoard.hint(Session.career)
 		if thing.id == "dyno" and place == "garage" and career and not Session.career.has_tool("dyno"):
 			thing.hint = "You don't have one yet"
 		if thing.has("go") and career and not Career.free_trips and _shut(thing.go) == "" and Places.minutes(Session.last_stop, thing.go) > 0:
