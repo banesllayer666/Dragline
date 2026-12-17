@@ -43,6 +43,8 @@ func _did(no := "") -> void:
 	said = no
 	Session.save_build()
 	_garage._refresh()
+	if _on() and _garage.window_open:
+		fill_place(_garage.place_view)  # what is seen behind the window moves on too
 
 
 func refresh() -> void:
