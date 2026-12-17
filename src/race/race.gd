@@ -86,10 +86,18 @@ var _jumped := false
 var _driver_ai: AiDriver = null
 ## The recorded pass in the second lane of a solo run, or null.
 var _ghost_run: GhostRun = null
+## Today's run (Session.begin_today), or null; and the ghosts a test drive can race.
+var _today: TodayTry = null
+var _ghosts := NextGhost.new()
+var _ghost_card: TodayCard = null
 
 
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(SKY_COLOR)
+	if not Net.pending_race.is_empty():
+		Session.end_today()  # a friends race takes over
+	elif Session.is_today():
+		_today = TodayTry.new(self)
 	spec = Session.build.to_spec()
 	track_view = TrackView.new()
 	track_view.px_per_m = PX_PER_M
@@ -170,6 +178,9 @@ func start_new_run(seed: int) -> void:
 	_human_done = false
 	_results_shown = false
 	_ghost_run = null
+	if _ghost_card != null:
+		_ghost_card.queue_free()
+		_ghost_card = null
 	_close_lane_card()
 	_jumped = false
 	timeslip_panel.visible = false
@@ -193,6 +204,16 @@ func start_new_run(seed: int) -> void:
 			return
 		Session.event.lanes.settle(Session.event, race_def)
 		_build_event_race(seed)
+	elif _today != null:
+		race = null
+		human_lane = 0
+		_driver_ai = null
+		run = _today.line_up(seed)
+		if run == null:
+			return
+		spec = run.car.spec
+		_ghost_run = _ghost_beside(run)
+		_set_lane_views(1 if _ghost_run == null else 2)
 	else:
 		race = null
 		human_lane = 0
@@ -214,7 +235,10 @@ func start_new_run(seed: int) -> void:
 		if _driver_qualifies():
 			_driver_ai = AiDriver.new(AiProfile.get_profile(Session.driver_id), seed)
 		_ghost_run = null
-		if _driver_ai == null and not Session.ghost.is_empty():
+		if _testing and Session.test_against != NextGhost.NOBODY:
+			Session.ghost = _ghosts.for_test(Session.test_against, spec, run.finish_m)
+			_ghost_run = _ghost_beside(run)
+		elif _driver_ai == null and not Session.ghost.is_empty():
 			var theirs := NetProtocol.spec_from_dict(Session.ghost.car)
 			_ghost_run = GhostRun.new(theirs if theirs != null else spec, Session.ghost)
 		_set_lane_views(1 if _ghost_run == null else 2)
@@ -233,6 +257,10 @@ func start_new_run(seed: int) -> void:
 		hud.watch_text = "%s is qualifying your car" % _driver_ai.profile.display_name
 	if _road_week():
 		hud.watch_text = RoadWeek.strip_text(Session.career, Session.build)
+	if _today != null:
+		hud.watch_text = _today.words()
+	elif _testing and _ghost_run != null:
+		hud.watch_text = TodayTry.against(Session.ghost)
 	var dry := Fuel.short_of_money(Session.build, Session.career)
 	if dry != "":
 		hud.watch_text = dry  # it matters more than who drives
@@ -354,6 +382,11 @@ func restart() -> void:
 		_close_lane_card()
 	if _online:
 		_online_restart()
+	elif _today != null:
+		if _today.tries_left() > 0:
+			start_new_run(Time.get_ticks_usec())
+		else:
+			overlay.show_banner("This was your last try today" if _human_done else "This is your last try: there is no restart", Color("ffb22e"), 4.0, 60.0)
 	elif not is_event_mode():
 		_wear_if_abandoned()
 		var ruined := Mishap.refusal(Session.build)
@@ -377,7 +410,7 @@ func continue_event() -> void:
 
 ## The tree type is fixed for the whole of an event.
 func toggle_tree() -> void:
-	if is_event_mode() or _online or _speed_run():
+	if is_event_mode() or _online or _speed_run() or _today != null:
 		return
 	_wear_if_abandoned()
 	tree_type = ChristmasTree.TreeType.FULL if tree_type == ChristmasTree.TreeType.PRO \
@@ -388,6 +421,8 @@ func toggle_tree() -> void:
 func go_to_garage() -> void:
 	if Session.lesson:
 		scene_changer.call(Session.end_lesson())
+		return
+	if _today != null and _trying() and not _sure("Leaving uses up this try. Press again to leave"):
 		return
 	# Leaving before the line gives the race up. With money or the car on it, only the second press does.
 	var staked: bool = Session.career != null and not Session.career.night.get("stake", {}).is_empty()
@@ -408,6 +443,9 @@ func is_racing() -> bool:
 
 ## Out of the race, whatever it costs (go_to_garage asks first when something is at stake).
 func _give_up() -> void:
+	if _today != null:
+		scene_changer.call(Session.today_back())
+		return
 	_finish_if_you_have()
 	_wear_if_abandoned()
 	if net_race != null and net_race.is_racing() and not _results_shown:
@@ -430,9 +468,16 @@ func _sure(what: String) -> bool:
 
 ## The restart key or button: in a race it gives up, so that takes two presses.
 func ask_restart() -> void:
+	if _today != null and _trying() and _today.tries_left() > 0 and not _sure("Press again to give up this try"):
+		return
 	var racing: bool = run != null and run.phase != DragRun.Phase.FINISHED and not _results_shown and _driver_ai == null and (is_event_mode() or (_online and net_race != null and net_race.is_racing()))
 	if not racing or _sure("Press again to give up the race"):
 		restart()
+
+
+## A try at today's run that isn't over.
+func _trying() -> bool:
+	return run != null and run.phase != DragRun.Phase.FINISHED
 
 
 ## Leaving (or closing the game) after you crossed the line: the others finish first, so the result
@@ -476,8 +521,11 @@ func open_menu() -> void:
 		return
 	var racing := is_racing()
 	var staked: bool = Session.career != null and not Session.career.night.get("stake", {}).is_empty()
-	var out := "Leave" if not racing else ("Give up and leave: you lose what you put on it" if staked else "Give up the race and leave")
+	var out := ("Leave" if _today == null or not _trying() else "Leave: this uses up the try") if not racing else ("Give up and leave: you lose what you put on it" if staked else "Give up the race and leave")
 	var extra := [["leave", out, func():
+		if _today != null:
+			_give_up()
+			return
 		if Session.lesson:
 			go_to_garage()
 		else:
@@ -709,15 +757,24 @@ func _step_solo() -> void:
 	if _ghost_run != null:
 		_ghost_run.tree = run.tree
 		_ghost_run.step(null, DT)
-	if run.phase == DragRun.Phase.FINISHED and not _human_done:
+	if run.phase == DragRun.Phase.FINISHED and not _human_done and _today != null:
+		_human_done = true
+		hud.watch_text = ""
+		timeslip_panel.show_slip(run, "Today's run")
+		_today.finished(run)
+	elif run.phase == DragRun.Phase.FINISHED and not _human_done:
 		_on_human_finished()
 		if Session.career != null and not Session.career.night.is_empty():
 			_tell_challenges(Session.record_race(run, {"hired": _driver_ai != null, "kind": str(Session.career.night.kind)}))
 		if _ghost_run != null:
-			hud.watch_text = ghost_result()
+			hud.watch_text = ghost_result() if _ghost_run.you == null else ""
 		timeslip_panel.show_slip(run)
 		if _testing:
 			Session.note_test(run)
+			if Session.test_against == NextGhost.NEXT and run.finish_m == Timeslip.QUARTER_M:
+				NextGhost.ask_ladder(Ghost.car_class(run.car.spec), float(Session.test_best(run.finish_m).get("et", 0.0)))
+			if Session.test_against != NextGhost.NOBODY and run.timeslip != null and run.timeslip.is_complete():
+				_ghost_card = TodayCard.open(_ui, "%.3f s" % run.timeslip.et_s(), Units.distance(run.finish_m), TodayTry.ghost_lines(Session.ghost if _ghost_run != null else {}, run.timeslip.et_s(), _ghosts.for_test(Session.test_against, run.car.spec, run.finish_m)))
 		Session.last_slip_lines = timeslip_panel.lines().duplicate()
 
 
@@ -871,7 +928,7 @@ func _update_buttons() -> void:
 		b.text = r + " next"
 	else:
 		b.text = r + " forfeit"
-	buttons.tree.disabled = is_event_mode() or _online or _speed_run()
+	buttons.tree.disabled = is_event_mode() or _online or _speed_run() or _today != null
 	buttons.pit.disabled = not pit_allowed()
 
 
@@ -1192,7 +1249,7 @@ func _show_connection_lost() -> void:
 
 ## A solo pass thrown away after launch (R, T, G) still wore the car.
 func _wear_if_abandoned() -> void:
-	if race != null or net_race != null or run == null or _human_done:
+	if race != null or net_race != null or run == null or _human_done or _today != null:
 		return
 	if run.timeslip != null and run.timeslip.has_left():
 		_human_done = true
@@ -1444,7 +1501,20 @@ func _count_test_pass() -> void:
 
 # --- ghosts ---------------------------------------------------------------------
 
+## The chosen ghost in the lane beside you; it leaves when you do. Null when there is none.
+func _ghost_beside(mine: DragRun) -> GhostRun:
+	if Session.ghost.is_empty():
+		return null
+	var theirs := NetProtocol.spec_from_dict(Session.ghost.car)
+	var g := GhostRun.new(theirs if theirs != null else spec, Session.ghost)
+	g.finish_m = mine.finish_m
+	g.you = mine
+	return g
+
+
 func _ghost_name() -> String:
+	if Session.ghost.get("house", false):
+		return Session.ghost.name
 	return "Your best" if Session.ghost.name == "You" else "%s's ghost" % Session.ghost.name
 
 

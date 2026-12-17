@@ -31,8 +31,12 @@ static func from_green_s(run: DragRun) -> float:
 
 ## The ghost of a finished quarter-mile, or {} (another distance, not finished, red light).
 static func from_run(run: DragRun, look: Livery) -> Dictionary:
-	if run == null or run.tree == null or run.timeslip == null or run.finish_m != Timeslip.QUARTER_M \
-			or not run.timeslip.is_complete() or from_green_s(run) < 0.0 or run.data_log.size() < 10:
+	return of(run, look) if run != null and run.finish_m == Timeslip.QUARTER_M else {}
+
+
+## The ghost of a finished run over any distance, or {} (not finished, red light unless `red_too`).
+static func of(run: DragRun, look: Livery, red_too := false) -> Dictionary:
+	if run == null or run.tree == null or run.timeslip == null or not run.timeslip.is_complete() or (from_green_s(run) < 0.0 and not red_too) or run.data_log.size() < 10:
 		return {}
 	var d := []
 	var v := []
@@ -43,6 +47,26 @@ static func from_run(run: DragRun, look: Livery) -> Dictionary:
 	return {"name": "", "et": run.timeslip.et_s(), "rt": from_green_s(run),
 		"mph": run.timeslip.mph(), "car": NetProtocol.spec_to_dict(Trouble.without(run.car.spec)), "look": look.to_dict(),
 		"start": run.launch_time_s() - green, "front0": run.launch_front_m(), "d": d, "v": v}
+
+
+## The time its own samples tell, from the start line to `finish_m`, or -1 when they don't get there.
+static func sampled_et(g: Dictionary, finish_m: float) -> float:
+	var left := _passes(g, Timeslip.ROLLOUT_M)
+	var there := _passes(g, finish_m)
+	return there - left if left >= 0.0 and there >= 0.0 else -1.0
+
+
+## Seconds from its launch until its nose is at `mark`; past the last sample it goes on as fast, for a moment at most.
+static func _passes(g: Dictionary, mark: float) -> float:
+	var at := mark - float(g.front0)
+	var n: int = g.d.size()
+	for i in range(1, n):
+		if float(g.d[i]) >= at:
+			var step := float(g.d[i]) - float(g.d[i - 1])
+			return (i - 1 + (clampf((at - float(g.d[i - 1])) / step, 0.0, 1.0) if step > 0.0 else 0.0)) / DataLog.SAMPLE_HZ
+	var speed := float(g.v[n - 1]) / Timeslip.MPS_TO_MPH
+	var more := (at - float(g.d[n - 1])) / maxf(speed, 0.1)
+	return (n - 1) / DataLog.SAMPLE_HZ + more if more <= 1.5 / DataLog.SAMPLE_HZ else -1.0
 
 
 ## A ghost from a file or the network with every field checked, or {}.

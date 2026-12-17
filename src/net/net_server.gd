@@ -23,7 +23,7 @@ const CLOSING_TIMEOUT_MS := 2000
 const RATE := 90.0
 const COSTLY_RATE := 3.0
 const COSTLY_BURST := 12.0
-const COSTLY: PackedStringArray = ["set_car", "create_room", "join_room", "leave_room", "start_room", "accept_stake", "post_run", "get_ghost", "stake_status", "stake_held"]
+const COSTLY: PackedStringArray = ["set_car", "create_room", "join_room", "leave_room", "start_room", "accept_stake", "post_run", "get_ghost", "stake_status", "stake_held", "get_day", "post_day", "get_day_ghost"]
 
 var lobby: Lobby
 var _room_left := {}  ## id -> [messages, costly messages] they may still send

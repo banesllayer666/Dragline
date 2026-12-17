@@ -14,9 +14,11 @@ var _menu: VBoxContainer
 ## The question after choosing a car, while it is open.
 var asking: GameMenu = null
 var starter: StarterScreen = null
+var today: TodayScreen = null
 
 
 func _ready() -> void:
+	var from_today := Session.end_today()
 	size = Vector2(480, 270)
 	theme = PixelSkin.theme()
 	var bg := ColorRect.new()
@@ -58,6 +60,7 @@ func _ready() -> void:
 			["normal", "New career - Normal", func(): new_career("normal")],
 			["hardcore", "New career - Hardcore (broke = over)", func(): new_career("hardcore")],
 			["sandbox", "Sandbox garage (free parts)", sandbox],
+			["today", "Today's run", show_today],
 			["lesson", "Learn to race", learn],
 			["glossary", "Glossary", show_glossary],
 			["controls", "Settings", show_controls],
@@ -67,7 +70,7 @@ func _ready() -> void:
 		btn.text = b[1]
 		btn.pressed.connect(b[2])
 		btn.visible = b[0] != "quit" or not Web.on()  # a browser tab is closed by its own cross
-		var into: Control = {"lesson": pair, "glossary": pair, "controls": pair2, "quit": pair2}.get(b[0], box)
+		var into: Control = {"today": pair, "lesson": pair, "glossary": pair2, "controls": pair2, "quit": pair2}.get(b[0], box)
 		if into != box:
 			btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			if into.get_parent() == null:
@@ -80,6 +83,8 @@ func _ready() -> void:
 	_refresh()
 	if Boot.crashed:
 		_show_crash_note()
+	if from_today:
+		show_today()
 
 
 const NEW_NAMES := {"normal": "New career - Normal", "hardcore": "New career - Hardcore (broke = over)"}
@@ -150,6 +155,19 @@ func show_glossary() -> Glossary:
 		buttons.glossary.grab_focus())
 	add_child(g)
 	return g
+
+
+## One race a day, the same for everybody (TodaysRun); no career needed.
+func show_today() -> TodayScreen:
+	today = TodayScreen.new()
+	_behind(true)
+	today.closed.connect(func():
+		today = null
+		_behind(false)
+		buttons.today.grab_focus())
+	today.started.connect(func(): scene_changer.call("res://src/race/race.tscn"))
+	add_child(today)
+	return today
 
 
 ## Only the front screen can be walked through.

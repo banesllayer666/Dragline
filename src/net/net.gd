@@ -24,6 +24,12 @@ var pending_race := {}
 var ladder := {}
 ## A ghost that was asked for, until the garage takes it.
 var ghost := {}
+## The server's board of today's run (DayBoard.message), {} until it answers, and the ghost it sent of the one just ahead of you.
+var day_board := {}
+var day_ghost := {}
+## Goes up when one of them comes in, for the screens.
+var day_news := 0
+var _day_sent := {}  ## day -> the best time this server was told
 ## How the last stake against a friend ended, for the screens.
 var stake_note := ""
 ## What this game agreed to race for (Session.stake_ticket), until the server starts it.
@@ -151,6 +157,8 @@ func send(msg: Dictionary) -> void:
 
 
 func send_car() -> void:
+	if Session.is_today():
+		return  # that car isn't yours
 	send({"t": "set_car", "car": NetProtocol.spec_to_dict(Session.race_spec()), "look": Session.livery.to_dict(), "risk": Mishap.mine()})
 
 
@@ -205,6 +213,12 @@ func receive(msg: Dictionary) -> void:
 				ladder = msg.classes
 		"ghost":
 			ghost = Ghost.clean(msg.get("run"))
+		"day_board":
+			_take_day_board(msg)
+		"day_ghost":
+			if NetProtocol.is_number(msg.get("day")) and int(msg.day) in [TodaysRun.today(), TodaysRun.today() - 1]:
+				day_ghost = {"day": int(msg.day), "run": TodaysRun.whole(msg.get("run"), int(msg.day))}
+				day_news += 1
 		"error":
 			last_error = str(msg.get("msg", "Error"))
 		var t:
@@ -217,6 +231,42 @@ func receive(msg: Dictionary) -> void:
 					_queue = [msg]  # everything older belongs to a race that is over
 				elif _queue.size() < MAX_QUEUE:
 					_queue.append(msg)
+
+
+# --- today's run -------------------------------------------------------------------
+
+## Asks for the board of that date and for the ghost just ahead of your best time. A server that doesn't know them says nothing.
+func ask_day(day: int) -> void:
+	if state == State.ONLINE:
+		send({"t": "get_day", "day": day})
+		send({"t": "get_day_ghost", "day": day, "et": TodayBook.mine().best_et(day)})
+
+
+## Tells the server your best run of that date, unless it knows.
+func post_day(day: int) -> void:
+	var g := TodayBook.mine().best(day)
+	if state != State.ONLINE or g.is_empty() or _day_sent.get(day, 0.0) == float(g.et):
+		return
+	_day_sent[day] = float(g.et)
+	send({"t": "post_day", "day": day, "run": g})
+
+
+## The board of that date, {} when there is only yours.
+func board_of(day: int) -> Dictionary:
+	return day_board if state == State.ONLINE and day_board.get("day") == day else {}
+
+
+func _take_day_board(msg: Dictionary) -> void:
+	if not ["day", "of", "place", "et"].all(func(k): return NetProtocol.is_number(msg.get(k))) or not (msg.get("rows") is Array) or not (msg.get("before") is Array):
+		return
+	var fits := func(r, speed: bool): return r is Dictionary and r.get("name") is String and NetProtocol.is_number(r.get("et")) and (not speed or NetProtocol.is_number(r.get("mph")))
+	day_board = {"day": int(msg.day), "of": int(msg.of), "place": int(msg.place), "et": float(msg.et),
+		"rows": msg.rows.filter(fits.bind(true)).slice(0, DayBoard.TOP).map(func(r): return {"name": r.name.left(Lobby.MAX_NAME), "et": float(r.et), "mph": float(r.mph)}),
+		"before": msg.before.filter(func(r): return fits.call(r, false) and NetProtocol.is_number(r.get("day"))).slice(0, TodaysRun.KEEP_DAYS).map(func(r): return {"day": int(r.day), "name": r.name.left(Lobby.MAX_NAME), "et": float(r.et)})}
+	day_news += 1
+	var mine := TodayBook.mine().best_et(day_board.day)
+	if mine > 0.0 and (day_board.place == 0 or mine < day_board.et - 0.0005):
+		post_day(day_board.day)  # driven without a connection
 
 
 func take_race_messages() -> Array[Dictionary]:
@@ -271,6 +321,9 @@ func _close_client() -> void:
 	_queue = []
 	ladder = {}
 	ghost = {}
+	day_board = {}
+	day_ghost = {}
+	_day_sent = {}
 	accepted = {}
 	server_id = ""
 	_hello_sent = false

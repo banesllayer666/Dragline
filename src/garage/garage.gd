@@ -6,7 +6,7 @@ const RACE_SCENE := "res://src/race/race.tscn"
 const TITLE_SCENE := "res://src/menu/title.tscn"
 ## Tabs that only exist in a career.
 const CAREER_TABS: PackedStringArray = ["career", "shop", "jobs", "drivers", "stats", "challenges", "travel", "offer", "market", "grudge", "roadweek"]
-const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "style", "log", "race", "friends", "computer", "stats", "challenges", "travel", "rival", "offer", "wait", "market", "testdrive", "grudge", "roadweek"]
+const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "style", "log", "race", "friends", "computer", "stats", "challenges", "travel", "rival", "offer", "wait", "market", "testdrive", "grudge", "roadweek", "today"]
 ## Diagnosis tests: kind -> [cost $, hours, label].
 const SERVICE_TESTS := {"inspect": [0, 0.5, "Inspect"], "compression": [40, 1.0, "Compression test"],
 	"multimeter": [20, 0.5, "Multimeter"], "scan": [60, 0.5, "Scan tool"], "dyno": [80, 1.0, "Dyno pull"]}
@@ -125,6 +125,7 @@ var _advanced: AdvancedPage
 var _notebook: NotebookPage
 var grudge_page: GrudgePage
 var _road: RoadWeekPage
+var _today: TodayPage
 var _spins := {}
 var _dyno_graph: GraphView
 var _dyno_peaks: Label
@@ -445,6 +446,23 @@ func test_drive(m: float) -> String:
 	return ""
 
 
+func choose_test_ghost(how: String) -> void:
+	Session.test_against = how
+	if how == NextGhost.NEXT:
+		NextGhost.ask_ladder(Ghost.car_class(Session.tonight().apply(Session.build.to_spec())), float(Session.test_best(Timeslip.QUARTER_M).get("et", 0.0)))
+	_refresh()
+
+
+## The car of the day goes to the line; yours waits here (Session.begin_today).
+func start_today() -> void:
+	_today.said = Session.begin_today("res://src/garage/garage.tscn")
+	if _today.said != "":
+		_refresh()
+		return
+	FlightLog.mark("today's run, day %d" % Session.today_day())
+	scene_changer.call(RACE_SCENE)
+
+
 var _test_said := ""
 var _test_box: VBoxContainer
 
@@ -465,6 +483,11 @@ func _refresh_test_drive() -> void:
 		var best := Session.test_best(d)
 		card.add_child(Kit.wrapped("Best so far: %.2f s, %.0f km/h" % [best.et, Units.kmh(best.mph)] if not best.is_empty() else "Not tried yet with this car", PixelSkin.C_DIM))
 		Kit.button(card, "Drive it", test_drive.bind(d), d == Timeslip.QUARTER_M)
+	var who := Kit.row(_test_box, 6)
+	who.add_child(Kit.dim("Race against"))
+	who.add_child(TodayPage.choice(Session.test_against, choose_test_ghost))
+	who.add_child(Kit.wrapped({NextGhost.NOBODY: "You are alone on the road.", NextGhost.BEST: "Your best run over that distance drives beside you, once there is one.",
+		NextGhost.NEXT: "The ghost just quicker than your best drives beside you. Beat it and the next one comes."}[Session.test_against], PixelSkin.C_DIM))
 	if Session.career != null:
 		_test_box.add_child(Kit.wrapped("There and back takes half an hour of your day, every run after the first ten minutes more. Runs wear the car as races do.", PixelSkin.C_DIM))
 	_test_box.add_child(Kit.wrapped("Grip is as on a strip. The weather is tonight's: %s" % Session.tonight().summary(), PixelSkin.C_DIM))
@@ -928,6 +951,8 @@ func _process(delta: float) -> void:
 		if start_race(g) != "":
 			select_tab("race")  # says why not
 		return
+	if window_open and tab == "today" and not Session.is_today():
+		_today.watch()
 	if window_open and tab == "friends":
 		var sig := "%d|%s|%s|%s" % [Net.state, Net.last_error, str(Net.players), str(Net.rooms) + str(Net.ladder) + Net.stake_note + str(Session.career.friend_stake if Session.career != null else {})]
 		if sig != _friends_sig:
@@ -3304,7 +3329,7 @@ func _refresh_friends() -> void:
 
 const TAB_NAMES := {"career": "Bills and papers", "jobs": "Notice board", "drivers": "At the diner", "race": "Tonight's events", "friends": "Race with friends", "car": "Cars",
 	"shop": "Parts and tools", "style": "Paint and body", "parts": "Fit parts", "tune": "Tune", "dyno": "Dyno", "service": "Service", "log": "Run log", "computer": "Computer",
-	"stats": "Statistics", "challenges": "Challenges", "travel": "Highway", "rival": "Race them", "offer": "For sale", "wait": "Let time pass", "market": "Under the counter", "testdrive": "Test drive", "grudge": "Grudge night", "roadweek": "Road Week"}
+	"stats": "Statistics", "challenges": "Challenges", "travel": "Highway", "rival": "Race them", "offer": "For sale", "wait": "Let time pass", "market": "Under the counter", "testdrive": "Test drive", "grudge": "Grudge night", "roadweek": "Road Week", "today": "Today's run"}
 ## Windows with their own title for a page.
 const PAGE_NAMES := {"shop/storage": "Spare parts", "shop/junk": "Parts piles", "shop/new": "New parts", "shop/used": "Used parts", "shop/tools": "Tools and space", "shop/order": "Parts store",
 	"jobs/bay": "Customers' cars", "car/mine": "Your car", "car/garage": "Your cars", "car/new": "Price list", "car/used": "Used cars", "car/pick": "Choose a car", "drivers/sponsors": "Sponsors", "drivers/staff": "Looking for work",
@@ -3315,6 +3340,7 @@ const AREA := Rect2(44, 26, 392, 240)
 
 
 func _ready() -> void:
+	var from_today := Session.end_today()
 	Session.test_drive_m = 0.0
 	Session.ensure_loaded()
 	_settle_career_night()
@@ -3364,9 +3390,10 @@ func _ready() -> void:
 	_build_career_panel()
 	_build_drivers_panel()
 	_build_style_panel()
-	for name in ["computer", "challenges", "travel", "rival", "offer", "wait", "grudge"]:
+	for name in ["computer", "challenges", "travel", "rival", "offer", "wait", "grudge", "today"]:
 		_boxes[name] = _page(_panel(name), Rect2(0, 0, AREA.size.x, AREA.size.y))
 	grudge_page = GrudgePage.new(self, _boxes.grudge)
+	_today = TodayPage.new(_boxes.today, start_today, _refresh, open_window.bind("friends"))
 	_paged("market", [["parts", "Parts"], ["cars", "Cars"], ["fixer", "The Fixer"]])
 	_paged("stats", [["races", "Races"], ["money", "Money"], ["bests", "Bests"]])
 	_paged("roadweek", RoadWeekPage.pages())
@@ -3378,6 +3405,8 @@ func _ready() -> void:
 	go_to(Session.place if Places.ALL.has(Session.place) and _shut(Session.place) == "" else Places.START)
 	if _away():
 		_road.open("today")
+	elif from_today:
+		open_window("today")
 
 
 # --- places ----------------------------------------------------------------------------
@@ -4159,6 +4188,8 @@ func _refresh() -> void:
 				_refresh_market()
 			"grudge":
 				grudge_page.refresh()
+			"today":
+				_today.refresh()
 			"roadweek":
 				_road.refresh()
 	_refreshing = false
@@ -4179,7 +4210,7 @@ func _refresh_computer() -> void:
 	box.add_child(grid)
 	for e in [["shop", "order", "Parts store", "New parts 10% cheaper than in town, delivered tomorrow", true], ["career", "", "Bills and papers", "What you owe, loans, money in and out", true],
 			["stats", "", "Statistics", "Every race, every dollar, your best times", true], ["challenges", "", "Challenges", "What people dare you to do", true],
-			["log", "", "Run log", "The data of your last pass", false], ["friends", "", "Race with friends", "Connect to the friends server" if Web.on() else "Connect, or host on this PC", false]]:
+			["today", "", "Today's run", "The same car for everybody, three tries a day", false], ["log", "", "Run log", "The data of your last pass", false], ["friends", "", "Race with friends", "Connect to the friends server" if Web.on() else "Connect, or host on this PC", false]]:
 		if e[4] and c == null:
 			continue
 		var card := Kit.card(grid)
