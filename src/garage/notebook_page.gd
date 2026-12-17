@@ -71,9 +71,9 @@ func use_tune() -> void:
 	var e := shown()
 	if e.is_empty():
 		return
-	# Settings that are in no pass yet would be lost: they are kept until they are asked for (or others like them come).
+	# Settings that are in no pass would be lost: they are kept, until they are asked for. (Those of a pass are in the notebook.)
 	var now := Notebook.short_tune(Session.build.clamped_tune()).hash()
-	if _mine == null or _mine_of != Session.build or not Session.build.notebook.any(func(x): return x.tune.hash() == now):
+	if not Session.build.notebook.any(func(x): return x.tune.hash() == now):
 		_mine = Session.build.tune.duplicate(true)
 		_mine_of = Session.build
 	said = "Done: the car has these settings now." if Notebook.use(Session.build, e) else "Done, but the parts in the car don't allow all of it. What didn't fit stays at the nearest."

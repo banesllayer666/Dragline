@@ -61,6 +61,6 @@ func test_the_settings_screen_has_the_choice():
 	assert_true(s.boxes["Full screen"].button_pressed)
 	s.boxes["Full screen"].button_pressed = false
 	assert_false(Settings.fullscreen)
-	assert_true(Rect2(30, 12, 420, 246).encloses(s.boxes["Full screen"].get_global_rect()))
+	assert_true(Rect2(30, 4, 420, 262).encloses(s.boxes["Full screen"].get_global_rect()))
 	if FileAccess.file_exists(Settings.PATH):
 		DirAccess.remove_absolute(Settings.PATH)

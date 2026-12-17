@@ -25,6 +25,7 @@ func after_each():
 		SafeFile.write(Settings.PATH, _settings)
 	Settings.language = ""
 	Settings.breakdowns = 2
+	Settings.brake_once = false
 	Settings.hints = false
 	Lang.apply()
 	TranslationServer.set_locale("en")
