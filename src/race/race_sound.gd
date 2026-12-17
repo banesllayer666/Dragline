@@ -16,6 +16,7 @@ var _started := ""
 
 func _init() -> void:
 	add_child(mine)
+	mine.own_bus()
 	for i in RIVALS:
 		var e := EngineSound.new()
 		e.simple = true
@@ -42,7 +43,7 @@ func advance(lanes: Array, h: int, speed_mps: float, lit: Array[String], from_se
 		_started = v.model_id
 		if not EngineVoice.layout(v.model_id) == "electric":
 			Sound.play("start", 1.0, -4.0)
-	mine.set_car(v.model_id, v.livery, EngineSound.boost_kind(car.spec))
+	mine.set_car(v.model_id, v.livery, EngineSound.boost_kind(car.spec), car.spec.exhaust_open, from_seat)
 	mine.gain = 0.8 if from_seat else 0.95
 	mine.drive(me.revs if not car.broken else 0.0, foot(me.run, me.revs), dt, _boost(car, me.revs), _on_limiter(car, me.run))
 	var near := range(lanes.size()).filter(func(i): return i != h)
@@ -52,7 +53,7 @@ func advance(lanes: Array, h: int, speed_mps: float, lit: Array[String], from_se
 			others[k].drive(0.0, 0.0, dt)
 			continue
 		var o: Dictionary = lanes[near[k]]
-		others[k].set_car(o.view.model_id, o.view.livery)
+		others[k].set_car(o.view.model_id, o.view.livery, "", o.run.car.spec.exhaust_open)
 		others[k].gain = 0.6 * pow(clampf(1.0 - absf(o.front - me.front) / HEAR_M, 0.0, 1.0), 1.5)
 		others[k].drive(o.revs if not o.run.car.broken and others[k].gain > 0.02 else 0.0, 1.0, dt)
 	_happenings(me.run, car, speed_mps, lit)

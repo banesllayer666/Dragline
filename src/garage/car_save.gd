@@ -17,6 +17,8 @@ static func to_dict(build: CarBuild, livery: Livery) -> Dictionary:
 		d["shell"] = build.shell
 	if build.apart:
 		d["apart"] = true
+	if not build.plugs.is_empty():
+		d["plugs"] = build.plugs.duplicate()
 	return d
 
 
@@ -79,6 +81,7 @@ static func _parse_wear_and_faults(b: CarBuild, d: Dictionary) -> void:
 	if d.get("origin") in ["new", "classified", "junkyard", "hot"]:
 		b.origin = d.origin
 	b.apart = d.get("apart") is bool and d.apart
+	b.plugs = Plugs.clean(d.get("plugs"))
 	var shell = d.get("shell")
 	if (shell is float or shell is int) and is_finite(float(shell)):
 		b.shell = clampf(float(shell), 0.0, 100.0)

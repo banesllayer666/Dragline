@@ -24,6 +24,10 @@ var apart := false
 var origin := ""
 ## Set by Chassis while it finds out what the factory car does.
 var _measuring := false
+## Can't knock: a rival's, who runs it on whatever it needs (see Knock). Never saved.
+var knock_free := false
+## What the spark plugs looked like after the last run (Plugs), {} = new ones.
+var plugs := {}
 ## How tired the body shell is from twisting, 0..100 (see Chassis).
 var shell := 0.0
 ## Faults on the car: {"id", "diagnosed": bool, "at_m": where a cut-out / breakage happens}.
@@ -170,7 +174,7 @@ func clamped_tune() -> Tune:
 	t.boost_by_gear = _shares(t.boost_by_gear, gears) if fx.get("boost_by_gear", false) and parts.has("power_adder") else PackedFloat32Array()
 	t.timing_by_gear = _degrees(t.timing_by_gear, gears) if fx.get("timing_by_gear", false) else PackedFloat32Array()
 	t.traction_control = clampf(t.traction_control, 0.0, 1.0) if fx.has("traction_control") else 0.0
-	t.fuel = clampi(t.fuel, 0, 3)
+	t.fuel = clampi(t.fuel, 0, Fuel.ALL.size() - 1) if not model.is_electric() else Fuel.PUMP
 	t.front_rebound = clampi(t.front_rebound, 0, 10)
 	t.rear_rebound = clampi(t.rear_rebound, 0, 10)
 	t.wheelie_bar = clampi(t.wheelie_bar, 0, 10)
@@ -351,12 +355,15 @@ func _apply_tune(s: CarSpec, fx: Dictionary, t: Tune) -> void:
 		s.spool_rpm = 0.0
 	# Limiter first: the fuel cap below has to see the whole rev range.
 	s.rev_limiter_rpm = t.rev_limiter_rpm
-	var factor := afr_factor(t.afr, best_afr()) * ignition_factor(t.ignition_adv_deg, best_adv())
+	var factor := afr_factor(t.afr, best_afr()) * ignition_factor(t.ignition_adv_deg, best_adv()) * float(Fuel.of(t.fuel).power)
 	_scale_curve(s, factor)
-	var fuel_hp := float(fx.get("fuel_support_hp", INF)) * (1.0 + line_perf("fuel_system")) if not model.is_electric() else INF
+	var fuel_hp := Fuel.feeds_hp(self, fx, t.fuel)
 	var peak := peak_hp(s)
 	if peak > fuel_hp:  # starved: what comes after the pump's limit counts for little
 		_scale_curve(s, (fuel_hp + (peak - fuel_hp) * STARVED) / peak)
+	s.knock_room = Knock.room(self, fx, t)
+	_scale_curve(s, Knock.power_left(s.knock_room))
+	s.exhaust_open = float(fx.get("exhaust_open", s.exhaust_open)) if not model.is_electric() else 0.0
 
 	s.rev_limiter_rpm = t.rev_limiter_rpm
 	s.shift_light_rpm = t.shift_light_rpm
@@ -433,6 +440,8 @@ func replace_part(slot: String) -> void:
 
 func _renew(slot: String) -> void:
 	wear.erase(slot)
+	if slot == "ignition":
+		plugs = {}  # new ones come with it
 	var keep: Array[Dictionary] = []
 	for f in faults:
 		var fault := FaultCatalog.get_fault(f.id)

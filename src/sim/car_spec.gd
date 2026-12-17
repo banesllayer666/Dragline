@@ -72,6 +72,8 @@ extends Resource
 @export var traction_control: float = 0.0
 ## The engine's temperature at the start of a run, and how its power takes it (see EngineHeat).
 @export var engine_c: float = 90.0
+## How far the engine is from knocking, in points; below 0 it does (see Knock).
+@export var knock_room: float = 7.7
 ## 0 = silenced .. 1 = open pipes (what you hear, and what the neighbours hear).
 @export var exhaust_open: float = 0.2
 ## 0 low .. 1 high: how far the nose may come up before the wheelie bars catch it.

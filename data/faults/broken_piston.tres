@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_icr8x"]
+
+[resource]
+script = ExtResource("1_icr8x")
+id = "broken_piston"
+display_name = "Broken piston"
+category = "mechanical"
+slot = "short_block"
+test = "compression"
+effects = {
+"break_part": "piston"
+}
+clue = "No compression in one cylinder - a piston is breaking up"
+earned = true

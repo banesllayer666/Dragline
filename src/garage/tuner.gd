@@ -86,7 +86,7 @@ static func best(b: CarBuild, finish_m := Timeslip.QUARTER_M, cond: Conditions =
 	b.tune.rev_limiter_rpm = 9000.0  # what the cams allow
 	b.apply_clamp()
 	b.tune.shift_light_rpm = b.tune.rev_limiter_rpm - 300.0
-	var top: float = b.effects().get("boost_max_psi", 0.0)
+	var top := Knock.safe_boost(b, cond)  # more than that knocks, and loses more than it gives
 	if top > 0.0:
 		b.tune.boost_psi = top
 	b.tune.afr = b.best_afr()

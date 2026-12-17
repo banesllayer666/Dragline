@@ -8,11 +8,13 @@ static var _by_id: Dictionary = {}
 static var _loaded := false
 
 
+## Those that can come by themselves, to your car or a customer's.
 static func all() -> Array[Fault]:
 	_ensure_loaded()
 	var out: Array[Fault] = []
 	for f in _by_id.values():
-		out.append(f)
+		if not f.earned:
+			out.append(f)
 	out.sort_custom(func(a: Fault, b: Fault): return a.id < b.id)
 	return out
 
