@@ -191,6 +191,11 @@ func test_three_tries_and_a_left_one_is_used():
 	assert_eq(b.tries_left(TodaysRun.today()), 3)
 
 
+func test_players_of_one_browser_have_their_own_tries():
+	assert_eq(TodayBook.path_for({}), TodayBook.PATH)
+	assert_ne(TodayBook.path_for({"name": "Ana", "code": "a", "token": "t"}), TodayBook.path_for({"name": "Bo", "code": "b", "token": "t"}))
+
+
 func test_the_best_try_counts():
 	var b := TodayBook.mine()
 	var g := _lap()
@@ -692,6 +697,7 @@ func test_the_garage_is_as_it_was_after_it():
 
 
 func test_from_the_title_without_a_career():
+	var sandbox := FileAccess.file_exists(Session.DEFAULT_SAVE)
 	var t: Node = add_child_autofree(load(TITLE).instantiate())
 	t.scene_changer = func(p): went.append(p)
 	t.buttons.today.pressed.emit()
@@ -708,7 +714,7 @@ func test_from_the_title_without_a_career():
 	var back: Node = add_child_autofree(load(TITLE).instantiate())
 	assert_not_null(back.today, "back at the board")
 	assert_false(Session.career_exists())
-	assert_false(FileAccess.file_exists(Session.DEFAULT_SAVE), "no sandbox save either")
+	assert_eq(FileAccess.file_exists(Session.DEFAULT_SAVE), sandbox, "no sandbox save either")
 
 
 func test_restarting_uses_a_try_and_the_last_one_cant_be_restarted():

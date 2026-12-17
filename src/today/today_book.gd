@@ -29,8 +29,13 @@ static var _mine: TodayBook = null
 
 static func mine() -> TodayBook:
 	if _mine == null:
-		_mine = TodayBook.new(PATH)
+		_mine = TodayBook.new(path_for(Web.player()))
 	return _mine
+
+
+## In a browser several people may play: each has their own three tries.
+static func path_for(player: Dictionary) -> String:
+	return PATH if player.is_empty() else "user://today_%s.json" % str(player.code).sha256_text().left(12)
 
 
 func _init(p_path := "") -> void:

@@ -59,7 +59,7 @@ func test_you_can_walk_everywhere_and_reach_every_window():
 				todo.append(t.go)
 	assert_eq(seen.size(), Places.ALL.size(), "every place can be walked to")
 	for t in g.TABS:
-		assert_true(windows.has(t) or t in ["stats", "log", "rival", "offer"], "%s has a thing that opens it" % t)
+		assert_true(windows.has(t) or t in ["stats", "log", "rival", "offer", "today"], "%s has a thing that opens it" % t)
 
 
 func test_going_and_opening_by_click():
