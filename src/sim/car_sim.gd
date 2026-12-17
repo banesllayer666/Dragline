@@ -29,6 +29,16 @@ const TYRE_MAX_C := 190.0
 const TWIST_LOSS := 0.5
 const TWIST_LOSS_MAX := 0.4
 const BURNOUT_WHEEL_MPS := 12.0
+## Springs (see _spring_share): the weight arrives in the first metres, and stays or goes in the ones after. What they are
+## worth at most, as a share of the weight that moves.
+const HIT_M := 6.0
+const HOLD_M := 28.0
+const HIT_GAIN := 0.1
+const HOLD_GAIN := 0.08
+## Wheelie bars touch when nearly all the weight is on the rear tyres. Over BAR_LIGHT the nose flies, and a low bar is better.
+const BAR_FROM := 0.75
+const BAR_LIGHT := 0.9
+const BAR_GAIN := 0.03
 ## Misfire: power drops to MISFIRE_POWER for MISFIRE_ON_S of every MISFIRE_CYCLE_S above the rpm.
 const MISFIRE_CYCLE_S := 0.12
 const MISFIRE_ON_S := 0.04
@@ -294,12 +304,48 @@ func _integrate_traction(drive_f: float, h: float) -> void:
 	if speed_mps > 0.0:
 		resist += spec.rolling_resistance * weight
 	accel_mps2 = (traction - resist) / spec.mass_kg
+	# What the springs do with the push: a share of it more or less. The wheels don't feel it, so a setting never makes a car bog or spin.
+	var springs := _spring_share(moved, raw_rear / weight, weight)
+	if springs != 0.0:
+		accel_mps2 += traction * springs / spec.mass_kg
 	speed_mps = maxf(0.0, speed_mps + accel_mps2 * h)
 	wheel_speed_mps = maxf(0.0, wheel_speed_mps + (drive_f - traction) / spec.wheel_inertia_kg * h)
 	if not is_shifting:
 		# Hard limiter: the engine can't spin the wheels past the limiter in this gear.
 		wheel_speed_mps = minf(wheel_speed_mps, _wheel_speed_at(spec.rev_limiter_rpm + 1.0, gear))
 	distance_m += speed_mps * h
+
+
+## What the settings of the springs and the wheelie bars are worth now, as a share of the push: 0 with the usual ones.
+func _spring_share(moved: float, lift: float, weight: float) -> float:
+	var out := 0.0
+	if spec.settle_rate != 1.0 or spec.hold_rate != 1.0:
+		var want := spring_want(spec)
+		var back := clampf(moved * spec.weight_transfer_mult / weight, 0.0, 0.6)
+		var arriving := clampf(1.0 - distance_m / HIT_M, 0.0, 1.0)
+		var staying := clampf(distance_m / HIT_M, 0.0, 1.0) * clampf(2.0 - distance_m / (HOLD_M * 0.5), 0.0, 1.0)
+		out += back * (HIT_GAIN * arriving * _suits((spec.settle_rate - 1.0) * 2.0, want.x) + HOLD_GAIN * staying * _suits((spec.hold_rate - 1.0) * 2.0, want.y))
+	if spec.bar_height != 0.5 and spec.wheelie_bars and spec.drive == 0.0:
+		# A high bar lets a light nose carry its weight back; with power to spare that is time in the air, and a low one saves it.
+		var near := clampf((lift - BAR_FROM) / 0.15, 0.0, 1.0)
+		out += BAR_GAIN * near * _suits((spec.bar_height - 0.5) * 2.0, clampf((BAR_LIGHT - lift) / 0.12, -1.0, 1.0))
+	return out
+
+
+## How much better (above 0) or worse `set_to` is than the middle for something that is best at `want`; all from -1 to 1.
+static func _suits(set_to: float, want: float) -> float:
+	return sqrt(0.04 + want * want) - sqrt(0.04 + (set_to - want) * (set_to - want))
+
+
+## What this car wants tonight from its front (x) and rear (y) springs, from -1 to 1. Above 0: a hard hit, and weight that
+## stays. Below 0: a gentle one, and tyres that follow the road. Grip that is there takes the hit, a slippery road gives way under it.
+static func spring_want(s: CarSpec) -> Vector2:
+	var track := clampf((s.track_grip - 0.95) * 10.0, -1.0, 0.8)
+	var rubber := clampf((s.tyre_grip / maxf(0.1, s.track_grip) - 1.6) * 0.5, -0.2, 0.4)
+	if s.drive == 1.0:  # the weight that goes back is missing in front: keep the nose down, and let it come back soon
+		return Vector2(-0.6 - 0.3 * track, -0.6 - 0.3 * track)
+	var want := clampf(track + rubber, -1.0, 1.0)
+	return Vector2(want, want) * (0.5 if s.drive == 2.0 else 1.0)  # all four driven: where the weight is matters less
 
 
 func _update_shifting(input: RunInput, dt: float) -> void:

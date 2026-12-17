@@ -4,7 +4,7 @@ extends Node
 ##   --server --key <key> [--port 7777]  runs the friends server (key also from RG_KEY)
 
 const CARS := 59
-const PARTS := 208
+const PARTS := 200
 const DRIVERS := 48
 const VENUES := 29
 

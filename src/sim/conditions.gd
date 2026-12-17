@@ -82,6 +82,7 @@ func apply(spec: CarSpec) -> CarSpec:
 		s.torque_curve = curve
 	Knock.shift(s, (STD_AIR_C - air_c) * Knock.PER_AIR_C)  # hot air brings knock closer, cold air keeps it away
 	s.tyre_grip *= grip_factor()
+	s.track_grip = grip_factor()
 	s.air_density *= air_density_ratio()
 	s.track_c = track_c
 	return s

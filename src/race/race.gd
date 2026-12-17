@@ -619,11 +619,20 @@ func _on_human_finished() -> void:
 	Session.last_log = run.data_log
 	if run.timeslip != null and run.timeslip.has_left() and Knock.words(run.car.spec.knock_room) != "":
 		run.data_log.events.append({"t": run.car.time_s, "text": Knock.words(run.car.spec.knock_room)})
-	Session.after_run(run)
+	Session.after_run(run, -1, _night(), "friends" if net_race != null else track_view.venue_id, _driver_ai.profile.display_name if _driver_ai != null else "")
 	if race != null and is_event_mode() and run.timeslip != null and run.timeslip.has_left():
 		EngineHeat.ran(Session.event, Session.build)
 	if Net.state == Net.State.ONLINE:
 		Net.send_car()  # a new fault changes the car for the next event
+
+
+## The air and the track this race runs in.
+func _night() -> Conditions:
+	if net_race != null:
+		return net_race.conditions
+	if race != null and Session.event != null:
+		return Session.event.conditions if Session.event.conditions != null else Conditions.standard()
+	return Session.night_at(WorldData.venue(track_view.venue_id)) if _speed_run() else Session.tonight()
 
 
 func _show_race_results() -> void:

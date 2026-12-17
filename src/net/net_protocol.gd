@@ -13,7 +13,7 @@ const FLOAT_FIELDS: PackedStringArray = ["mass_kg", "idle_rpm", "rev_limiter_rpm
 	"nos_capacity_s", "nos_min_rpm", "clutch_lock_rpm_s", "weight_transfer_mult", "boost_psi", "spool_rpm",
 	"afr", "air_density", "misfire_rpm", "cutout_at_m", "break_at_m", "drive", "handling", "clutch_nm",
 	"rigidity_nm", "track_c", "tyre_opt_c", "tyre_window_c",
-	"wheel_inertia_kg", "automatic", "stall_rpm", "converter_mult", "traction_control", "engine_c", "exhaust_open", "bar_height", "settle_rate", "knock_room"]
+	"wheel_inertia_kg", "automatic", "stall_rpm", "converter_mult", "traction_control", "engine_c", "exhaust_open", "bar_height", "settle_rate", "knock_room", "hold_rate", "track_grip"]
 const FLOAT_ARRAY_FIELDS: PackedStringArray = ["gear_ratios", "nos_hp_by_gear", "boost_by_gear", "torque_by_gear"]
 
 
@@ -63,6 +63,7 @@ const LIMITS := {
 	"rigidity_nm": [50.0, 1000000000.0], "track_c": [-60.0, 120.0], "tyre_opt_c": [0.0, 250.0], "tyre_window_c": [0.5, 100.0],
 	"wheel_inertia_kg": [20.0, 1000.0], "automatic": [0.0, 1.0], "stall_rpm": [0.0, 12000.0], "converter_mult": [1.0, 4.0], "traction_control": [0.0, 1.0],
 	"engine_c": [-60.0, 250.0], "exhaust_open": [0.0, 1.0], "bar_height": [0.0, 1.0], "settle_rate": [0.1, 5.0], "knock_room": [-100.0, 100.0],
+	"hold_rate": [0.1, 5.0], "track_grip": [0.1, 2.0],
 }
 const MAX_CURVE := 256
 const MAX_GEARS := 12
@@ -78,7 +79,7 @@ static func fill_old(car) -> void:
 	if car is Dictionary:
 		var usual := CarSpec.new()
 		for f in ["rigidity_nm", "track_c", "tyre_opt_c", "tyre_window_c", "wheel_inertia_kg", "automatic", "stall_rpm", "converter_mult",
-				"traction_control", "engine_c", "exhaust_open", "bar_height", "settle_rate", "knock_room"]:
+				"traction_control", "engine_c", "exhaust_open", "bar_height", "settle_rate", "knock_room", "hold_rate", "track_grip"]:
 			if not car.has(f):
 				car[f] = usual.get(f)
 		for f in ["boost_by_gear", "torque_by_gear"]:

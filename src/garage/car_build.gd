@@ -30,6 +30,8 @@ var knock_free := false
 var plugs := {}
 ## How tired the body shell is from twisting, 0..100 (see Chassis).
 var shell := 0.0
+## Its timed passes, oldest first (see Notebook).
+var notebook: Array = []
 ## Faults on the car: {"id", "diagnosed": bool, "at_m": where a cut-out / breakage happens}.
 var faults: Array[Dictionary] = []
 
@@ -424,6 +426,11 @@ func _apply_tune(s: CarSpec, fx: Dictionary, t: Tune) -> void:
 		s.rear_weight_fraction = (s.mass_kg * s.rear_weight_fraction + t.ballast_kg) / (s.mass_kg + t.ballast_kg)
 		s.mass_kg += t.ballast_kg
 	s.weight_transfer_mult *= 0.9 + 0.01 * (t.front_shock + t.rear_shock)
+	# Whole tenths: they travel as text. 5 is exactly 1 (and half way up).
+	s.settle_rate = (15 - t.front_rebound) / 10.0
+	s.hold_rate = (5 + t.rear_rebound) / 10.0
+	if s.wheelie_bars:
+		s.bar_height = t.wheelie_bar / 10.0
 	s.handling = clampf(s.handling - 0.012 * (t.front_shock + t.rear_shock - 10), 0.0, 1.0)  # more weight on the tyres, but harder to catch
 
 	var by_gear := PackedFloat32Array()

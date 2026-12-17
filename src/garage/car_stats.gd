@@ -58,7 +58,7 @@ static func wear_rate(b: CarBuild) -> float:
 
 ## What fitting `p` would change: {"before", "after"} of of(), with the settings that belong to the part set as the shop would.
 static func with_part(b: CarBuild, p: Part, line := PartLine.STANDARD) -> Dictionary:
-	var other := CarSave.parse(CarSave.to_dict(b, Livery.new()))
+	var other := CarSave.twin(b)
 	other.install(p, line)
 	other.replace_part(p.slot)
 	if p.slot == "power_adder":
