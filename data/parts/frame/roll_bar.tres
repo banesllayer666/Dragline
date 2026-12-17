@@ -11,12 +11,11 @@ engine_families = PackedStringArray()
 chassis = PackedStringArray()
 effects = {
 "handling_add": 0.02,
-"mass_kg": 36.0,
+"mass_kg": 24.0,
 "protection": 1,
 "rigidity_add": 0.5
 }
-price = 1100
-install_hours = 10.0
-required_tool = "welder"
+price = 700
+install_hours = 8.0
 quality = 2
-weight_kg = 36.0
+weight_kg = 24.0
