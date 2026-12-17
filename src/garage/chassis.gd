@@ -22,6 +22,8 @@ const BAR_ET := 11.49
 const CAGE_ET := 9.99
 const BAR := 1
 const CAGE := 2
+## Race cars that are built as a cage.
+const CAGED: PackedStringArray = ["vortek_rail", "vortek_outlaw", "vortek_reaper"]
 const SAFE_AS_THEY_ARE: PackedStringArray = ["Modern", "Track", "Supercar", "Hypercar"]
 
 ## From the lightest to the stiffest, as a builder goes through them.
@@ -32,6 +34,12 @@ const MEND_PRICE := 60
 const MEND_PRICE_PER := 14.0
 
 static var _factory := {}
+
+
+## Works out every model at once, before another thread reads them (Legend).
+static func know_all() -> void:
+	for m in CarCatalog.all():
+		factory_nm(m)
 
 
 ## What this model's shell takes as it left the factory, in N·m at the driven wheels.
@@ -51,8 +59,7 @@ static func _factory_load(m: CarModel) -> float:
 
 ## What it takes now: with what is welded in, what was cut out, and how tired it is.
 static func takes_nm(b: CarBuild, fx: Dictionary, with_wear := true) -> float:
-	var tired := TIRED_LOSS * clampf(b.shell / 100.0, 0.0, 1.0) if with_wear else 0.0
-	return roundf(factory_nm(b.model) * maxf(0.3, 1.0 + float(fx.get("rigidity_add", 0.0))) * (1.0 - tired))  # whole: it travels as text
+	return roundf(factory_nm(b.model) * maxf(0.3, 1.0 + float(fx.get("rigidity_add", 0.0))) * (shell_left(b) if with_wear else 1.0))  # whole: it travels as text
 
 
 ## The most torque this car can put on the ground in first gear: what the engine sends, or what the tyres hold.
@@ -73,18 +80,24 @@ static func load_nm(s: CarSpec) -> float:
 	var sent := engine * s.gear_ratios[0] * s.final_drive * s.drivetrain_efficiency
 	var w := s.mass_kg * CarSim.G
 	var held := w
+	var grip := s.tyre_grip * (1.0 + CarSim.WARM_GRIP)  # after a good burnout, or the sheet would promise too much
 	if s.drive == 0.0:
-		var lever := s.tyre_grip * s.cg_height_m / s.wheelbase_m * s.weight_transfer_mult
+		var lever := grip * s.cg_height_m / s.wheelbase_m * s.weight_transfer_mult
 		held = w if lever >= 1.0 else minf(w, w * s.rear_weight_fraction / (1.0 - lever))
 	elif s.drive == 1.0:
 		held = w * (1.0 - s.rear_weight_fraction)
-	return minf(sent, held * s.tyre_grip * s.tyre_radius_m)
+	return minf(sent, held * grip * s.tyre_radius_m)
 
 
 ## Torque at the launch against what the body takes: over 1 it twists.
 static func twist(b: CarBuild) -> float:
 	var s := b.to_spec(false)
-	return load_nm(s) / maxf(1.0, s.rigidity_nm)
+	return load_nm(s) / maxf(1.0, s.rigidity_nm * shell_left(b))
+
+
+## The share of its stiffness a shell still has, tired as it is.
+static func shell_left(b: CarBuild) -> float:
+	return 1.0 - TIRED_LOSS * clampf(b.shell / 100.0, 0.0, 1.0)
 
 
 ## Grip that is left with that much twist.
@@ -126,7 +139,7 @@ static func needed(b: CarBuild, room := 1.06) -> String:
 ## 0, BAR or CAGE: how well the driver is protected.
 static func protection(b: CarBuild) -> int:
 	var p: Part = b.parts.get("frame")
-	var own := BAR if SAFE_AS_THEY_ARE.has(b.model.category) else 0
+	var own := CAGE if CAGED.has(b.model.id) else BAR if SAFE_AS_THEY_ARE.has(b.model.category) else 0
 	return maxi(own, int(p.effects.get("protection", 0)) if p != null else 0)
 
 
@@ -138,14 +151,36 @@ static func protection_for(et: float) -> int:
 static func asks_for(b: CarBuild) -> String:
 	if protection(b) >= CAGE:
 		return ""
-	var asks := protection_for(CarStats.of(b).et)
+	var asks := protection_for(strip_et(b))
 	return "" if protection(b) >= asks else ("roll cage" if asks == CAGE else "roll bar")
 
 
-## Why a legal strip won't let it run, or "".
-static func strip_refusal(b: CarBuild) -> String:
+## What the inspectors think it can do: a quarter mile with sensible shifts and the nitrous where it helps most, whatever
+## the shift lamp says.
+static func strip_et(b: CarBuild) -> float:
+	var key := hash([b.model.id, b.parts.values().map(func(p): return p.id), b.lines, b.tune.to_dict(), b.power_tweak])
+	if not _ets.has(key):
+		var s := b.to_spec(false)
+		var best := INF
+		for lamp in [s.shift_light_rpm, s.rev_limiter_rpm - 150.0]:
+			s.shift_light_rpm = lamp
+			for gear in ([1, 2, 3] if s.nos_hp > 0.0 else [1]):
+				best = minf(best, Tuner.pass_of(s, Timeslip.QUARTER_M, gear).et)
+		if _ets.size() > 400:
+			_ets.clear()
+		_ets[key] = best
+	return _ets[key]
+
+
+static var _ets := {}
+
+
+## Why a legal strip won't let it run, or "". 'street': there is somewhere else to race.
+static func strip_refusal(b: CarBuild, street := true) -> String:
 	var asks := asks_for(b)
-	return "" if asks == "" else "The strip wants a %s in a car that runs %.2f s. Fit one, or race on the street" % [asks, CarStats.of(b).et]
+	if asks == "":
+		return ""
+	return ("The strip wants a %s in a car that runs %.2f s. Fit one, or race on the street" if street else "The strip wants a %s in a car that runs %.2f s. Fit one first") % [asks, strip_et(b)]
 
 
 ## After a run: what it took out of the shell. `t` = the most twist it had.
@@ -172,7 +207,8 @@ static func driveline_load(b: CarBuild, slot: String, s: CarSpec) -> float:
 		factory = maxf(factory, p.y)
 	var now := 0.0
 	for p in s.torque_curve:
-		now = maxf(now, s.engine_torque_at(p.x))
+		var shot := maxf(0.0, s.nos_hp) * CarSim.HP_TO_W / (p.x * TAU / 60.0) if p.x >= s.nos_min_rpm else 0.0
+		now = maxf(now, s.engine_torque_at(p.x) + shot)
 	now = minf(now, s.clutch_nm)
 	var grip := s.tyre_grip / (USUAL_GRIP * b.model.tyre_width)
 	return now / factory * sqrt(maxf(0.1, grip)) / float(HOLDS.get(clampi(b.parts[slot].quality, 1, 3), 1.0))

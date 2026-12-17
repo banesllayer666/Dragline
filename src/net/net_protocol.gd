@@ -69,6 +69,16 @@ static func _within(f: String, v: float) -> bool:
 	return not LIMITS.has(f) or (v >= LIMITS[f][0] and v <= LIMITS[f][1])
 
 
+## A run saved by an earlier version lacks what cars have learnt since: they get what makes no difference. Only for our own
+## files; a car that comes over the network has to be complete.
+static func fill_old(car) -> void:
+	if car is Dictionary:
+		var usual := CarSpec.new()
+		for f in ["rigidity_nm", "track_c", "tyre_opt_c", "tyre_window_c"]:
+			if not car.has(f):
+				car[f] = usual.get(f)
+
+
 ## A CarSpec from a snapshot, or null when anything is missing, mistyped or impossible.
 static func spec_from_dict(d) -> CarSpec:
 	if not (d is Dictionary):

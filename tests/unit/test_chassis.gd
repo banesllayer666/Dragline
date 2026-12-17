@@ -143,3 +143,63 @@ func test_a_snapshot_keeps_all_of_it():
 	var back := NetProtocol.spec_from_dict(NetProtocol.decode(NetProtocol.encode({"t": "car", "spec": NetProtocol.spec_to_dict(s)})).spec)
 	for f in ["rigidity_nm", "track_c", "tyre_opt_c", "tyre_window_c"]:
 		assert_eq(back.get(f), s.get(f), f)
+
+
+# --- what the review found ------------------------------------------------------------------
+
+func test_the_shift_lamp_doesnt_fool_the_inspectors():
+	var b := _car(BIG)
+	var honest := Chassis.strip_et(b)
+	b.tune.shift_light_rpm = 3000.0
+	b.apply_clamp()
+	assert_almost_eq(Chassis.strip_et(b), honest, 0.12)
+
+
+func test_a_tired_shell_counts_everywhere():
+	var b := _car(BIG)
+	var fresh := Chassis.twist(b)
+	b.shell = 60.0
+	assert_gt(Chassis.twist(b), fresh * 1.1)
+	assert_almost_eq(float(CarStats.of(b).twist), Chassis.twist(b), 0.001)
+	b.install(PartCatalog.get_part("tube_chassis"))
+	assert_eq(b.shell, 0.0, "a tube chassis doesn't need the old shell")
+
+
+func test_a_tired_shell_lowers_the_price():
+	var b := _car()
+	var straight := Career.car_value(b)
+	b.shell = 80.0
+	assert_lt(Career.car_value(b), straight - 500)
+
+
+func test_the_sheet_counts_warm_tyres():
+	var b := _car(["et_slick", "drag_shocks", "t61_turbo", "race_fuel", "twin_disc"])
+	b.install(PartCatalog.get_part("roll_bar"))
+	var car := CarSim.new(b.to_spec(false))
+	car.tyre_c = car.spec.tyre_opt_c
+	BotDriver.run_quarter(car, BotDriver.new())
+	assert_lt(car.peak_twist, Chassis.twist(b) + 0.03, "no more than the sheet says, even after a burnout")
+
+
+func test_no_customer_brings_a_chassis():
+	Session.start_career("normal", 3)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5
+	for i in 300:
+		var w := WorkOrders.make("fit", Session.career, dice)
+		assert_ne(PartCatalog.get_part(w.part).slot, "frame")
+
+
+func test_old_ghosts_survive():
+	var car := NetProtocol.spec_to_dict(_car().to_spec())
+	for f in ["rigidity_nm", "track_c", "tyre_opt_c", "tyre_window_c"]:
+		car.erase(f)
+	assert_null(NetProtocol.spec_from_dict(car), "over the network it has to be complete")
+	NetProtocol.fill_old(car)
+	assert_not_null(NetProtocol.spec_from_dict(car))
+
+
+func test_nowhere_else_to_go_in_the_finals():
+	var quick := _car(["pro_slick", "four_link", "t76_turbo", "race_fuel", "alloy_58", "cnc_heads", "triple_disc", "drag_4spd"])
+	assert_string_contains(Chassis.strip_refusal(quick), "street")
+	assert_false("street" in Chassis.strip_refusal(quick, false))

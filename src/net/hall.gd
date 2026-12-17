@@ -111,7 +111,10 @@ func _load() -> void:
 	if json.data.get("server_id") is String:
 		server_id = json.data.server_id
 	for key in json.data.runs:
-		var g := Ghost.clean(json.data.runs[key])
+		var old = json.data.runs[key]
+		if old is Dictionary:
+			NetProtocol.fill_old(old.get("car"))
+		var g := Ghost.clean(old)
 		if not g.is_empty():
 			runs[_key(g.name, Ghost.car_class(NetProtocol.spec_from_dict(g.car)))] = g
 

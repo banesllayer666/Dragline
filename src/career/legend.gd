@@ -44,7 +44,7 @@ static func driver(p: AiProfile, nos_from: int) -> AiProfile:
 
 
 static func _key(b: CarBuild, cond: Conditions, finish_m: float) -> String:
-	return str(hash([b.model.id, b.parts.values().map(func(p): return p.id), b.lines, b.faults.map(func(f): return f.id), b.km / 500,
+	return str(hash([b.model.id, b.parts.values().map(func(p): return p.id), b.lines, b.faults.map(func(f): return f.id), b.km / 500, int(b.shell / 4.0),
 		b.parts.keys().map(func(s): return int(float(b.wear.get(s, 0.0)) / 4.0)), cond.to_dict(), finish_m]))
 
 
@@ -55,6 +55,7 @@ static func prepare(b: CarBuild, cond: Conditions, finish_m: float) -> void:
 		return
 	_finish()
 	_key_wanted = key
+	Chassis.know_all()
 	var copy := CarSave.parse(CarSave.to_dict(b, Livery.new()))
 	var night := Conditions.from_dict(cond.to_dict())
 	_task = WorkerThreadPool.add_task(func(): _work(key, copy, night, finish_m))

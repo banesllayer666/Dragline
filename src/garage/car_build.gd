@@ -72,6 +72,8 @@ func install(part: Part, line := PartLine.STANDARD) -> String:
 		_renew(part.slot)
 	elif not same_line:
 		_renew(part.slot)
+	if part.id == "tube_chassis":
+		shell = 0.0  # the old shell only hangs on it now
 	apply_clamp()
 	return ""
 
@@ -220,6 +222,7 @@ func effects() -> Dictionary:
 					fx[k] = minf(fx[k], float(v))
 				_:
 					fx[k] = v
+	fx.rigidity_add *= 1.0 + line_perf("frame") * 5.0 if fx.rigidity_add > 0.0 else 1.0
 	# Engine and chassis lines add half their figure per part, as there are many of them.
 	for slot in ENGINE_SLOTS:
 		fx.torque_mult *= 1.0 + line_perf(slot) * 0.5
@@ -291,12 +294,15 @@ func to_spec(with_faults := true) -> CarSpec:
 
 ## What is bolted to the engine weighs on the engine's end of the car: less on the driven wheels of most, more on a
 ## front-wheel drive's.
+const HEAVY_TAIL: PackedStringArray = ["vortek_deuce", "ashdown_bluebird", "vortek_outlaw", "vortek_reaper"]  # more weight behind, but the engine in front
+
+
 func _engine_weight(s: CarSpec) -> void:
 	var extra := 0.0
 	for slot in ENGINE_SLOTS:
 		if parts.has(slot):
 			extra += float(parts[slot].effects.get("mass_kg", 0.0))
-	var at := 0.95 if s.rear_weight_fraction > 0.54 else 0.05
+	var at := 0.95 if s.rear_weight_fraction > 0.54 and not HEAVY_TAIL.has(model.id) else 0.05
 	if extra != 0.0:
 		s.rear_weight_fraction = snappedf(clampf((s.mass_kg * s.rear_weight_fraction + extra * at) / maxf(1.0, s.mass_kg + extra), 0.05, 0.95), 0.0001)
 

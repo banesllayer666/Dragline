@@ -946,7 +946,7 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 	if there != null and not world.is_open(venue_id) and not kind in Under.SPECIALS:
 		return world.closed_text(venue_id)
 	if there != null and there.legal and kind != "test":
-		var no := Under.strip_refusal(Session.build)
+		var no := Under.strip_refusal(Session.build, world.region != "finals")
 		if no != "":
 			return no
 	if impounded():
@@ -1246,7 +1246,7 @@ static func car_value(b: CarBuild) -> int:
 			extras += sell_value(make_item(b.parts[slot].id, w, "", b.line_of(slot)))
 	var known := b.faults.filter(func(f): return f.diagnosed).size()
 	var condition := maxf(0.1, 0.35 + 0.65 * (1.0 - wear / 100.0) - 0.05 * known)
-	return roundi(b.model.price * condition * CarAge.value_factor(b.km)) + extras
+	return roundi(b.model.price * condition * CarAge.value_factor(b.km)) + extras - mini(roundi(b.model.price * condition * 0.5), Chassis.mend_price(b) if b.shell >= 1.0 else 0)
 
 
 ## What the dealer asks for a new one. (It is worth less the moment it leaves.)

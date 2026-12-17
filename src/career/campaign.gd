@@ -67,7 +67,7 @@ func best_et(finish := Timeslip.QUARTER_M) -> float:
 
 
 func _key() -> String:
-	return str(hash([build.parts.values().map(func(p): return p.id), build.tune.to_dict(), build.faults.size(), build.wear.values().map(func(w): return int(w / 10.0))]))
+	return str(hash([build.parts.values().map(func(p): return p.id), build.tune.to_dict(), build.faults.size(), int(build.shell / 4.0), build.wear.values().map(func(w): return int(w / 10.0))]))
 
 
 func _morning() -> void:

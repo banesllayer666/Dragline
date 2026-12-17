@@ -39,7 +39,7 @@ static func make(kind: String, c: Career, dice: RandomNumberGenerator) -> Dictio
 			w.hours = dice.randi_range(3, 7) * 0.5
 			w.pay = roundi(w.hours * dice.randi_range(36, 50) / 5.0) * 5
 		"fit":
-			var pool := PartCatalog.all().filter(func(p): return p.price > 0 and p.install_hours >= 2.0)
+			var pool := PartCatalog.all().filter(func(p): return p.price > 0 and p.install_hours >= 2.0 and p.slot != "frame")  # days of welding: no customer waits that long
 			var p: Part = pool[dice.randi_range(0, pool.size() - 1)]
 			w.part = p.id
 			w.text = "Brings a %s and wants it on the car" % p.display_name

@@ -70,13 +70,13 @@ static func speed_prize(mph: float) -> int:
 
 
 ## Why a strip turns the car away, or "".
-static func strip_refusal(b: CarBuild) -> String:
+static func strip_refusal(b: CarBuild, street := true) -> String:
 	for slot in b.parts:
 		if b.parts[slot].black:
 			return "The strip checks every car: take the %s off first" % b.parts[slot].display_name
 	if b.origin == "hot":
 		return "The strip checks papers, and this car has none"
-	return Chassis.strip_refusal(b)
+	return Chassis.strip_refusal(b, street)
 
 
 ## Tonight's parts: {"part", "price", "key"}.

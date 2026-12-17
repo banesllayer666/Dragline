@@ -26,7 +26,7 @@ static func of(b: CarBuild) -> Dictionary:
 	var out := {"hp": CarBuild.peak_hp(s), "nm": torque, "sixty": run.sixty, "zero60": run.zero60, "eighth": run.eighth, "et": run.et, "mph": run.mph,
 		"top": Tuner.top_mph(s), "kg": s.mass_kg, "grip": s.tyre_grip, "drag": s.drag_area_m2, "gears": s.gear_count(), "shift_s": s.shift_time_s,
 		"drive": CarModel.DRIVES[int(s.drive)], "wear": wear_rate(b),
-		"twist": Chassis.load_nm(s) / maxf(1.0, s.rigidity_nm), "takes": s.rigidity_nm}
+		"twist": Chassis.load_nm(s) / maxf(1.0, s.rigidity_nm * Chassis.shell_left(b)), "takes": s.rigidity_nm * Chassis.shell_left(b)}
 	out["figures"] = {"power": roundi(clampf(log(hp / 60.0) / log(1600.0 / 60.0), 0.0, 1.0) * 100.0), "launch": _of_100("launch", run.sixty), "accel": _of_100("accel", run.et),
 		"top": _of_100("top", out.top), "grip": _of_100("grip", s.tyre_grip), "aero": _of_100("aero", s.drag_area_m2), "handling": _of_100("handling", s.handling),
 		"gears": _of_100("gears", s.shift_time_s), "durability": _of_100("durability", 1.0 / wear_rate(b))}

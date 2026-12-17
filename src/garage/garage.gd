@@ -1792,8 +1792,8 @@ func car_line(d: Dictionary) -> String:
 		wear += float(b.wear.get(slot, 0.0)) / b.parts.size()
 		extras += int(b.model.stock_parts.get(slot) != b.parts[slot].id)
 	var known := b.faults.filter(func(f): return f.diagnosed).size()
-	return "%s  %s  %d%% worn%s%s" % [b.model.display_name, CarAge.km_text(b.km), roundi(wear), "  %d upgrade%s" % [extras, "" if extras == 1 else "s"] if extras > 0 else "",
-		"  %d known faults" % known if known > 0 else ""]
+	return "%s  %s  %d%% worn%s%s%s" % [b.model.display_name, CarAge.km_text(b.km), roundi(wear), "  %d upgrade%s" % [extras, "" if extras == 1 else "s"] if extras > 0 else "",
+		"  %d known faults" % known if known > 0 else "", "  body %d%% tired" % roundi(b.shell) if b.shell >= 1.0 else ""]
 
 
 
@@ -2015,6 +2015,9 @@ func _figures(parent: Control, b: CarBuild) -> void:
 	var st := CarStats.of(b)
 	Kit.bars(parent, st.figures, CarStats.NAMES)
 	parent.add_child(Kit.wrapped("%s, %d gear%s. Quarter mile about %.1f s, top speed about %d mph. The body takes %s Nm at the wheels." % [st.drive, st.gears, "" if st.gears == 1 else "s", st.et, roundi(st.top), Career.fmt_money(roundi(st.takes / 10.0) * 10).substr(1)], PixelSkin.C_DIM, PixelSkin.SMALL))
+	var asks := Chassis.asks_for(b)
+	if asks != "":
+		parent.add_child(Kit.wrapped("Quick enough that a legal strip asks for a %s." % asks, PixelSkin.C_ACCENT, PixelSkin.SMALL))
 
 
 func _wear_row(parent: Control, what: String, wear: float) -> HBoxContainer:
