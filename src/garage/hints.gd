@@ -24,6 +24,7 @@ const ALL := {
 	"rival": ["Before you race them", "The odds say who people think will win. Friendly runs cost nothing; on the street you can put up money or your car."],
 	"style": ["Style", "Drag the car to turn it. Under Inside you change what you see from the driver's seat."],
 	"twist": ["Your car twisted", "More torque reached the ground than the body takes, so it lost grip. Under Fit parts, Chassis makes it stiffer, for some weight. Service welds a tired shell up again. Newer cars take more from the start."],
+	"roadweek": ["Road Week", "The car has to get there, run a good time, and get to the next one. Read what stays behind, pack the boot, and leave it some strength for the last day."],
 	"career": ["Money", "Rent, light, wages and the bank are paid every Sunday night. If you can't pay, you lose things."],
 }
 

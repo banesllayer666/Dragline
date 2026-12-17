@@ -83,6 +83,8 @@ const VENUE_ROOT := "res://art/venues"
 static func backdrop(venue_id: String) -> Texture2D:
 	if venue_id == TestGround.ID:
 		return TestGround.picture(Session.phase())
+	if RoadStrip.by_day(venue_id):
+		return RoadStrip.picture(venue_id)
 	var dir := override_dir if override_dir != "" else VENUE_ROOT.path_join(venue_id)
 	var key := dir.path_join("backdrop.png")
 	if not _cache.has(key):

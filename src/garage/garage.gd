@@ -5,8 +5,8 @@ extends Control
 const RACE_SCENE := "res://src/race/race.tscn"
 const TITLE_SCENE := "res://src/menu/title.tscn"
 ## Tabs that only exist in a career.
-const CAREER_TABS: PackedStringArray = ["career", "shop", "jobs", "drivers", "stats", "challenges", "travel", "offer", "market"]
-const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "style", "log", "race", "friends", "computer", "stats", "challenges", "travel", "rival", "offer", "wait", "market", "testdrive"]
+const CAREER_TABS: PackedStringArray = ["career", "shop", "jobs", "drivers", "stats", "challenges", "travel", "offer", "market", "roadweek"]
+const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "style", "log", "race", "friends", "computer", "stats", "challenges", "travel", "rival", "offer", "wait", "market", "testdrive", "roadweek"]
 ## Diagnosis tests: kind -> [cost $, hours, label].
 const SERVICE_TESTS := {"inspect": [0, 0.5, "Inspect"], "compression": [40, 1.0, "Compression test"],
 	"multimeter": [20, 0.5, "Multimeter"], "scan": [60, 0.5, "Scan tool"], "dyno": [80, 1.0, "Dyno pull"]}
@@ -123,6 +123,7 @@ var _installed: Label
 var _tune_box: VBoxContainer
 var _advanced: AdvancedPage
 var _notebook: NotebookPage
+var _road: RoadWeekPage
 var _spins := {}
 var _dyno_graph: GraphView
 var _dyno_peaks: Label
@@ -148,6 +149,7 @@ var _format_select: OptionButton
 var _size_spin: SpinBox
 var _friends_sig := ""
 var _service_result: Label
+var _test_buttons := {}
 ## Last message from the RACE tab (e.g. rained out).
 var race_message := ""
 var _shop_box: Control
@@ -413,6 +415,8 @@ func test_drive(m: float) -> String:
 			no = "Your car is still in pieces: %.1f h of work to go" % c.carry_hours
 		elif not c.friend_stake.is_empty():
 			no = "Your car is at stake against %s" % c.friend_stake.against
+		elif c.on_road():
+			no = "You are away on Road Week"
 	if no == "" and not Net.my_room().is_empty():
 		no = "Leave the friends room first"
 	if no != "":
@@ -932,7 +936,14 @@ func run_test(kind: String) -> Array[String]:
 		lines.append("Needs a dyno - the speed shop sells one")
 		_set_service_result(lines)
 		return lines
-	var why := Session.can_work(float(t[1]), int(t[0]))
+	var price := int(t[0])
+	if Session.career != null and Session.career.on_road():  # with your own instruments, or by eye
+		price = 0
+		if kind != "inspect" and not RoadWeek.has_kit(Session.career, "meter"):
+			lines.append("The test instruments stayed at home")
+			_set_service_result(lines)
+			return lines
+	var why := Session.can_work(float(t[1]), price)
 	if why != "":
 		lines.append(why)
 		_set_service_result(lines)
@@ -953,7 +964,7 @@ func run_test(kind: String) -> Array[String]:
 				lines.append("Found: %s - %s" % [fault.display_name, fault.clue])
 		if lines.is_empty():
 			lines.append("%s: nothing found" % t[2])
-	Session.charge(int(t[0]), float(t[1]), t[2])
+	Session.charge(price, float(t[1]), t[2])
 	_set_service_result(lines)
 	return lines
 
@@ -1405,7 +1416,7 @@ func _clear_news() -> void:
 
 ## Good news is green.
 static func _is_good(s: String) -> bool:
-	return (s.begins_with("Night over") and (s.contains(": won ") or s.contains("car is yours") or s.contains("Qualified #"))) or s.begins_with("It's in your garage") or s.begins_with("Bought") or s.begins_with("You got away")
+	return s.begins_with("Road Week: ") or (s.begins_with("Night over") and (s.contains(": won ") or s.contains("car is yours") or s.contains("Qualified #"))) or s.begins_with("It's in your garage") or s.begins_with("Bought") or s.begins_with("You got away")
 
 
 # --- career tab -----------------------------------------------------------------
@@ -1441,7 +1452,7 @@ func career_lines() -> Array[String]:
 ## Ends the day without racing.
 func rest() -> void:
 	var c := Session.career
-	if c == null or c.over or event_card != null:
+	if c == null or c.over or event_card != null or c.on_road():
 		return
 	if not c.pending_raid.is_empty():
 		open_window("race")
@@ -2090,6 +2101,8 @@ func _refresh_my_car() -> void:
 		Kit.fact(state, "Worth", Career.fmt_money(Career.car_value(b)))
 		if b.warranty_day >= Session.career.day:
 			Kit.fact(state, "Warranty", "to day %d" % b.warranty_day, PixelSkin.C_GO)
+	for h in b.honours:
+		state.add_child(Kit.wrapped(RoadWeek.honour_text(h), PixelSkin.C_ACCENT))
 
 
 ## A car's nine figures, and what they mean on the strip.
@@ -2274,7 +2287,7 @@ func _refresh_parts() -> void:
 			_part_list.select(i)
 	_line_select.visible = Session.career == null
 	_line_select.select(PartLine.ORDER.find(shop_line))
-	_line_hint.text = "Brand: " + PartLine.get_line(shop_line).blurb if Session.career == null else "You can fit parts you own. Buy more in the speed shop."
+	_line_hint.text = "Brand: " + PartLine.get_line(shop_line).blurb if Session.career == null else "Only what is in the boot." if Session.career.on_road() else "You can fit parts you own. Buy more in the speed shop."
 	_remove_button.visible = CarBuild.OPTIONAL_SLOTS.has(slot)
 	_remove_button.disabled = current == null
 	_remove_button.text = "Take off" if current == null or Session.career == null else "Take off, %s" % _hours(Session.career.fit_hours(current) * 0.5)
@@ -2459,6 +2472,7 @@ func _build_service_panel() -> void:
 		var t: Array = SERVICE_TESTS[kind]
 		var b := Kit.button(find, "%s  %s, %.1f h" % [t[2], "free" if t[0] == 0 else "$%d" % t[0], t[1]], func(): run_test(kind))
 		b.tooltip_text = TEST_USES[kind]
+		_test_buttons[kind] = b
 	var said := Kit.card(col, "Result", 2)
 	_service_result = Kit.wrapped("Run a test to look for hidden faults.", PixelSkin.C_DIM)
 	said.add_child(_service_result)
@@ -2467,11 +2481,18 @@ func _build_service_panel() -> void:
 func _refresh_service() -> void:
 	Kit.clear(_service_box)
 	var b := Session.build
+	var away := _away()  # no new parts out there, and your own instruments or none
+	for kind in _test_buttons if away else {}:
+		_test_buttons[kind].text = "%s  free, %.1f h" % [SERVICE_TESTS[kind][2], SERVICE_TESTS[kind][1]]
+		_test_buttons[kind].disabled = kind != "inspect" and (kind == "dyno" or not RoadWeek.has_kit(Session.career, "meter"))
 	for f in b.faults:
 		var fault := FaultCatalog.get_fault(f.id)
 		if f.diagnosed and b.parts.has(fault.slot):
 			var card := Kit.card(_service_box, "", 2)
 			card.add_child(Kit.fill(Kit.strong(fault.display_name, PixelSkin.C_BAD)))
+			if away:
+				_road.fault_row(card, fault)
+				continue
 			var fix := Kit.row(card)
 			fix.add_child(Kit.wrapped("%s: a new one fixes it." % PartText.slot(fault.slot), PixelSkin.C_DIM))
 			Kit.button(fix, "Fix, " + _replace_price(fault.slot), func(): _say_service(replace_part(fault.slot)), true)
@@ -2480,12 +2501,14 @@ func _refresh_service() -> void:
 	var list := Kit.card(_service_box, "", 2)
 	var head := Kit.row(list)
 	head.add_child(Kit.fill(Kit.heading("Wear")))
-	head.add_child(Kit.dim("As new for:"))
+	head.add_child(Kit.dim("As new for:" if not away else ""))
 	for slot in Part.SLOTS:
 		if not b.parts.has(slot):
 			continue
 		var wear := float(b.wear.get(slot, 0.0))
 		var r := _wear_row(list, PartText.slot(slot), wear)
+		if away:
+			continue
 		var re := Kit.button(r, _replace_price(slot), func(): _say_service(replace_part(slot)))
 		re.custom_minimum_size.x = 62
 		re.tooltip_text = "A new %s" % _fitted_name(slot)
@@ -2493,7 +2516,8 @@ func _refresh_service() -> void:
 	if b.shell >= 1.0:
 		var body := Kit.card(_service_box, "", 2)
 		var br := _wear_row(body, "Tired body shell", b.shell)
-		Kit.button(br, "Weld it up, %s, %s" % [Career.fmt_money(Chassis.mend_price(b)), _hours(_mend_hours())], func(): _say_service(mend_shell()))
+		if not away:
+			Kit.button(br, "Weld it up, %s, %s" % [Career.fmt_money(Chassis.mend_price(b)), _hours(_mend_hours())], func(): _say_service(mend_shell()))
 		body.add_child(Kit.wrapped("A tired shell takes less torque: %d%% less now. A stiffer chassis keeps it from happening again." % roundi(Chassis.TIRED_LOSS * b.shell), PixelSkin.C_DIM, PixelSkin.SMALL))
 	if Session.career == null:
 		_service_box.add_child(Kit.dim("Workshop so far: $%d and %.1f h" % [Session.workshop_money, Session.workshop_hours], PixelSkin.SMALL))
@@ -3187,7 +3211,7 @@ func _refresh_friends() -> void:
 
 const TAB_NAMES := {"career": "Bills and papers", "jobs": "Notice board", "drivers": "At the diner", "race": "Tonight's events", "friends": "Race with friends", "car": "Cars",
 	"shop": "Parts and tools", "style": "Paint and body", "parts": "Fit parts", "tune": "Tune", "dyno": "Dyno", "service": "Service", "log": "Run log", "computer": "Computer",
-	"stats": "Statistics", "challenges": "Challenges", "travel": "Highway", "rival": "Race them", "offer": "For sale", "wait": "Let time pass", "market": "Under the counter", "testdrive": "Test drive"}
+	"stats": "Statistics", "challenges": "Challenges", "travel": "Highway", "rival": "Race them", "offer": "For sale", "wait": "Let time pass", "market": "Under the counter", "testdrive": "Test drive", "roadweek": "Road Week"}
 ## Windows with their own title for a page.
 const PAGE_NAMES := {"shop/storage": "Spare parts", "shop/junk": "Parts piles", "shop/new": "New parts", "shop/used": "Used parts", "shop/tools": "Tools and space", "shop/order": "Parts store",
 	"jobs/bay": "Customers' cars", "car/mine": "Your car", "car/garage": "Your cars", "car/new": "Price list", "car/used": "Used cars", "car/pick": "Choose a car", "drivers/sponsors": "Sponsors", "drivers/staff": "Looking for work",
@@ -3251,11 +3275,15 @@ func _ready() -> void:
 		_boxes[name] = _page(_panel(name), Rect2(0, 0, AREA.size.x, AREA.size.y))
 	_paged("market", [["parts", "Parts"], ["cars", "Cars"], ["fixer", "The Fixer"]])
 	_paged("stats", [["races", "Races"], ["money", "Money"], ["bests", "Bests"]])
+	_paged("roadweek", RoadWeekPage.pages())
+	_road = RoadWeekPage.new(self, _pages.roadweek)
 	tab = "career" if Session.career != null else "car"
 	if Session.career != null and Session.career.day == 1 and Session.career.records.races.is_empty() and Session.career.ledger.is_empty():
 		news.append({"text": "Your first day. The diner has paying jobs, the speed shop has tools, and everyone who races is at tonight's meet.", "good": true})
 	close_window()
 	go_to(Session.place if Places.ALL.has(Session.place) and _shut(Session.place) == "" else Places.START)
+	if _away():
+		_road.open("today")
 
 
 # --- places ----------------------------------------------------------------------------
@@ -3264,6 +3292,8 @@ func _ready() -> void:
 func go_to(id: String) -> void:
 	if not Places.ALL.has(id):
 		return
+	if _away():
+		id = Places.START  # there is no town out there: the car stands where the road book says (RoadWeekPage)
 	var shut := _shut(id)
 	if shut != "":
 		if id == "meet":
@@ -3291,12 +3321,21 @@ func go_to(id: String) -> void:
 	if id == "meet" and Session.career != null and not Session.career.pending_raid.is_empty():
 		open_window("race")  # the police are asking
 	_surroundings()
-	_hint(id)
+	if not _away():
+		_hint(id)
+
+
+## On Road Week: its own place, and only the windows that make sense there.
+func _away() -> bool:
+	return Session.career != null and Session.career.on_road()
 
 
 ## The sound of a place: the workshop, the birds at the junkyard, the cars outside.
 func _surroundings() -> void:
 	var dark := Session.phase() in ["evening", "night"]
+	if _away():
+		Sound.ambience("crickets" if dark else "birds")
+		return
 	Sound.ambience({"garage": "workshop", "speed_shop": "workshop", "office": "city", "under": "cave", "meet": "crowd", "diner": "city", "town": "crickets" if dark else "birds",
 		"junkyard": "wind", "car_lot": "crickets" if dark else "birds", "dealership": "city"}.get(place, ""))
 
@@ -3397,6 +3436,10 @@ func _refresh_place() -> void:
 	for b in _venue_signs:
 		b.queue_free()
 	_venue_signs.clear()
+	RoadCups.put_up(place_view, [])
+	if _away():
+		_road.fill_place(place_view)
+		return
 	if place == "meet":
 		_hang_venue()
 	else:
@@ -3426,6 +3469,8 @@ func _refresh_place() -> void:
 			place_view.add_car(b.model.id, Session.livery, Vector2(240.0 + CarSize.width(b.model.id, GARAGE_SCALE) / 2.0, 236), GARAGE_SCALE, {"id": "mine", "name": "Your %s" % b.model.display_name, "hint": "Look it over", "open": "car", "page": "mine"})
 			place_view.cars[-1].tyre_part = b.parts.tyres.id
 			folk.append([place_view.add_person(People.you(Session.driver_look), Vector2(minf(238.0 + CarSize.width(b.model.id, GARAGE_SCALE) / 2.0 + 24.0, 440.0), 242), GARAGE_SCALE * 1.18, true), "you"])
+			if career:
+				RoadCups.put_up(place_view, Session.career.records.cups)
 		"junkyard", "car_lot":
 			_park_offers("junkyard" if place == "junkyard" else "classified")
 		"dealership":
@@ -3669,18 +3714,20 @@ static func rival_hp(p: AiProfile) -> int:
 
 ## Opens a window over the place: a screen, and one page of it when it has several.
 func open_window(name: String, page := "") -> void:
-	if not TABS.has(name):
+	if not TABS.has(name) or (_away() and not RoadWeekPage.OPEN.has(name)):
 		return
 	FlightLog.mark("open %s %s" % [name, page])
 	if not window_open:
 		cars_message = ""  # about another car, another time
 		_jobs_result = ""
-	if not window_open and _told:
+	if not window_open and _told and name != "roadweek":  # (coming home from one, the news waits behind its table)
 		_clear_news()
 		if name not in ["race", "travel"]:
 			race_message = ""
 	var from_computer := window_open and tab == "computer" and name != "computer"
 	_back_to = "computer" if from_computer else ("" if not window_open or name == "computer" else _back_to)
+	if _away():  # the road book is where everything starts from
+		_back_to = "roadweek" if window_open and name != "roadweek" else ""
 	window_open = true
 	_page_only = page
 	if page != "" and sections(name).has(page):
@@ -3736,8 +3783,9 @@ func go_back() -> void:
 	if event_card != null:
 		return
 	if window_open and _back_to != "":
+		var to := _back_to
 		_back_to = ""
-		open_window("computer")
+		open_window(to)
 	elif window_open:
 		close_window()
 	elif place == "garage":
@@ -3824,7 +3872,9 @@ func _refresh_top() -> void:
 	var title: String = Places.ALL[place].title
 	if place == "meet" and current_venue() != null:
 		title = current_venue().display_name
-	if window_open:
+	if _away():
+		title = _road.place_title()
+	if window_open and not (_away() and tab == "roadweek"):
 		title = PAGE_NAMES.get("%s/%s" % [tab, _page_only], TAB_NAMES[tab])
 	if back.text == "Back":
 		back.text = "Back (%s)" % ("B" if KeyBinds.on_pad else "Esc")
@@ -3836,7 +3886,7 @@ func _refresh_top() -> void:
 	_top.add_child(Kit.dim("Day %d" % c.day))
 	_top.add_child(Kit.picture(Icons.get_icon(c.phase()), Vector2(16, 15)))
 	_top.add_child(Kit.text("%s %s" % [c.weekday(), c.clock_text()], PixelSkin.C_TEXT, PixelSkin.TITLE, "head"))
-	_top.add_child(Kit.text("%.1f h of work left" % c.hours_left if not c.midnight else "Race time", PixelSkin.C_TEXT if c.hours_left >= 1.0 else (PixelSkin.C_GO if c.midnight else PixelSkin.C_BAD)))
+	_top.add_child(Kit.text(("%.1f h of work left" if not c.on_road() else "%.1f h to midnight") % c.hours_left if not c.midnight else "Race time", PixelSkin.C_TEXT if c.hours_left >= 1.0 else (PixelSkin.C_GO if c.midnight else PixelSkin.C_BAD)))
 	_top.add_child(Kit.text(Career.fmt_money(c.money), PixelSkin.C_ACCENT, PixelSkin.TITLE, "head"))
 
 
@@ -3854,7 +3904,7 @@ func _refresh_notices() -> void:
 		Kit.note(_notices, "Challenge done: " + n, true)
 	for n in news:
 		Kit.note(_notices, n.text, n.good)
-	if place == "garage" and _notices.get_children().filter(func(n): return not n.is_queued_for_deletion()).size() < 3:
+	if place == "garage" and not _away() and _notices.get_children().filter(func(n): return not n.is_queued_for_deletion()).size() < 3:
 		Kit.tip(_notices, next_step())
 
 
@@ -4006,6 +4056,8 @@ func _refresh() -> void:
 				_refresh_wait()
 			"market":
 				_refresh_market()
+			"roadweek":
+				_road.refresh()
 	_refreshing = false
 	_pop_money()
 	_show_event()
@@ -4196,6 +4248,10 @@ func _refresh_travel() -> void:
 		return
 	Kit.note(box, race_message)
 	box.add_child(Kit.wrapped("Another region has other roads, weather and drivers. The drive takes the rest of the day.", PixelSkin.C_DIM))
+	if RoadWeek.refusal(c, Session.build) == "":
+		var tour := Kit.row(Kit.card(box), 8)
+		tour.add_child(Kit.wrapped("Road Week: five days, five strips, one car. The list is open.", PixelSkin.C_ACCENT))
+		Kit.button(tour, "Look at it", open_window.bind("roadweek", ""))
 	for reg in WorldData.regions():
 		var r := Kit.row(Kit.card(box), 8)
 		var strip := WorldData.legal_venue(reg.id)
@@ -4245,7 +4301,7 @@ func _refresh_wait() -> void:
 ## Lets the time pass; from town you go and look who is out at midnight.
 func wait_until(to: String) -> void:
 	var c := Session.career
-	if c == null:
+	if c == null or c.on_road():
 		return
 	c.wait_until(to)
 	Session.save_build()
@@ -4800,6 +4856,8 @@ func part_rows(slot: String) -> Array[Dictionary]:
 	var current: Part = Session.build.parts.get(slot)
 	for p in PartCatalog.for_car(slot, Session.build.model):
 		var mark := "Fitted: " if current != null and current.id == p.id else ""
+		if mark == "" and _away():
+			continue  # nothing to buy out there
 		var price := PartLine.price(p, line)
 		rows.append({"text": "%s%s   %s   %s%s" % [mark, p.display_name, ["", "street", "sport", "race"][clampi(p.quality, 1, 3)], Career.fmt_money(price) if price > 0 else "factory part",
 			"   " + _fit_text(p) if p.install_hours > 0.0 else ""], "id": p.id, "inv": -1})

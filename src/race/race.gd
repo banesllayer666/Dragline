@@ -137,6 +137,14 @@ func is_event_mode() -> bool:
 
 
 func start_new_run(seed: int) -> void:
+	if _road_week():
+		var no := RoadWeek.line_up(Session.career, Session.build)
+		Session.save_build()  # the hour is gone, even if the game is closed now
+		if no != "":
+			_results_shown = true
+			run = null
+			timeslip_panel.show_results("Road Week", [no] as Array[String], null, _key("garage") + " - back to the pits")
+			return
 	if not _online and not is_event_mode() and _career_test_night():
 		if Session.test_passes >= _passes():
 			_results_shown = true
@@ -200,6 +208,8 @@ func start_new_run(seed: int) -> void:
 		if _driver_ai != null and is_event_mode() and race != null else ""
 	if _driver_ai != null and race == null and net_race == null:
 		hud.watch_text = "%s is qualifying your car" % _driver_ai.profile.display_name
+	if _road_week():
+		hud.watch_text = RoadWeek.strip_text(Session.career, Session.build)
 	var dry := Fuel.short_of_money(Session.build, Session.career)
 	if dry != "":
 		hud.watch_text = dry  # it matters more than who drives
@@ -215,6 +225,11 @@ var _tested := 0
 ## Alone through the Long Tunnel for money (Under).
 func _speed_run() -> bool:
 	return Session.career != null and not is_event_mode() and not _online and Session.career.night.get("kind") == "speed_run"
+
+
+## A pass that counts for Road Week: alone, against the clock.
+func _road_week() -> bool:
+	return Session.career != null and not is_event_mode() and not _online and Session.career.night.get("kind") == "road_week"
 
 
 func _passes() -> int:
@@ -1263,6 +1278,8 @@ func _driver_qualifies() -> bool:
 
 ## A career test night counts passes that left the line (re-staging doesn't use one).
 func _count_test_pass() -> void:
+	if _road_week() and run != null and run.timeslip != null and run.timeslip.has_left():
+		RoadWeek.note_pass(Session.career, run.timeslip.et_s() if run.timeslip.is_complete() else 0.0)
 	if net_race == null and not is_event_mode() and _career_test_night() and run != null and run.timeslip != null and run.timeslip.has_left():
 		Session.test_passes += 1
 		if run.timeslip.is_complete():
