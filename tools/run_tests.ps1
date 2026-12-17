@@ -18,6 +18,12 @@ $override = Join-Path $root "override.cfg"
 if ((Test-Path $override) -and -not (Select-String -Path $override -Pattern "redline_garage_tests" -Quiet)) {
     Write-Error "override.cfg already exists and isn't the test runner's - move it away first"; exit 2
 }
+# One run at a time in a checkout: the first to finish takes the override away, and the other would go on in the player's
+# real save folder (that has happened).
+$lock = [System.Threading.Mutex]::new($false, "Local\$testDirName")
+$mine = $false
+try { $mine = $lock.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $mine = $true }
+if (-not $mine) { Write-Output "run_tests: another run is going on in $root - wait for it"; exit 3 }
 # Every run starts from an empty test folder (no state carried over from the last run).
 $testUserDir = Join-Path $env:APPDATA $testDirName
 if (Test-Path $testUserDir) { Remove-Item -Recurse -Force $testUserDir -ErrorAction SilentlyContinue }
@@ -33,6 +39,7 @@ $out = & $godot --headless --path $root -s addons/gut/gut_cmdln.gd @gutArgs 2>&1
 $code = $LASTEXITCODE
 } finally {
     Remove-Item -Path $override -ErrorAction SilentlyContinue
+    $lock.ReleaseMutex()
 }
 $out | Write-Output
 # GUT skips scripts that fail to parse and can still exit 0: treat any script error as a failure.

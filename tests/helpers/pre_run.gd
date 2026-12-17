@@ -4,6 +4,11 @@ extends GutHookScript
 
 
 func run() -> void:
+	# Never in the player's own folder: tests write, spoil and delete saves.
+	if not "redline_garage_tests" in OS.get_user_data_dir():
+		printerr("SCRIPT ERROR: tests must run through tools/run_tests.ps1 (this would touch %s)" % OS.get_user_data_dir())
+		OS.kill(OS.get_process_id())
+		return
 	DayEvents.enabled = false
 	RaceSurprise.chance = 0.0
 	Challenges.enabled = false
