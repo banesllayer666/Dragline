@@ -5,6 +5,7 @@ extends SceneTree
 ##   powershell -NoProfile -File tools/preview.ps1 garage <tab> <out.png> [career]
 ##   powershell -NoProfile -File tools/preview.ps1 all <folder>        (every garage screen of a rich career, the sandbox's, title, controls)
 ##   powershell -NoProfile -File tools/preview.ps1 setup <folder> [pt]   (the Advanced page and the notebook, empty and full)
+##   powershell -NoProfile -File tools/preview.ps1 book <folder> [pt]    (pictures for the glossary)
 ##   powershell -NoProfile -File tools/preview.ps1 mishaps <folder>   (every breakdown as the race shows it, the animals, Service)
 ##   powershell -NoProfile -File tools/preview.ps1 title <out.png>
 
