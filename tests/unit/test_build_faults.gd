@@ -22,7 +22,8 @@ func test_fresh_build_spec_unchanged():
 	var s := _stock().to_spec()
 	var mine := NetProtocol.spec_to_dict(s)
 	var base := NetProtocol.spec_to_dict(load(BASE))
-	for k in ["clutch_nm", "nos_capacity_s"]:  # the clutch and the bottle are parts
+	assert_eq(mine.rigidity_nm, roundf(Chassis.factory_nm(load(MODEL))), "the body takes what it took at the factory")
+	for k in ["clutch_nm", "nos_capacity_s", "tyre_opt_c", "tyre_window_c", "rigidity_nm"]:  # clutch, bottle and tyres are parts; the body is the model's
 		mine.erase(k)
 		base.erase(k)
 	assert_eq(mine, base)
