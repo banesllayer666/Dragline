@@ -200,7 +200,7 @@ func receive(msg: Dictionary) -> void:
 			if note != "":
 				stake_note = note
 				send_car()  # it may be another car now
-			if Session.career != null and Session.career.friend_stake.get("id") != msg.get("id"):
+			if Session.career != null and str(Session.career.friend_stake.get("id")) != str(msg.get("id")):
 				send({"t": "stake_settled", "id": msg.get("id")})  # the server needn't keep it for us
 		"ladder":
 			if msg.get("classes") is Dictionary:

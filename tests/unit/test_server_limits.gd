@@ -547,3 +547,20 @@ func test_the_room_list_says_how_often_cars_break():
 	var said: Array = g._rooms_list.find_children("*", "Label", true, false).map(func(l): return l.text)
 	assert_true(said.any(func(t): return t.contains("Breakdowns: Realistic")), str(said))
 	Net.disconnect_from_server()
+
+
+func test_who_comes_back_hears_what_they_missed():
+	var lobby := Lobby.new("key")
+	var now := int(Time.get_unix_time_from_system())
+	_settle(lobby.hall, "%d-1" % now, ["Ana", "Bo"], "Ana", {"model": "kanzai_shiro"})
+	_settle(lobby.hall, "%d-2" % now, ["Ana", "Cy"], "Cy")
+	lobby.hall.heard("%d-2" % now, "ana")
+	_hello(lobby, 1, "bo")
+	var told: Array = lobby.outbox.filter(func(o): return o.msg.t == "stake_result").map(func(o): return o.msg)
+	assert_eq(told.size(), 1)
+	assert_eq([told[0].id, told[0].winner], ["%d-1" % now, "Ana"])
+	lobby.handle(1, {"t": "stake_settled", "id": told[0].id})
+	lobby.outbox.clear()
+	_hello(lobby, 2, "Ana")
+	assert_eq(lobby.outbox.filter(func(o): return o.msg.t == "stake_result").size(), 1, "Ana hasn't said so yet")
+	assert_eq(lobby.hall.unheard("bo"), [])

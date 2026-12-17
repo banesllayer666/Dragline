@@ -160,6 +160,8 @@ func _hello(peer: int, msg: Dictionary) -> void:
 	players[peer] = {"name": name, "room": 0, "car": null, "look": Livery.new().to_dict()}
 	send(peer, {"t": "welcome", "id": peer, "server": hall.server_id})
 	send(peer, {"t": "ladder", "classes": hall.ladder()})
+	for id in hall.unheard(name):  # missed while away, or given up
+		send(peer, hall.stake_result(id))
 	broadcast_lobby()
 
 

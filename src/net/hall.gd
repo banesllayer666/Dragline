@@ -277,6 +277,14 @@ func heard(id: String, who: String) -> void:
 		_write(id, car)
 
 
+## Results `who` has never said they heard, oldest first: a game that settled its stake some other way still says so.
+func unheard(who: String) -> Array:
+	var n := who.to_lower()
+	var out := stakes.keys().filter(func(id): return stakes[id].has("winner") and stakes[id].names.has(n) and not stakes[id].heard.has(n))
+	out.sort_custom(func(a, b): return id_time(a) < id_time(b))
+	return out.slice(0, UNHEARD_MOST)
+
+
 func _car(id: String):
 	if path == "":
 		return stakes[id].get("car")
