@@ -24,6 +24,8 @@ var disqualified_reason := ""
 var data_log := DataLog.new()
 ## Seconds spent doing a burnout before staging.
 var burnout_s := 0.0
+## How warm the driven tyres were when the car left (they cool on the way).
+var launch_tyre_c := 0.0
 ## Finish line for this run (set before the tree arms).
 var finish_m := Timeslip.QUARTER_M
 ## false when a MultiRace arms a shared tree for every lane.
@@ -91,6 +93,7 @@ func step(input: RunInput, dt: float) -> void:
 			if not input.transbrake:
 				_launch_front_m = front_m
 				_launch_time_s = time_s
+				launch_tyre_c = car.tyre_c
 				phase = Phase.RUNNING
 		Phase.RUNNING:
 			var running := RunInput.make(input.throttle, false, input.shift_up,

@@ -17,6 +17,8 @@ static func to_dict(build: CarBuild, livery: Livery) -> Dictionary:
 		d["shell"] = build.shell
 	if build.apart:
 		d["apart"] = true
+	if not build.notebook.is_empty():
+		d["notebook"] = build.notebook.duplicate()
 	return d
 
 
@@ -61,7 +63,15 @@ static func parse(d) -> CarBuild:
 			b.tune.set(field, float(v))
 	_parse_wear_and_faults(b, d)
 	b.apply_clamp()
+	b.notebook = Notebook.clean(d.get("notebook"))
 	return b
+
+
+## The same car again, to try things on. Its notebook stays with the real one.
+static func twin(b: CarBuild) -> CarBuild:
+	var d := to_dict(b, Livery.new())
+	d.erase("notebook")
+	return parse(d)
 
 
 ## Wear clamped to 0..100 for fitted slots; faults kept only if known (where clamped to the strip).

@@ -11,11 +11,12 @@ const EIGHTH_M := 201.168
 const FT1000_M := 304.8
 const QUARTER_M := 402.336
 const HALF_M := 804.672
+const MILE_M := 1609.344
 const TRAP_M := 20.1168
 const MPS_TO_MPH := 2.236936
 
 const MARKS: Array[float] = [ROLLOUT_M, FT60_M, FT330_M, EIGHTH_M - TRAP_M, EIGHTH_M,
-	FT1000_M, QUARTER_M - TRAP_M, QUARTER_M, HALF_M - TRAP_M, HALF_M]
+	FT1000_M, QUARTER_M - TRAP_M, QUARTER_M, HALF_M - TRAP_M, HALF_M, MILE_M - TRAP_M, MILE_M]
 
 var reference_time_s: float
 var green_time_s: float

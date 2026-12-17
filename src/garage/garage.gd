@@ -121,6 +121,8 @@ var _shop_part := ""
 var _reason: Label
 var _installed: Label
 var _tune_box: VBoxContainer
+var _advanced: AdvancedPage
+var _notebook: NotebookPage
 var _spins := {}
 var _dyno_graph: GraphView
 var _dyno_peaks: Label
@@ -476,7 +478,7 @@ func remove_slot(slot: String) -> String:
 	return reason
 
 
-## field is a Tune field, or "gear_N", "nos_jet_N", "nos_from_N" (N from 1).
+## field is a Tune field, or "gear_N", "nos_jet_N", "nos_from_N", "boost_gear_N", "timing_gear_N" (N from 1).
 func set_tune(field: String, value) -> void:
 	var t: Tune = Session.build.tune
 	if field.begins_with("gear_"):
@@ -494,6 +496,13 @@ func set_tune(field: String, value) -> void:
 			c.nos_stage_from_gear[i] = int(value)
 		t.nos_jets_hp = c.nos_jets_hp
 		t.nos_stage_from_gear = c.nos_stage_from_gear
+	elif field.begins_with("boost_gear_") or field.begins_with("timing_gear_"):
+		var list := "boost_by_gear" if field.begins_with("boost") else "timing_by_gear"
+		var all: PackedFloat32Array = Session.build.clamped_tune().get(list)
+		var i := int(field.get_slice("_", 2)) - 1
+		if i >= 0 and i < all.size():
+			all[i] = float(value)
+		t.set(list, all)
 	elif t.get(field) is int:
 		t.set(field, int(value))
 	else:
@@ -1835,6 +1844,8 @@ func show_section(name: String, id: String, mark := true) -> void:
 		_refresh_style()
 	if mark:
 		FlightLog.mark("%s: %s" % [name, id])
+		if window_open and Hints.due("%s/%s" % [name, id]):
+			_hint("%s/%s" % [name, id])
 
 
 static func _scroll_over(box: Control) -> ScrollContainer:
@@ -2210,8 +2221,9 @@ const TUNE_NAMES := {"afr": ["Air / fuel", ""], "ignition_adv_deg": ["Ignition a
 
 
 func _build_tune_panel() -> void:
-	var p := _panel("tune")
-	_tune_box = _page(p, Rect2(0, 0, AREA.size.x, AREA.size.y))
+	_paged("tune", [["main", "Settings"], ["advanced", "Advanced"]])
+	_advanced = AdvancedPage.new(self, _pages.tune.boxes.advanced)
+	_tune_box = _pages.tune.boxes.main
 	var cols := Kit.row(_tune_box)
 	var sides := [Kit.column(cols, 4), Kit.column(cols, 4)]
 	var limits := {}
@@ -2255,6 +2267,7 @@ func _add_spin(parent: Control, field: String, lo: float, hi: float, step: float
 
 
 func _refresh_tune() -> void:
+	_advanced.refresh()
 	var t := Session.build.clamped_tune()
 	for f in SCALAR_FIELDS:
 		_spins[f[0]].set_value_no_signal(t.get(f[0]))
@@ -2277,7 +2290,11 @@ func _refresh_tune() -> void:
 # --- dyno and run log ------------------------------------------------------------------
 
 func _build_dyno_panel() -> void:
-	var p := _panel("dyno")
+	_paged("dyno", [["main", "Dyno"], ["notebook", "Notebook"]])
+	_notebook = NotebookPage.new(self, _pages.dyno.boxes.notebook)
+	var p := Control.new()
+	p.custom_minimum_size = Vector2(AREA.size.x - 3, AREA.size.y - 20)
+	_pages.dyno.boxes.main.add_child(p)
 	_dyno_figures = Kit.row(p, 10)
 	_dyno_figures.size = Vector2(300, 28)
 	_nos_check = CheckBox.new()
@@ -2287,7 +2304,7 @@ func _build_dyno_panel() -> void:
 	p.add_child(_nos_check)
 	_dyno_graph = GraphView.new()
 	_dyno_graph.position = Vector2(0, 32)
-	_dyno_graph.size = Vector2(AREA.size.x, AREA.size.y - 32)
+	_dyno_graph.size = p.custom_minimum_size - Vector2(0, 32)
 	_dyno_graph.x_unit = "rpm"
 	p.add_child(_dyno_graph)
 	_dyno_peaks = Kit.wrapped("", PixelSkin.C_DIM)
@@ -2297,6 +2314,7 @@ func _build_dyno_panel() -> void:
 
 
 func _refresh_dyno() -> void:
+	_notebook.refresh()
 	Kit.clear(_dyno_figures)
 	if Session.career != null and not Session.career.has_tool("dyno"):
 		_dyno_graph.set_series([] as Array[Dictionary])

@@ -45,7 +45,8 @@ static func driver(p: AiProfile, nos_from: int) -> AiProfile:
 
 static func _key(b: CarBuild, cond: Conditions, finish_m: float) -> String:
 	return str(hash([b.model.id, b.parts.values().map(func(p): return p.id), b.lines, b.faults.map(func(f): return f.id), b.km / 500, int(b.shell / 4.0),
-		b.parts.keys().map(func(s): return int(float(b.wear.get(s, 0.0)) / 4.0)), cond.to_dict(), finish_m]))
+		b.parts.keys().map(func(s): return int(float(b.wear.get(s, 0.0)) / 4.0)), cond.to_dict(), finish_m,
+		Array(Tune.ADVANCED).map(func(f): return b.tune.get(f))]))  # the tuner leaves these as you set them
 
 
 ## Works out your car's best in the background, so the race can start at once.
@@ -56,7 +57,7 @@ static func prepare(b: CarBuild, cond: Conditions, finish_m: float) -> void:
 	_finish()
 	_key_wanted = key
 	Chassis.know_all()
-	var copy := CarSave.parse(CarSave.to_dict(b, Livery.new()))
+	var copy := CarSave.twin(b)
 	var night := Conditions.from_dict(cond.to_dict())
 	_task = WorkerThreadPool.add_task(func(): _work(key, copy, night, finish_m))
 
@@ -90,7 +91,7 @@ static func entrant(p: AiProfile, region: String, round_no: int, b: CarBuild, co
 	var mine := best(b, cond, finish_m)
 	var who := driver(p, mine.nos_from)
 	var want: float = float(mine.et) + margin(p, region, round_no) - who.reaction_mean_s
-	var car := CarSave.parse(CarSave.to_dict(mine.build, Livery.new()))
+	var car := CarSave.twin(mine.build)
 	var lo := 0.55
 	var hi := 1.0  # more power than the best tune asks for only spins the tyres
 	for i in 9:

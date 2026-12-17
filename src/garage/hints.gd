@@ -17,6 +17,8 @@ const ALL := {
 	"parts": ["Fitting parts", "Choose a slot on the left, then a part. You see what it changes and how long it takes, with the tool and by hand."],
 	"tune": ["Tuning", "Settings cost nothing. Start with the launch revs: high enough to pull, low enough not to spin. Then measure on the dyno."],
 	"dyno": ["The dyno", "The curve shows power at every engine speed. Shift a little after its highest point."],
+	"tune/advanced": ["Finer settings", "You can win everything without this page. Change one thing, make a pass, and look in the notebook beside the dyno whether it helped."],
+	"dyno/notebook": ["Your notebook", "Every pass this car makes is written down here, with its settings. A change made it slower? Take the old settings back."],
 	"service": ["Service", "Worn parts lose power and break. Renew the worst one first, and repair faults before you race."],
 	"jobs": ["Customers", "Take a job, do it before its day, get paid. The hours come out of your day."],
 	"race": ["Tonight's events", "A test pass is cheap and costs you nothing if you lose. Heads-up is one opponent. Brackets pay best and last longest."],
