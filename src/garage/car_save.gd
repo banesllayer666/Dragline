@@ -19,6 +19,8 @@ static func to_dict(build: CarBuild, livery: Livery) -> Dictionary:
 		d["apart"] = true
 	if not build.plugs.is_empty():
 		d["plugs"] = build.plugs.duplicate()
+	if not build.honours.is_empty():
+		d["honours"] = build.honours.duplicate(true)
 	if not build.notebook.is_empty():
 		d["notebook"] = build.notebook.duplicate()
 	return d
@@ -68,6 +70,7 @@ static func parse(d) -> CarBuild:
 	_parse_wear_and_faults(b, d)
 	b.apply_clamp()
 	b.notebook = Notebook.clean(d.get("notebook"))
+	b.honours = RoadWeek.clean_cups(d.get("honours"))
 	return b
 
 

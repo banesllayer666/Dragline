@@ -99,7 +99,7 @@ const SCRAP_VALUE := 20
 ## Cars up to this price are equally common on the market; dearer ones are rarer in proportion.
 const MARKET_COMMON_PRICE := 9000.0
 ## Entry fee per kind of night (test = track rental).
-const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300, "dial_in": 100, "qualifying": 300, "main_event": 0, "friendly": 0, "cash_days": 250, "shark_tank": 200, "speed_run": 100}
+const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300, "dial_in": 100, "qualifying": 300, "main_event": 0, "friendly": 0, "cash_days": 250, "shark_tank": 200, "speed_run": 100, "road_week": 0}
 ## Entry fees and prize money grow with the region.
 const REGION_MULT := {1: 1.0, 2: 1.5, 3: 2.0, 4: 3.0, 5: 3.5, 6: 4.0, 7: 5.0, 90: 4.0}
 ## Customers pay better there too.
@@ -216,6 +216,8 @@ var owed := {}
 ## Contracted drivers: {"id", "loyalty"}; and the mechanic's reputation (0..100).
 var contracts: Array[Dictionary] = []
 var reputation := 0
+## Road Week (RoadWeek): when the next one starts, and everything about the one you are on; {} = never signed up.
+var road := {}
 
 
 static func create(p_difficulty: String, seed: int) -> Career:
@@ -279,6 +281,8 @@ func use_hours(h: float) -> bool:
 
 ## The time on the clock: it moves with the work you do.
 func clock_h() -> float:
+	if on_road():
+		return RoadWeek.clock(self)
 	return 24.0 + night_min / 60.0 if midnight else DAY_START + DAY_SPAN * clampf(1.0 - hours_left / day_hours(), 0.0, 1.0)
 
 
@@ -300,9 +304,14 @@ func can_race_now() -> bool:
 	return midnight or any_hour
 
 
+## Away on Road Week: no garage, no shop, no town.
+func on_road() -> bool:
+	return RoadWeek.is_on(self)
+
+
 ## A drive across town: the clock goes on, and the hours left to work get fewer. Returns the minutes it took.
 func trip(minutes: int) -> int:
-	if over or free_trips or minutes <= 0:
+	if over or free_trips or minutes <= 0 or on_road():
 		return 0
 	if midnight:
 		night_min = mini(night_min + minutes, 330)  # the night is as long as it has to be
@@ -315,7 +324,7 @@ func trip(minutes: int) -> int:
 func done_at(h: float) -> String:
 	if h > hours_left + 1e-6:
 		return "tomorrow"
-	var at := DAY_START + DAY_SPAN * clampf(1.0 - (hours_left - h) / day_hours(), 0.0, 1.0)
+	var at := DAY_START + DAY_SPAN * clampf(1.0 - (hours_left - h) / day_hours(), 0.0, 1.0) if not on_road() else clock_h() + h
 	var m := int(roundf(at * 12.0)) * 5
 	return "%02d:%02d" % [m / 60 % 24, m % 60]
 
@@ -345,7 +354,7 @@ func use_hours_spanning(h: float) -> bool:
 
 ## Hours to put `p` on a car: as listed with its tool, much longer without.
 func fit_hours(p: Part) -> float:
-	var h := maxf(0.5, p.install_hours)
+	var h := maxf(0.5, p.install_hours) * (RoadWeek.work_factor(self) if on_road() else 1.0)
 	return h if p.required_tool == "" or has_tool(p.required_tool) else maxf(NO_TOOL_MIN, h * NO_TOOL_FACTOR)
 
 
@@ -462,7 +471,8 @@ func _pay_bills() -> void:
 		var wage := roundi(STAFF[s].wage * days_worked(int(staff_since.get(s, 0))) / 7.0)
 		money -= wage
 		_log("Wages: " + s, -wage)
-	_sponsors_pay()
+	if not on_road():
+		_sponsors_pay()
 	for ct in contracts.duplicate():
 		var p := AiProfile.get_profile(ct.id)
 		if ct.loyalty < LOYALTY_QUIT:
@@ -513,7 +523,7 @@ func _log(text: String, amount: int) -> void:
 func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "round_no": round_no, "money": money, "day": day, "hours_left": hours_left, "midnight": midnight, "night_min": night_min, "market_sold": market_sold.duplicate(), "carry_hours": carry_hours, "loan": loan,
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
-		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "bet_wait": bet_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "staff_since": staff_since.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
+		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "bet_wait": bet_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "staff_since": staff_since.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "road": road.duplicate(true), "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
 		"challenges_done": challenges_done, "orders": orders.duplicate(true), "records": records.to_dict(), "event": event.duplicate(), "last_event": last_event, "sale": sale, "purse_mult": purse_mult, "owed": owed.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
@@ -643,6 +653,7 @@ static func from_dict(d) -> Career:
 	c.last_event = d.last_event if d.get("last_event") is String else ""
 	c.sale = d.get("sale") is bool and d.sale
 	c.purse_mult = clampf(float(d.purse_mult), 1.0, 2.0) if _num(d.get("purse_mult")) else 1.0
+	c.road = RoadWeek.clean(d.get("road"), c)
 	var ow = d.get("owed")
 	if ow is Dictionary and _num(ow.get("day")) and _num(ow.get("amount")):
 		c.owed = {"day": int(ow.day), "amount": clampi(int(ow.amount), 0, 5000)}
@@ -935,8 +946,10 @@ static func _clean_job(j) -> Dictionary:
 func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> String:
 	if over:
 		return "Career over"
-	if not ENTRY.has(kind):
+	if not ENTRY.has(kind) or kind == "road_week":
 		return "Unknown event"
+	if on_road():
+		return "You are away on Road Week"
 	if not friend_stake.is_empty():
 		return "Your car is at stake against %s" % friend_stake.against
 	if not pending_raid.is_empty():
@@ -1071,6 +1084,8 @@ func travel(region_id: String) -> String:
 	var r := WorldData.region(region_id)
 	if r == null:
 		return "No such region"
+	if on_road():
+		return "You are away on Road Week"
 	if not world.is_unlocked(region_id):
 		return "%s isn't open to you yet" % r.display_name
 	if world.region == region_id:
@@ -1437,7 +1452,8 @@ func lose_car(to: AiProfile, model_name: String, friend := "a rival") -> Diction
 
 ## Days somebody has worked since the last payday, today included (`since`: the day they started).
 func days_worked(since: int) -> int:
-	return day - maxi(day - (day - 1) % 7, since) + 1
+	var from := maxi(day - (day - 1) % 7, since)
+	return day - from + 1 - RoadWeek.days_off(self, from, day)
 
 
 ## Garage hours in a day with the staff you have.

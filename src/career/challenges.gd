@@ -55,7 +55,7 @@ static func customer_paid(c: Career, amount: int) -> Array[String]:
 
 
 static func _fits(id: String, f: Dictionary) -> bool:
-	if f.get("kind", "") in ["test", "qualifying", "friendly"] and id != "new_best" or f.get("hired", false):
+	if f.get("kind", "") in ["test", "qualifying", "friendly", "road_week"] and id != "new_best" or f.get("hired", false):
 		return false  # only races with something at stake, and only your own driving
 	var won: bool = f.get("won", false)
 	var night: bool = f.get("event_won", false)

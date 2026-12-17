@@ -7,7 +7,7 @@ const DAYS_KEEP := 500
 ## What money is for, by how its line in the ledger begins or what it contains. The first that fits counts.
 const GROUPS := [["Fuel: ", "Fuel and ice"], ["Ice for", "Fuel and ice"], ["Challenge", "Challenges"], ["Prize money", "Prize money"], ["Won the bet", "Bets"], ["Bet ", "Bets"], ["entry", "Race entries"], ["Rent", "Rent and utilities"],
 	["Utilities", "Rent and utilities"], ["Wages", "Team"], ["Salary", "Team"], ["share", "Team"], ["Let the", "Team"], ["Sponsor", "Sponsors"], ["Loan", "Loan"], ["loan", "Loan"],
-	["Bank", "Loan"], ["paid for the", "Customers"], ["Part for", "Customers"], ["happy customer", "Customers"], ["Travel", "Travel"], ["olice", "Police"], ["Sold the", "Cars"],
+	["Bank", "Loan"], ["paid for the", "Customers"], ["Part for", "Customers"], ["happy customer", "Customers"], ["Travel", "Travel"], ["Road Week", "Travel"], ["olice", "Police"], ["Sold the", "Cars"],
 	["Bought a new", "Cars"], ["without papers", "Cars"], ["Papers for", "Cars"], ["(classified)", "Cars"], ["(junkyard)", "Cars"], ["Inspected", "Cars"], ["Multimeter", "Repairs"], ["Scan tool", "Repairs"], ["Compression", "Repairs"], ["Dyno pull", "Repairs"], ["Break-in", "Bad luck"], ["Insurance", "Bad luck"],
 	["Fine on credit", "Police"], ["axes", "Bad luck"], ["Body shop", "Paint and style"], ["Bought a", "Parts and tools"],
 	["Bought", "Parts and tools"], ["Ordered", "Parts and tools"], ["Sold", "Parts and tools"], ["Replace", "Repairs"], ["test", "Repairs"]]
@@ -21,6 +21,8 @@ var books := {}
 ## the list of races.
 var top := {}
 var sums := {"races": 0, "wins": 0, "streak": 0, "longest": 0}
+## Cups on the shelf in the garage (RoadWeek), oldest first. They come along into New Game+.
+var cups: Array[Dictionary] = []
 
 
 static func group_of(text: String) -> String:
@@ -54,7 +56,7 @@ func add_race(r: Dictionary) -> void:
 		for key in [_key(r.finish), _key(r.finish, r.car)]:
 			if not top.has(key) or float(r.et) < float(top[key].et):
 				top[key] = r
-	if r.kind != "test" and r.kind != "qualifying":
+	if not r.kind in ["test", "qualifying", "road_week"]:
 		sums.races += 1
 		sums.wins += int(r.won)
 		sums.streak = int(sums.streak) + 1 if r.won else 0
@@ -101,7 +103,7 @@ func by_car() -> Array:
 
 
 func to_dict() -> Dictionary:
-	return {"races": races.duplicate(true), "days": days.duplicate(true), "books": books.duplicate(true), "top": top.duplicate(true), "sums": sums.duplicate()}
+	return {"races": races.duplicate(true), "days": days.duplicate(true), "books": books.duplicate(true), "top": top.duplicate(true), "sums": sums.duplicate(), "cups": cups.duplicate(true)}
 
 
 ## A saved race, or {}.
@@ -126,6 +128,7 @@ static func from_dict(d) -> Records:
 			var clean := _clean(d.top[k])
 			if not clean.is_empty() and (not out.top.has(k) or clean.et < out.top[k].et):
 				out.top[k] = clean
+	out.cups = RoadWeek.clean_cups(d.get("cups"))
 	if d.get("sums") is Dictionary:
 		for k in out.sums:
 			if Career._num(d.sums.get(k)):
