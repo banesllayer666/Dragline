@@ -122,8 +122,8 @@ const C_COLD := Color("5ab4ff")
 func _draw_tyres(font: Font) -> void:
 	var car := run.car
 	var x := 37.0 if run.tree_type != ChristmasTree.TreeType.FLAG else 51.0
-	_plate(Rect2(x, 5, 20, 118), Color("1a1c26"))
-	var tube := Rect2(x + 4, 17, 6, 90)
+	_plate(Rect2(x, 5, 20, 106), Color("1a1c26"))  # short enough to leave the names over the cars free
+	var tube := Rect2(x + 4, 16, 6, 80)
 	draw_rect(tube.grow(1), Color("0c0c14"))
 	draw_rect(tube, Color("141a28"))
 	var at := func(c: float) -> float: return tube.end.y - clampf(c / THERMO_TOP_C, 0.0, 1.0) * tube.size.y
@@ -136,10 +136,8 @@ func _draw_tyres(font: Font) -> void:
 	var top: float = at.call(car.tyre_c)
 	draw_rect(Rect2(tube.position.x + 1, top, tube.size.x - 2, tube.end.y - top), colour)
 	draw_rect(Rect2(tube.position.x - 1, roundf(top), tube.size.x + 2, 1), C_TEXT)
-	draw_string(font, Vector2(x + 1, 14), "°C", HORIZONTAL_ALIGNMENT_CENTER, 18, 7, PixelSkin.C_DIM)
-	draw_string(font, Vector2(x + 1, 119), str(roundi(car.tyre_c)), HORIZONTAL_ALIGNMENT_CENTER, 18, 8, colour)
-	_plate(Rect2(x, 124, 20, 11), Color("1a1c26"))
-	draw_string(font, Vector2(x + 1, 132), Lang.t("TYRES"), HORIZONTAL_ALIGNMENT_CENTER, 18, 6, PixelSkin.C_ACCENT)
+	draw_string(font, Vector2(x + 1, 13), Lang.t("TYRES"), HORIZONTAL_ALIGNMENT_CENTER, 18, 6, PixelSkin.C_ACCENT)
+	draw_string(font, Vector2(x + 1, 107), "%d°" % roundi(car.tyre_c), HORIZONTAL_ALIGNMENT_CENTER, 19, 8, colour)
 
 
 ## No lights down here: the staging lamps, and the flag that is up until it isn't.

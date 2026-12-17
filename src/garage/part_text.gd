@@ -72,7 +72,7 @@ static func effects(p: Part) -> String:
 			"rigidity_add":
 				out.append("%d%% %s chassis" % [absi(roundi(float(v) * 100.0)), "stiffer" if float(v) > 0.0 else "weaker"])
 			"protection":
-				out.append("roll cage: any strip lets it run" if int(v) == Chassis.CAGE else "roll bar: strips let it run to %.2f s" % Chassis.CAGE_ET)
+				out.append("any strip lets it run" if int(v) == Chassis.CAGE else "strips let it run to %.2f s" % Chassis.CAGE_ET)
 			"tyre_opt_c":
 				out.append("best at %d°C" % roundi(float(v)))
 			"drag_area_m2":

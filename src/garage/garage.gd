@@ -2383,7 +2383,7 @@ func _refresh_service() -> void:
 		re.disabled = wear < 1.0
 	if b.shell >= 1.0:
 		var body := Kit.card(_service_box, "", 2)
-		var br := _wear_row(body, "Body shell, tired from twisting", b.shell)
+		var br := _wear_row(body, "Tired body shell", b.shell)
 		Kit.button(br, "Weld it up, %s, %s" % [Career.fmt_money(Chassis.mend_price(b)), _hours(_mend_hours())], func(): _say_service(mend_shell()))
 		body.add_child(Kit.wrapped("A tired shell takes less torque: %d%% less now. A stiffer chassis keeps it from happening again." % roundi(Chassis.TIRED_LOSS * b.shell), PixelSkin.C_DIM, PixelSkin.SMALL))
 	if Session.career == null:
