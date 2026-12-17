@@ -818,7 +818,8 @@ func test_the_screen_leads_through_a_week():
 		c.road.laid = ""
 		_times([12.2])
 		g._refresh()
-		g.open_window("tune")
+		g.open_window("service")
+		assert_true(g._test_buttons.scan.disabled, "no instruments along")
 		g.go_back()
 		assert_eq(g.tab, "roadweek", "back to the road book")
 		page.close_day()
@@ -828,6 +829,9 @@ func test_the_screen_leads_through_a_week():
 	assert_string_contains(g.race_message, "Road Week")
 	g.go_back()
 	assert_false(g.window_open)
+	g.open_window("service")
+	assert_false(g._test_buttons.scan.disabled, "at home they are where they were")
+	assert_string_contains(g._test_buttons.scan.text, "$60")
 	g.go_to("town")
 	assert_eq(g.place, "town")
 

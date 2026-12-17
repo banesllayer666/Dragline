@@ -81,9 +81,9 @@ const PATCH_H := 1.0
 const ENTRY := 300
 ## First prize by the number of the region, before × class: about one and a half times what five ordinary days bring there. Then
 ## everybody's share of it, first to last: the fourth has about an ordinary week.
-const PRIZES := {1: 3000, 2: 4600, 3: 7500, 4: 12800, 5: 17800, 6: 18400, 7: 22000}
+const PRIZES := {1: 3000, 2: 4600, 3: 7500, 4: 12800, 5: 18800, 6: 19000, 7: 22000}
 const CLASS_PRIZE := {"Street": 0.8, "Sport": 0.9, "Open": 1.0}
-const SHARES: PackedFloat32Array = [1.0, 0.85, 0.75, 0.66, 0.57, 0.49, 0.42, 0.35]
+const SHARES: PackedFloat32Array = [1.0, 0.88, 0.79, 0.7, 0.61, 0.52, 0.44, 0.36]
 ## For every day with a time, when you don't get to the end: a share of the first prize.
 const CONSOLATION := 0.05
 const REP_DAY := 1

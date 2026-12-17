@@ -17,7 +17,7 @@ func _shot(g: Control, path: String) -> void:
 	await _draw._shot(g, path)
 
 
-func run(draw: RefCounted, dir: String, how := "") -> void:
+func run(draw, dir: String, how := "") -> void:
 	var p = self
 	_draw = draw
 	_long = how == "long"
@@ -100,6 +100,9 @@ func run(draw: RefCounted, dir: String, how := "") -> void:
 	r.laid = ""
 	g.close_window()
 	await p._shot(g, dir + "/16_track_place.png")
+	var strip = draw.Canvas.new()
+	draw._race(strip, RoadWeek.venue(c).id, s.build.model.id, s.build.model.id, 1)
+	strip.save(dir + "/16_track_race.png")
 	s.build.add_fault("ignition_coil", 100.0)
 	s.build.add_fault("clutch_slip", 100.0)
 	for f in s.build.faults:

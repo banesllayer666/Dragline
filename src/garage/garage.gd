@@ -2484,9 +2484,10 @@ func _refresh_service() -> void:
 	Kit.clear(_service_box)
 	var b := Session.build
 	var away := _away()  # no new parts out there, and your own instruments or none
-	for kind in _test_buttons if away else {}:
-		_test_buttons[kind].text = "%s  free, %.1f h" % [SERVICE_TESTS[kind][2], SERVICE_TESTS[kind][1]]
-		_test_buttons[kind].disabled = kind != "inspect" and (kind == "dyno" or not RoadWeek.has_kit(Session.career, "meter"))
+	for kind in _test_buttons:
+		var t: Array = SERVICE_TESTS[kind]
+		_test_buttons[kind].text = "%s  %s, %.1f h" % [t[2], "free" if t[0] == 0 or away else "$%d" % t[0], t[1]]
+		_test_buttons[kind].disabled = away and kind != "inspect" and (kind == "dyno" or not RoadWeek.has_kit(Session.career, "meter"))
 	for f in b.faults:
 		var fault := FaultCatalog.get_fault(f.id)
 		if f.diagnosed and b.parts.has(fault.slot):
