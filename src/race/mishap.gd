@@ -322,10 +322,13 @@ static func rival_risk(b: CarBuild, s: CarSpec) -> Dictionary:
 
 ## What your game tells the friends' server about the car you bring.
 static func mine() -> Dictionary:
-	if is_quiet():
-		return {}
-	var out := risk(Session.build)
-	out["cylinders"] = maxi(1, EngineVoice.cylinders(EngineVoice.layout(Session.build.model.id)))
+	return {} if is_quiet() else risk_of(Session.build)
+
+
+## The same for any car: for a race for a stake the server works it out itself, from the car that is put up.
+static func risk_of(b: CarBuild) -> Dictionary:
+	var out := risk(b)
+	out["cylinders"] = maxi(1, EngineVoice.cylinders(EngineVoice.layout(b.model.id)))
 	return out
 
 

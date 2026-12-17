@@ -23,10 +23,18 @@ const CLOSING_TIMEOUT_MS := 2000
 const RATE := 90.0
 const COSTLY_RATE := 3.0
 const COSTLY_BURST := 12.0
-const COSTLY: PackedStringArray = ["set_car", "create_room", "join_room", "leave_room", "start_room", "accept_stake", "post_run", "get_ghost", "stake_status", "stake_held"]
+## The same in bytes. A car at stake or a run for the ladder is 15 to 30 KB, racing 3 KB a second.
+const BYTES_RATE := 65536.0
+const BYTES_BURST := 262144.0
+## Nobody needs more than this to say who they are.
+const HELLO_BYTES := 4096
+## So long without a poll and the others may have taken the server for dead.
+const STALL_MS := 2000
+const LADDER_EVERY_S := 15.0
+const COSTLY: PackedStringArray = ["set_car", "create_room", "join_room", "leave_room", "start_room", "accept_stake", "post_run", "get_ghost", "stake_status", "stake_held", "stake_settled"]
 
 var lobby: Lobby
-var _room_left := {}  ## id -> [messages, costly messages] they may still send
+var _room_left := {}  ## id -> [messages, costly messages, bytes] they may still send
 var _address := {}  ## id -> where they connect from
 var _closing_ms := {}  ## id -> since when
 var _tcp := TCPServer.new()
@@ -34,11 +42,13 @@ var _peers := {}  ## id -> WebSocketPeer
 var _opened_ms := {}  ## id -> when the TCP connection came in
 var _close_at_ms := {}  ## id -> when to close a refused peer (after its error went out)
 var _next_id := 1
+var _polled_ms := -1
 
 
 func _init(p_lobby: Lobby) -> void:
 	lobby = p_lobby
 	lobby.threaded = true
+	lobby.hall.save_every_s = LADDER_EVERY_S
 
 
 func listen(port: int, bind := "*") -> Error:
@@ -60,6 +70,8 @@ func peer_count() -> int:
 
 
 func poll(dt: float) -> void:
+	if _polled_ms >= 0 and Time.get_ticks_msec() - _polled_ms > STALL_MS:
+		lobby.stalled()
 	while _tcp.is_connection_available():
 		var tcp := _tcp.take_connection()
 		var from := tcp.get_connected_host()
@@ -85,18 +97,16 @@ func poll(dt: float) -> void:
 		if state == WebSocketPeer.STATE_OPEN:
 			while ws.get_available_packet_count() > 0:
 				var packet := ws.get_packet()
-				if not ws.was_string_packet():
+				if _close_at_ms.has(id) or lobby.kick.has(id):
 					continue
-				var msg := NetProtocol.decode(packet.get_string_from_utf8())
-				if msg.is_empty() or _close_at_ms.has(id):
-					continue
-				match allowance(id, msg):
-					"ok":
-						lobby.handle(id, msg)
-					"flood":
-						lobby.send(id, {"t": "error", "msg": "Too many messages"})
-						lobby.kick.append(id)
-						break
+				# Counted before anybody looks at it: rubbish is work too.
+				if not spend(id, packet.size()) or (packet.size() > HELLO_BYTES and not lobby.players.has(id)):
+					lobby.send(id, {"t": "error", "msg": "Too many messages"})
+					lobby.kick.append(id)
+					break
+				var msg := NetProtocol.decode(packet.get_string_from_utf8()) if ws.was_string_packet() else {}
+				if not msg.is_empty() and may(id, msg):
+					lobby.handle(id, msg)
 			if not lobby.players.has(id) and not _close_at_ms.has(id) and Time.get_ticks_msec() - _opened_ms[id] > HELLO_TIMEOUT_S * 1000.0:
 				ws.close()
 		elif state == WebSocketPeer.STATE_CLOSING:
@@ -118,6 +128,7 @@ func poll(dt: float) -> void:
 	_refill(dt)
 	lobby.tick(dt)
 	_flush()
+	_polled_ms = Time.get_ticks_msec()
 
 
 func may_connect(from: String) -> bool:
@@ -126,23 +137,34 @@ func may_connect(from: String) -> bool:
 	return from in ["127.0.0.1", "::1", "0:0:0:0:0:0:0:1"] or _address.values().count(from) < MAX_PER_ADDRESS
 
 
-## "ok", "skip" (too many of the kind that makes work for everybody) or "flood".
-func allowance(id: int, msg: Dictionary) -> String:
-	var left: Array = _room_left.get_or_add(id, [RATE * 2.0, COSTLY_BURST])
+func _left(id: int) -> Array:
+	return _room_left.get_or_add(id, [RATE * 2.0, COSTLY_BURST, BYTES_BURST])
+
+
+## One more packet, whatever is in it. False: this is a flood.
+func spend(id: int, bytes: int) -> bool:
+	var left := _left(id)
 	left[0] -= 1.0
-	if left[0] < 0.0:
-		return "flood"
-	if COSTLY.has(str(msg.get("t"))):
-		if left[1] < 1.0:
-			return "skip"
-		left[1] -= 1.0
-	return "ok"
+	left[2] -= bytes
+	return left[0] >= 0.0 and left[2] >= 0.0
+
+
+## False: too many of the kind that makes work for everybody. It is passed over.
+func may(id: int, msg: Dictionary) -> bool:
+	if not COSTLY.has(msg.get("t")):
+		return true
+	var left := _left(id)
+	if left[1] < 1.0:
+		return false
+	left[1] -= 1.0
+	return true
 
 
 func _refill(dt: float) -> void:
 	for left in _room_left.values():
 		left[0] = minf(RATE * 2.0, left[0] + RATE * dt)
 		left[1] = minf(COSTLY_BURST, left[1] + COSTLY_RATE * dt)
+		left[2] = minf(BYTES_BURST, left[2] + BYTES_RATE * dt)
 
 
 func _flush() -> void:

@@ -55,12 +55,12 @@ static func settle_career(take: String, save, path := Session.CAREER_SAVE) -> vo
 		DirAccess.copy_absolute(path, path + ".before")
 		DirAccess.remove_absolute(path)
 	if take == "cloud":
-		SafeFile.write(path, save)
+		SafeFile.write(path, Preview.taken_over(save) if Preview.on() else save)
 
 
 ## A career was saved here: the page sends it on.
 static func career_saved(text: String) -> void:
-	if on() and not _player.is_empty():
+	if on() and not _player.is_empty() and not Preview.on():
 		var page = JavaScriptBridge.get_interface("redline")
 		if page != null:
 			page.saved(text)

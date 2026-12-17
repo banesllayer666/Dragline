@@ -28,6 +28,16 @@ var rng := RandomNumberGenerator.new()
 
 var _next_room := 1
 
+## A race with computer drivers is work for the server: so often one player may start one.
+const START_EVERY_S := 10.0
+const TOO_SOON := "Wait a few seconds before you start the next race"
+## After the server stood still, players may drop out for this long without it being their doing.
+const SHAKY_S := 10.0
+var _clock_s := 0.0
+var _started := {}  ## name in lower case -> when they last started such a race
+var _shaky_until := -1.0
+var _jobs: Array[Dictionary] = []  ## {"task", "out": [result], "done": Callable}
+
 
 func _init(p_group_key: String, p_hall: Hall = null) -> void:
 	group_key = p_group_key
@@ -69,6 +79,8 @@ func handle(peer: int, msg: Dictionary) -> void:
 			var r := hall.stake_result(str(msg.get("id")))
 			if not r.is_empty():
 				send(peer, r)
+		"stake_settled":
+			hall.heard(str(msg.get("id")), players[peer].name)
 		"post_run":
 			_post_run(peer, msg)
 		"get_ghost":
@@ -90,7 +102,10 @@ func peer_left(peer: int) -> void:
 
 
 func tick(dt: float) -> void:
+	_clock_s += dt
 	_collect_checks()
+	_collect_jobs()
+	hall.tick(dt)
 	for room in rooms.values():
 		room.tick(dt)
 
@@ -109,7 +124,7 @@ func broadcast_lobby() -> void:
 	for id in rooms:
 		var r: NetRoom = rooms[id]
 		rlist.append({"id": id, "host": r.host, "format": r.format, "size": r.size,
-			"members": r.members.duplicate(), "started": r.started, "stake": r.stake, "offers": r.offers_shown()})
+			"members": r.members.duplicate(), "started": r.started, "stake": r.stake, "offers": r.offers_shown(), "breakdowns": r.breakdowns})
 	for p in players:
 		send(p, {"t": "lobby", "players": plist, "rooms": rlist})
 
@@ -123,8 +138,8 @@ func _hello(peer: int, msg: Dictionary) -> void:
 	if not (msg.get("key") is String) or msg.key != group_key:
 		_refuse(peer, "Wrong group key")
 		return
-	if not (msg.get("version") is String) or msg.version != NetProtocol.VERSION:
-		_refuse(peer, "Version mismatch: server %s, you %s" % [NetProtocol.VERSION, str(msg.get("version"))])
+	if not (msg.get("version") is String) or msg.version != NetProtocol.version():
+		_refuse(peer, "Version mismatch: server %s, you %s" % [NetProtocol.version(), str(msg.get("version")).left(40)])
 		return
 	var name := str(msg.get("name", "")).strip_edges() if msg.get("name") is String else ""
 	if name.length() < 1 or name.length() > MAX_NAME:
@@ -145,6 +160,8 @@ func _hello(peer: int, msg: Dictionary) -> void:
 	players[peer] = {"name": name, "room": 0, "car": null, "look": Livery.new().to_dict()}
 	send(peer, {"t": "welcome", "id": peer, "server": hall.server_id})
 	send(peer, {"t": "ladder", "classes": hall.ladder()})
+	for id in hall.unheard(name):  # missed while away, or given up
+		send(peer, hall.stake_result(id))
 	broadcast_lobby()
 
 
@@ -197,8 +214,38 @@ func _enter(player: String, g: Dictionary) -> void:
 			send(p, {"t": "ladder", "classes": hall.ladder()})
 
 
+## Runs `job` on another thread (a real server) and gives what it returns to `done`, on this one. `job` may touch nothing that is used here.
+func work(job: Callable, done: Callable) -> void:
+	if not threaded:
+		done.call(job.call())
+		return
+	var out := [null]
+	_jobs.append({"out": out, "done": done, "task": WorkerThreadPool.add_task(func(): out[0] = job.call())})
+
+
+func _collect_jobs() -> void:
+	for j in _jobs.duplicate():
+		if WorkerThreadPool.is_task_completed(j.task):
+			WorkerThreadPool.wait_for_task_completion(j.task)
+			_jobs.erase(j)
+			j.done.call(j.out[0])
+
+
+## The server stood still for a while: who drops out now was probably cut off by it.
+func stalled() -> void:
+	_shaky_until = _clock_s + SHAKY_S
+
+
+func is_shaky() -> bool:
+	return _clock_s <= _shaky_until
+
+
 ## Before the server goes away.
 func stop() -> void:
+	for j in _jobs:
+		WorkerThreadPool.wait_for_task_completion(j.task)
+	_jobs.clear()
+	hall.flush()
 	for c in _checking.values():
 		WorkerThreadPool.wait_for_task_completion(c.task)
 	_checking.clear()
@@ -269,13 +316,34 @@ func _start_room(peer: int, msg := {}) -> void:
 		if room.members.size() != 2 or not room.offers.has_all(room.members):
 			send(peer, {"t": "error", "msg": "Both of you must accept the stake first"})
 			return
-		room.seen[peer] = msg.get("seen") if msg.get("seen") is Dictionary else {}
+		room.seen[peer] = _seen_of(msg)
 		for m in room.members:
 			if not room.has_seen(m):
 				send(peer, {"t": "error", "msg": "Their car has changed: look again, then press Start" if m == peer else "%s has to look at your car and accept again" % players[m].name})
 				return
+		var no := hall.why_no_stake(room.members.map(func(m): return players[m].name))
+		if no != "":
+			send(peer, {"t": "error", "msg": no})
+			return
+	if threaded and room.members.size() < room.size:
+		var who: String = players[peer].name.to_lower()
+		if _clock_s - float(_started.get(who, -INF)) < START_EVERY_S:
+			send(peer, {"t": "error", "msg": TOO_SOON})
+			return
+		for n in _started.keys():
+			if _clock_s - _started[n] >= START_EVERY_S:
+				_started.erase(n)
+		_started[who] = _clock_s
 	room.start()
 	broadcast_lobby()
+
+
+## What a player says they were looking at when they agreed: only what is compared (NetRoom.has_seen).
+static func _seen_of(msg: Dictionary) -> Dictionary:
+	var s = msg.get("seen")
+	if not (s is Dictionary) or not (s.get("model") is String) or not (s.get("class") is String):
+		return {}
+	return {"model": s.model.left(40), "value": s.get("value"), "class": s["class"].left(40)} if NetProtocol.is_number(s.get("value")) else {}
 
 
 ## A member agrees to the room's stake with the car they bring.
@@ -287,6 +355,6 @@ func _accept_stake(peer: int, msg: Dictionary) -> void:
 	if car.is_empty():
 		send(peer, {"t": "error", "msg": "Car data not valid"})
 		return
-	room.offers[peer] = car
-	room.seen[peer] = msg.get("seen") if msg.get("seen") is Dictionary else {}
+	room.offer(peer, CarSave.for_stake(car))
+	room.seen[peer] = _seen_of(msg)
 	broadcast_lobby()

@@ -12,21 +12,19 @@ On your PC, in the project folder. The pack is made by `tools/build.ps1`, togeth
 
 ```
 ssh YOUR_USER@YOUR_SERVER "mkdir -p redline-garage/lib .config/systemd/user"
+scp server/arm64/run.sh server/arm64/65_redline.nft YOUR_USER@YOUR_SERVER:redline-garage/
+scp server/arm64/redline-garage.service YOUR_USER@YOUR_SERVER:.config/systemd/user/
 scp export/RedlineGarage-0.16.0-server.pck YOUR_USER@YOUR_SERVER:redline-garage/game.pck
 ssh YOUR_USER@YOUR_SERVER
 ```
 
 Everything in steps 2 to 6 is typed on the server.
 
-## 2. Download the files
+## 2. Download Godot
 
 ```
 cd ~/redline-garage
-RAW=https://raw.githubusercontent.com/banesllayer666/Dragline/main/server/arm64
 wget -O godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.arm64.zip
-wget -O run.sh $RAW/run.sh
-wget -O ~/.config/systemd/user/redline-garage.service $RAW/redline-garage.service
-wget -O 65_redline.nft $RAW/65_redline.nft
 ```
 
 Check that Godot arrived whole. It must say `OK`; if not, download it again.
@@ -103,7 +101,7 @@ Send your friends three things: `export/RedlineGarage-0.16.0-windows.zip`, the a
 | See what it's doing | `journalctl --user -u redline-garage -n 50` |
 | Restart | `systemctl --user restart redline-garage` |
 | Stop, and not start again | `systemctl --user disable --now redline-garage` |
-| Back up the ladder | `cp -a ~/redline-garage/data ~/redline-garage-backup` |
+| Back up the ladder and the results of stakes | `cp -a ~/redline-garage/data ~/redline-garage-backup` |
 
 **New game version:** build it, copy the new pack over `game.pck` (the `scp` line in step 1) and restart. Everyone must update at the same time, because the server refuses other versions. The ladder is kept. If the game moved to a newer Godot, replace `godot` too.
 
@@ -122,7 +120,7 @@ Send your friends three things: `export/RedlineGarage-0.16.0-windows.zip`, the a
 
 ## The browser version
 
-`tools/build.ps1` puts the game as a web page in `export/web` (it needs `web_nothreads_release.zip` from Godot's export templates). Copy that folder to your web server as `/redline/play/`. Any address works, with or without https. Its files are named after the version, so a browser never mixes two.
+`tools/build.ps1` puts the game as a web page in `export/web` (it needs `web_nothreads_release.zip` from Godot's export templates). Copy that folder to your web server as `/redline/play/`. Use https when anyone plays from outside your home: without it, codes can be read on the way. Its files are named after the version, so a browser never mixes two.
 
 Players choose a name and get a recovery code; their career is kept on the server, and they race friends without the group key. That is done by a small Node service, `server/players` (run `npm install` there once). It needs the group key, so run it with the friends server's settings:
 
@@ -130,10 +128,14 @@ Players choose a name and get a recovery code; their career is kept on the serve
 [Service]
 WorkingDirectory=%h/redline-players
 EnvironmentFile=%h/redline-garage/server.env
-Environment=PORT=8425 ADMIN_PORT=8426 DATA_DIR=%h/redline-players/data FRIENDS=127.0.0.1:7777
+Environment=PORT=8425 ADMIN_PORT=8426 DATA_DIR=%h/redline-players/data FRIENDS=127.0.0.1:7777 MAX_DISK_MB=500
 ExecStart=/usr/bin/node server.mjs
 Restart=on-failure
+MemoryMax=256M
+NoNewPrivileges=yes
 ```
+
+`MAX_DISK_MB` is what all careers together may take. When it is reached, older copies of careers go first, then careers that grow are no longer kept on the server (the player is told).
 
 In a Caddyfile, where no login is asked:
 
@@ -151,13 +153,34 @@ handle_path /redline/* {
 }
 ```
 
-The service also has a page for you on port 8426: every player with their code, where they are in their career, a new code for someone who lost theirs, an earlier career brought back, and removing a player. It has no login of its own, so it must stay behind one:
+New names, codes and connections are limited for each visitor and for all together. The service learns a visitor's address from the `X-Forwarded-For` header, which Caddy sends by itself. If a tunnel on the same machine (such as Tailscale Funnel) stands before Caddy, tell Caddy to believe it, at the top of the Caddyfile. Without this everybody counts as one visitor and only the limits for all apply:
+
+```
+{
+	servers {
+		trusted_proxies static 127.0.0.1/32 ::1/128
+	}
+}
+```
+
+The service also has a page for you on port 8426: every player with their code, where they are in their career, a new code for someone who lost theirs, an earlier career brought back, and removing a player. **It has no login of its own and shows every code, so it must stay behind one.** This asks for a name and password (make the hash with `caddy hash-password`; before Caddy 2.8 the word is `basicauth`):
 
 ```
 redir /redline-admin /redline-admin/
 handle_path /redline-admin/* {
+	basic_auth {
+		YOUR_NAME THE_HASH
+	}
 	reverse_proxy 127.0.0.1:8426
 }
 ```
 
+If a public link leads to this web server, let it pass `/redline/` only, and check from outside that `/redline-admin/` can't be opened.
+
 `node players.mjs` does the most needed of that on the command line. Windows players can race there too: the address is `wss://YOUR_SERVER/redline/net` and their own code goes where the group key is asked. Anyone with the link can play, so keep the number of players in mind: 32 at once.
+
+## A preview of the next version
+
+`tools/build.ps1 -Preview` builds the same game as a preview, in `export/preview`. Copy its `web` folder to the web server as `/redline/preview/`, beside `/redline/play/`. It starts from a copy of the player's career and nothing in it goes back: it keeps its saves apart, in the browser and on a PC (the folder `RedlineGarage-preview`), and the player service refuses to save for it.
+
+A preview can't race on the stable friends server, so that nobody's real car is raced for by a career that is only tried out. For races among previews, run a second friends server with `RedlineGarage-...-preview-server.pck`, with its own folder and port.

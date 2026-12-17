@@ -15,10 +15,16 @@
     return have === 'guest' ? 'keep' : 'fresh'; // a career begun without a name comes along
   }
   /** The preview of the next version lives under .../preview/. It starts from a copy of your career and never touches the real one. */
-  const isPreview = path => /\/preview(\/|$)/.test(path);
+  const isPreview = (path, ...signs) => { // in the address, however it is written, or in what the build says about itself
+    let plain = path;
+    try { plain = decodeURIComponent(path); } catch { /* as it is */ }
+    return /\/preview(\/|$)/i.test(plain) || signs.some(s => /preview/i.test(s ?? ''));
+  };
   if (typeof module !== 'undefined') { module.exports = { choose, isPreview }; return; }
 
-  const PREVIEW = isPreview(location.pathname);
+  // tools/build.ps1 -Preview writes <meta name="redline-build" content="preview"> into the page and names its files "...-preview".
+  const BUILD = document.querySelector('meta[name="redline-build"]')?.content || (document.currentScript?.src ?? '').split('/').pop().replace(/\.player\.js.*$/, '');
+  const PREVIEW = isPreview(location.pathname, BUILD);
   if (PREVIEW && root.indexedDB) { // the game keeps its files in here: give the preview a place of its own
     const open = IDBFactory.prototype.open;
     IDBFactory.prototype.open = function (name, ...version) { return open.call(this, 'preview' + name, ...version); };
@@ -41,7 +47,7 @@
   }
 
   const WHY = { taken: 'Somebody already has that name. If it is you, use your code.', name: 'Use 1 to 16 letters, numbers and simple signs.', code: 'No player has that code. Check it once more.',
-    busy: 'Too many people at once. Try again in a minute.', full: 'There is no room for new players.' };
+    busy: 'Too many people at once. Try again in a minute.', full: 'There is no room for new players.', saveFull: 'There is no room on the server. Your career is saved in this browser only.', notCopied: 'Your career could not be fetched, so this preview starts without it. Reload the page to try again.' };
   const why = r => WHY[r.error] ?? (r.status === 0 || r.status >= 500 ? 'The player service does not answer. You can still play without a name.' : 'That did not work.');
 
   const Player = {
@@ -57,12 +63,14 @@
     forget() { mem.set('player', null); },
 
     /** The preview: a copy of the career on the server the first time, after that the one tried out here. Nothing goes back. */
-    async tryOut(p, have) {
-      const who = p?.id ?? 'guest';
+    async tryOut(p, have, toast) {
+      let who = p?.id ?? 'guest';
       let take = have === who ? 'keep' : 'fresh', save = null;
       if (p && have !== who) {
         const r = await call('GET', 'save', null, p.token);
+        if (r.status === 401) { Player.forget(); return { gone: true }; }
         if (r.status === 200) { save = r.save; take = 'cloud'; }
+        else if (r.status !== 404) { who = null; toast(WHY.notCopied); } // (404: there is none yet)
       }
       mem.set('have', who);
       root.redline = { player: p ? { name: p.name, code: p.code, token: p.token } : null, take, save, push: false, saved() {},
@@ -73,7 +81,7 @@
     /** Gets everything ready for the game; toast(text) tells what goes wrong later. */
     async ready(toast) {
       const p = me(), have = mem.get('have');
-      if (PREVIEW) return Player.tryOut(p, have);
+      if (PREVIEW) return Player.tryOut(p, have, toast);
       let server = null, save = null;
       if (p) {
         const r = await call('GET', 'me', null, p.token);
@@ -94,13 +102,14 @@
         if (off || busy || waiting === null) return;
         const text = waiting;
         busy = true;
-        const r = await call('PUT', 'save', { rev: Number(mem.get('known') ?? 0), save: text }, p.token, last && text.length < 60000);
+        const r = await call('PUT', 'save', { rev: Number(mem.get('known') ?? 0), save: text, build: BUILD }, p.token, last && text.length < 60000);
         busy = false;
         if (r.status === 200) {
           mem.set('known', String(r.rev));
           if (waiting === text) { waiting = null; mem.set('unsent', null); } else timer = setTimeout(send, 1500);
         } else if (r.status === 409) { off = true; toast('This career went on somewhere else. Reload the page to continue from there.'); }
-        else if (r.status === 400 || r.status === 401 || r.status === 413) { off = true; toast('Your career is no longer saved on the server, only in this browser.'); }
+        else if (r.status === 507) { off = true; toast(WHY.saveFull); }
+        else if (r.status === 400 || r.status === 401 || r.status === 403 || r.status === 413) { off = true; toast('Your career is no longer saved on the server, only in this browser.'); }
         else timer = setTimeout(send, 20000); // later, when the server is back
       };
       addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') send(true); });
