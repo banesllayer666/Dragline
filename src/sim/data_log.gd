@@ -33,7 +33,7 @@ func record(t_since_launch: float, car: CarSim) -> void:
 	t_s.append(size() / SAMPLE_HZ)
 	rpm.append(car.engine_rpm)
 	speed_mph.append(car.speed_mps * Timeslip.MPS_TO_MPH)
-	boost_psi.append(car.spec.boost_at(car.engine_rpm))
+	boost_psi.append(car.spec.boost_in(car.engine_rpm, car.gear))
 	afr.append(car.spec.afr)
 	distance_m.append(car.distance_m)
 	gear.append(car.gear)

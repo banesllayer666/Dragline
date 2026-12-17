@@ -10,7 +10,6 @@ const CLUTCH_SLIP_EPS_RPM := 30.0
 const SLIP_PEAK_MPS := 1.0
 const CLUTCH_SLIP_PASSES := 0.3
 const SPIN_GRIP_FACTOR := 0.8
-const WHEEL_EQUIV_MASS_KG := 150.0
 const HP_TO_W := 745.7
 const SHIFT_WINDOW_RPM := 250.0
 const TRACTION_SUBSTEPS := 4
@@ -35,6 +34,16 @@ const MISFIRE_CYCLE_S := 0.12
 const MISFIRE_ON_S := 0.04
 const MISFIRE_POWER := 0.3
 const CUTOUT_S := 0.6
+## Traction control: the slip (m/s) at which the gentlest and the sharpest setting step in, the share of the grip it lets through
+## while the tyres hold and while they spin, the most it takes out, and how fast it takes and gives back (per second): it is
+## never quite there in time and always a little late to let go.
+const TC_FROM_SOFT := 2.5
+const TC_FROM_SHARP := 0.85
+const TC_HOLDING := 0.9
+const TC_SPINNING := 0.6
+const TC_MAX_CUT := 0.75
+const TC_TAKE_PER_S := 9.0
+const TC_GIVE_PER_S := 3.0
 
 var spec: CarSpec
 var time_s := 0.0
@@ -68,6 +77,11 @@ var _wheelie_hold_s := 0.0
 var _cut_left_s := 0.0
 var _cut_done := false
 var _logged := {}
+## Share of the torque traction control is holding back.
+var _tc_cut := 0.0
+var _tc_on := false
+## What the driven tyres could hold a moment ago, in N.
+var _tyres_hold := 0.0
 
 
 func _init(car_spec: CarSpec) -> void:
@@ -107,7 +121,9 @@ func step(input: RunInput, dt: float) -> void:
 	var thr := driver_thr * (WHEELIE_THROTTLE_FACTOR + (spec.handling - 0.5) * 0.3 if wheelie else 1.0)
 
 	if input.transbrake:
-		var target := spec.idle_rpm + thr * (spec.launch_rpm - spec.idle_rpm)
+		# Held by the brake, an engine can't turn its converter faster than the stall speed.
+		var leave_at := minf(spec.launch_rpm, spec.stall_rpm) if spec.is_automatic() else spec.launch_rpm
+		var target := spec.idle_rpm + thr * (leave_at - spec.idle_rpm)
 		var rate := REV_UP_RPM_S if target > engine_rpm else REV_DOWN_RPM_S
 		engine_rpm = move_toward(engine_rpm, target, rate * dt)
 		speed_mps = 0.0
@@ -118,6 +134,8 @@ func step(input: RunInput, dt: float) -> void:
 		wheelie = false
 		_wheelie_hold_s = 0.0
 		twist = 0.0
+		_tc_cut = 0.0
+		_tc_on = false
 		return
 
 	_update_shifting(input, dt)
@@ -133,7 +151,7 @@ func step(input: RunInput, dt: float) -> void:
 	if nos_active:
 		nos_torque = spec.nos_hp_for_gear(gear) * HP_TO_W / (engine_rpm * TAU / 60.0)
 		nos_remaining_s = maxf(0.0, nos_remaining_s - dt)
-	var eng_t := thr * spec.engine_torque_at(engine_rpm) + nos_torque
+	var eng_t := thr * spec.engine_torque_in(engine_rpm, gear) + nos_torque
 	if engine_rpm >= spec.rev_limiter_rpm:
 		eng_t = 0.0
 		limiter_hit = true
@@ -141,10 +159,14 @@ func step(input: RunInput, dt: float) -> void:
 	if broken:
 		nos_active = false
 
-	if eng_t > spec.clutch_nm:
+	if eng_t > spec.clutch_nm and not spec.is_automatic():
 		eng_t = spec.clutch_nm + (eng_t - spec.clutch_nm) * CLUTCH_SLIP_PASSES
 	var drive_t := 0.0
-	if is_shifting:
+	if spec.is_automatic():
+		if not is_shifting:
+			drive_t = eng_t * spec.converter_gain(wheel_equiv_rpm, engine_rpm) * ratio * spec.drivetrain_efficiency
+		_turn_converter(_rpm_for(_pending_gear) if is_shifting else wheel_equiv_rpm, thr, dt)
+	elif is_shifting:
 		engine_rpm = move_toward(engine_rpm, maxf(_rpm_for(_pending_gear), spec.idle_rpm),
 				REV_DOWN_RPM_S * dt)
 	elif engine_rpm > wheel_equiv_rpm + CLUTCH_SLIP_EPS_RPM:
@@ -155,6 +177,8 @@ func step(input: RunInput, dt: float) -> void:
 		engine_rpm = maxf(wheel_equiv_rpm, spec.idle_rpm)
 
 	var drive_f := drive_t / spec.tyre_radius_m
+	if spec.traction_control > 0.0:
+		drive_f *= 1.0 - _traction_cut(drive_f, dt)
 	# Tyre/body integration is stiff at high grip: sub-step it so it stays stable.
 	var h := dt / TRACTION_SUBSTEPS
 	var spun := false
@@ -165,6 +189,28 @@ func step(input: RunInput, dt: float) -> void:
 		lifted = lifted or wheelie
 	wheelspin = spun
 	wheelie = lifted
+
+
+## The engine goes to the speed its converter lets it have, never slower than the gearbox side and never past the limiter.
+func _turn_converter(out_rpm: float, thr: float, dt: float) -> void:
+	var target := minf(spec.converter_rpm(out_rpm, thr), spec.rev_limiter_rpm + 1.0)
+	var rate := REV_UP_RPM_S if target > engine_rpm else REV_DOWN_RPM_S
+	engine_rpm = maxf(move_toward(engine_rpm, target, rate * dt), minf(out_rpm, spec.rev_limiter_rpm + 1.0))
+
+
+## Traction control: the share of the drive it holds back. Once the tyres slip it lets through a little less than they hold.
+func _traction_cut(drive_f: float, dt: float) -> float:
+	var slip := wheel_speed_mps - speed_mps
+	if slip > lerpf(TC_FROM_SOFT, TC_FROM_SHARP, spec.traction_control):
+		_tc_on = true
+	var want := 0.0
+	if _tc_on and drive_f > 0.0:
+		# What spins up with the car takes its share of the drive before the road gets any.
+		var lets := _tyres_hold * (1.0 + spec.wheel_inertia_kg / spec.mass_kg) * (TC_SPINNING if slip > SLIP_PEAK_MPS else TC_HOLDING)
+		want = clampf(1.0 - lets / drive_f, 0.0, TC_MAX_CUT)
+		_tc_on = want > 0.0  # on guard until the tyres hold all there is
+	_tc_cut = move_toward(_tc_cut, want, (TC_TAKE_PER_S if want > _tc_cut else TC_GIVE_PER_S) * dt)
+	return _tc_cut
 
 
 ## Engine torque after fault symptoms: misfire, cut-out, breakage (no drive at all).
@@ -198,7 +244,7 @@ func _log(kind: String, text: String) -> void:
 ## Standing burnout (front brake on, rear wheels spinning): the car stays put, the tyres heat up.
 func burnout(dt: float) -> void:
 	time_s += dt
-	engine_rpm = move_toward(engine_rpm, spec.launch_rpm, REV_UP_RPM_S * dt)
+	engine_rpm = move_toward(engine_rpm, minf(spec.launch_rpm, spec.stall_rpm) if spec.is_automatic() else spec.launch_rpm, REV_UP_RPM_S * dt)
 	speed_mps = 0.0
 	wheel_speed_mps = BURNOUT_WHEEL_MPS
 	wheelspin = true
@@ -230,6 +276,7 @@ func _integrate_traction(drive_f: float, h: float) -> void:
 		if twist > 1.08:
 			_log("twist", "The body twisted at the launch")
 	peak_twist = maxf(peak_twist, twist)
+	_tyres_hold = max_tr
 	var slip := wheel_speed_mps - speed_mps
 	var traction: float
 	if slip <= SLIP_PEAK_MPS:
@@ -243,7 +290,7 @@ func _integrate_traction(drive_f: float, h: float) -> void:
 		resist += spec.rolling_resistance * weight
 	accel_mps2 = (traction - resist) / spec.mass_kg
 	speed_mps = maxf(0.0, speed_mps + accel_mps2 * h)
-	wheel_speed_mps = maxf(0.0, wheel_speed_mps + (drive_f - traction) / WHEEL_EQUIV_MASS_KG * h)
+	wheel_speed_mps = maxf(0.0, wheel_speed_mps + (drive_f - traction) / spec.wheel_inertia_kg * h)
 	if not is_shifting:
 		# Hard limiter: the engine can't spin the wheels past the limiter in this gear.
 		wheel_speed_mps = minf(wheel_speed_mps, _wheel_speed_at(spec.rev_limiter_rpm + 1.0, gear))

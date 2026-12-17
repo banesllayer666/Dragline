@@ -62,12 +62,12 @@ static func after_run(build: CarBuild, log: DataLog, rng: RandomNumberGenerator)
 	build.km = mini(build.km + CarAge.KM_PER_RUN, CarAge.MAX_KM)
 	Chassis.after_run(build, log.peak_twist)
 	for slot in Part.SLOTS:
-		if build.parts.has(slot):
+		if build.parts.has(slot) and build.uses(slot):
 			var part: Part = build.parts[slot]
 			var w: float = SLOT_WEAR.get(slot, 0.3) * driveline_wear(build, slot, spec) * s * quality_factor(part.quality) * float(PartLine.get_line(build.line_of(slot)).wear) * age * (BLACK_WEAR if part.black else 1.0)
 			build.wear[slot] = minf(100.0, float(build.wear.get(slot, 0.0)) + w)
 	for slot in Part.SLOTS:
-		if not build.parts.has(slot):
+		if not build.parts.has(slot) or not build.uses(slot):
 			continue
 		var options: Array[Fault] = []
 		for f in FaultCatalog.for_slot(slot):

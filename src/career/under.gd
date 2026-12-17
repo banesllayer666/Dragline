@@ -74,9 +74,20 @@ static func strip_refusal(b: CarBuild, street := true) -> String:
 	for slot in b.parts:
 		if b.parts[slot].black:
 			return "The strip checks every car: take the %s off first" % b.parts[slot].display_name
+	var banned := banned_part(b)
+	if banned != null:
+		return ("Legal strips don't allow %s. Take it off, or race on the street" if street else "Legal strips don't allow %s. Take it off first") % banned.display_name.to_lower()
 	if b.origin == "hot":
 		return "The strip checks papers, and this car has none"
 	return Chassis.strip_refusal(b, street)
+
+
+## The part that a legal strip's rules forbid although any shop sells it, or null.
+static func banned_part(b: CarBuild) -> Part:
+	for slot in b.parts:
+		if b.parts[slot].effects.get("strip_banned", false):
+			return b.parts[slot]
+	return null
 
 
 ## Tonight's parts: {"part", "price", "key"}.

@@ -25,7 +25,7 @@ static func of(b: CarBuild) -> Dictionary:
 		torque = maxf(torque, s.engine_torque_at(p.x))
 	var out := {"hp": CarBuild.peak_hp(s), "nm": torque, "sixty": run.sixty, "zero60": run.zero60, "eighth": run.eighth, "et": run.et, "mph": run.mph,
 		"top": Tuner.top_mph(s), "kg": s.mass_kg, "grip": s.tyre_grip, "drag": s.drag_area_m2, "gears": s.gear_count(), "shift_s": s.shift_time_s,
-		"drive": CarModel.DRIVES[int(s.drive)], "wear": wear_rate(b),
+		"drive": CarModel.DRIVES[int(s.drive)], "wear": wear_rate(b), "behind": maxf(FaultModel.driveline_wear(b, "gearbox", s), FaultModel.driveline_wear(b, "differential", s)),
 		"twist": Chassis.load_nm(s) / maxf(1.0, s.rigidity_nm * Chassis.shell_left(b)), "takes": s.rigidity_nm * Chassis.shell_left(b)}
 	out["figures"] = {"power": roundi(clampf(log(hp / 60.0) / log(1600.0 / 60.0), 0.0, 1.0) * 100.0), "launch": _of_100("launch", run.sixty), "accel": _of_100("accel", run.et),
 		"top": _of_100("top", out.top), "grip": _of_100("grip", s.tyre_grip), "aero": _of_100("aero", s.drag_area_m2), "handling": _of_100("handling", s.handling),
@@ -46,6 +46,8 @@ static func wear_rate(b: CarBuild) -> float:
 	var sum := 0.0
 	var n := 0.0
 	for slot in b.parts:
+		if not b.uses(slot):
+			continue
 		var w: float = FaultModel.SLOT_WEAR.get(slot, 0.3)
 		sum += w * FaultModel.quality_factor(b.parts[slot].quality) * float(PartLine.get_line(b.line_of(slot)).wear)
 		n += w * 1.5  # factory parts
@@ -65,7 +67,7 @@ static func with_part(b: CarBuild, p: Part, line := PartLine.STANDARD) -> Dictio
 		other.apply_clamp()
 		other.tune.shift_light_rpm = other.tune.rev_limiter_rpm - 300.0
 	other.apply_clamp()
-	return {"before": of(b), "after": of(other)}
+	return {"before": of(b), "after": of(other), "idle": not other.uses(p.slot)}
 
 
 ## The differences worth saying, in words: ["0.21 s quicker over the quarter", "+38 hp", ...], most important first.
@@ -73,6 +75,8 @@ static func gains(d: Dictionary) -> Array[String]:
 	var a: Dictionary = d.before
 	var z: Dictionary = d.after
 	var out: Array[String] = []
+	if d.get("idle", false):
+		return ["nothing: an automatic gearbox has no clutch"] as Array[String]
 	var et: float = a.et - z.et
 	out.append("no quicker over the quarter by itself" if absf(et) < 0.005 else "%.2f s %s over the quarter" % [absf(et), "quicker" if et > 0.0 else "slower"])
 	for k in [["hp", "%+d hp", 1.0, 1.0], ["sixty", "%+.2f s to 60 ft", 0.005, 1.0], ["top", "%+d mph top speed", 1.0, 1.0], ["kg", "%+d kg", 1.0, 1.0], ["grip", "%+.2f grip", 0.005, 1.0], ["drag", "%+.2f drag", 0.005, 1.0],
@@ -88,4 +92,7 @@ static func gains(d: Dictionary) -> Array[String]:
 		var by: int = z.figures[k] - a.figures[k]
 		if by != 0:
 			out.append("%+d %s" % [by, NAMES[k].to_lower()])
+	var behind: float = z.behind / a.behind - 1.0
+	if absf(behind) > 0.03:
+		out.append("gearbox and differential wear %d%% %s" % [absi(roundi(behind * 100.0)), "slower" if behind < 0.0 else "faster"])
 	return out
