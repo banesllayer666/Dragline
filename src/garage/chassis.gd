@@ -78,7 +78,6 @@ static func load_nm(s: CarSpec) -> float:
 	if engine > s.clutch_nm:
 		engine = s.clutch_nm + (engine - s.clutch_nm) * CarSim.CLUTCH_SLIP_PASSES
 	var sent := engine * s.gear_ratios[0] * s.final_drive * s.drivetrain_efficiency
-	var grip := s.tyre_grip * (1.0 + CarSim.WARM_GRIP)  # on tyres that are warm
 	var w := s.mass_kg * CarSim.G
 	var held := w
 	var grip := s.tyre_grip * (1.0 + CarSim.WARM_GRIP)  # after a good burnout, or the sheet would promise too much
