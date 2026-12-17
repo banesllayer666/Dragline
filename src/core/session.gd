@@ -590,9 +590,12 @@ func race_spec() -> CarSpec:
 	return s
 
 
-func after_run(run: DragRun, seed := -1) -> String:
+## `night`, `venue` and `by` (a hired driver's name) go into the car's notebook with the times.
+func after_run(run: DragRun, seed := -1, night: Conditions = null, venue := "", by := "") -> String:
 	if run == null or run.timeslip == null or not run.timeslip.has_left():
 		return ""
+	if not lesson:
+		Notebook.write(build, run, night if night != null else tonight(), venue, career.day if career != null else 0, by)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed if seed >= 0 else Time.get_ticks_usec()
 	var want := build.tune.fuel

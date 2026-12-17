@@ -4,6 +4,7 @@ extends SceneTree
 ##   powershell -NoProfile -File tools/preview.ps1 race <venue> <model> <rival model> <out.png> [lanes]
 ##   powershell -NoProfile -File tools/preview.ps1 garage <tab> <out.png> [career]
 ##   powershell -NoProfile -File tools/preview.ps1 all <folder>        (every garage screen of a rich career, the sandbox's, title, controls)
+##   powershell -NoProfile -File tools/preview.ps1 setup <folder> [pt]   (the Advanced page and the notebook, empty and full)
 ##   powershell -NoProfile -File tools/preview.ps1 title <out.png>
 
 ## It starts careers and sandboxes, so it only runs in a save folder of its own (preview.ps1 sets one).

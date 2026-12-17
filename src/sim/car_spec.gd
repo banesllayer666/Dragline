@@ -78,8 +78,12 @@ extends Resource
 @export var exhaust_open: float = 0.2
 ## 0 low .. 1 high: how far the nose may come up before the wheelie bars catch it.
 @export var bar_height: float = 0.5
-## How quickly the weight goes back and how quickly it comes down again; 1 = as ever.
+## How hard the weight goes back when the car leaves; 1 = as ever.
 @export var settle_rate: float = 1.0
+## How long it stays on the rear tyres afterwards; 1 = as ever.
+@export var hold_rate: float = 1.0
+## What tonight's track does to grip (Conditions.grip_factor); 1 = a prepared strip on a normal night.
+@export var track_grip: float = 1.0
 
 const BOOST_EFFICIENCY := 0.7
 const ATMOSPHERE_PSI := 14.7

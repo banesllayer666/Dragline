@@ -7,6 +7,8 @@ const FIELDS: PackedStringArray = ["afr", "ignition_adv_deg", "boost_psi", "nos_
 	"nos_stage_from_gear", "gear_ratios", "final_drive", "launch_rpm", "rev_limiter_rpm",
 	"shift_light_rpm", "tyre_pressure_psi", "ballast_kg", "front_shock", "rear_shock",
 	"stall_rpm", "boost_by_gear", "timing_by_gear", "traction_control", "fuel", "front_rebound", "rear_rebound", "wheelie_bar"]
+## The ones on the Advanced page. Their defaults here are the "usual settings".
+const ADVANCED: PackedStringArray = ["stall_rpm", "traction_control", "boost_by_gear", "timing_by_gear", "fuel", "front_rebound", "rear_rebound", "wheelie_bar"]
 
 @export var afr: float = 12.8
 @export var ignition_adv_deg: float = 0.0
