@@ -532,4 +532,18 @@ func test_there_is_a_page_about_both():
 	for id in ["suspension", "notebook"]:
 		assert_true(ids.has(id))
 	for id in ["tune/advanced", "dyno/notebook"]:
-		assert_true(Hints.ALL.has(id))
+		assert_eq(Hints.words(id).size(), 2, id)
+
+
+func test_the_hint_of_a_page_comes_when_the_page_does():
+	_open()
+	Settings.hints = true
+	Settings.hints_seen.assign(["tune", "garage"])
+	await _page("tune", "main")
+	assert_null(g.get_node_or_null("Hint"))
+	g.show_section("tune", "advanced")
+	assert_eq(g.get_node("Hint").get_meta("id"), "tune/advanced")
+	g.get_node("Hint").got_it()
+	assert_true(Settings.hints_seen.has("tune/advanced"))
+	Settings.hints = false
+	Settings.hints_seen.clear()

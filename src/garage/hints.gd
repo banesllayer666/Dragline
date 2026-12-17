@@ -2,7 +2,7 @@ class_name Hints
 extends PanelContainer
 ## A card with a few lines about where you are, the first time you come there. "Got it" and it doesn't come back.
 
-## place, or "window", or "window/page" -> [title, text].
+## place, or "window" -> [title, text].
 const ALL := {
 	"garage": ["Your garage", "This is home. Click things to use them: the tool wall to tune, the bench to fit parts, the paint shelf for looks. The bar at the top shows the time, the hours of work you have left and your money."],
 	"town": ["Town", "Every drive takes time, at least half an hour. The tag says how long. Plan your day: shops close at night, and races start at midnight."],
@@ -17,8 +17,6 @@ const ALL := {
 	"parts": ["Fitting parts", "Choose a slot on the left, then a part. You see what it changes and how long it takes, with the tool and by hand."],
 	"tune": ["Tuning", "Settings cost nothing. Start with the launch revs: high enough to pull, low enough not to spin. Then measure on the dyno."],
 	"dyno": ["The dyno", "The curve shows power at every engine speed. Shift a little after its highest point."],
-	"tune/advanced": ["Finer settings", "You can win everything without this page. Change one thing, make a pass, and look in the notebook beside the dyno whether it helped."],
-	"dyno/notebook": ["Your notebook", "Every pass this car makes is written down here, with its settings. A change made it slower? Take the old settings back."],
 	"service": ["Service", "Worn parts lose power and break. Renew the worst one first, and repair faults before you race."],
 	"jobs": ["Customers", "Take a job, do it before its day, get paid. The hours come out of your day."],
 	"race": ["Tonight's events", "A test pass is cheap and costs you nothing if you lose. Heads-up is one opponent. Brackets pay best and last longest."],
@@ -28,9 +26,19 @@ const ALL := {
 	"career": ["Money", "Rent, light, wages and the bank are paid every Sunday night. If you can't pay, you lose things."],
 }
 
+## The same for one page of a window: "window/page" -> [title, text].
+const PAGES := {
+	"tune/advanced": ["Finer settings", "You can win everything without this page. Change one thing, make a pass, and look in the notebook beside the dyno whether it helped."],
+	"dyno/notebook": ["Your notebook", "Every pass this car makes is written down here, with its settings. A change made it slower? Take the old settings back."],
+}
+
+
+static func words(id: String) -> Array:
+	return ALL.get(id, PAGES.get(id, []))
+
 
 static func due(id: String) -> bool:
-	return Settings.hints and ALL.has(id) and not Settings.hints_seen.has(id)
+	return Settings.hints and not words(id).is_empty() and not Settings.hints_seen.has(id)
 
 
 static func show_over(parent: Node, id: String, bottom := false) -> Hints:
@@ -47,8 +55,8 @@ static func show_over(parent: Node, id: String, bottom := false) -> Hints:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 3)
 	h.add_child(col)
-	col.add_child(Kit.text(ALL[id][0], PixelSkin.C_ACCENT, PixelSkin.HEAD, "strong"))
-	var t := Kit.wrapped(ALL[id][1])
+	col.add_child(Kit.text(words(id)[0], PixelSkin.C_ACCENT, PixelSkin.HEAD, "strong"))
+	var t := Kit.wrapped(words(id)[1])
 	t.custom_minimum_size.x = 234
 	col.add_child(t)
 	var r := Kit.row(col)
