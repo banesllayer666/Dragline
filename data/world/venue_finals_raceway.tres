@@ -7,4 +7,4 @@ script = ExtResource("1_0p5dm")
 id = "finals_raceway"
 display_name = "Finals Raceway"
 region = "finals"
-order = 20
+order = 28

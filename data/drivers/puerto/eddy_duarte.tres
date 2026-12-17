@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_2lrtx"]
+
+[resource]
+script = ExtResource("1_2lrtx")
+id = "eddy_duarte"
+display_name = "Big Eddy Duarte"
+reaction_mean_s = 0.027
+reaction_spread_s = 0.012
+shift_error_rpm = 65.0
+nos_from_gear = 2
+parts = PackedStringArray("forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "pro_slick", "triple_disc", "sequential", "nos_dual")
+boost_psi = 22.0
+skill = 5
+region = "puerto"
+personality = "Carries his own gearbox to the pits"
+rank = 4
+hireable = true
+salary = 450
+tweak = 0.843
+tweak_finals = 1.0
+launch_rpm = 5300.0
+final_drive = 4.0600000000000005
+car = "vortek_hauler"
+livery = {}

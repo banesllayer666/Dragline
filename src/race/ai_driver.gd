@@ -4,6 +4,9 @@ extends RefCounted
 ## (randomised) moment relative to green, shifts around the shift light, uses NOS from a gear.
 ## Seeded, so a race replays identically.
 
+## From seeing the flag fall to letting go, for somebody quick.
+const FLAG_REACTION_S := 0.21
+
 var profile: AiProfile
 var _rng := RandomNumberGenerator.new()
 var _release_at := INF
@@ -31,6 +34,8 @@ func input_for(run: DragRun) -> RunInput:
 				var reaction := _rng.randfn(profile.reaction_mean_s, profile.reaction_spread_s)
 				# Release early by this car's rollout time so `reaction` is measured from a perfect light.
 				_release_at = run.tree.green_time_s() - rollout_time(run.car.spec) + reaction
+				if run.tree.type == ChristmasTree.TreeType.FLAG:  # nobody can see it coming: eyes first, then the foot
+					_release_at = run.tree.green_time_s() + FLAG_REACTION_S + maxf(0.0, reaction)
 			var hold := run.tree == null or run.time_s < _release_at
 			return RunInput.make(1.0, hold)
 		DragRun.Phase.RUNNING:

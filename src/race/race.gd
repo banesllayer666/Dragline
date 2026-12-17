@@ -83,6 +83,8 @@ func _ready() -> void:
 	backdrop = BackdropView.new()
 	backdrop.venue_id = Session.venue_id if Session.venue_id != "" else "harlan_dragway"
 	track_view.venue_id = backdrop.venue_id
+	var at := WorldData.venue(backdrop.venue_id)
+	track_view.flag_start = at != null and at.flag_start
 	add_child(backdrop)
 	add_child(track_view)
 	camera = Camera2D.new()
@@ -118,10 +120,11 @@ func is_event_mode() -> bool:
 
 func start_new_run(seed: int) -> void:
 	if not _online and not is_event_mode() and _career_test_night():
-		if Session.test_passes >= 3:
+		if Session.test_passes >= _passes():
 			_results_shown = true
 			run = null
-			timeslip_panel.show_results("Qualifying" if Session.career.night.get("kind") == "qualifying" else "Test night", ["The strip is closed - 3 passes a night"] as Array[String], null, _key("garage") + " - garage")
+			timeslip_panel.show_results("Qualifying" if Session.career.night.get("kind") == "qualifying" else ("Speed run" if _speed_run() else "Test night"),
+					["Best: %.0f mph, worth %s" % [float(Session.career.night.get("best_mph", 0.0)), Career.fmt_money(Under.speed_prize(float(Session.career.night.get("best_mph", 0.0))))] if _speed_run() else "The strip is closed - 3 passes a night"] as Array[String], null, _key("garage") + " - garage")
 			return
 	_human_done = false
 	_results_shown = false
@@ -148,8 +151,11 @@ func start_new_run(seed: int) -> void:
 	else:
 		race = null
 		human_lane = 0
-		spec = Session.tonight().apply(Session.build.to_spec())  # tonight; wear and faults change between passes
-		run = DragRun.new(spec, tree_type, seed)
+		var v := WorldData.venue(track_view.venue_id)
+		spec = (Session.night_at(v) if _speed_run() else Session.tonight()).apply(Session.build.to_spec())  # wear and faults change between passes
+		run = DragRun.new(spec, ChristmasTree.TreeType.FLAG if _speed_run() else tree_type, seed)
+		if _speed_run():
+			run.finish_m = v.finish_m
 		_driver_ai = null
 		if _driver_qualifies():
 			_driver_ai = AiDriver.new(AiProfile.get_profile(Session.driver_id), seed)
@@ -173,6 +179,15 @@ func start_new_run(seed: int) -> void:
 		hud.watch_text = "%s is qualifying your car" % _driver_ai.profile.display_name
 	_update_buttons()
 	_update_views()
+
+
+## Alone through the Long Tunnel for money (Under).
+func _speed_run() -> bool:
+	return Session.career != null and not is_event_mode() and not _online and Session.career.night.get("kind") == "speed_run"
+
+
+func _passes() -> int:
+	return Under.SPEED_TRIES if _speed_run() else 3
 
 
 func read_input() -> RunInput:
@@ -245,7 +260,7 @@ func continue_event() -> void:
 
 ## The tree type is fixed for the whole of an event.
 func toggle_tree() -> void:
-	if is_event_mode() or _online:
+	if is_event_mode() or _online or _speed_run():
 		return
 	_wear_if_abandoned()
 	tree_type = ChristmasTree.TreeType.FULL if tree_type == ChristmasTree.TreeType.PRO \
@@ -347,7 +362,7 @@ func _build_event_race(seed: int) -> void:
 		else:
 			specs.append(ev.race_spec(race_def.entrants[k]))
 			_ai_drivers[k] = AiDriver.new(e.profile, seed * 8 + k)
-	race = MultiRace.new(specs, tree_type, seed, ev.finish_m, ev.race_delays(race_def.entrants), ev.race_dials(race_def.entrants))
+	race = MultiRace.new(specs, ev.tree_type, seed, ev.finish_m, ev.race_delays(race_def.entrants), ev.race_dials(race_def.entrants))
 	run = race.lanes[maxi(human_lane, 0)]
 	_set_lane_views(specs.size())
 
@@ -381,6 +396,7 @@ func _set_lane_views(n: int) -> void:
 			if not e.is_human and e.profile != null:
 				v.livery = e.profile.look()
 				v.model_id = e.profile.car_id()
+				v.tyre_part = e.profile.tyres()
 		if _ghost_run != null and race == null and net_race == null and i == 1:
 			v.livery = Livery.from_dict(Session.ghost.look)
 			v.modulate.a = 0.6
@@ -392,6 +408,7 @@ func _set_lane_views(n: int) -> void:
 	car_view = lane_views[clampi(human_lane, 0, n - 1)]
 	if human_lane >= 0 and (net_race == null or net_race.my_lane >= 0):
 		car_view.livery = Session.livery
+		car_view.tyre_part = Session.build.parts.tyres.id if Session.build.parts.has("tyres") else ""
 
 
 ## The display name of the car in lane `i` (it travels with the car, online too).
@@ -615,7 +632,7 @@ func _update_buttons() -> void:
 		b.text = r + " next"
 	else:
 		b.text = r + " forfeit"
-	buttons.tree.disabled = is_event_mode() or _online
+	buttons.tree.disabled = is_event_mode() or _online or _speed_run()
 	buttons.pit.disabled = not pit_allowed()
 
 
@@ -731,7 +748,7 @@ func _animate_screen(lane: DragRun) -> void:
 		lit.append("stage")
 	if lane.timeslip != null and lane.timeslip.red_light():
 		lit.append("red")
-	fx.lit = lit
+	fx.lit = lit if not track_view.flag_start else ([] as Array[String])
 	fx.lights_at = Vector2(3.0 * PX_PER_M, track_view.top_y() - 96.0)
 	fx.advance(DT)
 	overlay.speed_mps = hud.display_speed_mps if not cockpit.visible else 0.0
@@ -907,7 +924,7 @@ func _settle_if_career(ev: RaceEvent) -> void:
 
 
 func _career_test_night() -> bool:
-	return Session.career != null and ["test", "qualifying"].has(str(Session.career.night.get("kind", "")))
+	return Session.career != null and ["test", "qualifying", "speed_run"].has(str(Session.career.night.get("kind", "")))
 
 
 # --- pit stop (between runs of an event) ----------------------------------------
@@ -1084,6 +1101,8 @@ func _count_test_pass() -> void:
 		Session.test_passes += 1
 		if run.timeslip.is_complete():
 			Session.career.qualify_pass(run.timeslip.et_s())
+			if _speed_run() and not run.timeslip.red_light():
+				Session.career.night["best_mph"] = maxf(float(Session.career.night.get("best_mph", 0.0)), run.timeslip.mph())
 
 
 # --- ghosts ---------------------------------------------------------------------

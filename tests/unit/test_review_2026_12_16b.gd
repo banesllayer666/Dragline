@@ -71,6 +71,9 @@ func test_moving_up_and_new_regions_are_told():
 	lad.erase(WorldState.PLAYER)
 	lad.insert(1, WorldState.PLAYER)
 	var boss: String = lad[0]
+	for p in AiProfile.for_region("harlan"):
+		if p.id != boss:
+			c.world.beat(p.id)
 	Session.event = null
 	c.night = {"kind": "heads_up", "venue": "harlan_dragway", "opponent": boss, "mult": 1.0}
 	var ev := RaceEvent.heads_up(RaceEvent.human_entrant("You", Session.build), RaceEvent.ai_entrant(AiProfile.get_profile(boss)), 1)
@@ -211,12 +214,10 @@ func test_what_cannot_be_undone_asks_first():
 
 func test_there_is_always_a_next_step():
 	_open()
-	assert_string_contains(g.next_step(), "number 9 of 9")
+	assert_string_contains(g.next_step(), "0 of 8")
 	c.world.region = "harlan"
-	var lad: Array = c.world.ladders.harlan
-	lad.erase(WorldState.PLAYER)
-	lad.push_front(WorldState.PLAYER)
-	c.world._check_unlock("harlan")
+	for p in AiProfile.for_region("harlan"):
+		c.world.beat(p.id)
 	assert_string_contains(g.next_step(), "highway")
 	c.day = 7
 	c.money = 10
@@ -231,7 +232,7 @@ func test_the_next_rival_is_pointed_out():
 	var marked: Array = g.place_view.things.filter(func(t): return t.get("mark", false))
 	assert_gt(marked.size(), 0)
 	for t in marked:
-		assert_true(c.world.callout_targets("harlan").has(t.rival))
+		assert_false(c.world.has_beaten(t.rival), "only who is still to beat")
 
 
 func test_next_car_keeps_the_keyboard():

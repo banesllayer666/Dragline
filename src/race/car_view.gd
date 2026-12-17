@@ -24,6 +24,11 @@ var livery: Livery = null
 ## Driver name drawn above the car (empty = none).
 var label := ""
 var wheel_angle := 0.0
+## How fast the wheels turn, radians a second, and the tyres fitted (a part id; "" = the model's own).
+var turn_rate := 0.0
+var tyre_part := ""
+## It stands with its nose to the left: what is written on it must not come out mirrored.
+var mirrored := false
 var spinning := false
 var nos_on := false
 ## Times _draw ran (tests check drawing works headless).
@@ -57,6 +62,7 @@ const WHEELS_UP_PITCH := 0.055
 ## with the engine when it stands. `s` may have "rpm", "wheelie", "shifting", "chute" (true = thrown).
 func animate(wheel_speed_mps: float, accel_mps2: float, s: Dictionary, dt: float, px_per_m: float) -> void:
 	dt = minf(dt, 1.0 / 30.0)
+	turn_rate = absf(wheel_speed_mps) * px_per_m / WHEEL_R
 	wheel_angle = fmod(wheel_angle + wheel_speed_mps * px_per_m / WHEEL_R * dt, TAU)
 	var want := clampf(accel_mps2 * SQUAT_PER_MPS2, DIVE_MAX, SQUAT_MAX)
 	if s.get("shifting", false):
@@ -229,33 +235,17 @@ func _draw_stripe(l: Livery, body: Rect2, cabin: Rect2) -> void:
 					Vector2(x, body.position.y + 10)]), c)
 
 
-## A wheel of radius `r` (the inner parts scale with it), turned by wheel_angle.
+## A wheel of radius "r": the tyre, the rim turned by wheel_angle, and the shadow of the arch on both.
 func _draw_wheel(c: Vector2, l: Livery, r := WHEEL_R) -> void:
-	var rim := l.colour("rim_color") if livery != null else Color("8a6a4a")
-	draw_circle(c, r + 1, C_OUTLINE)
-	draw_circle(c, r, C_TYRE)
-	draw_set_transform(c, 0.0, Vector2.ONE * (r / WHEEL_R))
-	c = Vector2.ZERO
-	match l.wheel_style:
-		"dish":
-			draw_circle(c, 6.0, rim)
-			draw_circle(c, 1.5, C_OUTLINE)
-		"mesh":
-			draw_circle(c, 5.5, rim)
-			for k in 4:
-				var a := wheel_angle + k * PI / 4.0
-				draw_line(c - Vector2(cos(a), sin(a)) * 5.0, c + Vector2(cos(a), sin(a)) * 5.0, C_OUTLINE, 1.0)
-		"drag_star":
-			draw_circle(c, 4.0, rim)
-			for k in 5:
-				var a := wheel_angle + k * TAU / 5.0
-				draw_line(c, c + Vector2(cos(a), sin(a)) * 6.5, rim, 1.0)
-		_:
-			draw_circle(c, 4.5, rim)
-			for k in 5:
-				var a := wheel_angle + k * TAU / 5.0
-				draw_line(c, c + Vector2(cos(a), sin(a)) * 4.5, C_OUTLINE, 1.0)
+	var tyre := WheelArt.tyre_for(model_id, tyre_part)
+	var rim := l.colour("rim_color") if livery != null else Color("b8b8c0")
+	var box := Rect2(-Vector2.ONE * r, Vector2.ONE * r * 2.0)
+	draw_circle(c, r + 0.8, C_OUTLINE)
+	draw_texture_rect(WheelArt.back(tyre), Rect2(c + box.position, box.size), false)
+	draw_set_transform(c, wheel_angle, Vector2.ONE)
+	draw_texture_rect(WheelArt.front(l.wheel_style, tyre, rim, turn_rate > WheelArt.BLUR_FROM), box, false)
 	draw_set_transform(Vector2.ZERO)
+	draw_texture_rect(WheelArt.shade(), Rect2(c + box.position, box.size), false)
 
 
 func _draw_exhaust(l: Livery, body: Rect2) -> void:
@@ -347,13 +337,10 @@ func _draw_sprites(layers: Dictionary) -> void:
 	drew_number = false
 	var font := PixelSkin.font("strong")
 	if livery != null and l.number >= 0:
-		var np := at + Vector2(rect.size.x * 0.42, rect.size.y * 0.72)
-		draw_string_outline(font, np, str(l.number), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, 2, C_OUTLINE)
-		draw_string(font, np, str(l.number), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, l.colour("number_color"))
+		_write(font, at + Vector2(rect.size.x * 0.42, rect.size.y * 0.72), str(l.number), 10, l.colour("number_color"), true)
 		drew_number = true
 	if livery != null and not l.sponsors.is_empty():
-		draw_string(font, at + Vector2(rect.size.x * 0.34, rect.size.y * 0.84), " ".join(l.sponsors).left(18),
-			HORIZONTAL_ALIGNMENT_LEFT, 40, 4, C_OUTLINE)
+		_write(font, at + Vector2(rect.size.x * 0.34, rect.size.y * 0.84), " ".join(l.sponsors).left(18), 4, C_OUTLINE)
 	draw_set_transform(Vector2.ZERO)
 	if spinning and own_smoke:
 		var rear := Vector2(wheels[0].x, wheels[0].y + wheels[0].z) if wheels.size() == 2 else Vector2(at.x + 20, 0)
@@ -365,6 +352,18 @@ func _draw_sprites(layers: Dictionary) -> void:
 	if label != "":
 		var fs := int(round(8.0 / maxf(scale.y, 0.01)))
 		draw_string(PixelSkin.font("strong"), Vector2(at.x, at.y - 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+
+## Writing on the body, the right way round also when the car stands mirrored.
+func _write(font: Font, at: Vector2, text: String, fs: int, colour: Color, edge := false) -> void:
+	if mirrored:
+		draw_set_transform(at + Vector2(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, 0.0), 0.0, Vector2(-1, 1))
+		at = Vector2.ZERO
+	if edge:
+		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 2, C_OUTLINE)
+	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, colour)
+	if mirrored:
+		draw_set_transform(Vector2.ZERO)
 
 
 ## Widebody: flares over both wheel arches. Drag-lite: a low skirt between the wheels.

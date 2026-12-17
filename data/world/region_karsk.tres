@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Region" format=3]
+
+[ext_resource type="Script" path="res://src/world/region.gd" id="1_pdt6r"]
+
+[resource]
+script = ExtResource("1_pdt6r")
+id = "karsk"
+number = 6
+display_name = "Karsk"
+feel = "The frozen north: thick air, cold tyres"
+air_min_c = -20.0
+air_max_c = 3.0
+humidity_min = 45.0
+humidity_max = 85.0
+altitude_m = 60.0
+rain_chance = 0.1

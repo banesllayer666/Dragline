@@ -123,6 +123,6 @@ func _step_staging(input: RunInput, dt: float) -> void:
 	if stage_lit():
 		phase = Phase.STAGED
 	if auto_arm and phase == Phase.STAGED and input.transbrake:
-		tree = ChristmasTree.new(tree_type, time_s + _rng.randf_range(TREE_DELAY_MIN_S, TREE_DELAY_MAX_S))
+		tree = ChristmasTree.new(tree_type, time_s + ChristmasTree.roll_delay(tree_type, _rng))
 		timeslip = Timeslip.new(tree.reference_time_s(), tree.green_time_s(), finish_m)
 		phase = Phase.TREE

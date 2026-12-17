@@ -8,6 +8,8 @@ extends Resource
 @export var category: String = ""
 ## What a new-looking one is worth (the base of every car price).
 @export var price: int = 0
+## In no shop and no list: it has to be won (Under).
+@export var secret: bool = false
 ## "vortek_v8", "kanzai_i6", "euro_six" or "exotic_v12": engine parts fit one family.
 @export var engine_family: String = ""
 ## Rear suspension: "live_axle" (classics, muscle, trucks) or "independent".

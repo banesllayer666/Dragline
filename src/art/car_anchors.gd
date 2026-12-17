@@ -22,6 +22,10 @@ const WHEELS := {
 	"kanzai_shogun": [Vector3(23, 30, 8.8), Vector3(102, 30, 8.8)], "ashdown_bluebird": [Vector3(15, 24, 12.5), Vector3(97.5, 24, 12.5)],
 	"vortek_rail": [Vector3(14, 22.5, 14), Vector3(111, 26.5, 9)], "vortek_outlaw": [Vector3(31, 27.5, 10.5), Vector3(97.5, 29, 8.5)],
 	"nordvik_elk": [Vector3(28.3, 36.7, 9), Vector3(95, 36.7, 9)], "nordvik_lyn": [Vector3(17, 36.8, 9.4), Vector3(81.7, 36.8, 9.4)],
+	"vortek_regent": [Vector3(35.4, 29.5, 9.3), Vector3(112.3, 29.5, 9.3)], "vortek_hopper": [Vector3(29, 35.3, 8.6), Vector3(102, 35.3, 8.6)], "vortek_rattler": [Vector3(18, 26.9, 8), Vector3(77.2, 26.9, 8)],
+	"vortek_kestrel": [Vector3(26, 23.7, 8.3), Vector3(85.2, 23.7, 8.3)], "corvara_lancetta": [Vector3(18.8, 36.4, 9.3), Vector3(87.6, 36.4, 9.3)], "corvara_cuneo": [Vector3(23.2, 25.6, 9), Vector3(88.5, 25.6, 9)],
+	"vortek_reaper": [Vector3(28.2, 17.9, 8), Vector3(83.5, 19.4, 6.5)], "corvara_tempesta": [Vector3(21.4, 24, 9.8), Vector3(86.2, 24, 9.8)],
+	"nocturne": [Vector3(30.5, 35, 9.2), Vector3(96, 34.6, 9.6)],
 	"vortek_interceptor": [Vector3(26, 41, 8.8), Vector3(91, 41, 8.8)], "ashdown_requiem": [Vector3(28, 39.3, 8.2), Vector3(99.3, 39.3, 8.2)],
 }
 

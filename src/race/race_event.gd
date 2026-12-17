@@ -14,6 +14,8 @@ var seed: int = 1
 var conditions: Conditions = null
 ## What was unexpected about tonight ("" = nothing), for the race screen.
 var surprise := ""
+## Lights, or somebody with a flag.
+var tree_type := ChristmasTree.TreeType.PRO
 ## Race distance of the event's venue.
 var finish_m := Timeslip.QUARTER_M
 
@@ -171,7 +173,7 @@ func simulate_ai_only_race(race_def: Dictionary) -> Array[int]:
 		specs.append(race_spec(idx[k]))
 		profiles.append(e.profile if e.profile != null else AiProfile.get_profile("regular"))
 	var dl := race_dials(idx)
-	var race := AiDriver.simulate(specs, profiles, race_seed(), ChristmasTree.TreeType.PRO, [], finish_m, race_delays(idx), dl)
+	var race := AiDriver.simulate(specs, profiles, race_seed(), tree_type, [], finish_m, race_delays(idx), dl)
 	var order: Array[int] = []
 	for r in race.results():
 		order.append(int(idx[r.lane]))

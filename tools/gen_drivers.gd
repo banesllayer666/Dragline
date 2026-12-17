@@ -59,31 +59,69 @@ const REGIONAL := {
 		["anke_weiss", "Anke Weiss", 0.024, 0.01, 55.0, 2, B_BOSS + ["nos_triple"], 22.0, 5, "Mountain-pass record holder"],
 		["viktor_hale", "Viktor Hale", 0.02, 0.008, 50.0, 1, B_BOSS + ["nos_triple"], 22.0, 5, "The one everyone wants to beat"],
 	],
+	"puerto": [
+		["nico_salazar", "Nico Salazar", 0.035, 0.015, 80.0, 0, B_T76S, 22.0, 4, "Laughs all the way down the strip"],
+		["paloma_reyes", "Paloma Reyes", 0.032, 0.014, 75.0, 0, B_RACE, 20.0, 4, "Drives the beach bus in the mornings"],
+		["tiago_marques", "Tiago Marques", 0.03, 0.013, 70.0, 0, B_RACE, 22.0, 5, "Never in a hurry, except here"],
+		["luz_herrera", "Luz Herrera", 0.028, 0.012, 65.0, 2, B_BOSS + ["nos_single"], 22.0, 5, "Rebuilds an engine between two songs"],
+		["eddy_duarte", "Big Eddy Duarte", 0.027, 0.012, 65.0, 2, B_BOSS + ["nos_dual"], 22.0, 5, "Carries his own gearbox to the pits"],
+		["carmen_vidal", "Carmen Vidal", 0.025, 0.01, 60.0, 2, B_BOSS + ["nos_dual"], 22.0, 5, "The fastest thing on Cane Road"],
+		["rafa_montoya", "Rafa Montoya", 0.023, 0.01, 55.0, 1, B_BOSS + ["nos_triple"], 22.0, 5, "Owns the hotel, the bar and the record"],
+		["dona_estrella", "Dona Estrella", 0.02, 0.008, 50.0, 1, B_BOSS + ["nos_triple"], 22.0, 5, "Seventy years old, fifty of them undefeated"],
+	],
+	"karsk": [
+		["pavel_orlov", "Pavel Orlov", 0.03, 0.012, 70.0, 0, B_RACE, 22.0, 4, "Warms his hands on the exhaust"],
+		["inga_halvorsen", "Inga Halvorsen", 0.028, 0.012, 65.0, 0, B_RACE, 22.0, 5, "Drives on ice for fun"],
+		["dmitri_kask", "Dmitri Kask", 0.026, 0.011, 60.0, 2, B_BOSS + ["nos_single"], 22.0, 5, "Refinery night shift, fuel expert"],
+		["sanna_virtanen", "Sanna Virtanen", 0.025, 0.01, 60.0, 2, B_BOSS + ["nos_dual"], 22.0, 5, "Rally champion, bored of corners"],
+		["bogdan_zima", "Bogdan Zima", 0.024, 0.01, 55.0, 2, B_BOSS + ["nos_dual"], 22.0, 5, "Pulled a locomotive once"],
+		["yelena_moroz", "Yelena Moroz", 0.022, 0.009, 50.0, 1, B_BOSS + ["nos_triple"], 22.0, 5, "As cold as the track"],
+		["aksel_thorne", "Aksel Thorne", 0.02, 0.008, 45.0, 1, B_BOSS + ["nos_triple"], 22.0, 5, "Waits for spring by winning"],
+		["ruslan_karelin", "Ruslan Karelin", 0.018, 0.007, 40.0, 1, B_BOSS + ["nos_triple"], 22.0, 5, "They call him the Colonel"],
+	],
+	"under": [
+		["moth", "Moth", 0.03, 0.015, 80.0, 0, B_T76S, 22.0, 4, "Nobody knows where she lives"],
+		["sal_crane", "Sal Crane", 0.028, 0.013, 70.0, 2, B_BOSS + ["nos_dual"], 22.0, 5, "Has never lost a car he owned"],
+		["deacon", "Deacon", 0.025, 0.01, 60.0, 2, B_BOSS + ["nos_dual"], 22.0, 5, "Blesses your car before he beats it"],
+		["needle", "Needle", 0.022, 0.009, 50.0, 1, B_BOSS + ["nos_triple"], 22.0, 5, "Mixes his own fuel. Don't smoke near him"],
+		["mister_night", "Mister Night", 0.018, 0.007, 40.0, 1, B_BOSS + ["nos_triple"], 22.0, 5, "Owns everything down here"],
+	],
+}
+## The cars the new ones turn up in. (The others keep what is in their file.)
+const CARS := {
+	"nico_salazar": "brennwald_perle", "paloma_reyes": "brennwald_kasten", "tiago_marques": "kanzai_kite", "luz_herrera": "corvara_lancetta", "eddy_duarte": "vortek_hauler", "carmen_vidal": "kanzai_rotor",
+	"rafa_montoya": "vortek_starliner", "dona_estrella": "corvara_cuneo", "pavel_orlov": "brennwald_stark", "inga_halvorsen": "nordvik_elk", "dmitri_kask": "ashdown_drover", "sanna_virtanen": "kanzai_arashi",
+	"bogdan_zima": "vortek_ox", "yelena_moroz": "nordvik_volt", "aksel_thorne": "nordvik_skoll", "ruslan_karelin": "kanzai_shogun", "moth": "kanzai_pixel", "sal_crane": "vortek_rattler", "deacon": "ashdown_requiem",
+	"needle": "ashdown_bluebird", "mister_night": "nocturne",
 }
 
 
 ## What everyone runs over the quarter mile, weakest first: an even climb, each region starting a little easier than the last one ended.
 const PACE := {
 	"harlan": [13.1, 12.6, 12.2, 11.9, 11.65, 11.48, 11.32, 11.17],
-	"sundown": [11.2, 11.07, 10.95, 10.83, 10.72, 10.61, 10.5, 10.4],
-	"minato": [10.55, 10.43, 10.32, 10.21, 10.13, 10.05, 9.97, 9.9],
-	"alpenfeld": [9.95, 9.85, 9.75, 9.65, 9.55, 9.46, 9.38, 9.3],
+	"sundown": [11.2, 11.07, 10.94, 10.82, 10.7, 10.58, 10.46, 10.35],
+	"minato": [10.35, 10.23, 10.12, 10.02, 9.92, 9.82, 9.73, 9.64],
+	"alpenfeld": [9.62, 9.54, 9.46, 9.38, 9.31, 9.24, 9.17, 9.1],
+	"puerto": [9.15, 9.08, 9.01, 8.95, 8.89, 8.84, 8.79, 8.74],
+	"karsk": [8.8, 8.74, 8.68, 8.62, 8.57, 8.52, 8.46, 8.4],
 }
+## Under the town they are timed over the distance of their own place: three in the Storm Drain, two in the Long Tunnel.
+const UNDER_PACE := [6.5, 6.2, 5.95, 14.6, 13.9]
 ## And the seven of the Grand Finals, in the order of AiProfile.finals_field().
-const FINALS_PACE := [9.35, 9.3, 9.2, 9.0, 9.1, 9.25, 9.35]
+const FINALS_PACE := [8.75, 8.65, 8.55, 8.5, 8.4, 8.25, 8.35]
 
 
 ## The power that makes this driver run `et` in their car, shifting and launching as they do.
-static func _tweak_for(p: AiProfile, et: float) -> float:
+static func _tweak_for(p: AiProfile, et: float, finish := Timeslip.QUARTER_M) -> float:
 	if p.launch_rpm == 0.0:
-		var best := Tuner.best(p.build(), Timeslip.QUARTER_M, null, 1)
+		var best := Tuner.best(p.build(), finish, null, 1)
 		p.launch_rpm = roundf(best.tune.launch_rpm / 100.0) * 100.0
 		p.final_drive = snappedf(best.tune.final_drive, 0.01)
 	var lo := 0.4
-	var hi := 1.9
+	var hi := 2.6
 	for i in 14:
 		p.tweak = (lo + hi) / 2.0
-		if AiDriver.typical_et(p, p.build().to_spec()) > et:
+		if AiDriver.typical_et(p, p.build().to_spec(), finish) > et:
 			lo = p.tweak
 		else:
 			hi = p.tweak
@@ -129,8 +167,13 @@ func _init() -> void:
 			p.rank = REGIONAL[region].find(d)
 			p.hireable = p.rank < 5
 			p.salary = 150 + 60 * p.skill
-			p.car = _car_now("res://data/drivers/%s/%s.tres" % [region, p.id])
-			p.tweak = _tweak_for(p, PACE[region][p.rank])
+			p.car = CARS.get(p.id, _car_now("res://data/drivers/%s/%s.tres" % [region, p.id]))
+			if region == "under":
+				p.hireable = false
+				p.tweak = _tweak_for(p, UNDER_PACE[p.rank], WorldData.venue("storm_drain" if p.rank < 3 else "long_tunnel").finish_m)
+				print("  under: %s x%.2f" % [p.display_name, p.tweak])
+			else:
+				p.tweak = _tweak_for(p, PACE[region][p.rank])
 			if ResourceSaver.save(p, "res://data/drivers/%s/%s.tres" % [region, p.id]) != OK:
 				failures += 1
 	var field := AiProfile._finalists()

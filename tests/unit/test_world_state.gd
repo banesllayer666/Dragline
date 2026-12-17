@@ -11,7 +11,7 @@ func test_start_ladders():
 	var w := WorldState.create()
 	assert_eq(w.region, "harlan")
 	assert_eq(w.unlocked, ["harlan"] as Array[String])
-	for r in ["harlan", "sundown", "minato", "alpenfeld"]:
+	for r in WorldState.LADDER_REGIONS:
 		assert_eq(w.ladder(r), _ids(r) + [WorldState.PLAYER], r)
 		assert_eq(w.rank_of_player(r), 9)
 	assert_eq(w.ladder(r_finals()).size(), 0)
@@ -44,17 +44,13 @@ func test_bracket_win_moves_up_two_capped():
 	assert_eq(lad.filter(func(x): return x == WorldState.PLAYER).size(), 1)
 
 
-func test_number_one_unlocks_next_and_finals():
+func test_beating_everyone_unlocks_next_and_finals():
 	var w := WorldState.create()
-	for i in 4:
-		w.apply_bracket_win("harlan")
-	assert_has(w.unlocked, "sundown")
-	for r in ["sundown", "minato", "alpenfeld"]:
-		for i in 4:
-			w.apply_bracket_win(r)
-	assert_has(w.unlocked, "minato")
-	assert_has(w.unlocked, "alpenfeld")
-	assert_has(w.unlocked, "finals")
+	for r in WorldState.LADDER_REGIONS:
+		assert_does_not_have(w.unlocked, "finals")
+		for p in AiProfile.for_region(r):
+			w.beat(p.id)
+	assert_eq(w.unlocked, Array(Array(WorldState.ORDER), TYPE_STRING, "", null))
 
 
 func test_heat():

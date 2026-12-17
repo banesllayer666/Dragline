@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_bp2ia"]
+
+[resource]
+script = ExtResource("1_bp2ia")
+id = "aksel_thorne"
+display_name = "Aksel Thorne"
+reaction_mean_s = 0.02
+reaction_spread_s = 0.008
+shift_error_rpm = 45.0
+nos_from_gear = 1
+parts = PackedStringArray("forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "pro_slick", "triple_disc", "sequential", "nos_triple")
+boost_psi = 22.0
+skill = 5
+region = "karsk"
+personality = "Waits for spring by winning"
+rank = 6
+hireable = false
+salary = 450
+tweak = 0.887
+tweak_finals = 0.923
+launch_rpm = 5300.0
+final_drive = 3.76
+car = "nordvik_skoll"
+livery = {}

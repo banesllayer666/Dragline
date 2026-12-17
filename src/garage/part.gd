@@ -28,6 +28,8 @@ const EFFECT_KEYS: PackedStringArray = ["torque_mult", "rpm_shift", "rev_limiter
 ## 1 (street) .. 3 (race)
 @export var quality: int = 1
 @export var weight_kg: float = 0.0
+## Only sold under the counter: more than anything legal gives, worn out twice as fast, and no strip lets it through.
+@export var black: bool = false
 
 
 func invalid_effect_keys() -> PackedStringArray:

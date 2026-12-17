@@ -48,7 +48,10 @@ func _draw() -> void:
 	if run == null:
 		return
 	var font := PixelSkin.font("strong")
-	_draw_tree(font)
+	if run.tree_type == ChristmasTree.TreeType.FLAG:
+		_draw_flag(font)
+	else:
+		_draw_tree(font)
 	if from_seat:
 		_draw_corner()
 	else:
@@ -102,6 +105,28 @@ func _draw_tree(font: Font) -> void:
 	draw_rect(Rect2(9, 34, 22, 1), Color("3a4056"))
 	_plate(Rect2(5, 124, 30, 11), Color("1a1c26"))
 	draw_string(font, Vector2(6, 132), tree_label(), HORIZONTAL_ALIGNMENT_CENTER, 28, 8, PixelSkin.C_ACCENT)
+
+
+## No lights down here: the staging lamps, and the flag that is up until it isn't.
+func _draw_flag(font: Font) -> void:
+	_plate(Rect2(5, 5, 44, 92), Color("1a1c26"))
+	for x in [20, 34]:
+		_lamp(Vector2(x, 15), C_STAGE, run.pre_stage_lit(), 3.0)
+		_lamp(Vector2(x, 27), C_STAGE, run.stage_lit(), 3.0)
+	draw_rect(Rect2(9, 34, 36, 1), Color("3a4056"))
+	var down := run.tree != null and run.time_s >= run.tree.green_time_s()
+	var up := run.tree != null and not down
+	var red := run.timeslip != null and run.timeslip.red_light()
+	var c := C_RED if red else (C_GREEN if down else (C_TEXT if up else C_TEXT.darkened(0.6)))
+	var hand := Vector2(13, 80)
+	var tip := hand + (Vector2(26, 2) if down else Vector2(3, -40))
+	draw_line(hand, tip, Color("c8a060"), 2.0)
+	for i in 5:
+		for k in 3:
+			var at := tip + (Vector2(-4 - i * 4, 1 + k * 4) if down else Vector2(1 + i * 4, k * 4))
+			draw_rect(Rect2(at, Vector2(4, 4)), c if (i + k) % 2 == 0 else c.darkened(0.35))
+	_plate(Rect2(5, 98, 44, 11), Color("1a1c26"))
+	draw_string(font, Vector2(6, 106), "FLAG" if not down else ("TOO SOON" if red else "GO"), HORIZONTAL_ALIGNMENT_CENTER, 42, 8, PixelSkin.C_ACCENT)
 
 
 ## A lamp with a hood over it; lit ones glow.
@@ -167,6 +192,8 @@ func _hint() -> String:
 		DragRun.Phase.STAGED:
 			return "Staged! Let go, then hold TRANSBRAKE (%s)" % KeyBinds.hint("transbrake")
 		DragRun.Phase.TREE:
+			if run.tree_type == ChristmasTree.TreeType.FLAG:
+				return "Full THROTTLE (%s). Let go of TRANSBRAKE (%s) when the flag drops" % [KeyBinds.hint("throttle"), KeyBinds.hint("transbrake")]
 			return "Full THROTTLE (%s). Let go of TRANSBRAKE (%s) on green" % [KeyBinds.hint("throttle"), KeyBinds.hint("transbrake")]
 		DragRun.Phase.RUNNING:
 			if coach and not from_ai:
@@ -197,4 +224,4 @@ func _quality_color(q: String) -> Color:
 func tree_label() -> String:
 	if run == null:
 		return ""
-	return "PRO" if run.tree_type == ChristmasTree.TreeType.PRO else "FULL"
+	return ["PRO", "FULL", "FLAG"][run.tree_type]

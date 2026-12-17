@@ -5,8 +5,8 @@ extends Node
 
 const CARS := 59
 const PARTS := 167
-const DRIVERS := 32
-const VENUES := 21
+const DRIVERS := 48
+const VENUES := 29
 
 
 ## The session before this one ended in a crash (see FlightLog); the title says so.
@@ -104,10 +104,18 @@ static func self_test() -> Array[String]:
 	for m in CarCatalog.all():
 		if ArtLibrary.car_layers(m.id).size() < 4 or ArtLibrary.car_anchors(m.id).get("wheels", []).size() != 2:
 			out.append("art: " + m.display_name)
-	for r in WorldData.regions():
-		for v in WorldData.venues_in(r.id):
+	for r in WorldData.regions().map(func(x): return x.id) + [WorldState.HIDDEN]:
+		for v in WorldData.venues_in(r):
 			if ArtLibrary.backdrop(v.id) == null:
 				out.append("art: %s backdrop" % v.display_name)
+		for p in AiProfile.for_region(r) if r != "finals" else []:
+			if People.body(p.id) == null or ArtLibrary.portrait(p.id) == null:
+				out.append("art: " + p.display_name)
+	if AiProfile.for_region(WorldState.HIDDEN).size() != 5 or PartCatalog.black().size() != 8 or CarCatalog.get_model("nocturne") == null:
+		out.append("the Undermarket is incomplete")
+	for style in Livery.OPTIONS.wheel_style:
+		if WheelArt._rim(style) == null:
+			out.append("art: %s wheel" % style)
 	return out
 
 

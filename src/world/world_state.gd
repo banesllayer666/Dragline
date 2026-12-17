@@ -1,10 +1,14 @@
 class_name WorldState
 extends RefCounted
-## The career's place in the world: current region, unlocked regions, each region's ranking
+## The career's place in the world: current region, unlocked regions, who was beaten where, each region's ranking
 ## ladder (its 8 drivers, strongest first, and the player), street heat and an impounded car.
+## A place to race opens when everybody who hangs out at the one before it is beaten, a region when everybody in the one
+## before it is.
 
-const ORDER: PackedStringArray = ["harlan", "sundown", "minato", "alpenfeld", "finals"]
-const LADDER_REGIONS: PackedStringArray = ["harlan", "sundown", "minato", "alpenfeld"]
+const ORDER: PackedStringArray = ["harlan", "sundown", "minato", "alpenfeld", "puerto", "karsk", "finals"]
+const LADDER_REGIONS: PackedStringArray = ["harlan", "sundown", "minato", "alpenfeld", "puerto", "karsk"]
+## The place under the town (see Under).
+const HIDDEN := "under"
 const PLAYER := "YOU"
 const HEAT_DECAY := 5.0
 const CALLOUT_REACH := 2
@@ -20,6 +24,15 @@ var heat := {}
 var impound_until := 0
 ## Won the Grand Finals: Number 1.
 var won := false
+## region -> ids of the drivers beaten one against one.
+var beaten := {}
+## The way into the Undermarket is known.
+var found_under := false
+var street_wins := 0
+## The prize for beating everyone down there was handed over.
+var night_car := false
+## Every place is open (the older tests race anywhere).
+static var all_open := false
 
 
 static func create() -> WorldState:
@@ -58,15 +71,92 @@ func callout_targets(r: String, exclude: Array = []) -> Array[String]:
 	return out
 
 
-## The player beat `driver_id` in a call-out: the player takes their place, they drop one.
+## Drivers of a place's region who aren't out at it yet.
+func absent_at(venue_id: String) -> Array:
+	var here := present_at(venue_id)
+	return ladder(WorldData.venue(venue_id).region).filter(func(id): return id != PLAYER and not here.has(id))
+
+
+## Who you can call out at a strip: the next above you among the ones who are there.
+func targets_at(venue_id: String, team: Array = []) -> Array[String]:
+	return callout_targets(WorldData.venue(venue_id).region, team + absent_at(venue_id))
+
+
+## The player beat "driver_id" in a call-out: the player takes their place, they drop one.
 func apply_callout_win(r: String, driver_id: String, exclude: Array = []) -> bool:
 	if not callout_targets(r, exclude).has(driver_id):
 		return false
 	var lad: Array = ladders[r]
 	lad.erase(PLAYER)
 	lad.insert(lad.find(driver_id), PLAYER)
-	_check_unlock(r)
 	return true
+
+
+## You beat a driver one against one, wherever it was.
+func beat(driver_id: String) -> void:
+	var p := AiProfile.get_profile(driver_id)
+	if p == null or has_beaten(driver_id):
+		return
+	var r := p.region if p.region != "" else "harlan"
+	if not beaten.has(r):
+		beaten[r] = []
+	beaten[r].append(driver_id)
+	_check_unlock(r)
+
+
+func has_beaten(driver_id: String) -> bool:
+	return beaten.values().any(func(list): return list.has(driver_id))
+
+
+## Who at a place is still to be beaten.
+func left_at(venue_id: String) -> Array[String]:
+	return WorldData.crew(venue_id).filter(func(id): return not has_beaten(id))
+
+
+func left_in(r: String) -> Array:
+	return AiProfile.for_region(r).map(func(p): return p.id).filter(func(id): return not has_beaten(id))
+
+
+## The place whose people stand between you and this one, or "" when it is open.
+func blocked_by(venue_id: String) -> String:
+	var v := WorldData.venue(venue_id)
+	if v == null or all_open:
+		return ""
+	for w in WorldData.venues_in(v.region):
+		if w.id == venue_id:
+			return ""
+		if not left_at(w.id).is_empty():
+			return w.id
+	return ""
+
+
+func is_open(venue_id: String) -> bool:
+	return blocked_by(venue_id) == ""
+
+
+## Why you can't race there yet, or "".
+func closed_text(venue_id: String) -> String:
+	var by := blocked_by(venue_id)
+	if by == "":
+		return ""
+	var names: Array = left_at(by).map(func(id): return AiProfile.get_profile(id).display_name)
+	return "%s is closed to you until you beat %s at %s" % [WorldData.venue(venue_id).display_name, " and ".join(names), WorldData.venue(by).display_name]
+
+
+## Who turns up at a place: its own people and everyone from the places before it. At the strip, everyone from the places
+## that are open to you.
+func present_at(venue_id: String) -> Array[String]:
+	var v := WorldData.venue(venue_id)
+	var out: Array[String] = []
+	if v == null:
+		return out
+	for w in WorldData.venues_in(v.region):
+		if v.legal and not is_open(w.id):
+			break
+		out.append_array(WorldData.crew(w.id))
+		if not v.legal and w.id == venue_id and not all_open:
+			break
+	return out
 
 
 ## Won the region's bracket: up two places.
@@ -77,7 +167,6 @@ func apply_bracket_win(r: String) -> void:
 	var idx := lad.find(PLAYER)
 	lad.remove_at(idx)
 	lad.insert(maxi(0, idx - BRACKET_CLIMB), PLAYER)
-	_check_unlock(r)
 
 
 func is_unlocked(r: String) -> bool:
@@ -100,7 +189,7 @@ func decay_heat() -> void:
 
 
 func _check_unlock(r: String) -> void:
-	if rank_of_player(r) != 1:
+	if not left_in(r).is_empty():
 		return
 	var i := ORDER.find(r)
 	if i >= 0 and i + 1 < ORDER.size() and not unlocked.has(ORDER[i + 1]):
@@ -109,7 +198,7 @@ func _check_unlock(r: String) -> void:
 
 func to_dict() -> Dictionary:
 	return {"region": region, "unlocked": unlocked.duplicate(), "ladders": ladders.duplicate(true),
-		"heat": heat.duplicate(), "impound_until": impound_until, "won": won}
+		"heat": heat.duplicate(), "impound_until": impound_until, "won": won, "beaten": beaten.duplicate(true), "found_under": found_under, "street_wins": street_wins, "night_car": night_car}
 
 
 static func from_dict(d) -> WorldState:
@@ -138,7 +227,32 @@ static func from_dict(d) -> WorldState:
 	if d.get("impound_until") is float or d.get("impound_until") is int:
 		w.impound_until = maxi(0, int(d.impound_until))
 	w.won = d.get("won") is bool and d.won
+	w.found_under = d.get("found_under") is bool and d.found_under
+	w.night_car = d.get("night_car") is bool and d.night_car
+	if d.get("street_wins") is float or d.get("street_wins") is int:
+		w.street_wins = maxi(0, int(d.street_wins))
+	if d.get("beaten") is Dictionary:
+		for r in d.beaten:
+			for id in d.beaten[r] if d.beaten[r] is Array else []:
+				if id is String:
+					w.beat(id)
+	else:
+		w._guess_beaten()
 	return w
+
+
+## A career from before places opened one by one: who stands under you on a ladder was beaten, and so was everyone in a
+## region you had moved on from.
+func _guess_beaten() -> void:
+	for r in LADDER_REGIONS:
+		if not unlocked.has(r):
+			continue
+		var past := unlocked.has(ORDER[ORDER.find(r) + 1]) or (r == "alpenfeld" and unlocked.has("finals"))
+		if not past and ladder(r) == default_ladder(r):
+			continue
+		for id in ladder(r).slice(0 if past else rank_of_player(r)):
+			if id != PLAYER:
+				beat(id)
 
 
 ## Same drivers as the region's roster plus the player, each exactly once.

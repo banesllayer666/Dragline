@@ -13,7 +13,7 @@ const MONEY_MAX := 2500
 static var enabled := true
 
 ## Moments of the career itself: told on the same card, never rolled.
-const STORY: PackedStringArray = ["new_region", "champion"]
+const STORY: PackedStringArray = ["new_region", "champion", "black_card", "night_car"]
 
 ## id -> title, text ({n} = money, {name} = what it is about), icon (Icons), choices: [label, hint].
 const ALL := {
@@ -31,10 +31,14 @@ const ALL := {
 		"choices": [["See you there", "tonight's prizes x1.5"]]},
 	"power_cut": {"icon": "dyno", "title": "Power cut", "text": "The whole street is dark. The lift, the compressor and the coffee machine are all off.",
 		"choices": [["Rent a generator", "$150"], ["Wait it out", "lose 4 h"]]},
-	"new_region": {"icon": "race", "title": "Number one here", "text": "Nobody on this ladder is quicker than you any more. They talk about you in {name} already: the road there is open.",
+	"new_region": {"icon": "race", "title": "Nobody left here", "text": "You have beaten every one of them. They talk about you in {name} already: the road there is open.",
 		"choices": [["On to the next", "the highway is in town"]]},
 	"champion": {"icon": "race", "title": "Grand Finals champion", "text": "You won the Grand Finals. From a one-car garage in Harlan County to the quickest of them all: number one, everywhere.",
 		"choices": [["Take it all in", "keep racing, or start New Game+ from the main menu"]]},
+	"black_card": {"icon": "race", "title": "A black card", "text": "It was under your wiper this morning. No name on it, only a drawing of the storm drain behind the old mill and two words: after midnight.",
+		"choices": [["Keep it to yourself", "the storm drain is on the town map at night"]]},
+	"night_car": {"icon": "car", "title": "The keys", "text": "An envelope on the workbench, though the door was locked. A key without a badge, and a note: 'You beat all of us. Drive it only in the dark. - N.' Outside stands the Nocturne.",
+		"choices": [["Take the keys", "it's under Your cars"]]},
 	"tv_crew": {"icon": "friends", "title": "Local TV", "text": "A crew wants to film a real racing garage for the evening news.",
 		"choices": [["Show them round", "2 h, good for your name"], ["No time", ""]]},
 	"collector": {"icon": "car", "title": "A collector calls", "text": "Someone saw your {name} from the road and offers {n} for it, cash, more than it's worth.",
@@ -186,7 +190,7 @@ static func answer(c: Career, choice: int, mine: CarBuild) -> String:
 			for slot in b.parts:
 				b.wear[slot] = float(dice.randi_range(45, 85))
 			var price := roundi(Career.car_value(b) * 0.65)
-			c.car_offers.append({"kind": "junkyard", "price": price, "car": CarSave.to_dict(b, Livery.factory(dice.randi())), "inspected": true})
+			c.car_offers.append({"kind": "junkyard", "price": price, "car": CarSave.to_dict(b, Livery.factory(dice.randi(), b.model.id)), "inspected": true})
 			return "It's real, it's complete, and he only wants %s. It stands in the junkyard until tonight." % Career.fmt_money(price)
 		"supplier_sale/0":
 			c.sale = true
@@ -218,6 +222,10 @@ static func answer(c: Career, choice: int, mine: CarBuild) -> String:
 			return "You're on just before the weather. Reputation +5."
 		"new_region/0":
 			return "Travel costs money and a day. The ladders start again there, and the prizes are bigger."
+		"black_card/0":
+			return "You burn the card. The place you won't forget."
+		"night_car/0":
+			return "There is no other one. Nobody will tell you who built it."
 		"champion/0":
 			return "And tomorrow somebody will want to beat you."
 		"collector/0":

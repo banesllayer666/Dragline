@@ -5,17 +5,19 @@ extends RefCounted
 const ROOT := "res://data/world"
 
 static var _regions: Array[Region] = []
+static var _hidden: Array[Region] = []
 static var _venues: Array[Venue] = []
 static var _loaded := false
 
 
+## The regions on the map, in the order the career takes them.
 static func regions() -> Array[Region]:
 	_ensure_loaded()
 	return _regions
 
 
 static func region(id: String) -> Region:
-	for r in regions():
+	for r in regions() + _hidden:
 		if r.id == id:
 			return r
 	return null
@@ -46,6 +48,24 @@ static func legal_venue(region_id: String) -> Venue:
 	return null
 
 
+## Who hangs out at a place: a region's drivers are spread over its places, the weakest at the first one. Beating all of a
+## place's people opens the next.
+static func crew(venue_id: String) -> Array[String]:
+	var v := venue(venue_id)
+	var out: Array[String] = []
+	if v == null:
+		return out
+	var spots := venues_in(v.region)
+	var ids: Array = AiProfile.for_region(v.region).map(func(p): return p.id)
+	var from := 0
+	for i in spots.size():
+		var n := ids.size() / spots.size() + int(i < ids.size() % spots.size())
+		if spots[i] == v:
+			out.assign(ids.slice(from, from + n))
+		from += n
+	return out
+
+
 static func _ensure_loaded() -> void:
 	if _loaded:
 		return
@@ -59,7 +79,7 @@ static func _ensure_loaded() -> void:
 			continue
 		var res = load(ROOT.path_join(name))
 		if res is Region:
-			_regions.append(res)
+			(_hidden if res.hidden else _regions).append(res)
 		elif res is Venue:
 			_venues.append(res)
 	_regions.sort_custom(func(a: Region, b: Region): return a.number < b.number)

@@ -88,6 +88,7 @@ const OWN := {
 	"kanzai_shogun": [2, "6d", 3.5, -200, 1.05, 0.48, 1.7],
 	"ashdown_bluebird": [0, "4w", 3.2, -2200, 0.84, 0.28, 0.8],
 	"nordvik_lyn": [2, "1", 3.9, 2800, 1.0, 0.8, 1.4],
+	"nocturne": [2, "6d", 3.3, 1200, 1.26, 0.9, 1.1],
 }
 ## Factory parts that differ from the stock set.
 const FIT := {
@@ -142,7 +143,7 @@ const CARS := [
 	["vortek_deuce", "Vortek Deuce", "Classic", 16500, 980.0, 520, "broad", 0.55, 0.52, 2.7, 0.95, "sport"],
 	["kanzai_arashi", "Kanzai Arashi", "Modern", 17500, 1310.0, 590, "turbo", 0.47, 0.5, 2.52, 0.72, "sport"],
 	["corvara_cuneo", "Corvara Cuneo", "Supercar", 52000, 1480.0, 940, "revs", 0.59, 0.41, 2.5, 0.68, "super"],
-	["nordvik_volt", "Nordvik Volt", "Modern", 60000, 2050.0, 1560, "electric", 0.52, 0.42, 2.9, 0.58, "super"],
+	["nordvik_volt", "Nordvik Volt", "Modern", 60000, 2050.0, 1980, "electric", 0.52, 0.42, 2.9, 0.58, "super"],
 	["ashdown_meteor", "Ashdown Meteor", "Track", 125000, 1000.0, 950, "turbo", 0.6, 0.38, 2.9, 0.56, "hyper"],
 	# Stage 18: kinds of car there were none of
 	["corvara_pulce", "Corvara Pulce", "Classic", 2200, 530.0, 135, "broad", 0.6, 0.5, 1.85, 0.58, "stock"],
@@ -152,11 +153,13 @@ const CARS := [
 	["nordvik_elk", "Nordvik Elk", "Modern", 11500, 1480.0, 560, "turbo", 0.42, 0.54, 2.66, 0.76, "sport"],
 	["kanzai_rotor", "Kanzai Rotor", "Sports", 15800, 1230.0, 420, "revs", 0.5, 0.44, 2.43, 0.58, "sport"],
 	["vortek_ox", "Vortek Ox", "Truck", 23500, 2950.0, 1750, "diesel", 0.5, 0.7, 3.9, 1.35, "super"],
-	["nordvik_lyn", "Nordvik Lyn", "Hot hatch", 26000, 1380.0, 800, "electric", 0.5, 0.42, 2.6, 0.64, "sport"],
+	["nordvik_lyn", "Nordvik Lyn", "Hot hatch", 26000, 1380.0, 1010, "electric", 0.5, 0.42, 2.6, 0.64, "sport"],
 	["kanzai_shogun", "Kanzai Shogun", "Modern", 29500, 2100.0, 1010, "broad", 0.48, 0.52, 3.1, 0.74, "super"],
 	["ashdown_bluebird", "Ashdown Bluebird", "Classic", 38000, 1650.0, 1100, "torque", 0.55, 0.6, 3.3, 1.15, "sport"],
 	["vortek_rail", "Vortek Rail", "Track", 68000, 640.0, 760, "broad", 0.72, 0.34, 4.6, 0.8, "hyper"],
 	["vortek_outlaw", "Vortek Outlaw", "Track", 98000, 1150.0, 1180, "broad", 0.55, 0.48, 2.9, 0.72, "hyper"],
+	# In no shop: Mister Night's
+	["nocturne", "Nocturne", "Hypercar", 190000, 1120.0, 1240, "broad", 0.58, 0.4, 3.0, 0.42, "hyper"],
 ]
 const OLDER := {"vortek_stinger_gt": "Muscle", "vortek_hauler": "Truck", "brennwald_kurz": "Hot hatch", "kanzai_shiro": "Sports"}
 
@@ -188,6 +191,7 @@ func _initialize() -> void:
 		m.display_name = c[1]
 		m.category = c[2]
 		m.price = c[3]
+		m.secret = c[0] == "nocturne"
 		m.engine_family = _family(c[0])
 		m.chassis = "live_axle" if (c[2] in ["Classic", "Muscle", "Truck"] or c[0] in ["vortek_reaper", "vortek_rail", "vortek_outlaw"]) and OWN[c[0]][0] != 1 else "independent"
 		m.base_spec = load(spec_path)

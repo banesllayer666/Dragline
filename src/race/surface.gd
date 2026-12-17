@@ -26,6 +26,16 @@ const BY_VENUE := {
 	"old_runway": {"road": "484c4c", "seam": "363a3a", "verge": "34442c", "line": "8a9088", "post": "6a6e68", "edge": "none"},
 	"gallery_road": {"road": "343840", "seam": "2a2e36", "verge": "6a727c", "line": "d8d8d0", "post": "98a0a8", "edge": "wall"},
 	"ski_village": {"road": "3e444c", "seam": "343a42", "verge": "c0ccd8", "line": "b8c0c8", "post": "8a5a3a", "edge": "fence"},
+	"sol_dragway": {"road": "3c3a3e", "seam": "302e32", "verge": "8a7448", "line": "f0e8d0", "post": "c8a060", "edge": "wall"},
+	"old_malecon": {"road": "46403e", "seam": "383230", "verge": "6a5a4c", "line": "b8a888", "post": "9a8a74", "edge": "kerb"},
+	"cane_road": {"road": "4a4034", "seam": "3c342a", "verge": "34501f", "line": "8a8058", "post": "7a6040", "edge": "fence"},
+	"volcano_road": {"road": "2e2a2e", "seam": "221e22", "verge": "3a2622", "line": "c86a3a", "post": "6a5a58", "edge": "rail"},
+	"karsk_proving": {"road": "40464e", "seam": "343a42", "verge": "b8c4d4", "line": "f0a030", "post": "d86a28", "edge": "wall"},
+	"refinery_row": {"road": "3a3c42", "seam": "2e3036", "verge": "8a929e", "line": "c8a040", "post": "8a8f9e", "edge": "rail"},
+	"frozen_river": {"road": "5c7488", "seam": "4c6478", "verge": "c0d0e0", "line": "a8c4d8", "post": "6a5040", "edge": "fence"},
+	"rail_yard": {"road": "3e3c3e", "seam": "302e30", "verge": "9aa4b0", "line": "b8b0a0", "post": "6a4a3a", "edge": "fence"},
+	"storm_drain": {"road": "3c4448", "seam": "30383c", "verge": "2a3c40", "line": "8aa0a0", "post": "7a7a74", "edge": "wall"},
+	"long_tunnel": {"road": "34383e", "seam": "2a2e34", "verge": "3c444c", "line": "e0e0d8", "post": "8a949e", "edge": "wall"},
 	"finals_raceway": {"road": "34343c", "seam": "28282e", "verge": "26243a", "line": "f0f0f0", "post": "c8a840", "edge": "wall"},
 }
 

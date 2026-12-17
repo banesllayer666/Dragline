@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="Venue" format=3]
+
+[ext_resource type="Script" path="res://src/world/venue.gd" id="1_32fji"]
+
+[resource]
+script = ExtResource("1_32fji")
+id = "karsk_proving"
+display_name = "Karsk Proving Ground"
+region = "karsk"
+order = 24

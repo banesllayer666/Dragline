@@ -190,31 +190,42 @@ func _evening() -> void:
 		_end()
 		return
 	var region := c.world.region
-	if region != "finals" and c.world.rank_of_player(region) == 1:
+	c.wait_until("night")
+	if region != "finals" and c.world.left_in(region).is_empty():
 		var next: String = WorldState.ORDER[WorldState.ORDER.find(region) + 1]
 		var cost := 300 * WorldData.region(next).number
 		if c.money > cost + 300:
-			note("number 1 in " + region)
+			note("beat everyone in " + region)
 			c.travel(next)
 			note("arrives in " + next)
 			return
 	var strip := WorldData.legal_venue(region)
-	if strip != null and not c.conditions.wet:
-		if region == "finals":
+	var dry := not c.conditions.wet
+	if region == "finals":
+		if dry:
 			_race("bracket", strip, "")
-		else:
-			var targets: Array = c.world.callout_targets(region, [])
-			# The one two places up if the car is good for it, else the nearer one.
-			for id in targets:
-				if _chance(id, strip.finish_m) > (0.45 if id != targets[-1] else 0.25):
+	else:
+		# Whoever is left at the place you have got to, if the car is good for it.
+		for v in WorldData.venues_in(region):
+			var left := c.world.left_at(v.id)
+			if left.is_empty():
+				continue
+			if (dry or not v.legal) and c.world.heat_at(v.id) < 70.0:
+				for id in left:
+					if c.day == day and _chance(id, v.finish_m) > 0.3:
+						_race(RaceTerms.kind_against(c, v, id), v, id)
+			break
+		# Else a call-out up the ladder, or somebody on the street who can be beaten.
+		if c.day == day and dry:
+			for id in c.world.targets_at(strip.id):
+				if c.day == day and _chance(id, strip.finish_m) > 0.4:
 					_race("heads_up", strip, id)
-					break
-	if c.day == day:
-		var spots := WorldData.venues_in(region).filter(func(v): return not v.legal)
-		spots.sort_custom(func(a, b): return c.world.heat_at(a.id) < c.world.heat_at(b.id))
-		var drivers: Array = _drivers(region).filter(func(p): return _chance(p.id, spots[0].finish_m) > 0.5) if not spots.is_empty() else []
-		if not drivers.is_empty() and c.world.heat_at(spots[0].id) < 45.0 and c.money > 150:
-			_race("heads_up", spots[0], drivers[0].id)
+		if c.day == day:
+			var spots := WorldData.venues_in(region).filter(func(v): return not v.legal and c.world.is_open(v.id))
+			spots.sort_custom(func(a, b): return c.world.heat_at(a.id) < c.world.heat_at(b.id))
+			var drivers: Array = Array(c.world.present_at(spots[0].id)).filter(func(id): return _chance(id, spots[0].finish_m) > 0.5) if not spots.is_empty() else []
+			if not drivers.is_empty() and c.world.heat_at(spots[0].id) < 45.0 and c.money > 150:
+				_race("heads_up", spots[0], drivers[-1])
 	if c.day == day:
 		_end()
 
@@ -294,14 +305,14 @@ func _race(kind: String, v: Venue, id: String) -> void:
 		FaultModel.after_run(build, pass_log.log, _dice)
 	before = c.money
 	var bills := c.bills_due() if c.day % 7 == 0 else 0
-	var rank := c.world.rank_of_player(v.region) if v.region != "finals" else 0
+	var rank := c.world.left_in(v.region).size() if v.region != "finals" else 0
 	c.finish_night(place, field, runs if won else 0, false, "", c.deals.map(func(d): return d.name))
 	_book("prizes on the ladder" if v.legal else "prizes on the street", before - bills)
 	books["bills and interest"] = int(books.get("bills and interest", 0)) - bills
 	if c.world.won:
 		note("WINS THE FINALS")
-	elif v.region != "finals" and c.world.rank_of_player(v.region) < rank:
-		note("up to number %d in %s" % [c.world.rank_of_player(v.region), v.region])
+	elif v.region != "finals" and c.world.left_in(v.region).size() < rank:
+		note("%d left in %s" % [c.world.left_in(v.region).size(), v.region])
 
 
 ## The longest time without moving up, in days.

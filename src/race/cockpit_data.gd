@@ -99,6 +99,7 @@ const CARS := {
 	"ashdown_bluebird": ["sixties", {"seat": "right", "hood": "louvres", "dial_c": "e8e0c8", "ink": "201c18", "needle": "2a4a8a", "eye": 1.2, "with": ["open"]}],
 	"vortek_rail": ["race", {"seat": "middle", "hood": "blower", "eye": 0.75, "with": ["leds"]}],
 	"vortek_outlaw": ["race", {"hood": "scoop", "eye": 1.05, "with": ["cage", "leds"]}],
+	"nocturne": ["sixties", {"hood": "long", "eye": 1.0}],
 	# Hypercars
 	"ashdown_paragon": ["super", {"seat": "middle", "face": "carbon", "face_c": "303238", "accent": "ff7a1a", "wheel": "flat3", "with": ["glow", "canopy", "slim_vents"]}],
 	"nordvik_skoll": ["super", {"dash": "d8d4cc", "face": "leather", "face_c": "c8c2b6", "wheel_c": "3a3a40", "accent": "48e0d8", "with": ["screen", "round_vents", "glow", "tunnel"]}],

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="Venue" format=3]
+
+[ext_resource type="Script" path="res://src/world/venue.gd" id="1_bnukd"]
+
+[resource]
+script = ExtResource("1_bnukd")
+id = "long_tunnel"
+display_name = "The Long Tunnel"
+region = "under"
+legal = false
+finish_m = 804.672
+order = 30
+roofed = true
+flag_start = true

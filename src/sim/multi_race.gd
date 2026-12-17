@@ -73,7 +73,7 @@ func _maybe_arm() -> void:
 	var timed_out := _first_ready_s >= 0.0 and time_s - _first_ready_s >= ARM_TIMEOUT_S
 	if not ((all_ready and any_ready) or timed_out):
 		return
-	tree = ChristmasTree.new(_tree_type, time_s + _rng.randf_range(DragRun.TREE_DELAY_MIN_S, DragRun.TREE_DELAY_MAX_S))
+	tree = ChristmasTree.new(_tree_type, time_s + ChristmasTree.roll_delay(_tree_type, _rng))
 	for k in lanes.size():
 		var l := lanes[k]
 		if l.phase == DragRun.Phase.STAGED:

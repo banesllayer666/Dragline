@@ -49,6 +49,15 @@ func car_id() -> String:
 	return car if CarCatalog.get_model(car) != null else "vortek_stinger_gt"
 
 
+## The tyres they run (a part id, "" = what their car came on).
+func tyres() -> String:
+	for id in parts:
+		var p := PartCatalog.get_part(id)
+		if p != null and p.slot == "tyres":
+			return id
+	return ""
+
+
 func build() -> CarBuild:
 	var b := _built(load(MODEL))
 	b.power_tweak = tweak
@@ -122,7 +131,7 @@ static func finals_field() -> Array[AiProfile]:
 static func _finalists() -> Array[AiProfile]:
 	var out: Array[AiProfile] = []
 	var rest: Array[AiProfile] = []
-	for rid in ["harlan", "sundown", "minato", "alpenfeld"]:
+	for rid in WorldState.LADDER_REGIONS:
 		var list := for_region(rid)
 		if list.is_empty():
 			continue
@@ -141,11 +150,14 @@ static func _finalists() -> Array[AiProfile]:
 
 ## Any driver by id, in any region.
 static func find(pid: String) -> AiProfile:
-	for rid in ["harlan", "sundown", "minato", "alpenfeld"]:
-		for p in for_region(rid):
-			if p.id == pid:
-				return p
-	return null
+	if _by_id.is_empty():
+		for rid in WorldState.LADDER_REGIONS + PackedStringArray([WorldState.HIDDEN]):
+			for p in for_region(rid):
+				_by_id[p.id] = p
+	return _by_id.get(pid)
+
+
+static var _by_id := {}
 
 
 static func get_profile(pid: String) -> AiProfile:

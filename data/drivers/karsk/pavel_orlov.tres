@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_oblbi"]
+
+[resource]
+script = ExtResource("1_oblbi")
+id = "pavel_orlov"
+display_name = "Pavel Orlov"
+reaction_mean_s = 0.03
+reaction_spread_s = 0.012
+shift_error_rpm = 70.0
+nos_from_gear = 0
+parts = PackedStringArray("forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "et_slick", "triple_disc")
+boost_psi = 22.0
+skill = 4
+region = "karsk"
+personality = "Warms his hands on the exhaust"
+rank = 0
+hireable = true
+salary = 390
+tweak = 1.462
+tweak_finals = 1.0
+launch_rpm = 7500.0
+final_drive = 3.3200000000000003
+car = "brennwald_stark"
+livery = {}

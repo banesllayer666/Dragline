@@ -10,15 +10,16 @@ const FT330_M := 100.584
 const EIGHTH_M := 201.168
 const FT1000_M := 304.8
 const QUARTER_M := 402.336
+const HALF_M := 804.672
 const TRAP_M := 20.1168
 const MPS_TO_MPH := 2.236936
 
 const MARKS: Array[float] = [ROLLOUT_M, FT60_M, FT330_M, EIGHTH_M - TRAP_M, EIGHTH_M,
-	FT1000_M, QUARTER_M - TRAP_M, QUARTER_M]
+	FT1000_M, QUARTER_M - TRAP_M, QUARTER_M, HALF_M - TRAP_M, HALF_M]
 
 var reference_time_s: float
 var green_time_s: float
-## Where this race finishes (1/4 or 1/8 mile).
+## Where this race finishes (1/8, 1/4 or 1/2 mile).
 var finish_m := QUARTER_M
 var _crossings := {}  ## mark (float) -> time (float)
 

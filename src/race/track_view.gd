@@ -5,7 +5,7 @@ extends Node2D
 ## Long enough for the parachute stop from any stage-1 trap speed.
 const TRACK_END_M := 650.0
 const FENCE_SPACING_M := 8.0
-const BOARDS := [[18.288, "60'"], [100.584, "330'"], [201.168, "1/8"], [304.8, "1000'"], [402.336, "1/4"]]
+const BOARDS := [[18.288, "60'"], [100.584, "330'"], [201.168, "1/8"], [304.8, "1000'"], [402.336, "1/4"], [804.672, "1/2"]]
 const C_LINE := Color("e8e8e8")
 const C_BOARD := Color("1c2a3c")
 const C_BOARD_TEXT := Color("f2d24b")
@@ -20,6 +20,8 @@ var venue_id := "":
 		_surface = Surface.of(v)
 		_road = Surface.road_tile(v)
 		queue_redraw()
+## Somebody with a flag starts the race: no lights on a pole.
+var flag_start := false
 var px_per_m := 24.0
 var ground_y := 214.0
 var lane_count := 1
@@ -50,10 +52,11 @@ func _draw() -> void:
 	var top := top_y()
 	var strip_h := ground_y + 32.0 - (top - 28.0)
 	var x0 := -60.0 * px_per_m
-	var x1 := TRACK_END_M * px_per_m
+	var x1 := maxf(TRACK_END_M, finish_m + 260.0) * px_per_m
 	var line := Color(_surface.line)
 	draw_rect(Rect2(x0, top - 40, x1 - x0, 12), Color(_surface.verge))
 	_draw_tufts(x0, x1, top)
+	_draw_people(top)
 	_draw_edge(x0, x1, top)
 	draw_texture_rect(_road, Rect2(x0, top - 28, x1 - x0, strip_h), true)
 	draw_rect(Rect2(x0, top - 28, x1 - x0, 1), line.darkened(0.25))
@@ -67,6 +70,23 @@ func _draw() -> void:
 	_draw_start(top, strip_h, line)
 	_draw_boards(top)
 	_draw_finish(top, strip_h)
+
+
+## People along the fence, thick at the start and the finish, the same ones all night.
+func _draw_people(top: float) -> void:
+	var k := People.TALL / 118.0 * (1.0 if lane_count <= 2 else 0.7)
+	var dice := RandomNumberGenerator.new()
+	dice.seed = (venue_id + "people").hash()
+	for spot in [[-9.0, 24.0, 22], [finish_m - 16.0, finish_m + 10.0, 14], [60.0, finish_m - 30.0, 18]]:
+		for i in spot[2]:
+			var who := dice.randi_range(0, People.CROWD - 2)
+			var tex := People.onlooker(who if who < 11 else who + 1)  # not the one with the flag
+			var x: float = lerpf(spot[0], spot[1], (i + dice.randf_range(0.1, 0.9)) / spot[2]) * px_per_m
+			var y := top - 40.0 - dice.randf_range(0.0, 3.0)
+			var flip := dice.randf() < 0.5
+			if tex != null and absf(x - 3.0 * px_per_m) > 14.0:
+				var size := tex.get_size() * k
+				draw_texture_rect(tex, Rect2(x - size.x / 2.0, y - size.y, -size.x if flip else size.x, size.y), false, Color(0.72, 0.72, 0.8))
 
 
 func _dashes(x0: float, x1: float, y: float, on_m: float, every_m: float, h: float, c: Color) -> void:
@@ -148,6 +168,12 @@ func _draw_start(top: float, strip_h: float, line: Color) -> void:
 			var bx: float = beam_m * px_per_m
 			draw_rect(Rect2(bx - 2, y - 5, 4, 6), C_OUTLINE)
 			draw_rect(Rect2(bx - 1, y - 4, 2, 4), Color("ff4a3a"))
+	if flag_start:
+		var tex := People.body("crowd_12")
+		if tex != null:
+			var size := tex.get_size() * (People.TALL / 118.0)
+			draw_texture_rect(tex, Rect2(3.0 * px_per_m - size.x / 2.0, top - 22.0 - size.y, size.x, size.y), false)
+		return
 	var tx := 3.0 * px_per_m
 	draw_rect(Rect2(tx - 1, top - 60, 4, 34), C_OUTLINE)
 	draw_rect(Rect2(tx, top - 60, 2, 33), Color("8a8f9e"))

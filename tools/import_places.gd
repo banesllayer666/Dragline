@@ -13,6 +13,7 @@ const CARS := {
 	"cars4": ["corvara_pulce", "corvara_gelato", "ashdown_requiem", "vortek_interceptor"],
 	"cars5": ["nordvik_elk", "kanzai_rotor", "vortek_ox", "nordvik_lyn"],
 	"cars6": ["kanzai_shogun", "ashdown_bluebird", "vortek_rail", "vortek_outlaw"],
+	"cars7": ["nocturne", "", "", ""],
 }
 
 
@@ -39,6 +40,8 @@ func _initialize() -> void:
 		var h := _between_rows(img)
 		for i in 4:
 			var id: String = CARS[sheet][i]
+			if id == "":
+				continue
 			var top := 0 if i < 2 else h
 			var tall := h if i < 2 else img.get_height() - h
 			var mid := _between_columns(img, top, tall)

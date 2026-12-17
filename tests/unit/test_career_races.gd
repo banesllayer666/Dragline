@@ -42,7 +42,7 @@ func _human_wins(ev: RaceEvent) -> void:
 
 
 func test_payouts():
-	assert_eq(Career.payout("heads_up", 1, 2), 250)
+	assert_eq(Career.payout("heads_up", 1, 2), Career.STREET_PRIZE)
 	assert_eq(Career.payout("heads_up", 2, 2), 0)
 	assert_eq(Career.payout("bracket", 1, 8), 1500)
 	assert_eq(Career.payout("bracket", 2, 8), 700)

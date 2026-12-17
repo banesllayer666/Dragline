@@ -9,6 +9,7 @@ const SLOT_WEAR := {"tyres": 2.2, "clutch": 1.2, "nos": 0.6, "power_adder": 0.5,
 	"cams": 0.4, "intake": 0.2, "suspension_front": 0.2, "suspension_rear": 0.2, "wheelie_bars": 0.2, "body": 0.05}
 const QUALITY_FACTOR := {1: 1.5, 2: 1.0, 3: 0.7}
 const FAULT_RATE := 0.25
+const BLACK_WEAR := 2.0
 ## Street-quality parts can fail on any run, worn or not (hidden defects).
 const HIDDEN_DEFECT := 0.002
 const AT_MIN_M := 40.0
@@ -52,7 +53,7 @@ static func after_run(build: CarBuild, log: DataLog, rng: RandomNumberGenerator)
 	for slot in Part.SLOTS:
 		if build.parts.has(slot):
 			var part: Part = build.parts[slot]
-			var w: float = SLOT_WEAR.get(slot, 0.3) * s * quality_factor(part.quality) * float(PartLine.get_line(build.line_of(slot)).wear) * age
+			var w: float = SLOT_WEAR.get(slot, 0.3) * s * quality_factor(part.quality) * float(PartLine.get_line(build.line_of(slot)).wear) * age * (BLACK_WEAR if part.black else 1.0)
 			build.wear[slot] = minf(100.0, float(build.wear.get(slot, 0.0)) + w)
 	for slot in Part.SLOTS:
 		if not build.parts.has(slot):

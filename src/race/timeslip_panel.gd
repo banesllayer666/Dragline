@@ -41,6 +41,9 @@ func show_slip(run: DragRun) -> void:
 			_lines.append("1000'    %s" % _fmt(s.thousand_ft_s()))
 			_lines.append("1/4 ET   %s" % _fmt(s.quarter_et_s()))
 			_lines.append("1/4 MPH  %s" % _fmt_mph(s.quarter_mph()))
+		if s.finish_m > Timeslip.QUARTER_M:
+			_lines.append("1/2 ET   %s" % _fmt(s.et_s()))
+			_lines.append("1/2 MPH  %s" % _fmt_mph(s.mph()))
 		_lines.append("")
 		var notes := run.data_log.events.size()
 		_append_shifts(run.car.shift_log, notes + 1 if notes > 0 else 0)
@@ -164,7 +167,8 @@ func _append_notes(events: Array[Dictionary]) -> void:
 func _show_portrait() -> void:
 	if _portrait == null:
 		_portrait = DriverView.new()
-		_portrait.position = ORIGIN + Vector2(SIZE.x - 28, 4)
+		_portrait.position = ORIGIN + Vector2(SIZE.x - 34, 4)
+		_portrait.scale = Vector2.ONE * 0.52
 		add_child(_portrait)
 	_portrait.look = Session.driver_look
 	_portrait.queue_redraw()

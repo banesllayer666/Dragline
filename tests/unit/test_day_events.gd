@@ -49,7 +49,7 @@ func test_about_one_morning_in_three():
 				assert_ne(c.event.id, before, "never the same two mornings running")
 			before = c.event.get("id", "")
 	assert_between(float(n) / days, 0.25, 0.45)
-	assert_gt(seen.size(), DayEvents.ALL.size() - 4, "nearly every kind comes up: %s" % [seen.keys()])
+	assert_gt(seen.size(), DayEvents.ALL.size() - DayEvents.STORY.size() - 2, "nearly every kind comes up: %s" % [seen.keys()])
 
 
 func test_the_same_career_has_the_same_mornings():

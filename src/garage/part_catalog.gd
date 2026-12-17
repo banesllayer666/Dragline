@@ -1,6 +1,6 @@
 class_name PartCatalog
 extends RefCounted
-## Every Part under res://data/parts (any depth). Works in exported builds, where
+## Every Part under res://data/parts (any depth); all() leaves out the black market's. Works in exported builds, where
 ## resources appear as "*.tres.remap".
 
 const ROOT := "res://data/parts"
@@ -11,9 +11,20 @@ static var _loaded := false
 
 static func all() -> Array[Part]:
 	_ensure_loaded()
+	return _list(false)
+
+
+## What the black market has (Under).
+static func black() -> Array[Part]:
+	_ensure_loaded()
+	return _list(true)
+
+
+static func _list(under_the_counter: bool) -> Array[Part]:
 	var out: Array[Part] = []
 	for p in _by_id.values():
-		out.append(p)
+		if p.black == under_the_counter:
+			out.append(p)
 	out.sort_custom(func(a: Part, b: Part): return a.id < b.id)
 	return out
 

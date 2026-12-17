@@ -1,6 +1,6 @@
 class_name CarCatalog
 extends RefCounted
-## Every car model in res://data/cars/models, cheapest first.
+## Every car model in res://data/cars/models, cheapest first. all() leaves out the secret one.
 
 const ROOT := "res://data/cars/models"
 
@@ -8,6 +8,7 @@ const ROOT := "res://data/cars/models"
 const CATEGORIES: PackedStringArray = ["Classic", "Muscle", "Truck", "Hot hatch", "Sports", "Modern", "Track", "Supercar", "Hypercar"]
 
 static var _models: Array[CarModel] = []
+static var _secret: Array[CarModel] = []
 
 
 static func all() -> Array[CarModel]:
@@ -17,7 +18,7 @@ static func all() -> Array[CarModel]:
 			if file.ends_with(".tres"):
 				var m := load(ROOT.path_join(file)) as CarModel
 				if m != null:
-					_models.append(m)
+					(_secret if m.secret else _models).append(m)
 		_models.sort_custom(func(a: CarModel, b: CarModel): return a.price < b.price)
 	return _models
 
@@ -33,7 +34,7 @@ static func in_category(category: String) -> Array[CarModel]:
 
 ## The model with that id, or null.
 static func get_model(id) -> CarModel:
-	for m in all():
+	for m in all() + _secret:
 		if id is String and m.id == id:
 			return m
 	return null
@@ -41,7 +42,7 @@ static func get_model(id) -> CarModel:
 
 ## The model id for a car's display name (race lanes and online cars carry the name), or the first car's.
 static func id_for_name(car_name: String) -> String:
-	for m in all():
+	for m in all() + _secret:
 		if m.display_name == car_name:
 			return m.id
 	return "vortek_stinger_gt"

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_o7ccf"]
+
+[resource]
+script = ExtResource("1_o7ccf")
+id = "yelena_moroz"
+display_name = "Yelena Moroz"
+reaction_mean_s = 0.022
+reaction_spread_s = 0.009
+shift_error_rpm = 50.0
+nos_from_gear = 1
+parts = PackedStringArray("forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "pro_slick", "triple_disc", "sequential", "nos_triple")
+boost_psi = 22.0
+skill = 5
+region = "karsk"
+personality = "As cold as the track"
+rank = 5
+hireable = false
+salary = 450
+tweak = 0.867
+tweak_finals = 1.0
+launch_rpm = 5300.0
+final_drive = 3.7600000000000002
+car = "nordvik_volt"
+livery = {}

@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_phxnr"]
+
+[resource]
+script = ExtResource("1_phxnr")
+id = "bogdan_zima"
+display_name = "Bogdan Zima"
+reaction_mean_s = 0.024
+reaction_spread_s = 0.01
+shift_error_rpm = 55.0
+nos_from_gear = 2
+parts = PackedStringArray("forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "pro_slick", "triple_disc", "sequential", "nos_dual")
+boost_psi = 22.0
+skill = 5
+region = "karsk"
+personality = "Pulled a locomotive once"
+rank = 4
+hireable = true
+salary = 450
+tweak = 0.9380000000000001
+tweak_finals = 1.0
+launch_rpm = 5300.0
+final_drive = 4.0600000000000005
+car = "vortek_ox"
+livery = {}

@@ -16,11 +16,16 @@ var trail: Array[String] = []
 
 func before_each():
 	DayEvents.enabled = true
+	Career.any_hour = false  # by the real rules: midnight, and places one by one
+	WorldState.all_open = false
 	RaceSurprise.chance = 0.2
 
 
 func after_each():
 	DayEvents.enabled = false
+	Career.any_hour = true
+	WorldState.all_open = true
+	Session.underground = false
 	RaceSurprise.chance = 0.0
 	Net.disconnect_from_server()
 	Session.career = null
@@ -74,7 +79,7 @@ func _press(c: Control) -> void:
 
 ## What keeps a career going: another tab, another race, or the next day.
 func _move_on() -> void:
-	var what: String = ["tab", "tab", "rest", "rest", "street", "bracket", "qualify", "main", "raid", "venue"][rng.randi_range(0, 9)]
+	var what: String = ["tab", "tab", "rest", "rest", "street", "bracket", "qualify", "main", "raid", "venue", "night", "night", "place", "place", "special", "special", "friendly"][rng.randi_range(0, 16)]
 	trail.append("> " + what)
 	match what:
 		"tab":
@@ -97,6 +102,18 @@ func _move_on() -> void:
 				g.raid_run()
 			else:
 				g.raid_pay_fine()
+		"night":
+			g.wait_until(Career.PHASES[rng.randi_range(1, 3)])
+		"place":
+			g.go_to(Places.ALL.keys()[rng.randi_range(0, Places.ALL.size() - 1)])
+		"special":
+			g.wait_until("night")
+			g.go_to("under")
+			g.start_special()
+		"friendly":
+			var ids: Array = g.meet_ids()
+			if not ids.is_empty():
+				g.challenge(ids[rng.randi_range(0, ids.size() - 1)])
 		"venue":
 			var v: Array = g.venue_ids()
 			g.select_venue(v[rng.randi_range(0, v.size() - 1)])
@@ -111,6 +128,8 @@ func _race() -> void:
 	if ev == null:
 		if not leaves:
 			c.qualify_pass(rng.randf_range(9.5, 15.0))
+			if c.night.get("kind") == "speed_run":
+				c.night["best_mph"] = rng.randf_range(120.0, 240.0)
 	else:
 		while not leaves and not ev.is_done():
 			var r := ev.next_race()
@@ -169,6 +188,7 @@ func _play(seed: int, difficulty: String, clicks: int) -> int:
 	if seed % 2 == 0:
 		Session.career.money = 60000
 		Session.career.reputation = 60
+		Session.career.world.found_under = true
 	_open()
 	for i in clicks:
 		if rng.randf() < 0.2:

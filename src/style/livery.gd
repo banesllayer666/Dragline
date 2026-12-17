@@ -11,7 +11,7 @@ const SPONSORS: PackedStringArray = ["Vortex Oil", "Kanzai Tyres", "Brennwald Be
 	"Stinger Fuel", "Night Owl Energy"]
 const OPTIONS := {
 	"stripe": ["none", "racing", "side", "flames"],
-	"wheel_style": ["five_spoke", "dish", "mesh", "drag_star"],
+	"wheel_style": ["five_spoke", "dish", "mesh", "drag_star", "steel", "wire", "slot_mag", "off_road", "turbine", "ten_spoke", "twin_five", "aero", "six_spoke", "deep_dish", "blade", "y_spoke"],
 	"wing": ["none", "lip", "gt", "drag"],
 	"scoop": ["none", "small", "cowl"],
 	"kit": ["stock", "widebody", "drag_lite"],
@@ -83,13 +83,17 @@ const FACTORY: PackedStringArray = ["c8282d", "2d6ac8", "1c2f6e", "1f6e3a", "f0f
 
 
 ## As it left the factory: one sober colour, plain wheels, no number and nothing bolted on.
-static func factory(seed: int) -> Livery:
+## "model_id" puts the model's own wheels on it.
+static func factory(seed: int, model_id := "") -> Livery:
 	var l := Livery.new()
-	l.body = FACTORY[absi(hash([seed, "paint"])) % FACTORY.size()]
+	l.body = FACTORY[absi(hash([seed, "colour", seed / 7])) % FACTORY.size()]
 	l.roof = "2a2a30" if absi(hash([seed, "roof"])) % 5 == 0 else l.body
 	l.stripe_color = "b8b8c0" if l.body not in ["f0f0f0", "b8b8c0"] else "6a6a74"
 	l.rim_color = "b8b8c0"
 	l.wheel_style = ["five_spoke", "dish", "mesh"][absi(hash([seed, "wheels"])) % 3]
+	if model_id != "":
+		l.wheel_style = WheelArt.factory(model_id)[0]
+		l.rim_color = WheelArt.factory(model_id)[2]
 	l.wing = "none"
 	l.number = -1
 	return l
@@ -110,4 +114,18 @@ static func random_for(seed: int) -> Livery:
 		var s: String = SPONSORS[rng.randi_range(0, SPONSORS.size() - 1)]
 		if not l.sponsors.has(s):
 			l.sponsors.append(s)
+	_tasteful(l, seed)
 	return l
+
+
+const RIMS: PackedStringArray = ["b8b8c0", "b8b8c0", "f0f0f0", "6a6a74", "2a2a30", "8a6a4a", "e0b020"]
+
+
+## People who spend this much on a car don't paint it with their eyes shut: metal rims, a roof that goes with the body and a
+## stripe you can tell from it.
+static func _tasteful(l: Livery, seed: int) -> void:
+	l.rim_color = RIMS[absi(hash([seed, "rims"])) % RIMS.size()]
+	l.roof = [l.body, l.body, l.body, "2a2a30", "f0f0f0"][absi(hash([seed, "top"])) % 5]
+	var dark := Color(l.body).get_luminance() < 0.45
+	l.stripe_color = ["f0f0f0", "ffe08a", "b8b8c0"][absi(hash([seed, "line"])) % 3] if dark else ["141018", "1c2f6e", "a01818"][absi(hash([seed, "line"])) % 3]
+	l.number_color = "f0f0f0" if dark else "141018"

@@ -1,10 +1,10 @@
 extends GutTest
 
 
-func test_five_regions_in_order():
+func test_seven_regions_in_order():
 	var ids := WorldData.regions().map(func(r): return r.id)
-	assert_eq(ids, ["harlan", "sundown", "minato", "alpenfeld", "finals"])
-	for i in 5:
+	assert_eq(ids, ["harlan", "sundown", "minato", "alpenfeld", "puerto", "karsk", "finals"])
+	for i in 7:
 		assert_eq(WorldData.regions()[i].number, i + 1)
 
 

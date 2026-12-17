@@ -8,7 +8,7 @@ const DAYS_KEEP := 500
 const GROUPS := [["Challenge", "Challenges"], ["Prize money", "Prize money"], ["Won the bet", "Bets"], ["Bet ", "Bets"], ["entry", "Race entries"], ["Rent", "Rent and utilities"],
 	["Utilities", "Rent and utilities"], ["Wages", "Team"], ["Salary", "Team"], ["share", "Team"], ["Let the", "Team"], ["Sponsor", "Sponsors"], ["Loan", "Loan"], ["loan", "Loan"],
 	["Bank", "Loan"], ["paid for the", "Customers"], ["Part for", "Customers"], ["happy customer", "Customers"], ["Travel", "Travel"], ["olice", "Police"], ["Sold the", "Cars"],
-	["Bought a new", "Cars"], ["(classified)", "Cars"], ["(junkyard)", "Cars"], ["Inspected", "Cars"], ["Multimeter", "Repairs"], ["Scan tool", "Repairs"], ["Compression", "Repairs"], ["Dyno pull", "Repairs"], ["Break-in", "Bad luck"], ["Insurance", "Bad luck"],
+	["Bought a new", "Cars"], ["without papers", "Cars"], ["Papers for", "Cars"], ["(classified)", "Cars"], ["(junkyard)", "Cars"], ["Inspected", "Cars"], ["Multimeter", "Repairs"], ["Scan tool", "Repairs"], ["Compression", "Repairs"], ["Dyno pull", "Repairs"], ["Break-in", "Bad luck"], ["Insurance", "Bad luck"],
 	["Fine on credit", "Police"], ["axes", "Bad luck"], ["Body shop", "Paint and style"], ["Bought a", "Parts and tools"],
 	["Bought", "Parts and tools"], ["Ordered", "Parts and tools"], ["Sold", "Parts and tools"], ["Replace", "Repairs"], ["test", "Repairs"]]
 

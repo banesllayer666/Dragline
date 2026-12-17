@@ -5,7 +5,7 @@
 [resource]
 script = ExtResource("1_ckpfy")
 id = "finals"
-number = 5
+number = 7
 display_name = "Grand Finals"
 feel = "Invitation only"
 air_min_c = 15.0

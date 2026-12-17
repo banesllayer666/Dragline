@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="Venue" format=3]
+
+[ext_resource type="Script" path="res://src/world/venue.gd" id="1_7p7qu"]
+
+[resource]
+script = ExtResource("1_7p7qu")
+id = "storm_drain"
+display_name = "Storm Drain"
+region = "under"
+legal = false
+finish_m = 201.168
+order = 29
+roofed = true
+flag_start = true

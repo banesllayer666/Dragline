@@ -40,10 +40,10 @@ func test_friends_name_defaults_to_nickname():
 	assert_eq(_garage().friends_fields().name, "Bane")
 
 
-func test_portrait_draws_every_style():
-	for s in DriverLook.HAIR_STYLES:
+func test_portrait_draws_every_face():
+	for i in range(1, People.FACES + 1):
 		var look := DriverLook.new()
-		look.hair_style = s
+		look.face = i
 		var v: DriverView = add_child_autofree(DriverView.new())
 		v.look = look
 		v.queue_redraw()

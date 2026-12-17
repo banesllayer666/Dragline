@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Venue" format=3]
+
+[ext_resource type="Script" path="res://src/world/venue.gd" id="1_q4ddr"]
+
+[resource]
+script = ExtResource("1_q4ddr")
+id = "old_malecon"
+display_name = "Old Malecon"
+region = "puerto"
+legal = false
+finish_m = 201.168
+order = 21

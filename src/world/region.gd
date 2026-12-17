@@ -12,3 +12,5 @@ extends Resource
 @export var humidity_max: float = 80.0
 @export var altitude_m: float = 0.0
 @export var rain_chance: float = 0.15
+## Not on any map: found, not travelled to.
+@export var hidden: bool = false

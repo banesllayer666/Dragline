@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="CarSpec" format=3]
+
+[ext_resource type="Script" path="res://src/sim/car_spec.gd" id="1_db8tw"]
+
+[resource]
+script = ExtResource("1_db8tw")
+display_name = "Nocturne"
+mass_kg = 1120.0
+torque_curve = PackedVector2Array(1171, 769, 2343, 980, 3514, 1153, 4686, 1240, 5857, 1215, 7029, 1104, 7966, 967, 8200, 918)
+rev_limiter_rpm = 8200.0
+shift_light_rpm = 7800.0
+launch_rpm = 5500.0
+gear_ratios = PackedFloat32Array(3.4, 2.18, 1.59, 1.23, 0.99, 0.8)
+final_drive = 3.3
+drivetrain_efficiency = 0.8
+shift_time_s = 0.12
+tyre_grip = 1.45
+rear_weight_fraction = 0.58
+cg_height_m = 0.4
+wheelbase_m = 3.0
+drag_area_m2 = 0.42
+nos_hp = 75.0
+nos_capacity_s = 10.0
+drive = 2.0
+handling = 0.9
+nos_hp_by_gear = PackedFloat32Array()

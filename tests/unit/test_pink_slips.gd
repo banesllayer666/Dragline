@@ -51,7 +51,7 @@ func test_odds_follow_the_cars():
 func test_won_bet_pays_stake_and_odds():
 	var m := Session.career.money
 	_race({"type": "bet", "amount": 1000, "odds": 1.5}, true)
-	assert_eq(Session.career.money, m - 50 - 1000 + 250 + 2500)
+	assert_eq(Session.career.money, m - 50 - 1000 + Career.CALLOUT_PRIZE + 2500)
 
 
 func test_lost_or_abandoned_bet_is_gone():

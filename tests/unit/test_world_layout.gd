@@ -57,9 +57,13 @@ func test_nobody_stands_in_the_way_at_a_meet():
 			var cars: Array = g.place_view.things.filter(func(t): return t.get("car", false))
 			assert_gte(cars.size(), 8, r.id)
 			for i in cars.size():
-				assert_true(Rect2(0, 42, 480, 190).encloses(cars[i].at), "%s: %s is all in the picture: %s" % [r.id, cars[i].name, cars[i].at])
-				for j in i:
-					assert_false(cars[i].at.grow(-0.5).intersects(cars[j].at), "%s: %s and %s" % [r.id, cars[i].name, cars[j].name])
+				assert_true(Rect2(0, 42, 480, 220).encloses(cars[i].at), "%s: %s is all in the picture: %s" % [r.id, cars[i].name, cars[i].at])
+				var button: Button = g.place_view.buttons[g.place_view.things.find(cars[i])]
+				for j in i:  # nearer ones stand in front, but never hide anyone
+					var hidden: Rect2 = cars[i].at.intersection(cars[j].at)
+					assert_lt(hidden.get_area() / cars[i].at.get_area(), 0.5, "%s: %s behind %s" % [r.id, cars[i].name, cars[j].name])
+					if hidden.get_area() > 1.0:
+						assert_lt(button.get_index(), g.place_view.buttons[g.place_view.things.find(cars[j])].get_index(), "the one in front takes the click")
 			var tags: Array[Rect2] = g.place_view._frame.layout()
 			for i in tags.size():
 				for j in i:

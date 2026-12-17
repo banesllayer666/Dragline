@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="Venue" format=3]
+
+[ext_resource type="Script" path="res://src/world/venue.gd" id="1_b2dg5"]
+
+[resource]
+script = ExtResource("1_b2dg5")
+id = "volcano_road"
+display_name = "Volcano Road"
+region = "puerto"
+legal = false
+finish_m = 201.168
+order = 23

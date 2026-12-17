@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Region" format=3]
+
+[ext_resource type="Script" path="res://src/world/region.gd" id="1_oorob"]
+
+[resource]
+script = ExtResource("1_oorob")
+id = "under"
+number = 90
+display_name = "The Undermarket"
+feel = "Not on any map"
+air_min_c = 14.0
+air_max_c = 14.0
+humidity_min = 70.0
+humidity_max = 70.0
+rain_chance = 0.0
+hidden = true

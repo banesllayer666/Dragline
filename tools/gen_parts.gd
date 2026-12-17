@@ -99,6 +99,18 @@ const PARTS := [
 	["tyres", "pro_slick", "Pro slicks", {"tyre_grip": 2.2, "tyre_radius_m": 0.34, "tyre_opt_psi": 11.0}, 2200, 1.0, "", 3, ANY],
 ]
 
+## The black market's: [slot, id, name, effects, price, hours, tool].
+const BLACK := [
+	["nos", "bm_nos", "Widowmaker nitrous", {"nos_stages": 3, "nos_max_jet_hp": 140.0, "nos_capacity_s": 12.0}, 9500, 5.0, ""],
+	["tyres", "bm_tyres", "Ghost compound slicks", {"tyre_grip": 2.42, "tyre_radius_m": 0.34, "tyre_opt_psi": 10.0}, 4200, 1.0, ""],
+	["power_adder", "bm_turbo", "Stolen prototype turbo", {"boost_max_psi": 28.0, "spool_rpm": 4000.0, "mass_kg": 18.0}, 13500, 14.0, "lift"],
+	["ignition", "bm_ecu", "Cracked race computer", {"torque_mult": 1.115}, 5200, 3.0, ""],
+	["fuel_system", "bm_fuel", "Rocket mix injection", {"torque_mult": 1.04, "fuel_support_hp": 2200.0, "mass_kg": 4.0}, 7800, 6.0, "lift"],
+	["gearbox", "bm_gearbox", "Air-shift race box", {"gear_ratios": [2.75, 1.92, 1.45, 1.15, 0.92], "shift_time_s": 0.05, "mass_kg": -10.0, "efficiency_add": 0.042}, 14500, 10.0, "lift"],
+	["clutch", "bm_clutch", "Factory-team clutch", {"clutch_lock_rpm_s": 2000.0, "clutch_holds": 6.0}, 4800, 5.0, "lift"],
+	["body", "bm_panels", "Stealth panels", {"mass_kg": -150.0, "drag_area_m2": -0.18}, 15500, 12.0, "welder"],
+]
+
 ## Engine parts of the other families: prefix, then the names of each slot's five parts. What they do comes from
 ## ENGINE_STEPS, shaped by the family's character.
 const FAMILIES := {
@@ -166,6 +178,8 @@ func _init() -> void:
 	var rows := PARTS.duplicate(true)
 	for fam in FAMILIES:
 		rows.append_array(_family_rows(fam))
+	for row in BLACK:
+		rows.append(row + [3, ANY])
 	for row in rows:
 		var p := Part.new()
 		p.slot = row[0]
@@ -179,6 +193,7 @@ func _init() -> void:
 		p.engine_families = PackedStringArray(row[8])
 		p.chassis = PackedStringArray(row[9]) if row.size() > 9 else PackedStringArray()
 		p.weight_kg = float(p.effects.get("mass_kg", 0.0))
+		p.black = p.id.begins_with("bm_")
 		var dir := "res://data/parts/%s" % p.slot
 		DirAccess.make_dir_recursive_absolute(dir)
 		if ResourceSaver.save(p, "%s/%s.tres" % [dir, p.id]) != OK:

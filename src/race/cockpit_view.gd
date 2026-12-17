@@ -272,6 +272,13 @@ func _tree(z: float) -> void:
 	var foot := at(x, z)
 	var top := at(x, z, 2.3)
 	var u := (foot.y - top.y) / 2.3
+	var where := WorldData.venue(venue_id)
+	if where != null and where.flag_start:  # somebody with a flag instead
+		var tex := People.body("crowd_12")
+		if tex != null:
+			var size := tex.get_size() * (1.75 * u / tex.get_height())
+			draw_texture_rect(tex, Rect2(foot.x - size.x / 2.0, foot.y - size.y, size.x, size.y), false)
+		return
 	draw_rect(Rect2(foot.x - u * 0.05, top.y, u * 0.1, foot.y - top.y), Color("5a5e6a"))
 	draw_rect(Rect2(top.x - u * 0.24, top.y - u * 0.05, u * 0.48, u * 1.65), Color("0c0c12"))
 	draw_rect(Rect2(top.x - u * 0.21, top.y - u * 0.02, u * 0.42, u * 1.59), Color("1e202a"))

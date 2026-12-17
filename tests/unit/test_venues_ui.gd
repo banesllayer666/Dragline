@@ -133,6 +133,6 @@ func test_race_lines_show_ladder():
 func test_sandbox_keeps_free_choice():
 	Session.enter_sandbox()
 	var g := _garage()
-	assert_eq(g.venue_ids().size(), 21)
+	assert_eq(g.venue_ids().size(), 29)
 	assert_eq(g.start_wide(), "")
 	assert_eq(changed_to, [RACE] as Array[String])

@@ -113,7 +113,7 @@ func _race(cv: Canvas, venue: String, mine: String, rival: String, lanes: int) -
 
 ## Views that draw themselves, and what has to be copied onto their stand-in.
 const DRAWN := ["CarView", "DriverView", "TitleLogo", "Meter", "GraphView", "CarStage", "TitleFx", "PlaceFrame", "MeetGround"]
-const COPIED := ["place", "venue_id", "shadows", "bays", "model_id", "livery", "look", "driver_id", "label", "share", "inner", "colour", "_series", "_markers", "_bands", "x_unit", "pitch", "_t"]
+const COPIED := ["tyre_part", "mirrored", "wheel_angle", "people", "place", "venue_id", "shadows", "bays", "model_id", "livery", "look", "driver_id", "label", "share", "inner", "colour", "_series", "_markers", "_bands", "x_unit", "pitch", "_t"]
 
 
 ## The driver's seat: venue, model, metres from the start, picture.
@@ -150,10 +150,17 @@ func _controls(cv: Canvas, node: Node) -> void:
 			if c is Control:
 				v.size = c.size
 			cv.at = c.global_position
-			cv.scale = c.scale.x
+			cv.scale = absf(c.scale.x)
+			cv.mirror = signf(c.scale.x)
+			cv.tint = c.modulate
 			v._draw()
+			cv.tint = Color.WHITE
+			cv.mirror = 1.0
 			cv.scale = 1.0
 			cv.at = Vector2.ZERO
+		if c is Sprite2D and c.texture != null:
+			var s: Vector2 = c.texture.get_size() * c.scale.abs()
+			cv.d_texture_rect(c.texture, Rect2(c.global_position + c.offset * c.scale.abs() - (s / 2.0 if c.centered else Vector2.ZERO), Vector2(-s.x if c.flip_h else s.x, s.y)), false, c.modulate)
 		if c is ScrollContainer:
 			var old := cv.clip
 			cv.clip = cv.clip.intersection(Canvas.px(c.get_global_rect()))
@@ -281,23 +288,34 @@ class Canvas:
 	var _tex := {}
 	var _pos := Vector2.ZERO
 	var _rot := 0.0
+	var _turned := Vector2.ONE
+	## -1 for a node that stands mirrored.
+	var mirror := 1.0
 
 	static func px(r: Rect2) -> Rect2i:
 		var p := Vector2i((r.position * Z).round())
 		return Rect2i(p, Vector2i((r.end * Z).round()) - p)
 
-	func d_set_transform(p: Vector2, rot := 0.0, _s := Vector2.ONE) -> void:
+	func d_set_transform(p: Vector2, rot := 0.0, s := Vector2.ONE) -> void:
 		_pos = p
 		_rot = rot
+		_turned = s
 
 	func save(path: String) -> void:
 		img.save_png(path)
 		print("preview: ", path)
 
 	func to_px(p: Vector2) -> Vector2:
-		return ((p.rotated(_rot) + _pos) * scale + at) * Z
+		return (((p * _turned).rotated(_rot) + _pos) * Vector2(scale * mirror, scale) + at) * Z
+
+
+	func from_px(p: Vector2) -> Vector2:
+		return (((p / Z - at) / Vector2(scale * mirror, scale)) - _pos).rotated(-_rot) / _turned
+
+	var tint := Color.WHITE
 
 	func put(x: int, y: int, c: Color) -> void:
+		c *= tint
 		if c.a > 0.0 and clip.has_point(Vector2i(x, y)):
 			img.set_pixel(x, y, img.get_pixel(x, y).blend(c))
 
@@ -318,9 +336,12 @@ class Canvas:
 						done[w] = true
 						put(w.x, w.y, c)
 			return
-		var a := Vector2i(to_px(r.position).round())
-		var b := Vector2i(to_px(r.end).round())
+		var p0 := to_px(r.position)
+		var p1 := to_px(r.end)
+		var a := Vector2i(p0.min(p1).round())
+		var b := Vector2i(p0.max(p1).round())
 		var box := Rect2i(a, (b - a).max(Vector2i.ONE)).intersection(clip)
+		c *= tint
 		if c.a >= 1.0:
 			img.fill_rect(box, c)
 			return
@@ -344,6 +365,16 @@ class Canvas:
 		var src := pixels(t)
 		var flip := r.size.x < 0.0
 		var size := r.size.abs()
+		if _rot != 0.0 or mirror * _turned.x < 0.0:
+			var box := Rect2(to_px(r.position), Vector2.ZERO)
+			for q in [Vector2(size.x, 0), Vector2(0, size.y), size]:
+				box = box.expand(to_px(r.position + q))
+			for y in range(maxi(int(box.position.y), clip.position.y), mini(ceili(box.end.y), clip.end.y)):
+				for x in range(maxi(int(box.position.x), clip.position.x), mini(ceili(box.end.x), clip.end.x)):
+					var uv := (from_px(Vector2(x + 0.5, y + 0.5)) - r.position) / size
+					if uv.x >= 0.0 and uv.y >= 0.0 and uv.x < 1.0 and uv.y < 1.0:
+						put(x, y, src.get_pixel(int((1.0 - uv.x if flip else uv.x) * src.get_width()) if not flip else clampi(int((1.0 - uv.x) * src.get_width()), 0, src.get_width() - 1), int(uv.y * src.get_height())) * mod)
+			return
 		var p := to_px(r.position).round()
 		var k := scale * Z
 		for y in range(maxi(int(p.y), clip.position.y), mini(int(p.y + size.y * k), clip.end.y)):
@@ -383,7 +414,7 @@ class Canvas:
 	func d_colored_polygon(pts: PackedVector2Array, col: Color) -> void:
 		for y in SIZE.y:
 			for x in SIZE.x:
-				if Geometry2D.is_point_in_polygon((Vector2(x + 0.5, y + 0.5) / Z - at) / scale, pts):
+				if Geometry2D.is_point_in_polygon((Vector2(x + 0.5, y + 0.5) / Z - at) / Vector2(scale * mirror, scale), pts):
 					put(x, y, col)
 
 	func d_string_outline(_f, _p, _t, _a = 0, _w = -1, _s = 16, _o = 1, _c = Color.WHITE) -> void:

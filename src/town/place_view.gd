@@ -10,6 +10,9 @@ var things: Array[Dictionary] = []
 var buttons: Array[Button] = []
 ## Cars standing here: {"view": CarView, "thing": index}.
 var cars: Array[CarView] = []
+## People standing about, breathing.
+var people: Array[Sprite2D] = []
+var _t := 0.0
 ## The tarmac of a meet ("" = this place has its own floor).
 var parking: MeetGround
 var _pic: TextureRect
@@ -54,11 +57,10 @@ func set_picture(tex: Texture2D, shift := 0.0, ground := PixelSkin.C_ASPHALT) ->
 	_ground.color = ground
 	parking.venue_id = ""
 	parking.shadows.clear()
-	parking.bays.clear()
 	parking.queue_redraw()
 	for b in buttons:
 		b.queue_free()
-	for v in cars:
+	for v in cars + people:
 		v.queue_free()
 	for b in _signs.get_children():  # out of the row at once: they'd push the new ones aside until they are deleted
 		_signs.remove_child(b)
@@ -66,6 +68,7 @@ func set_picture(tex: Texture2D, shift := 0.0, ground := PixelSkin.C_ASPHALT) ->
 	signs_at = 240.0
 	buttons.clear()
 	cars.clear()
+	people.clear()
 	things.clear()
 	_frame.queue_redraw()
 
@@ -93,7 +96,8 @@ func add_thing(thing: Dictionary) -> Button:
 
 ## A car standing with its front at `at`, as a thing to click (an empty `thing` only stands there). At scale 1 a metre is
 ## CarSize.PX_PER_M pixels, whatever its picture measures.
-func add_car(model_id: String, livery: Livery, at: Vector2, scale_by: float, thing: Dictionary) -> CarView:
+## "faces_left": it stands mirrored, with its nose at "at" all the same.
+func add_car(model_id: String, livery: Livery, at: Vector2, scale_by: float, thing: Dictionary, faces_left := false) -> CarView:
 	var long := CarSize.width(model_id, scale_by)
 	var v := CarView.new()
 	v.model_id = model_id
@@ -104,16 +108,53 @@ func add_car(model_id: String, livery: Livery, at: Vector2, scale_by: float, thi
 	if r.size == Vector2.ZERO:
 		r = Rect2(-108, -36, 108, 36)
 	scale_by = long / r.size.x
-	v.scale = Vector2.ONE * scale_by
+	v.scale = Vector2(-scale_by if faces_left else scale_by, scale_by)
+	v.mirrored = faces_left
 	_cars_box.add_child(v)
 	cars.append(v)
-	parking.shadows.append({"x": at.x - long / 2.0, "y": at.y, "w": long})
+	parking.shadows.append({"x": at.x + (long if faces_left else -long) / 2.0, "y": at.y, "w": long})
 	parking.queue_redraw()
 	if not thing.is_empty():
-		thing["at"] = Rect2(at + r.position * scale_by, r.size * scale_by)
+		thing["at"] = Rect2(Vector2(at.x if faces_left else at.x + r.position.x * scale_by, at.y + r.position.y * scale_by), r.size * scale_by)
 		thing["car"] = true
 		add_thing(thing)
 	return v
+
+
+## Somebody standing with their feet at "at".
+func add_person(tex: Texture2D, at: Vector2, scale_by: float, faces_left := false) -> Sprite2D:
+	if tex == null:
+		return null
+	var p := Sprite2D.new()
+	p.texture = tex
+	p.centered = false
+	p.offset = Vector2(-tex.get_width() / 2.0, -tex.get_height())
+	p.scale = Vector2.ONE * (People.TALL * scale_by / 118.0)
+	p.flip_h = faces_left
+	p.position = at
+	_cars_box.add_child(p)
+	people.append(p)
+	parking.shadows.append({"x": at.x, "y": at.y + 0.5, "w": tex.get_width() * p.scale.x * 0.9})
+	parking.queue_redraw()
+	return p
+
+
+## What stands further back is drawn first.
+func sort_by_depth() -> void:
+	var all := cars + people
+	all.sort_custom(func(a, b): return a.position.y < b.position.y)
+	for i in all.size():
+		_cars_box.move_child(all[i], -1)
+	var near := buttons.duplicate()  # and who stands in front takes the click
+	near.sort_custom(func(a, b): return a.position.y + a.size.y < b.position.y + b.size.y)
+	for b in near:
+		move_child(b, _frame.get_index() - 1)
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	for i in people.size():  # breathing, each in their own time
+		people[i].scale.y = people[i].scale.x * (1.0 + 0.008 * sin(_t * 1.7 + i * 1.9))
 
 
 func add_sign(text: String, action: Callable) -> Button:

@@ -99,7 +99,7 @@ func test_agreed_changes():
 	c.conditions = Conditions.standard()
 	var v := WorldData.venue("harlan_dragway")
 	assert_eq(RaceTerms.prize(c, "heads_up", v), 800)
-	assert_eq(RaceTerms.prize(c, "heads_up", WorldData.venue("mill_road")), 250)
+	assert_eq(RaceTerms.prize(c, "heads_up", WorldData.venue("mill_road")), Career.STREET_PRIZE)
 	c.tools.append("bay_3")
 	c.tools.append("bay_4")
 	var rookie := AiProfile.get_profile("rookie")

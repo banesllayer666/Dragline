@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_4ky7u"]
+
+[resource]
+script = ExtResource("1_4ky7u")
+id = "nico_salazar"
+display_name = "Nico Salazar"
+reaction_mean_s = 0.035
+reaction_spread_s = 0.015
+shift_error_rpm = 80.0
+nos_from_gear = 0
+parts = PackedStringArray("forged_54", "street_cam", "ported_heads", "perf_ignition", "t76_turbo", "race_fuel", "et_slick", "ladder_bar", "drag_struts", "wheelie_bars", "twin_disc")
+boost_psi = 22.0
+skill = 4
+region = "puerto"
+personality = "Laughs all the way down the strip"
+rank = 0
+hireable = true
+salary = 390
+tweak = 2.052
+tweak_finals = 1.0
+launch_rpm = 6400.0
+final_drive = 3.31
+car = "brennwald_perle"
+livery = {}

@@ -61,10 +61,10 @@ func test_driver_look():
 	assert_ne(DriverLook.check_nickname("a name that is far too long"), "")
 	var x := d.to_dict()
 	x.nickname = "Bane"
-	x.hair_style = "spikes"
+	x.face = 99
 	var back := DriverLook.from_dict(x)
 	assert_eq(back.nickname, "Bane")
-	assert_eq(back.hair_style, "short")
+	assert_eq(back.face, People.FACES, "never a face there is no picture of")
 
 
 func test_looks_saved_with_the_build():

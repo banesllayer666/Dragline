@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Region" format=3]
+
+[ext_resource type="Script" path="res://src/world/region.gd" id="1_jqty3"]
+
+[resource]
+script = ExtResource("1_jqty3")
+id = "puerto"
+number = 5
+display_name = "Puerto Sol"
+feel = "Tropical island: heat, sea air and a volcano"
+air_min_c = 25.0
+air_max_c = 37.0
+humidity_min = 65.0
+humidity_max = 95.0
+altitude_m = 5.0
+rain_chance = 0.2

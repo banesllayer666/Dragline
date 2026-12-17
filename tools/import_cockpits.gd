@@ -23,6 +23,7 @@ const REARS := [
 	[],
 	["corvara_pulce", "corvara_gelato", "ashdown_requiem", "vortek_interceptor", "nordvik_elk", "kanzai_rotor"],
 	["vortek_ox", "nordvik_lyn", "kanzai_shogun", "ashdown_bluebird", "vortek_rail", "vortek_outlaw"],
+	["nocturne", "", "", "", "", ""],
 ]
 
 

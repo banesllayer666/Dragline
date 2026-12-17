@@ -37,6 +37,10 @@ var ghost := {}
 var venue_id := ""
 ## What the last settled race night paid ("" when shown); the garage shows it.
 var last_night_message := ""
+## You are under the town: the races are the Undermarket's.
+var underground := false
+## The sandbox has no clock: the time of day you picked.
+var sandbox_phase := "night"
 ## Where you were when you left the garage screen (Places.ALL).
 var place := "garage"
 ## Challenges finished since the garage last told.
@@ -101,6 +105,25 @@ func tonight() -> Conditions:
 	return career.conditions if career != null else conditions
 
 
+## "morning", "day", "evening" or "night".
+func phase() -> String:
+	return career.phase() if career != null else sandbox_phase
+
+
+## Tonight's weather as it is at a venue: prepared at a strip, not on the street, and always the same under the ground.
+func night_at(v: Venue) -> Conditions:
+	if v == null or v.legal:
+		return tonight()
+	if not v.roofed:
+		return tonight().street()
+	var c := Conditions.standard()
+	c.air_c = 14.0
+	c.humidity_pct = 70.0
+	c.track_c = 24.0
+	c.prepped = false
+	return c
+
+
 ## Ends a career race night once: prize money by the human's real result (an eliminated player
 ## still gets their place: the AI-only rest of the event is run now), then the day ends and it saves.
 ## Returns {"kind", "pay"}, or {} when no night is pending.
@@ -133,6 +156,8 @@ func settle_career_night() -> Dictionary:
 	var climbed := ""
 	if ladder != "" and career.world.rank_of_player(ladder) < rank:
 		climbed = ". You are now number %d of %d in %s" % [career.world.rank_of_player(ladder), career.world.ladders[ladder].size(), WorldData.region(ladder).display_name]
+	if career.event.get("id") == "black_card" and (career.world.unlocked.size() > open or career.world.won and not champion):
+		career.world.found_under = false  # one thing at a time: it comes tomorrow
 	if not career.over and career.world.unlocked.size() > open:
 		career.event = {"id": "new_region", "n": 0, "name": WorldData.region(career.world.unlocked[-1]).display_name}
 	elif not career.over and career.world.won and not champion:
@@ -155,6 +180,7 @@ func settle_career_night() -> Dictionary:
 ## A race ends the day: you wake up at home.
 func place_after_night() -> void:
 	place = "garage"
+	underground = false
 
 
 ## A race of the career is over: into the statistics, and the challenges look at it. `info`: "kind", "rival" (driver id),
@@ -407,6 +433,7 @@ func start_career(difficulty: String, seed := -1) -> void:
 	workshop_money = 0
 	workshop_hours = 0.0
 	event = null
+	underground = false
 	challenge_news.clear()
 	last_night_message = ""
 	place = "garage"
@@ -470,6 +497,7 @@ func load_career() -> bool:
 		return false
 	career = c
 	event = null
+	underground = false
 	save_path = CAREER_SAVE
 	loaded_from_disk = true
 	return true
@@ -481,6 +509,7 @@ func enter_sandbox() -> void:
 	driver_id = ""
 	career = null
 	event = null
+	underground = false
 	save_path = DEFAULT_SAVE
 	loaded_from_disk = false
 	livery = Livery.new()  # a first visit doesn't take the career's paint and driver along

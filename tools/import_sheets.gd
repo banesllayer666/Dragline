@@ -30,6 +30,7 @@ const PARTS := {
 	"street_radial": "parts7:0", "sport_radial": "parts7:1", "semi_slick": "parts7:1" + GOLD, "drag_radial": "parts7:1" + BLUE, "et_slick": "parts7:2",
 	"pro_slick": "parts7:2" + GOLD,
 	"stripped": "parts8:4", "light_panels": "parts8:5", "aero_kit": "parts8:6", "carbon_panels": "parts8:7", "slippery": "parts8:7" + BLUE,
+	"bm_nos": "parts6:1*c070ff", "bm_tyres": "parts7:2*c070ff", "bm_turbo": "parts3:1*c070ff", "bm_ecu": "parts7:6*c070ff", "bm_fuel": "parts7:5*c070ff", "bm_gearbox": "parts4:6*c070ff", "bm_clutch": "parts6:5*c070ff", "bm_panels": "parts8:7*c070ff",
 }
 ## The other engine families: five pictures a slot, in the family's own metal.
 const FAMILY_CELLS := {"short_block": ["parts1:0", "parts1:5", "parts1:4", "parts1:6", "parts1:1"], "cams": ["parts6:7", "parts6:7", "parts2:1", "parts6:7", "parts2:1"],

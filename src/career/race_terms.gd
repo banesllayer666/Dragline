@@ -8,7 +8,7 @@ extends RefCounted
 static func kind_against(c: Career, v: Venue, rival: String) -> String:
 	if c == null or v == null or not v.legal or v.region == "finals":
 		return "heads_up"
-	return "heads_up" if c.world.callout_targets(v.region, c.team_ids()).has(rival) else "friendly"
+	return "heads_up" if c.world.targets_at(v.id, c.team_ids()).has(rival) else "friendly"
 
 
 static func entry(kind: String, v: Venue) -> int:
@@ -16,11 +16,11 @@ static func entry(kind: String, v: Venue) -> int:
 
 
 ## Prize for a place, with tonight's bonus.
-static func prize(c: Career, kind: String, v: Venue, place := 1) -> int:
+static func prize(c: Career, kind: String, v: Venue, place := 1, rival := "") -> int:
 	var mult := Career.venue_mult(v.id if v != null else "")
 	if c != null:
 		mult = minf(Career.MULT_MAX, mult * c.purse_mult)
-	return roundi(Career.payout(kind, place, RaceEvent.MAX_ENTRANTS if kind in ["wide", "bracket", "dial_in", "main_event"] else 2, v != null and Career.is_ladder(v.id)) * mult)
+	return roundi(Career.payout(kind, place, RaceEvent.MAX_ENTRANTS if kind in ["wide", "bracket", "dial_in", "main_event", "cash_days"] else 2, v != null and (Career.is_ladder(v.id) or (c != null and c.pays_well(v.id, rival)))) * mult)
 
 
 ## The most a driver puts on a race against you: who loses often bets little.

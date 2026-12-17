@@ -16,12 +16,21 @@ const LENGTH_M := {
 	"brennwald_blitz": 4.55, "vortek_reaper": 4.8, "ashdown_meteor": 4.65, "corvara_fulmine": 4.4, "corvara_cuneo": 4.15, "brennwald_rakete": 4.6,
 	"corvara_tempesta": 4.8, "vortek_spectre": 4.75, "ashdown_paragon": 4.3, "nordvik_skoll": 4.6, "corvara_zenit": 4.55,
 	"corvara_pulce": 2.9, "corvara_gelato": 4.4, "ashdown_requiem": 6.2, "vortek_interceptor": 5.4, "nordvik_elk": 4.75, "kanzai_rotor": 4.3,
-	"vortek_ox": 6.4, "nordvik_lyn": 4.0, "kanzai_shogun": 5.3, "ashdown_bluebird": 4.6, "vortek_rail": 6.8, "vortek_outlaw": 4.7,
+	"vortek_ox": 6.4, "nordvik_lyn": 4.0, "kanzai_shogun": 5.3, "ashdown_bluebird": 4.6, "vortek_rail": 6.8, "vortek_outlaw": 4.7, "nocturne": 5.0,
 }
 
 
 static func length_m(model_id: String) -> float:
 	return LENGTH_M.get(model_id, USUAL_M)
+
+
+## Vans, lorries and lifted trucks: they hide whatever stands behind them.
+static func is_tall(model_id: String) -> bool:
+	var layers := ArtLibrary.car_layers(model_id)
+	if layers.is_empty():
+		return false
+	var t: Texture2D = layers.detail
+	return length_m(model_id) * t.get_height() / t.get_width() > 1.95
 
 
 ## How wide it stands on screen at this scale.

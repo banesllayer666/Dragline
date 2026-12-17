@@ -4,6 +4,8 @@ extends RefCounted
 ## on the 480×270 picture, and what it does: {"go": place} or {"open": window, "page": page of it}.
 
 const START := "garage"
+## Nobody is there after midnight.
+const SHUT_AT_NIGHT: PackedStringArray = ["junkyard", "car_lot", "dealership", "speed_shop"]
 
 ## `career`: only there in a career. `exits`: signs along the bottom that lead somewhere else.
 const ALL := {
@@ -16,7 +18,13 @@ const ALL := {
 		{"id": "speed_shop", "name": "Speed shop", "hint": "Tools, and parts right now", "at": Rect2(62, 186, 98, 60), "go": "speed_shop", "career": true},
 		{"id": "meet", "name": "Tonight's meet", "hint": "Everyone who races is there", "at": Rect2(286, 166, 188, 88), "go": "meet"},
 		{"id": "highway", "name": "Highway", "hint": "To another region", "at": Rect2(0, 128, 46, 40), "open": "travel", "career": true},
-	], "exits": []},
+		{"id": "under", "name": "Storm drain", "hint": "Three knocks. Say nothing", "at": Rect2(192, 160, 92, 46), "go": "under", "career": true},
+	], "exits": [{"name": "Let time pass", "open": "wait", "career": true}, {"name": "Another time of day", "do": "next_phase", "sandbox": true}]},
+	"under": {"title": "The Undermarket", "art": "places/under", "people": [{"id": "seller", "at": Vector2(132, 214), "scale": 1.9}, {"id": "welder", "at": Vector2(40, 206), "scale": 1.75}, {"id": "bouncer", "at": Vector2(330, 208), "scale": 1.9, "left": true}], "things": [
+		{"id": "stall", "name": "Under the counter", "hint": "Parts no shop would sell you", "at": Rect2(6, 60, 150, 130), "open": "market", "page": "parts"},
+		{"id": "fixer", "name": "The Fixer", "hint": "Trouble with the police goes away", "at": Rect2(322, 70, 80, 120), "open": "market", "page": "fixer"},
+		{"id": "special", "name": "Tonight's special", "hint": "One big race a night", "at": Rect2(410, 66, 66, 100), "open": "race"},
+	], "exits": [{"name": "Who is down here", "go": "meet"}, {"name": "Up to the street", "go": "town"}]},
 	"garage": {"title": "Your garage", "art": "places/garage", "things": [
 		{"id": "storage", "name": "Spare parts", "hint": "What you own and haven't fitted", "at": Rect2(2, 72, 62, 118), "open": "shop", "page": "storage", "career": true},
 		{"id": "tune", "name": "Tune", "hint": "Adjust engine, gears and shocks", "at": Rect2(67, 82, 78, 50), "open": "tune"},
@@ -31,17 +39,17 @@ const ALL := {
 		{"id": "papers", "name": "Bills and papers", "hint": "Money, bills and this week", "at": Rect2(356, 14, 114, 152), "open": "career", "career": true},
 		{"id": "toy", "name": "Race with friends", "hint": "Online, or host here", "at": Rect2(374, 206, 80, 46), "open": "friends"},
 	], "exits": [{"name": "Back to the garage", "go": "garage"}]},
-	"junkyard": {"title": "Junkyard", "art": "places/junkyard", "things": [
+	"junkyard": {"title": "Junkyard", "art": "places/junkyard", "people": [{"id": "crowd_11", "at": Vector2(150, 196), "scale": 1.35}], "things": [
 		{"id": "piles", "name": "Parts piles", "hint": "Cheapest, sold as found", "at": Rect2(0, 60, 62, 150), "open": "shop", "page": "junk"},
 		{"id": "shack", "name": "The shack", "hint": "Sell one of your cars", "at": Rect2(70, 94, 60, 64), "open": "car", "page": "garage"},
 	], "exits": [{"name": "Back to town", "go": "town"}]},
-	"car_lot": {"title": "Used cars", "art": "places/car_lot", "things": [
+	"car_lot": {"title": "Used cars", "art": "places/car_lot", "people": [{"id": "crowd_7", "at": Vector2(166, 190), "scale": 1.3, "left": true}], "things": [
 		{"id": "trailer", "name": "Sales office", "hint": "Sell one of your cars", "at": Rect2(28, 104, 120, 74), "open": "car", "page": "garage"},
 	], "exits": [{"name": "Back to town", "go": "town"}]},
-	"dealership": {"title": "Dealership", "art": "places/dealership", "things": [
+	"dealership": {"title": "Dealership", "art": "places/dealership", "people": [{"id": "crowd_15", "at": Vector2(136, 212), "scale": 1.5}], "things": [
 		{"id": "desk", "name": "Price list", "hint": "Every model, and what it does", "at": Rect2(28, 138, 84, 58), "open": "car", "page": "new"},
 	], "exits": [{"name": "Back to town", "go": "town"}]},
-	"speed_shop": {"title": "Speed shop", "art": "places/speed_shop", "things": [
+	"speed_shop": {"title": "Speed shop", "art": "places/speed_shop", "people": [{"id": "crowd_4", "at": Vector2(186, 204), "scale": 1.6, "left": true}], "things": [
 		{"id": "counter", "name": "New parts", "hint": "In your hands today", "at": Rect2(0, 114, 170, 46), "open": "shop", "page": "new"},
 		{"id": "shelves", "name": "Used parts", "hint": "Half the price, some wear", "at": Rect2(0, 40, 168, 70), "open": "shop", "page": "used"},
 		{"id": "lift", "name": "Car lift", "tool": "lift", "hint": "", "at": Rect2(204, 40, 86, 118), "open": "shop", "page": "tools"},
@@ -50,14 +58,14 @@ const ALL := {
 		{"id": "dyno", "name": "Dyno", "tool": "dyno", "hint": "", "at": Rect2(376, 102, 48, 52), "open": "shop", "page": "tools"},
 		{"id": "space", "name": "Garage space", "hint": "Room for more cars", "at": Rect2(430, 76, 50, 84), "open": "shop", "page": "tools"},
 	], "exits": [{"name": "Back to town", "go": "town"}]},
-	"diner": {"title": "Diner", "art": "places/diner", "things": [
+	"diner": {"title": "Diner", "art": "places/diner", "people": [{"id": "crowd_10", "at": Vector2(276, 178), "scale": 1.05, "left": true}, {"id": "crowd_2", "at": Vector2(262, 214), "scale": 1.6}], "things": [
 		{"id": "board", "name": "Notice board", "hint": "People who need their car fixed", "at": Rect2(6, 26, 112, 200), "open": "jobs", "page": "board"},
 		{"id": "sponsors", "name": "Sponsors", "hint": "Money for winning with their name on", "at": Rect2(196, 124, 72, 56), "open": "drivers", "page": "sponsors"},
 		{"id": "drivers", "name": "Drivers", "hint": "Someone to race your car", "at": Rect2(128, 160, 112, 80), "open": "drivers", "page": "drivers"},
 		{"id": "staff", "name": "Looking for work", "hint": "Hands for your garage", "at": Rect2(296, 120, 92, 110), "open": "drivers", "page": "staff"},
 		{"id": "dares", "name": "Challenges", "hint": "Things people dare you to do", "at": Rect2(414, 108, 64, 130), "open": "challenges"},
 	], "exits": [{"name": "Back to town", "go": "town"}]},
-	"meet": {"title": "The meet", "art": "", "things": [], "exits": [{"name": "Tonight's events", "open": "race"}, {"name": "Back to town", "go": "town"}]},
+	"meet": {"title": "The meet", "art": "", "things": [], "exits": [{"name": "Tonight's events", "open": "race"}, {"name": "Back to town", "go": "town"}, {"name": "Back to the market", "go": "under"}]},
 }
 
 
@@ -66,5 +74,10 @@ static func there(thing: Dictionary, career: bool) -> bool:
 	return not (thing.get("career", false) and not career) and not (thing.get("sandbox", false) and career)
 
 
-static func art(place: String) -> Texture2D:
-	return ArtLibrary._cached("res://art/%s.png" % ALL[place].art) if ALL[place].art != "" else null
+## The place's picture at this time of day ("garage_day"), or the one it has.
+static func art(place: String, phase := "night") -> Texture2D:
+	var file: String = ALL[place].art
+	if file == "":
+		return null
+	var now := ArtLibrary._cached("res://art/%s_%s.png" % [file, phase])
+	return now if now != null else ArtLibrary._cached("res://art/%s.png" % file)

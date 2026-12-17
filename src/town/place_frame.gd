@@ -53,6 +53,9 @@ func _around(t: Dictionary, full: bool) -> Rect2:
 		w = maxf(w, PixelSkin.font().get_string_size(t.hint, HORIZONTAL_ALIGNMENT_LEFT, -1, PixelSkin.SMALL).x)
 		h = 22.0
 	var at: Rect2 = t.at
+	if t.has("tag"):  # beside the head of whoever it belongs to
+		var x: float = t.tag.x - (w + PAD * 2.0 if t.side < 0.0 else 0.0)
+		return Rect2(clampf(x, 2.0, 478.0 - w - PAD * 2.0), clampf(t.tag.y - h, 23.0, 244.0 - h), w + PAD * 2.0, h)
 	var y := at.position.y - h + 2.0
 	if t.get("under", false):
 		y = at.end.y + 3.0

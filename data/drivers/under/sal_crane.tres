@@ -1,0 +1,26 @@
+[gd_resource type="Resource" script_class="AiProfile" format=3]
+
+[ext_resource type="Script" path="res://src/race/ai_profile.gd" id="1_e16pg"]
+
+[resource]
+script = ExtResource("1_e16pg")
+id = "sal_crane"
+display_name = "Sal Crane"
+reaction_mean_s = 0.028
+reaction_spread_s = 0.013
+shift_error_rpm = 70.0
+nos_from_gear = 2
+parts = PackedStringArray("forged_54", "race_cam", "race_heads", "single_plane", "race_fuel", "t76_turbo", "drag_4spd", "spool_diff", "ladder_bar", "drag_struts", "wheelie_bars", "pro_slick", "triple_disc", "sequential", "nos_dual")
+boost_psi = 22.0
+skill = 5
+region = "under"
+personality = "Has never lost a car he owned"
+rank = 1
+hireable = false
+salary = 450
+tweak = 0.656
+tweak_finals = 1.0
+launch_rpm = 5200.0
+final_drive = 4.5600000000000005
+car = "vortek_rattler"
+livery = {}
