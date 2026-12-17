@@ -11,7 +11,11 @@ export function startAdmin({ store, port, online = () => new Map(), log = consol
   const head = type => ({ 'content-type': type + '; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY', 'referrer-policy': 'no-referrer',
     'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" });
   const send = (res, code, d) => { res.writeHead(code, head('application/json')); res.end(JSON.stringify(d)); };
-  const srv = http.createServer(async (req, res) => {
+  const srv = http.createServer((req, res) => answer(req, res).catch(e => { // a missing file mustn't end the service for everybody
+    log('error on the owner\'s page:', e?.message);
+    if (!res.headersSent) send(res, 500, { error: 'That did not work. Reload the page.' }); else res.end();
+  }));
+  async function answer(req, res) {
     const url = req.url.split('?')[0];
     if (req.method === 'GET' && files[url]) { res.writeHead(200, head(files[url][1])); return res.end(files[url][0]); }
     if (req.method === 'GET' && url === '/api/players') {
@@ -36,6 +40,6 @@ export function startAdmin({ store, port, online = () => new Map(), log = consol
       case 'remove': if (b.name !== p.name) return send(res, 400, { error: 'The name does not match' }); store.remove(p); return send(res, 200, {});
     }
     send(res, 404, { error: 'Not found' });
-  });
+  }
   return new Promise(done => srv.listen(port, '127.0.0.1', () => { log('the owner\'s page: port ' + srv.address().port); done(srv); }));
 }
