@@ -98,6 +98,20 @@
 		"page": "https://commons.wikimedia.org/wiki/File:Audi_TT_RS_-_engine_and_exhaust_sound_(YouTube_4c7BUfLJOXk).opus"
 	},
 	{
+		"engine": "flat6",
+		"car": "Porsche 911 GT3 RS (991)",
+		"by": "Automotion Media",
+		"licence": "CC BY 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Porsche_911_GT3_RS_(991)_-_engine_and_exhaust_sound_(YouTube_otznJ2rBoks).opus"
+	},
+	{
+		"engine": "flat6",
+		"car": "Porsche 911 GT3 (997)",
+		"by": "ProRallyVids",
+		"licence": "CC BY 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Porsche_911_GT3_(997)_-_engine_and_exhaust_sound_(YouTube_3WHXKH_Ouc).opus"
+	},
+	{
 		"engine": "flat4",
 		"car": "Volkswagen Beetle 1300 (1972)",
 		"by": "LUNI Classic Cars",

@@ -506,30 +506,36 @@
 					"frames": 13292
 				},
 				{
-					"file": "flat6_on_4000.wav",
-					"rpm": 4000,
-					"cycles": 14,
-					"frames": 13440
+					"file": "flat6_on_4685.wav",
+					"rpm": 4684.5806,
+					"cycles": 38,
+					"frames": 31149
 				},
 				{
-					"file": "flat6_on_6000.wav",
-					"rpm": 6000,
-					"cycles": 21,
-					"frames": 13440
+					"file": "flat6_on_6396.wav",
+					"rpm": 6396.1049,
+					"cycles": 52,
+					"frames": 31219
 				},
 				{
-					"file": "flat6_on_8600.wav",
-					"rpm": 8600.224,
-					"cycles": 30,
-					"frames": 13395
+					"file": "flat6_on_7253.wav",
+					"rpm": 7253.3055,
+					"cycles": 58,
+					"frames": 30706
 				}
 			],
 			"off": [
 				{
-					"file": "flat6_off_1100.wav",
-					"rpm": 1100.0107,
+					"file": "flat6_off_900.wav",
+					"rpm": 900.0088,
 					"cycles": 8,
-					"frames": 27927
+					"frames": 34133
+				},
+				{
+					"file": "flat6_off_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
 				},
 				{
 					"file": "flat6_off_2600.wav",
@@ -538,10 +544,10 @@
 					"frames": 13292
 				},
 				{
-					"file": "flat6_off_5200.wav",
-					"rpm": 5200.1204,
-					"cycles": 18,
-					"frames": 13292
+					"file": "flat6_off_6144.wav",
+					"rpm": 6143.6489,
+					"cycles": 28,
+					"frames": 17501
 				}
 			]
 		},
