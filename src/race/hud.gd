@@ -16,6 +16,8 @@ const TACH_SEGMENTS := 44
 var run: DragRun
 ## Speed shown on the dash; the race scene sets it (it keeps slowing under the brakes).
 var display_speed_mps := 0.0
+## Engine revs as shown (they fall after the finish); negative = the car's own.
+var revs := -1.0
 ## Set in multi-car races: all lanes, and which one is the human (empty for a solo pass).
 var lanes: Array[DragRun] = []
 var human_lane := 0
@@ -153,14 +155,15 @@ func _draw_dash(font: Font) -> void:
 	_plate(Rect2(5, 234, 470, 33), Color("1a1c26"))
 	_plate(Rect2(10, 238, 226, 15), Color("0e1018"))
 	var red_at := car.spec.shift_light_rpm / TACH_MAX_RPM
-	var now := clampf(car.engine_rpm / TACH_MAX_RPM, 0.0, 1.0)
+	var rpm := revs if revs >= 0.0 else car.engine_rpm
+	var now := clampf(rpm / TACH_MAX_RPM, 0.0, 1.0)
 	for i in TACH_SEGMENTS:
 		var at := (i + 0.5) / TACH_SEGMENTS
 		var c := C_REDLINE if at >= red_at else (C_AMBER if at >= red_at - 0.1 else C_TACH)
 		draw_rect(Rect2(13 + i * 5, 241, 4, 9), c if at <= now else c.darkened(0.8))
 	for k in range(0, 5):
 		draw_string(font, Vector2(9 + k * 1000.0 / TACH_MAX_RPM * 220.0, 263), str(k), HORIZONTAL_ALIGNMENT_LEFT, -1, 7, PixelSkin.C_DIM)
-	draw_string(font, Vector2(150, 263), "%5d RPM" % int(car.engine_rpm), HORIZONTAL_ALIGNMENT_RIGHT, 84, 8, C_TEXT)
+	draw_string(font, Vector2(150, 263), "%5d RPM" % int(rpm), HORIZONTAL_ALIGNMENT_RIGHT, 84, 8, C_TEXT)
 	_lamp(Vector2(247, 248), C_RED, car.shift_light_on(), 6.0)
 	_plate(Rect2(260, 238, 22, 25), Color("0e1018"))
 	draw_string(font, Vector2(260, 257), "-" if car.is_shifting else str(car.gear), HORIZONTAL_ALIGNMENT_CENTER, 22, 16, PixelSkin.C_ACCENT)

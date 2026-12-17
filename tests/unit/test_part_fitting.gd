@@ -19,7 +19,7 @@ func test_engine_parts_fit_their_own_family():
 	assert_eq(_stock("vortek_stinger_gt").install(_part("race_cam")), "")
 	assert_string_contains(_stock("kanzai_shiro").install(_part("race_cam")), "Made for the Vortek V8")
 	assert_eq(_stock("kanzai_shiro").install(_part("k6_cams_3")), "")
-	assert_string_contains(_stock("corvara_zenit").install(_part("k6_cams_3")), "exotic V12")
+	assert_string_contains(_stock("corvara_zenit").install(_part("k6_cams_3")), "exotic engine")
 	for slot in ["short_block", "cams", "heads", "intake"]:
 		for p in PartCatalog.all():
 			if p.slot == slot:

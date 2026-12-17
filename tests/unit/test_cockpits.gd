@@ -46,7 +46,7 @@ func test_every_inside_can_be_sat_in():
 		assert_between(k.eye.x, s.cabin_from, s.cabin_to, m.id + ": between the windows")
 		assert_between(k.eye.y, 0.6, s.height + 0.45, m.id)
 		assert_lt(absf(k.eye.z), s.body_width / 2.0, m.id)
-		k.advance(null, 0.0, 0.0, 0.0, 0.1)
+		k.advance(null, 0.0, 0.0, 0.0, 0.0, 0.1)
 		for h in k._hands:
 			assert_lt(h.position.distance_to(k.eye), 0.75, m.id + ": within reach")
 		k.free()

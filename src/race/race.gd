@@ -36,6 +36,9 @@ var overlay: RaceOverlay
 var trauma := 0.0
 ## The race from the driver's seat, over the side view while it is on.
 var cockpit: CockpitView
+var sound: RaceSound
+## Engine revs of every lane as shown and heard: past the finish they fall with the car.
+var shown_revs := PackedFloat32Array()
 var _shake := RandomNumberGenerator.new()
 var _was_shifting: Array[bool] = []
 var _was_running: Array[bool] = []
@@ -99,6 +102,9 @@ func _ready() -> void:
 	cockpit = CockpitView.new()
 	cockpit.visible = Settings.driver_view
 	_ui.add_child(cockpit)
+	sound = RaceSound.new()
+	add_child(sound)
+	Sound.ambience("crowd")
 	overlay = RaceOverlay.new()
 	_ui.add_child(overlay)
 	hud = Hud.new()
@@ -675,12 +681,18 @@ func _update_views() -> void:
 		var finished := lane.phase == DragRun.Phase.FINISHED
 		v.update_state(0.0, lane.car.wheelspin and lane.phase == DragRun.Phase.RUNNING, lane.car.nos_active and not finished, 0.0, PX_PER_M)
 		_animate_lane(i, lane, v, finished)
+	_show_revs(lanes)
 	var h := clampi(focus_lane(), 0, lanes.size() - 1)
 	if net_race != null and hud.run != lanes[h]:
 		hud.run = lanes[h]
 		hud.human_lane = h
 	hud.display_speed_mps = _coast[h] if lanes[h].phase == DragRun.Phase.FINISHED else lanes[h].car.speed_mps
+	hud.revs = shown_revs[h]
 	_animate_screen(lanes[h])
+	var heard := []
+	for i in lanes.size():
+		heard.append({"run": lanes[i], "view": lane_views[i], "revs": shown_revs[i], "front": _view_front[i]})
+	sound.advance(heard, h, hud.display_speed_mps, _lit_now, cockpit.visible, DT)
 	var mid_y := GROUND_Y - (lane_views.size() - 1) * lane_spacing(lane_views.size()) * 0.5
 	camera.position = Vector2(_view_front[h] * PX_PER_M + _lead, minf(135.0, mid_y - 40.0))
 	backdrop.scroll_x = camera.position.x
@@ -692,12 +704,22 @@ func _update_views() -> void:
 	hud.queue_redraw()
 
 
+func _show_revs(lanes: Array[DragRun]) -> void:
+	shown_revs.resize(lanes.size())
+	for i in lanes.size():
+		var car := lanes[i].car
+		shown_revs[i] = car.engine_rpm
+		if lanes[i].phase == DragRun.Phase.FINISHED and car.speed_mps > 0.0:
+			shown_revs[i] = maxf(car.spec.idle_rpm, car.engine_rpm * _coast[i] / car.speed_mps) if not car.broken else 0.0
+
+
 # --- animation (for show: nothing here changes a race) ---------------------------
 
 const BRAKING_FROM_MPS := 12.0
 ## How far the camera looks ahead while the car brakes.
 const BRAKING_LEAD_PX := 8.0
 var _lead := CAMERA_LEAD_PX
+var _lit_now: Array[String] = []
 
 
 func _animate_lane(i: int, lane: DragRun, v: CarView, finished: bool) -> void:
@@ -748,6 +770,7 @@ func _animate_screen(lane: DragRun) -> void:
 		lit.append("stage")
 	if lane.timeslip != null and lane.timeslip.red_light():
 		lit.append("red")
+	_lit_now = lit
 	fx.lit = lit if not track_view.flag_start else ([] as Array[String])
 	fx.lights_at = Vector2(3.0 * PX_PER_M, track_view.top_y() - 96.0)
 	fx.advance(DT)
@@ -773,6 +796,7 @@ func _seat(lane: DragRun, lit: Array[String]) -> void:
 	cockpit.driver_look = Session.driver_look
 	cockpit.venue_id = backdrop.venue_id
 	cockpit.run = lane
+	cockpit.revs = shown_revs[h]
 	cockpit.front_m = _view_front[h]
 	cockpit.speed_mps = hud.display_speed_mps
 	cockpit.pitch = lane_views[h].pitch
@@ -795,6 +819,8 @@ func _seat(lane: DragRun, lit: Array[String]) -> void:
 func _celebrate(place: int) -> void:
 	if place == 1:
 		overlay.show_banner("YOU WIN!", Color("3cff6a"))
+		Sound.play("cheer")
+		Sound.play("applause")
 		overlay.celebrate()
 	elif place > 1:
 		overlay.show_banner("YOU LOSE" if lane_views.size() == 2 else "%d%s PLACE" % [place, {2: "ND", 3: "RD"}.get(place, "TH")], Color("ff6a6a"))

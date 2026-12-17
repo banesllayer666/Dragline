@@ -24,6 +24,8 @@ var others: Array[Dictionary] = []
 ## Where your front is, as drawn, and how fast.
 var front_m := 0.0
 var speed_mps := 0.0
+## Engine revs as shown; negative = the car's own.
+var revs := -1.0
 ## How the body sits (CarView.pitch), the kick of the moment (0..1) and the lit lamps.
 var pitch := 0.0
 var trauma := 0.0
@@ -115,7 +117,7 @@ func advance(dt: float) -> void:
 	_rush = move_toward(_rush, 1.0 if racing and run.car.nos_active else 0.0, dt * 3.0)
 	var slides := racing and run.car.wheelspin
 	var sway := sin(_t * 5.3) * 0.16 + sin(_t * 13.0) * 0.06 if slides else 0.0
-	cabin.advance(run, speed_mps, _push, sway, dt)
+	cabin.advance(run, revs if revs >= 0.0 or run == null else run.car.engine_rpm, speed_mps, _push, sway, dt)
 	_own.position = Vector3(front_m - cabin.shape.length / 2.0, 0, 0)
 	nose.settle(pitch)
 	cabin.transform = nose.body.transform

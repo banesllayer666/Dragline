@@ -12,10 +12,24 @@ static var calm := false
 static var driver_view := false
 ## Fill the monitor, or a window sized to it (ScreenFit).
 static var fullscreen := true
+## Loudness, 0..10: everything, and the engines, effects and surroundings within it.
+static var volume := 7
+static var volume_engines := 8
+static var volume_effects := 8
+static var volume_ambience := 6
+## "en", "pt_PT", or "" for the computer's own.
+static var language := ""
+## Short hints the first time you come somewhere, and those already shown.
+static var hints := true
+static var hints_seen: Array[String] = []
+
+const VOLUMES: PackedStringArray = ["volume", "volume_engines", "volume_effects", "volume_ambience"]
 
 
 static func save(path := PATH) -> Error:
-	return SafeFile.write(path, JSON.stringify({"keys": KeyBinds.to_dict(), "shake": shake, "calm": calm, "fullscreen": fullscreen, "driver_view": driver_view}, "  "))
+	return SafeFile.write(path, JSON.stringify({"keys": KeyBinds.to_dict(), "shake": shake, "calm": calm, "fullscreen": fullscreen, "driver_view": driver_view,
+		"volume": volume, "volume_engines": volume_engines, "volume_effects": volume_effects, "volume_ambience": volume_ambience, "language": language,
+		"hints": hints, "hints_seen": hints_seen}, "  "))
 
 
 ## Missing or damaged = defaults.
@@ -32,4 +46,33 @@ static func load_from(path := PATH) -> void:
 	calm = json.data.get("calm") is bool and json.data.calm
 	fullscreen = json.data.fullscreen if json.data.get("fullscreen") is bool else true
 	driver_view = json.data.get("driver_view") is bool and json.data.driver_view
+	for v in VOLUMES:
+		var n = json.data.get(v)
+		if n is float or n is int:
+			_set_volume(v, int(n))
+	language = json.data.language if json.data.get("language") in ["en", "pt_PT"] else ""
+	hints = not (json.data.get("hints") is bool) or json.data.hints
+	hints_seen.clear()
+	if json.data.get("hints_seen") is Array:
+		for h in json.data.hints_seen:
+			if h is String and hints_seen.size() < 100:
+				hints_seen.append(h)
 	KeyBinds.from_dict(json.data.get("keys"))
+
+
+static func _set_volume(id: String, to: int) -> void:
+	to = clampi(to, 0, 10)
+	match id:
+		"volume":
+			volume = to
+		"volume_engines":
+			volume_engines = to
+		"volume_effects":
+			volume_effects = to
+		"volume_ambience":
+			volume_ambience = to
+
+
+## A volume by its name.
+static func get_volume(id: String) -> int:
+	return {"volume": volume, "volume_engines": volume_engines, "volume_effects": volume_effects, "volume_ambience": volume_ambience}.get(id, 0)

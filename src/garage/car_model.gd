@@ -28,7 +28,7 @@ extends Resource
 @export var stock_parts: Dictionary = {}
 @export var stock_tune: Tune
 
-const FAMILY_NAMES := {"vortek_v8": "Vortek V8", "kanzai_i6": "Kanzai straight-six", "euro_six": "European six", "exotic_v12": "exotic V12", "electric": "electric motor"}
+const FAMILY_NAMES := {"vortek_v8": "Vortek engine", "kanzai_i6": "Kanzai engine", "euro_six": "European engine", "exotic_v12": "exotic engine", "electric": "electric motor"}
 const DRIVES := ["Rear-wheel drive", "Front-wheel drive", "All-wheel drive"]
 ## What an electric car hasn't got.
 const NOT_ELECTRIC: PackedStringArray = ["gearbox", "fuel_system", "ignition", "power_adder", "nos"]

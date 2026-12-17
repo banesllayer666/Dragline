@@ -36,6 +36,7 @@ Session="*res://src/core/session.gd"
 Net="*res://src/net/net.gd"
 Boot="*res://src/core/boot.gd"
 Fade="*res://src/core/fade.gd"
+Sound="*res://src/audio/sound.gd"
 
 [editor_plugins]
 

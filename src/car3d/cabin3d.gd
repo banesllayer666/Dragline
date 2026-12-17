@@ -338,17 +338,17 @@ func _driver() -> void:
 # --- moving ------------------------------------------------------------------------------------
 
 ## A step of the inside's own life. `push` is the car's acceleration (m/s²), `sway` how hard it shakes sideways.
-func advance(run: DragRun, speed_mps: float, push: float, sway: float, dt: float) -> void:
+func advance(run: DragRun, revs: float, speed_mps: float, push: float, sway: float, dt: float) -> void:
 	_t += dt
 	gauges.run = run
 	if run != null:
 		var car := run.car
-		gauges.set_needle("rpm", car.engine_rpm / gauges.rpm_top(), dt * 1.6)
+		gauges.set_needle("rpm", revs / gauges.rpm_top(), dt * 1.6)
 		gauges.set_needle("mph", speed_mps * Timeslip.MPS_TO_MPH / GaugeFace.TOP_MPH, dt)
-		gauges.set_needle("boost", clampf(car.spec.boost_at(car.engine_rpm) / 30.0, 0.0, 1.0) if car.spec.boost_psi > 0.0 else 0.0, dt)
+		gauges.set_needle("boost", clampf(car.spec.boost_at(revs) / 30.0, 0.0, 1.0) if car.spec.boost_psi > 0.0 else 0.0, dt)
 		gauges.set_needle("nos", car.nos_remaining_s / maxf(car.spec.nos_capacity_s, 0.001), dt)
 		reach = move_toward(reach, 1.0 if car.is_shifting else 0.0, dt * (14.0 if car.is_shifting else 5.0))
-		var share := car.engine_rpm / maxf(car.spec.shift_light_rpm, 1.0)
+		var share := revs / maxf(car.spec.shift_light_rpm, 1.0)
 		for i in _leds.size():
 			var on := share > 0.62 + i * 0.043
 			_leds[i].set_shader_parameter("lit", on)

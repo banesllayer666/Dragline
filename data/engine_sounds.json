@@ -1,0 +1,873 @@
+{
+	"rate": 32000,
+	"layouts": {
+		"i2": {
+			"name": "Twin",
+			"cylinders": 2,
+			"on": [
+				{
+					"file": "i2_on_900.wav",
+					"rpm": 900.0088,
+					"cycles": 8,
+					"frames": 34133
+				},
+				{
+					"file": "i2_on_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
+				},
+				{
+					"file": "i2_on_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "i2_on_4000.wav",
+					"rpm": 4000,
+					"cycles": 14,
+					"frames": 13440
+				},
+				{
+					"file": "i2_on_6000.wav",
+					"rpm": 6000,
+					"cycles": 21,
+					"frames": 13440
+				},
+				{
+					"file": "i2_on_8600.wav",
+					"rpm": 8600.224,
+					"cycles": 30,
+					"frames": 13395
+				}
+			],
+			"off": [
+				{
+					"file": "i2_off_1100.wav",
+					"rpm": 1100.0107,
+					"cycles": 8,
+					"frames": 27927
+				},
+				{
+					"file": "i2_off_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "i2_off_5200.wav",
+					"rpm": 5200.1204,
+					"cycles": 18,
+					"frames": 13292
+				}
+			]
+		},
+		"i3": {
+			"name": "Inline three",
+			"cylinders": 3,
+			"on": [
+				{
+					"file": "i3_on_900.wav",
+					"rpm": 900.0088,
+					"cycles": 8,
+					"frames": 34133
+				},
+				{
+					"file": "i3_on_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
+				},
+				{
+					"file": "i3_on_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "i3_on_4000.wav",
+					"rpm": 4000,
+					"cycles": 14,
+					"frames": 13440
+				},
+				{
+					"file": "i3_on_6000.wav",
+					"rpm": 6000,
+					"cycles": 21,
+					"frames": 13440
+				},
+				{
+					"file": "i3_on_8600.wav",
+					"rpm": 8600.224,
+					"cycles": 30,
+					"frames": 13395
+				}
+			],
+			"off": [
+				{
+					"file": "i3_off_1100.wav",
+					"rpm": 1100.0107,
+					"cycles": 8,
+					"frames": 27927
+				},
+				{
+					"file": "i3_off_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "i3_off_5200.wav",
+					"rpm": 5200.1204,
+					"cycles": 18,
+					"frames": 13292
+				}
+			]
+		},
+		"i4": {
+			"name": "Inline four",
+			"cylinders": 4,
+			"on": [
+				{
+					"file": "i4_on_900.wav",
+					"rpm": 900.0088,
+					"cycles": 8,
+					"frames": 34133
+				},
+				{
+					"file": "i4_on_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
+				},
+				{
+					"file": "i4_on_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "i4_on_4000.wav",
+					"rpm": 4000,
+					"cycles": 14,
+					"frames": 13440
+				},
+				{
+					"file": "i4_on_6000.wav",
+					"rpm": 6000,
+					"cycles": 21,
+					"frames": 13440
+				},
+				{
+					"file": "i4_on_8600.wav",
+					"rpm": 8600.224,
+					"cycles": 30,
+					"frames": 13395
+				}
+			],
+			"off": [
+				{
+					"file": "i4_off_1100.wav",
+					"rpm": 1100.0107,
+					"cycles": 8,
+					"frames": 27927
+				},
+				{
+					"file": "i4_off_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "i4_off_5200.wav",
+					"rpm": 5200.1204,
+					"cycles": 18,
+					"frames": 13292
+				}
+			]
+		},
+		"i5": {
+			"name": "Inline five",
+			"cylinders": 5,
+			"on": [
+				{
+					"file": "i5_on_900.wav",
+					"rpm": 900.0088,
+					"cycles": 8,
+					"frames": 34133
+				},
+				{
+					"file": "i5_on_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
+				},
+				{
+					"file": "i5_on_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "i5_on_4000.wav",
+					"rpm": 4000,
+					"cycles": 14,
+					"frames": 13440
+				},
+				{
+					"file": "i5_on_6000.wav",
+					"rpm": 6000,
+					"cycles": 21,
+					"frames": 13440
+				},
+				{
+					"file": "i5_on_8600.wav",
+					"rpm": 8600.224,
+					"cycles": 30,
+					"frames": 13395
+				}
+			],
+			"off": [
+				{
+					"file": "i5_off_1100.wav",
+					"rpm": 1100.0107,
+					"cycles": 8,
+					"frames": 27927
+				},
+				{
+					"file": "i5_off_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "i5_off_5200.wav",
+					"rpm": 5200.1204,
+					"cycles": 18,
+					"frames": 13292
+				}
+			]
+		},
+		"i6": {
+			"name": "Inline six",
+			"cylinders": 6,
+			"on": [
+				{
+					"file": "i6_on_900.wav",
+					"rpm": 900.0088,
+					"cycles": 8,
+					"frames": 34133
+				},
+				{
+					"file": "i6_on_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
+				},
+				{
+					"file": "i6_on_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "i6_on_4000.wav",
+					"rpm": 4000,
+					"cycles": 14,
+					"frames": 13440
+				},
+				{
+					"file": "i6_on_6000.wav",
+					"rpm": 6000,
+					"cycles": 21,
+					"frames": 13440
+				},
+				{
+					"file": "i6_on_8600.wav",
+					"rpm": 8600.224,
+					"cycles": 30,
+					"frames": 13395
+				}
+			],
+			"off": [
+				{
+					"file": "i6_off_1100.wav",
+					"rpm": 1100.0107,
+					"cycles": 8,
+					"frames": 27927
+				},
+				{
+					"file": "i6_off_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "i6_off_5200.wav",
+					"rpm": 5200.1204,
+					"cycles": 18,
+					"frames": 13292
+				}
+			]
+		},
+		"v6": {
+			"name": "V6",
+			"cylinders": 6,
+			"on": [
+				{
+					"file": "v6_on_900.wav",
+					"rpm": 900.0088,
+					"cycles": 8,
+					"frames": 34133
+				},
+				{
+					"file": "v6_on_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
+				},
+				{
+					"file": "v6_on_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "v6_on_4000.wav",
+					"rpm": 4000,
+					"cycles": 14,
+					"frames": 13440
+				},
+				{
+					"file": "v6_on_6000.wav",
+					"rpm": 6000,
+					"cycles": 21,
+					"frames": 13440
+				},
+				{
+					"file": "v6_on_8600.wav",
+					"rpm": 8600.224,
+					"cycles": 30,
+					"frames": 13395
+				}
+			],
+			"off": [
+				{
+					"file": "v6_off_1100.wav",
+					"rpm": 1100.0107,
+					"cycles": 8,
+					"frames": 27927
+				},
+				{
+					"file": "v6_off_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "v6_off_5200.wav",
+					"rpm": 5200.1204,
+					"cycles": 18,
+					"frames": 13292
+				}
+			]
+		},
+		"flat4": {
+			"name": "Flat four",
+			"cylinders": 4,
+			"on": [
+				{
+					"file": "flat4_on_900.wav",
+					"rpm": 900.0088,
+					"cycles": 8,
+					"frames": 34133
+				},
+				{
+					"file": "flat4_on_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
+				},
+				{
+					"file": "flat4_on_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "flat4_on_4000.wav",
+					"rpm": 4000,
+					"cycles": 14,
+					"frames": 13440
+				},
+				{
+					"file": "flat4_on_6000.wav",
+					"rpm": 6000,
+					"cycles": 21,
+					"frames": 13440
+				},
+				{
+					"file": "flat4_on_8600.wav",
+					"rpm": 8600.224,
+					"cycles": 30,
+					"frames": 13395
+				}
+			],
+			"off": [
+				{
+					"file": "flat4_off_1100.wav",
+					"rpm": 1100.0107,
+					"cycles": 8,
+					"frames": 27927
+				},
+				{
+					"file": "flat4_off_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "flat4_off_5200.wav",
+					"rpm": 5200.1204,
+					"cycles": 18,
+					"frames": 13292
+				}
+			]
+		},
+		"flat6": {
+			"name": "Flat six",
+			"cylinders": 6,
+			"on": [
+				{
+					"file": "flat6_on_900.wav",
+					"rpm": 900.0088,
+					"cycles": 8,
+					"frames": 34133
+				},
+				{
+					"file": "flat6_on_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
+				},
+				{
+					"file": "flat6_on_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "flat6_on_4000.wav",
+					"rpm": 4000,
+					"cycles": 14,
+					"frames": 13440
+				},
+				{
+					"file": "flat6_on_6000.wav",
+					"rpm": 6000,
+					"cycles": 21,
+					"frames": 13440
+				},
+				{
+					"file": "flat6_on_8600.wav",
+					"rpm": 8600.224,
+					"cycles": 30,
+					"frames": 13395
+				}
+			],
+			"off": [
+				{
+					"file": "flat6_off_1100.wav",
+					"rpm": 1100.0107,
+					"cycles": 8,
+					"frames": 27927
+				},
+				{
+					"file": "flat6_off_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "flat6_off_5200.wav",
+					"rpm": 5200.1204,
+					"cycles": 18,
+					"frames": 13292
+				}
+			]
+		},
+		"v8": {
+			"name": "V8",
+			"cylinders": 8,
+			"on": [
+				{
+					"file": "v8_on_900.wav",
+					"rpm": 900.0088,
+					"cycles": 8,
+					"frames": 34133
+				},
+				{
+					"file": "v8_on_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
+				},
+				{
+					"file": "v8_on_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "v8_on_4000.wav",
+					"rpm": 4000,
+					"cycles": 14,
+					"frames": 13440
+				},
+				{
+					"file": "v8_on_6000.wav",
+					"rpm": 6000,
+					"cycles": 21,
+					"frames": 13440
+				},
+				{
+					"file": "v8_on_8600.wav",
+					"rpm": 8600.224,
+					"cycles": 30,
+					"frames": 13395
+				}
+			],
+			"off": [
+				{
+					"file": "v8_off_1100.wav",
+					"rpm": 1100.0107,
+					"cycles": 8,
+					"frames": 27927
+				},
+				{
+					"file": "v8_off_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "v8_off_5200.wav",
+					"rpm": 5200.1204,
+					"cycles": 18,
+					"frames": 13292
+				}
+			]
+		},
+		"v8_flat": {
+			"name": "Flat-plane V8",
+			"cylinders": 8,
+			"on": [
+				{
+					"file": "v8_flat_on_900.wav",
+					"rpm": 900.0088,
+					"cycles": 8,
+					"frames": 34133
+				},
+				{
+					"file": "v8_flat_on_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
+				},
+				{
+					"file": "v8_flat_on_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "v8_flat_on_4000.wav",
+					"rpm": 4000,
+					"cycles": 14,
+					"frames": 13440
+				},
+				{
+					"file": "v8_flat_on_6000.wav",
+					"rpm": 6000,
+					"cycles": 21,
+					"frames": 13440
+				},
+				{
+					"file": "v8_flat_on_8600.wav",
+					"rpm": 8600.224,
+					"cycles": 30,
+					"frames": 13395
+				}
+			],
+			"off": [
+				{
+					"file": "v8_flat_off_1100.wav",
+					"rpm": 1100.0107,
+					"cycles": 8,
+					"frames": 27927
+				},
+				{
+					"file": "v8_flat_off_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "v8_flat_off_5200.wav",
+					"rpm": 5200.1204,
+					"cycles": 18,
+					"frames": 13292
+				}
+			]
+		},
+		"v10": {
+			"name": "V10",
+			"cylinders": 10,
+			"on": [
+				{
+					"file": "v10_on_900.wav",
+					"rpm": 900.0088,
+					"cycles": 8,
+					"frames": 34133
+				},
+				{
+					"file": "v10_on_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
+				},
+				{
+					"file": "v10_on_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "v10_on_4000.wav",
+					"rpm": 4000,
+					"cycles": 14,
+					"frames": 13440
+				},
+				{
+					"file": "v10_on_6000.wav",
+					"rpm": 6000,
+					"cycles": 21,
+					"frames": 13440
+				},
+				{
+					"file": "v10_on_8600.wav",
+					"rpm": 8600.224,
+					"cycles": 30,
+					"frames": 13395
+				}
+			],
+			"off": [
+				{
+					"file": "v10_off_1100.wav",
+					"rpm": 1100.0107,
+					"cycles": 8,
+					"frames": 27927
+				},
+				{
+					"file": "v10_off_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "v10_off_5200.wav",
+					"rpm": 5200.1204,
+					"cycles": 18,
+					"frames": 13292
+				}
+			]
+		},
+		"v12": {
+			"name": "V12",
+			"cylinders": 12,
+			"on": [
+				{
+					"file": "v12_on_900.wav",
+					"rpm": 900.0088,
+					"cycles": 8,
+					"frames": 34133
+				},
+				{
+					"file": "v12_on_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
+				},
+				{
+					"file": "v12_on_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "v12_on_4000.wav",
+					"rpm": 4000,
+					"cycles": 14,
+					"frames": 13440
+				},
+				{
+					"file": "v12_on_6000.wav",
+					"rpm": 6000,
+					"cycles": 21,
+					"frames": 13440
+				},
+				{
+					"file": "v12_on_8600.wav",
+					"rpm": 8600.224,
+					"cycles": 30,
+					"frames": 13395
+				}
+			],
+			"off": [
+				{
+					"file": "v12_off_1100.wav",
+					"rpm": 1100.0107,
+					"cycles": 8,
+					"frames": 27927
+				},
+				{
+					"file": "v12_off_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "v12_off_5200.wav",
+					"rpm": 5200.1204,
+					"cycles": 18,
+					"frames": 13292
+				}
+			]
+		},
+		"rotary": {
+			"name": "Twin-rotor rotary",
+			"cylinders": 4,
+			"on": [
+				{
+					"file": "rotary_on_900.wav",
+					"rpm": 900.0088,
+					"cycles": 8,
+					"frames": 34133
+				},
+				{
+					"file": "rotary_on_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
+				},
+				{
+					"file": "rotary_on_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "rotary_on_4000.wav",
+					"rpm": 4000,
+					"cycles": 14,
+					"frames": 13440
+				},
+				{
+					"file": "rotary_on_6000.wav",
+					"rpm": 6000,
+					"cycles": 21,
+					"frames": 13440
+				},
+				{
+					"file": "rotary_on_8600.wav",
+					"rpm": 8600.224,
+					"cycles": 30,
+					"frames": 13395
+				}
+			],
+			"off": [
+				{
+					"file": "rotary_off_1100.wav",
+					"rpm": 1100.0107,
+					"cycles": 8,
+					"frames": 27927
+				},
+				{
+					"file": "rotary_off_2600.wav",
+					"rpm": 2600.0602,
+					"cycles": 9,
+					"frames": 13292
+				},
+				{
+					"file": "rotary_off_5200.wav",
+					"rpm": 5200.1204,
+					"cycles": 18,
+					"frames": 13292
+				}
+			]
+		},
+		"electric": {
+			"name": "Electric motor",
+			"cylinders": 0,
+			"on": [
+				{
+					"file": "electric_on_900.wav",
+					"rpm": 1259.9975,
+					"cycles": 8,
+					"frames": 24381
+				},
+				{
+					"file": "electric_on_1600.wav",
+					"rpm": 2240.0467,
+					"cycles": 8,
+					"frames": 13714
+				},
+				{
+					"file": "electric_on_2600.wav",
+					"rpm": 3639.9484,
+					"cycles": 12.5,
+					"frames": 13187
+				},
+				{
+					"file": "electric_on_4000.wav",
+					"rpm": 5600.1795,
+					"cycles": 19.5,
+					"frames": 13371
+				},
+				{
+					"file": "electric_on_6000.wav",
+					"rpm": 8399.822,
+					"cycles": 29.5,
+					"frames": 13486
+				},
+				{
+					"file": "electric_on_8600.wav",
+					"rpm": 12040.3135,
+					"cycles": 42,
+					"frames": 13395
+				}
+			],
+			"off": [
+				{
+					"file": "electric_off_1100.wav",
+					"rpm": 1540.004,
+					"cycles": 8,
+					"frames": 19948
+				},
+				{
+					"file": "electric_off_2600.wav",
+					"rpm": 3639.9484,
+					"cycles": 12.5,
+					"frames": 13187
+				},
+				{
+					"file": "electric_off_5200.wav",
+					"rpm": 7279.7562,
+					"cycles": 25.5,
+					"frames": 13451
+				}
+			]
+		}
+	}
+}
