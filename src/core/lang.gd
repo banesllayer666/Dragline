@@ -54,6 +54,8 @@ class Lines:
 		for en in lines:
 			if lines[en] == null:
 				continue
+			if en.begins_with("* "):  # a point of a list: shown without its mark
+				exact[en.substr(2)] = str(lines[en]).trim_prefix("* ")
 			if hole.search(en) == null:
 				exact[en] = str(lines[en])
 				_glue(en, str(lines[en]))
@@ -95,7 +97,7 @@ class Lines:
 		var before := en.begins_with(" ")
 		var after := en.ends_with(" ")
 		gaps.append([en, RegEx.create_from_string("(?s)^" + ("(.+)" if before else "") + _plain(en) + ("(.+)" if after else "") + "$"),
-			("%s" if before else "") + to.replace("%", "%%") + ("%s" if after else ""), bare.length()])
+			("%s" if before else "") + to.replace("%", "%%") + ("%s" if after else ""), bare.length(), true])
 
 	static func _plain(s: String) -> String:
 		var out := ""
@@ -126,13 +128,19 @@ class Lines:
 		if bare != s:
 			var from := s.find(bare)
 			return s.substr(0, from) + line(bare, depth + 1) + s.substr(from + bare.length())
-		for g in gaps:
-			if g[0] != "" and not s.contains(g[0]):
-				continue
-			var m: RegExMatch = g[1].search(s)
-			if m == null:
-				continue
-			return _fill(g[2], m, depth)
+		var whole := _by_gaps(s, depth, false)
+		if whole != "":
+			return whole
+		if s.length() > 3 and s[0] == "\"" and s[-1] == "\"":
+			return "\"%s\"" % line(s.substr(1, s.length() - 2), depth + 1)
+		if s.ends_with(".") and not s.ends_with(".."):
+			var without := s.trim_suffix(".")
+			var done := line(without, depth + 1)
+			if done != without:
+				return done + ("." if not done.ends_with(".") else "")
+		var glued := _by_gaps(s, depth, true)
+		if glued != "":
+			return glued
 		# Put together from pieces: lines, sentences, lists.
 		for cut in ["\n", "   ", ". ", "  -  ", " - ", ": ", "; ", ", "]:
 			if s.contains(cut):
@@ -141,6 +149,18 @@ class Lines:
 				if done != parts:
 					return cut.join(done.map(func(p): return p.trim_suffix(".") if cut == ". " and p != done[-1] else p))
 		return s
+
+	## The line with gaps that fits, filled in, or "".
+	func _by_gaps(s: String, depth: int, glue: bool) -> String:
+		for g in gaps:
+			if (g.size() > 4) != glue or (g[0] != "" and not s.contains(g[0])):
+				continue
+			if g[0] == " and " and s.length() > 60:
+				continue  # a sentence, not two names
+			var m: RegExMatch = g[1].search(s)
+			if m != null:
+				return _fill(g[2], m, depth)
+		return ""
 
 	func _fill(to: String, m: RegExMatch, depth: int) -> String:
 		var got: Array[String] = []
