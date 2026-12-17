@@ -115,10 +115,10 @@ func _begins(i: int, lane: DragRun, t: Trouble, who: String, mine: bool) -> void
 		Sound.play(SOUNDS[t.kind], PITCHES.get(t.kind, 1.0), 0.0 if mine else -9.0)
 	if mine:
 		_quiet_until = _t + BANNER_S
-		_say(Mishap.BANNERS[t.kind], C_OWN, BANNER_S if t.kind != Trouble.NO_START else 4.0)
+		_say(Mishap.named(Mishap.BANNERS[t.kind], lane.car.spec), C_OWN, BANNER_S if t.kind != Trouble.NO_START else 4.0)
 		race._kick(1.0 if t.kind in [Trouble.TYRE, Trouble.ENGINE, Trouble.AXLE] else 0.4)
 	elif who != "" and _t >= _quiet_until:
-		_say(Mishap.RIVALS[t.kind] % who, C_OTHERS)
+		_say(Mishap.named(Mishap.RIVALS[t.kind], lane.car.spec) % who, C_OTHERS)
 
 
 func _goes_on(i: int, lane: DragRun, t: Trouble, v: CarView, speed: float, mine: bool, dt: float) -> void:

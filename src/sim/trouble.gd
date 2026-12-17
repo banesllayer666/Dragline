@@ -142,7 +142,7 @@ func _happen(car: CarSim) -> void:
 		ENGINE:
 			car._log("mishap", "The engine let go")
 		TURBO:
-			car._log("mishap", "The turbo failed: no boost" if car.spec.spool_rpm > 0.0 else "The blower failed: no boost")
+			car._log("mishap", "The %s failed: no boost" % ("turbo" if car.spec.spool_rpm > 0.0 else "blower"))
 		PLUG:
 			car._log("mishap", "A fouled plug: one cylinder missing")
 		AXLE:

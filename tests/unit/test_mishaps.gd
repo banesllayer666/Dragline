@@ -580,6 +580,14 @@ func test_the_car_gives_signs():
 	assert_eq(Mishap.odds_text(0.02), "about 1 run in 50")
 
 
+func test_a_blower_is_called_one():
+	var b := _car(["roots_blower"])
+	var run := _drive(_spec(Trouble.TURBO, 60.0, 1.0, b))
+	assert_has(_said(run), "The blower failed: no boost")
+	assert_eq(Mishap.after(b, run), "Renew the blower: see Service")
+	assert_eq(Mishap.named("The turbo fails", _car(QUICK).to_spec()), "The turbo fails")
+
+
 func test_everything_has_its_words_and_sounds():
 	for kind in Mishap.KEYS:
 		for list in [Mishap.BANNERS, Mishap.RIVALS, Mishap.LAMPS, Mishap.DO]:

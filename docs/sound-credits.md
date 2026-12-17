@@ -4,7 +4,8 @@ The engines (`audio/engines`) are real cars where a free recording was good enou
 the layout's firing order where not. Either way every loop turns at a known engine speed, so the game plays them at exactly the
 revs on the dial. Who recorded which car is in `data/engine_credits.json` (with the page of each recording) and in the game under
 Glossary, Thanks: all CC BY 3.0, from Wikimedia Commons, changed (cut, evened out, looped). The turbo, blower, tyres, wind, nitrous
-and blow-off are made by `tools/import_sounds.mjs`.
+and blow-off are made by `tools/import_sounds.mjs`. Breakdowns (burst, blow, screech, grind, snap, starter, bark) are mixed by
+`tools/gen_mishap_sounds.mjs` from the recordings below and some noise.
 
 The rest are free recordings, all CC0 (public domain), cut and levelled by `tools/import_sounds.mjs`. Thank you to:
 

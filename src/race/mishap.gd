@@ -372,7 +372,7 @@ static func after(b: CarBuild, run: DragRun) -> String:
 	if kind == Trouble.NONE:
 		return ""
 	mark(b, kind, _dice([b.km, run.car.spec.mishap_at_m, run.car.spec.mishap_strength, "after"]))
-	return DO.get(kind, "")
+	return named(DO.get(kind, ""), run.car.spec)
 
 
 static func mark(b: CarBuild, kind: int, dice: RandomNumberGenerator) -> void:
@@ -487,7 +487,12 @@ static func sign_of(b: CarBuild, s: CarSpec = null) -> Dictionary:
 		text = KNOCK_SIGN
 	elif best == "plug" and b.best_afr() - s.afr > 0.5:
 		text = SOOT_SIGN
-	return {"what": best, "chance": all[best], "text": text}
+	return {"what": best, "chance": all[best], "text": named(text, s)}
+
+
+## A supercharger is called what it is.
+static func named(text: String, s: CarSpec) -> String:
+	return text.replace("turbo", "blower") if s.boost_psi > 0.0 and s.spool_rpm <= 0.0 else text
 
 
 ## "about 1 run in 40".

@@ -13,7 +13,8 @@ const BACK := "res://audio/ambience/"
 const SETS := {"step": 3, "ratchet": 3, "hammer": 3, "click": 2}
 ## Loudness that suits them, in dB.
 const LEVELS := {"click": -14.0, "open": -12.0, "close": -12.0, "error": -10.0, "step": -16.0, "horn": -10.0, "gear": -7.0, "squeal": -9.0, "ratchet": -8.0,
-	"hammer": -10.0, "drill": -12.0, "cash": -8.0, "cheer": -8.0, "applause": -10.0, "start": -5.0, "stop": -8.0, "blowoff": -8.0, "nos": -11.0, "wind": -16.0, "lamp": -10.0, "go": -6.0}
+	"hammer": -10.0, "drill": -12.0, "cash": -8.0, "cheer": -8.0, "applause": -10.0, "start": -5.0, "stop": -8.0, "blowoff": -8.0, "nos": -11.0, "wind": -16.0, "lamp": -10.0, "go": -6.0,
+	"burst": -3.0, "blow": -3.0, "screech": -10.0, "grind": -7.0, "snap": -4.0, "starter": -9.0, "bark": -10.0}
 
 ## Anything to hear it at all.
 var on := false

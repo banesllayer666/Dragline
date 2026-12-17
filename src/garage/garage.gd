@@ -2574,11 +2574,12 @@ func _show_risks(b: CarBuild) -> void:
 		return
 	var card := Kit.card(_service_box, "What may break next", 2)
 	var night := Session.tonight()
-	var all := Mishap.chances(b, night.apply(b.to_spec()), {"air": night.air_c})
+	var s := night.apply(b.to_spec())
+	var all := Mishap.chances(b, s, {"air": night.air_c})
 	var near := all.keys().filter(func(k): return all[k] >= Mishap.TELL_FROM)
 	near.sort_custom(func(x, y): return all[x] > all[y])
 	for k in near.slice(0, 3):
-		Kit.fact(card, Mishap.MAY[k], Mishap.odds_text(all[k]), PixelSkin.C_BAD if all[k] >= Mishap.SIGN_FROM else PixelSkin.C_TEXT)
+		Kit.fact(card, Mishap.named(Mishap.MAY[k], s), Mishap.odds_text(all[k]), PixelSkin.C_BAD if all[k] >= Mishap.SIGN_FROM else PixelSkin.C_TEXT)
 	if near.is_empty():
 		card.add_child(Kit.dim("Nothing is close to breaking."))
 
