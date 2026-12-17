@@ -11,7 +11,7 @@ const RACE_SCENE := "res://src/race/race.tscn"
 const PX_PER_M := 24.0
 const GROUND_Y := 214.0
 const CAMERA_LEAD_PX := 80.0
-const CHUTE_DECEL_MPS2 := 8.0
+const BRAKE_DECEL_MPS2 := 8.0
 const ROLL_OUT_DECEL_MPS2 := 6.0
 const SKY_COLOR := Color("1b1f3a")
 const LANE_COLORS := [Color("c8282d"), Color("2d6ac8"), Color("e0b020"), Color("2da84a"),
@@ -666,7 +666,7 @@ func _update_views() -> void:
 			if _coast[i] == 0.0 and _view_front[i] < lane.finish_m + 1.0:
 				_coast[i] = lane.car.speed_mps
 				_view_front[i] = lane.front_m
-			_coast[i] = maxf(0.0, _coast[i] - (CHUTE_DECEL_MPS2 if crossed else ROLL_OUT_DECEL_MPS2) * DT)
+			_coast[i] = maxf(0.0, _coast[i] - (BRAKE_DECEL_MPS2 if crossed else ROLL_OUT_DECEL_MPS2) * DT)
 			_view_front[i] += _coast[i] * DT
 		else:
 			_view_front[i] = lane.front_m
@@ -694,9 +694,9 @@ func _update_views() -> void:
 
 # --- animation (for show: nothing here changes a race) ---------------------------
 
-const CHUTE_FROM_MPS := 12.0
-## How far the camera looks ahead under the parachute (it has to fit behind the car).
-const CHUTE_LEAD_PX := 8.0
+const BRAKING_FROM_MPS := 12.0
+## How far the camera looks ahead while the car brakes.
+const BRAKING_LEAD_PX := 8.0
 var _lead := CAMERA_LEAD_PX
 
 
@@ -704,9 +704,9 @@ func _animate_lane(i: int, lane: DragRun, v: CarView, finished: bool) -> void:
 	var car := lane.car
 	var coasting := _coast[i] > 0.0
 	var speed := _coast[i] if finished else car.speed_mps
-	var accel := -CHUTE_DECEL_MPS2 if coasting else (car.accel_mps2 if lane.phase == DragRun.Phase.RUNNING else 0.0)
+	var accel := -BRAKE_DECEL_MPS2 if coasting else (car.accel_mps2 if lane.phase == DragRun.Phase.RUNNING else 0.0)
 	v.animate(_coast[i] if finished else car.wheel_speed_mps, accel, {"rpm": 0.0 if car.broken else car.engine_rpm,
-		"wheelie": car.wheelie and lane.phase == DragRun.Phase.RUNNING, "shifting": car.is_shifting, "chute": coasting and speed > CHUTE_FROM_MPS and not car.broken}, DT, PX_PER_M)
+		"wheelie": car.wheelie and lane.phase == DragRun.Phase.RUNNING, "shifting": car.is_shifting}, DT, PX_PER_M)
 	var size := v.scale.x
 	var tail := v.position + Vector2(v.tail_x(), -7.0) * size
 	var wheels := v.sprite_wheels()
@@ -758,7 +758,7 @@ func _animate_screen(lane: DragRun) -> void:
 		_seat(lane, lit)
 	if lane.car.nos_active and lane.phase == DragRun.Phase.RUNNING:
 		_kick(0.3)
-	_lead = lerpf(_lead, CHUTE_LEAD_PX if hud.display_speed_mps > CHUTE_FROM_MPS and lane.phase == DragRun.Phase.FINISHED else CAMERA_LEAD_PX, minf(1.0, DT * 3.0))
+	_lead = lerpf(_lead, BRAKING_LEAD_PX if hud.display_speed_mps > BRAKING_FROM_MPS and lane.phase == DragRun.Phase.FINISHED else CAMERA_LEAD_PX, minf(1.0, DT * 3.0))
 	trauma = maxf(0.0, trauma - DT * 1.8)
 	var push := trauma * trauma * 5.0 if Settings.shake else 0.0
 	camera.offset = Vector2(_shake.randf_range(-push, push), _shake.randf_range(-push, push)).round()
@@ -769,6 +769,8 @@ func _seat(lane: DragRun, lit: Array[String]) -> void:
 	var h := clampi(focus_lane(), 0, lane_views.size() - 1)
 	cockpit.model_id = lane_views[h].model_id
 	cockpit.livery = lane_views[h].livery
+	cockpit.tyre_part = lane_views[h].tyre_part
+	cockpit.driver_look = Session.driver_look
 	cockpit.venue_id = backdrop.venue_id
 	cockpit.run = lane
 	cockpit.front_m = _view_front[h]
@@ -784,9 +786,8 @@ func _seat(lane: DragRun, lit: Array[String]) -> void:
 			continue
 		n += 1
 		var v := lane_views[i]
-		var m := CarCatalog.get_model(v.model_id)
 		# One each side in turn: right, left, two to the right, ...
-		cockpit.others.append({"run": runs[i], "model": v.model_id, "front": _view_front[i], "colour": v.paint(), "side": float((n + 1) / 2) * (1.0 if n % 2 == 1 else -1.0), "tall": m != null and m.category == "Truck"})
+		cockpit.others.append({"run": runs[i], "model": v.model_id, "livery": v.livery, "tyre": v.tyre_part, "pitch": v.pitch, "front": _view_front[i], "side": float((n + 1) / 2) * (1.0 if n % 2 == 1 else -1.0)})
 	cockpit.advance(DT)
 
 

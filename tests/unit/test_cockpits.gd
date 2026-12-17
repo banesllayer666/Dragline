@@ -12,21 +12,10 @@ func after_each():
 
 func test_every_car_has_its_own():
 	var looks := {}
-	var pictures := {}
-	var painted := 0
 	for m in CarCatalog.all():
 		assert_true(CockpitData.CARS.has(m.id), m.id)
-		assert_true(CockpitView.has_art(m.id), m.id)
-		var c := CockpitData.of(m.id)
-		looks[JSON.stringify(c)] = m.id
-		assert_eq(CockpitData.picture_of(m.id), m.id, "every car is painted")
-		var img: Image = load("res://art/cockpits/%s/shell.png" % m.id).get_image()
-		assert_eq(img.get_size(), Vector2i(480, 270), m.id)
-		painted += 1
-		var paint: Image = load("res://art/cockpits/%s/paint.png" % m.id).get_image()
-		pictures[hash(img.get_data()) ^ hash(paint.get_data())] = m.id
+		looks[JSON.stringify(CockpitData.of(m.id))] = m.id
 	assert_eq(looks.size(), CarCatalog.all().size(), "no two cars share an interior")
-	assert_eq(pictures.size(), painted, "and no two pictures are the same")
 	for id in CockpitData.CARS:
 		assert_not_null(CarCatalog.get_model(id), id)
 
@@ -49,46 +38,87 @@ func test_the_interior_fits_the_car():
 			assert_lt(float(c.eye), 1.0, m.id + ": you sit low")
 
 
-func test_you_can_see_out_and_the_dials():
+## Built for every car: you sit inside it, see over the dashboard, and have your hands on the wheel.
+func test_every_inside_can_be_sat_in():
 	for m in CarCatalog.all():
-		var shell: Image = load("res://art/cockpits/%s/shell.png" % CockpitData.picture_of(m.id)).get_image()
-		var open := 0
-		for x in range(120, 360, 8):
-			for y in range(30, 112, 6):
-				open += int(shell.get_pixel(x, y).a < 0.5)
-		assert_gt(open, 250, m.id + ": the road is in view")
-		for d in CockpitData.dials(CockpitData.of(m.id)):
-			assert_true(Rect2(0, 80, 480, 180).has_point(d.at), "%s: %s" % [m.id, d])
-			if d.has("r") and d.face == "round":
-				for k in 8:
-					var p: Vector2 = d.at + Vector2.from_angle(k * TAU / 8.0) * d.r * 0.7
-					var c := shell.get_pixel(int(p.x), int(p.y))
-					assert_true(c.a > 0.5 and c.get_luminance() < 0.2, "%s: the painted gauge is where the dial is drawn (%s)" % [m.id, d])
+		var k := Cabin3D.make(m.id, null, null, null)
+		var s := k.shape
+		assert_between(k.eye.x, s.cabin_from, s.cabin_to, m.id + ": between the windows")
+		assert_between(k.eye.y, 0.6, s.height + 0.45, m.id)
+		assert_lt(absf(k.eye.z), s.body_width / 2.0, m.id)
+		k.advance(null, 0.0, 0.0, 0.0, 0.1)
+		for h in k._hands:
+			assert_lt(h.position.distance_to(k.eye), 0.75, m.id + ": within reach")
+		k.free()
+
+
+func test_what_the_player_chooses_shows():
+	var l := Livery.factory(3, "brennwald_kurz")
+	for f in Livery.CABIN:
+		for o in Livery.CABIN[f]:
+			l.set(f, o)
+			var k := Cabin3D.make("brennwald_kurz", l, DriverLook.new(), null)
+			if f == "cab_charm":
+				assert_eq(k.charm != null, o not in ["own", "none"], o)
+			if f == "cab_gauges" and GaugeFace.STYLES.has(o):
+				assert_eq(k.gauges.face, Color(GaugeFace.STYLES[o][1]), o)
+			k.free()
+	l.cab_glow = "d04c9a"
+	var k := Cabin3D.make("brennwald_kurz", l, DriverLook.new(), null)
+	assert_eq(k.gauges.accent, Color("d04c9a"))
+	k.free()
+	var back := Livery.from_dict(l.to_dict())
+	assert_eq(back.cab_glow, "d04c9a")
+	assert_eq(back.cab_wheel, l.cab_wheel)
+	assert_eq(Livery.from_dict({"cab_wheel": "nonsense", "cab_dash": "xx"}).cab_wheel, "own")
 
 
 func test_every_car_shows_its_revs():
 	for m in CarCatalog.all():
-		var list := CockpitData.dials(CockpitData.of(m.id))
-		assert_true(list.any(func(d): return d.of == "rpm" or d.face == "screen"), m.id)
-		var seen := {}
-		for d in list:
-			if d.of in ["rpm", "mph", "boost", "nos"]:
-				assert_false(seen.has(d.of), "%s shows %s once" % [m.id, d.of])
-				seen[d.of] = true
+		var g := GaugeFace.new()
+		g.set_up(CockpitData.of(m.id), null)
+		assert_true(g.layout in ["screen", "race"] or GaugeFace.LAYOUTS[g.layout].any(func(d): return d[0] == "rpm"), m.id)
+		g.free()
 
 
-func test_every_car_has_a_back():
+## The whole car: closed, with every side, and the size it has on the strip.
+func test_every_car_is_whole():
 	for m in CarCatalog.all():
-		for part in ["shell", "paint"]:
-			var t: Texture2D = load("res://art/rears/%s/%s.png" % [m.id, part])
-			assert_not_null(t, m.id)
-			assert_between(t.get_height() / float(t.get_width()), 0.4, 1.3, m.id)
-		var body: Image = load("res://art/rears/%s/paint.png" % m.id).get_image()
-		var n := 0
-		for y in body.get_height():
-			for x in body.get_width():
-				n += int(body.get_pixel(x, y).a > 0.5)
-		assert_gt(n, body.get_width() * body.get_height() / 35, m.id + ": their paint shows")
+		var s := CarShape.of(m.id)
+		assert_eq(s.mesh.get_surface_count(), CarShape.SKINS.size(), m.id)
+		for i in CarShape.SKINS.size():
+			assert_gt(s.mesh.surface_get_array_len(i), 11, "%s: %s" % [m.id, CarShape.SKINS[i]])
+		var b := s.mesh.get_aabb()
+		assert_almost_eq(b.size.x, s.length, 0.1, m.id)
+		assert_between(b.size.y, 0.5, 4.0, m.id)
+		assert_almost_eq(b.position.z, -b.end.z, 0.02, m.id + ": the same on both sides")
+		assert_between(s.width, 1.3, 2.4, "%s is %.2f m wide" % [m.id, s.width])
+
+
+func test_style_pieces_are_on_the_whole_car():
+	var l := Livery.new()
+	for f in ["wing", "scoop", "kit", "exhaust"]:
+		for o in Livery.OPTIONS[f].slice(1):
+			l.set(f, o)
+			var c := Car3D.make("vortek_stinger_gt", l)
+			assert_true(c.pieces.has("%s:%s" % [f, o]), "%s %s: %s" % [f, o, c.pieces])
+			assert_eq(c.wheel_nodes.size(), 4)
+			c.free()
+
+
+func test_every_car_has_a_front_and_a_back():
+	for m in CarCatalog.all():
+		for side in ["fronts", "rears"]:
+			for part in ["shell", "paint"]:
+				var t: Texture2D = load("res://art/%s/%s/%s.png" % [side, m.id, part])
+				assert_not_null(t, m.id)
+				assert_between(t.get_height() / float(t.get_width()), 0.4, 1.4, m.id)
+			var body: Image = load("res://art/%s/%s/paint.png" % [side, m.id]).get_image()
+			var n := 0
+			for y in body.get_height():
+				for x in body.get_width():
+					n += int(body.get_pixel(x, y).a > 0.5)
+			assert_gt(n, body.get_width() * body.get_height() / 35, "%s %s: their paint shows" % [m.id, side])
 
 
 func _race(id: String) -> Node:
@@ -122,7 +152,8 @@ func test_dials_follow_the_car():
 	r.run.car.engine_rpm = 4500.0
 	for i in 120:
 		r.cockpit.advance(1.0 / 60.0)
-	assert_almost_eq(float(r.cockpit._needles.rpm), 0.5, 0.02)
+	var g: GaugeFace = r.cockpit.cabin.gauges
+	assert_almost_eq(float(g.needles.rpm) * g.rpm_top(), 4500.0, 60.0)
 
 
 func test_a_race_is_the_same_from_the_seat():

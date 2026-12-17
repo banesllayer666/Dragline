@@ -1,7 +1,6 @@
 class_name CockpitData
 extends RefCounted
-## What each car is like from the driver's seat. The interiors are painted (art/cockpits/<model>/, see
-## tools/import_cockpits.gd); data/cockpits.json says where their gauges are, and this what each gauge shows.
+## What each car is like from the driver's seat: what its inside is made of and what is in it. Cabin3D builds it.
 
 ## Where the driver sits across the 480-pixel view.
 const SEATS := {"left": 168.0, "right": 312.0, "middle": 240.0}
@@ -116,64 +115,3 @@ static func of(model_id: String) -> Dictionary:
 	out["id"] = model_id
 	out["x"] = SEATS[out.get("seat", "left")]
 	return out
-
-
-static var _gauges := {}
-
-
-## The working dials, the main one first: {"of": "rpm"|"mph"|"boost"|"nos"|"plain"|"", "at": middle, "face": "round"|"screen"|"info",
-## "r" of a round one, "w" and "h" of a display}. A square gauge gets a round scale.
-static func dials(c: Dictionary) -> Array:
-	var list: Array = gauges(c.id)
-	var out := []
-	var round := []
-	var rounds := list.filter(func(g): return g.shape == "round").size()
-	for g in list:
-		if g.shape == "rect" and rounds >= 2 and g.w < 60.0:  # a little display between the dials
-			out.append({"of": "", "at": Vector2(g.x + g.w / 2.0, g.y + g.h / 2.0), "w": g.w, "h": g.h, "face": "info"})
-		elif g.shape == "rect" and g.w > g.h * 1.7 and c.kind in ["fifties", "sixties", "slab"]:  # a half-round speedometer
-			out.append({"of": "mph", "at": Vector2(g.x + g.w / 2.0, g.y + g.h), "r": minf(g.w / 2.0, g.h), "w": g.w, "h": g.h, "face": "half"})
-		elif g.shape == "rect" and (g.w > g.h * 1.7 or list.size() == 1):
-			out.append({"of": "", "at": Vector2(g.x + g.w / 2.0, g.y + g.h / 2.0), "w": g.w, "h": g.h, "face": "screen"})
-		elif g.shape == "rect":
-			round.append({"at": Vector2(g.x + g.w / 2.0, g.y + g.h / 2.0), "r": minf(g.w, g.h) / 2.0, "face": "round", "w": g.w, "h": g.h})
-		else:
-			round.append({"at": Vector2(g.x, g.y), "r": g.r, "face": "round"})
-	# The largest shows the revs; of two as large, the left one.
-	round.sort_custom(func(a, b): return a.r > b.r * 1.12 or (absf(a.r - b.r) <= maxf(a.r, b.r) * 0.12 and a.at.x < b.at.x))
-	var half: bool = out.any(func(d): return d.face == "half")
-	var screen: bool = not half and out.any(func(d): return d.w >= 40.0)
-	if not screen and not half:
-		for d in out:
-			d.face = "info"
-	var left := ["plain", "plain", "plain"] if screen else ["rpm", "mph", "boost", "nos"]
-	if half:
-		left.erase("mph")
-	for d in round:
-		d["of"] = left.pop_front() if not left.is_empty() else "plain"
-		d.erase("w")
-		d.erase("h")
-	return out + round if screen else round + out
-
-
-## Where the gauges are on the 480×270 picture: {"shape": "round", "x", "y", "r"} or {"shape": "rect", "x", "y", "w", "h"}.
-static func gauges(model_id: String) -> Array:
-	_read()
-	return _gauges.get(picture_of(model_id), [])
-
-
-## Whose painted interior a car shows: its own, or while that isn't painted one with the wheel on the same side.
-static func picture_of(model_id: String) -> String:
-	_read()
-	if _gauges.has(model_id):
-		return model_id
-	var row: Array = CARS.get(model_id, ["nineties", {}])
-	if row[1].get("seat", "left") == "right":
-		return "ashdown_falconer"
-	return {"eighties": "brennwald_kurz", "race": "corvara_lancetta", "super": "vortek_stinger_r", "modern": "vortek_stinger_r"}.get(row[0], "vortek_stinger_gt")
-
-
-static func _read() -> void:
-	if _gauges.is_empty():
-		var d = JSON.parse_string(FileAccess.get_file_as_string("res://data/cockpits.json"))
-		_gauges = d if d is Dictionary else {}

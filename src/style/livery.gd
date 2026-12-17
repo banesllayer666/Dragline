@@ -18,6 +18,16 @@ const OPTIONS := {
 	"tint": ["clear", "light", "dark"],
 	"exhaust": ["stock", "side", "zoomies"],
 }
+## The inside (Cabin3D): "own" is what the car came with.
+const CABIN := {
+	"cab_wheel": ["own", "classic", "sport", "deep", "race", "wood", "four"],
+	"cab_gauges": ["own", "white", "black", "cream", "display", "race"],
+	"cab_knob": ["own", "ball", "eight", "skull", "pistol"],
+	"cab_charm": ["own", "none", "dice", "tree", "disc", "spanner"],
+	"cab_cage": ["own", "none", "cage"],
+}
+## Its colours; "" is the car's own.
+const CABIN_COLOURS: PackedStringArray = ["cab_dash", "cab_trim", "cab_glow"]
 const COLOUR_FIELDS: PackedStringArray = ["body", "stripe_color", "roof", "number_color", "rim_color"]
 const MAX_SPONSORS := 3
 
@@ -38,6 +48,14 @@ var kit := "stock"
 var ride := 0
 var tint := "clear"
 var exhaust := "stock"
+var cab_wheel := "own"
+var cab_gauges := "own"
+var cab_knob := "own"
+var cab_charm := "own"
+var cab_cage := "own"
+var cab_dash := ""
+var cab_trim := ""
+var cab_glow := ""
 
 
 func colour(field: String) -> Color:
@@ -49,6 +67,10 @@ func to_dict() -> Dictionary:
 	for f in COLOUR_FIELDS:
 		d[f] = get(f)
 	for f in OPTIONS:
+		d[f] = get(f)
+	for f in CABIN:
+		d[f] = get(f)
+	for f in CABIN_COLOURS:
 		d[f] = get(f)
 	return d
 
@@ -63,6 +85,12 @@ static func from_dict(d) -> Livery:
 			l.set(f, d[f])
 	for f in OPTIONS:
 		if d.get(f) is String and OPTIONS[f].has(d[f]):
+			l.set(f, d[f])
+	for f in CABIN:
+		if d.get(f) is String and CABIN[f].has(d[f]):
+			l.set(f, d[f])
+	for f in CABIN_COLOURS:
+		if d.get(f) is String and (d[f] == "" or PALETTE.has(d[f])):
 			l.set(f, d[f])
 	var n = d.get("number")
 	if n is float or n is int:

@@ -2,7 +2,7 @@ class_name TrackView
 extends Node2D
 ## The drag strip in the venue's own surface (Surface): road, verge, edge, beams, distance boards. Drawn once.
 
-## Long enough for the parachute stop from any stage-1 trap speed.
+## Long enough for the braking from any stage-1 trap speed.
 const TRACK_END_M := 650.0
 const FENCE_SPACING_M := 8.0
 const BOARDS := [[18.288, "60'"], [100.584, "330'"], [201.168, "1/8"], [304.8, "1000'"], [402.336, "1/4"], [804.672, "1/2"]]

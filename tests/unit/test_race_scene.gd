@@ -94,9 +94,9 @@ func test_scripted_keyboard_run_shows_timeslip():
 		run.timeslip.quarter_et_s(), run.timeslip.quarter_mph()])
 
 
-func test_track_extends_past_parachute_stop():
+func test_track_extends_past_the_braking():
 	var v_max := 60.0  # m/s, faster than any stage-1 trap speed
-	var stop_m: float = Timeslip.QUARTER_M + v_max * v_max / (2.0 * scene.CHUTE_DECEL_MPS2)
+	var stop_m: float = Timeslip.QUARTER_M + v_max * v_max / (2.0 * scene.BRAKE_DECEL_MPS2)
 	assert_gte(TrackView.TRACK_END_M, stop_m + 20.0)
 
 
@@ -109,7 +109,7 @@ func test_hud_shows_chosen_tree_before_arming():
 	assert_eq(scene.hud.tree_label(), "FULL")
 
 
-func test_hud_speed_follows_parachute_after_finish():
+func test_hud_speed_follows_the_brakes_after_finish():
 	var run: DragRun = scene.run
 	var bot := BotDriver.new()
 	# Drive the sim directly to just before the line, then let the scene finish the pass.
@@ -130,7 +130,7 @@ func test_hud_speed_follows_parachute_after_finish():
 	assert_eq(run.phase, DragRun.Phase.FINISHED)
 	var finish_speed := run.car.speed_mps
 	await wait_physics_frames(60)
-	assert_lt(scene.hud.display_speed_mps, finish_speed - 3.0, "HUD speed slows under the chute")
+	assert_lt(scene.hud.display_speed_mps, finish_speed - 3.0, "HUD speed slows under the brakes")
 
 
 func test_finished_run_adds_wear_once():

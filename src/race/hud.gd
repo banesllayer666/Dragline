@@ -14,7 +14,7 @@ const FONT_SIZE := 10
 const TACH_SEGMENTS := 44
 
 var run: DragRun
-## Speed shown on the dash; the race scene sets it (it keeps slowing under the parachute).
+## Speed shown on the dash; the race scene sets it (it keeps slowing under the brakes).
 var display_speed_mps := 0.0
 ## Set in multi-car races: all lanes, and which one is the human (empty for a solo pass).
 var lanes: Array[DragRun] = []

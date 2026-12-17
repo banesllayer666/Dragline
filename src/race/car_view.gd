@@ -29,6 +29,8 @@ var turn_rate := 0.0
 var tyre_part := ""
 ## It stands with its nose to the left: what is written on it must not come out mirrored.
 var mirrored := false
+## Only the painted side, for the skin of the car in the round (Car3D): no wheels, nothing bolted on, no effects.
+var bare := false
 var spinning := false
 var nos_on := false
 ## Times _draw ran (tests check drawing works headless).
@@ -44,8 +46,6 @@ var _smoke_t := 0.0
 ## How the body sits on its springs: nose up in radians, and pixels up or down.
 var pitch := 0.0
 var heave := 0.0
-## The parachute, 0 (packed) .. 1 (open).
-var chute := 0.0
 ## Tyre smoke drawn here; the race screen has its own (RaceFx).
 var own_smoke := true
 var _pitch_v := 0.0
@@ -58,8 +58,8 @@ const WHEELIE_PITCH := 0.15
 const WHEELS_UP_PITCH := 0.055
 
 
-## Moves the body: it squats under power, dips while shifting, dives under the parachute, lifts in a wheelie and shakes
-## with the engine when it stands. `s` may have "rpm", "wheelie", "shifting", "chute" (true = thrown).
+## Moves the body: it squats under power, dips while shifting, dives under the brakes, lifts in a wheelie and shakes
+## with the engine when it stands. `s` may have "rpm", "wheelie", "shifting".
 func animate(wheel_speed_mps: float, accel_mps2: float, s: Dictionary, dt: float, px_per_m: float) -> void:
 	dt = minf(dt, 1.0 / 30.0)
 	turn_rate = absf(wheel_speed_mps) * px_per_m / WHEEL_R
@@ -71,7 +71,6 @@ func animate(wheel_speed_mps: float, accel_mps2: float, s: Dictionary, dt: float
 		want = WHEELIE_PITCH
 	_pitch_v += ((want - pitch) * 150.0 - _pitch_v * 15.0) * dt
 	pitch = clampf(pitch + _pitch_v * dt, -0.06, 0.2)
-	chute = move_toward(chute, 1.0 if s.get("chute", false) else 0.0, dt * 3.5)
 	_smoke_t += dt
 	var revs := clampf((float(s.get("rpm", 0.0)) - 700.0) / 6000.0, 0.0, 1.0)
 	heave = sin(_smoke_t * (38.0 + 50.0 * revs)) * (0.25 + 0.55 * revs) if absf(wheel_speed_mps) < 1.5 and revs > 0.0 else 0.0
@@ -97,23 +96,6 @@ func wheel_at(i: int, wheels: Array) -> Vector2:
 func tail_x() -> float:
 	var r := sprite_rect()
 	return r.position.x if r.size.x > 0.0 else -108.0
-
-
-## A drag parachute on its lines, fluttering behind the car.
-func _draw_chute(tail: Vector2) -> void:
-	if chute <= 0.02:
-		return
-	var sway := sin(_smoke_t * 11.0) * 2.0
-	var at := tail + Vector2(-14.0 - 44.0 * chute, -3.0 + sway)
-	var r := 3.0 + 12.0 * chute
-	for k in [-0.8, -0.3, 0.3, 0.8]:
-		draw_line(tail, at + Vector2(0, r * k), Color(0.9, 0.9, 0.95, 0.7), 1.0)
-	var c := paint()
-	for i in int(r * 2.0):
-		var y := i - r + 0.5
-		var w := sqrt(maxf(0.0, r * r - y * y)) * 0.75
-		draw_rect(Rect2(at.x - w - 1, at.y + y - 0.5, w + 2, 1), C_OUTLINE)
-		draw_rect(Rect2(at.x - w, at.y + y - 0.5, w, 1), c if int(y + r) / 5 % 2 == 0 else Color("e8e8e8"))
 
 
 func update_state(wheel_speed_mps: float, p_spinning: bool, p_nos: bool, dt: float, px_per_m: float) -> void:
@@ -307,8 +289,8 @@ func _draw_sprites(layers: Dictionary) -> void:
 		"roof": l.colour("roof") if livery != null else base}
 	var a := ArtLibrary.car_anchors(model_id)
 	var wheels := sprite_wheels()
-	_draw_chute(Vector2(at.x + 3, -13))
-	_on_springs(wheels)
+	if not bare:
+		_on_springs(wheels)
 	for z in zones:
 		if layers.has(z):
 			draw_texture(layers[z], at, zones[z])
@@ -317,6 +299,9 @@ func _draw_sprites(layers: Dictionary) -> void:
 	if l.tint != "clear" and a.has("glass_tex"):
 		draw_texture(a.glass_tex, at, TINTS.get(l.tint, TINTS.clear))
 		drew_parts.append("tint:" + l.tint)
+	if bare:
+		_draw_side_writing(l, at, rect)
+		return
 	_draw_sprite_kit(l, at, wheels, a, base)
 	if a.has("deck") and l.wing != "none":
 		_draw_sprite_wing(l.wing, at + a.deck, base)
@@ -334,13 +319,7 @@ func _draw_sprites(layers: Dictionary) -> void:
 	if not wheels.is_empty():
 		drew_parts.append("wheels")
 	_on_springs(wheels)
-	drew_number = false
-	var font := PixelSkin.font("strong")
-	if livery != null and l.number >= 0:
-		_write(font, at + Vector2(rect.size.x * 0.42, rect.size.y * 0.72), str(l.number), 10, l.colour("number_color"), true)
-		drew_number = true
-	if livery != null and not l.sponsors.is_empty():
-		_write(font, at + Vector2(rect.size.x * 0.34, rect.size.y * 0.84), " ".join(l.sponsors).left(18), 4, C_OUTLINE)
+	_draw_side_writing(l, at, rect)
 	draw_set_transform(Vector2.ZERO)
 	if spinning and own_smoke:
 		var rear := Vector2(wheels[0].x, wheels[0].y + wheels[0].z) if wheels.size() == 2 else Vector2(at.x + 20, 0)
@@ -352,6 +331,17 @@ func _draw_sprites(layers: Dictionary) -> void:
 	if label != "":
 		var fs := int(round(8.0 / maxf(scale.y, 0.01)))
 		draw_string(PixelSkin.font("strong"), Vector2(at.x, at.y - 4), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+
+
+## The number and the stickers.
+func _draw_side_writing(l: Livery, at: Vector2, rect: Rect2) -> void:
+	drew_number = false
+	var font := PixelSkin.font("strong")
+	if livery != null and l.number >= 0:
+		_write(font, at + Vector2(rect.size.x * 0.42, rect.size.y * 0.72), str(l.number), 10, l.colour("number_color"), true)
+		drew_number = true
+	if livery != null and not l.sponsors.is_empty():
+		_write(font, at + Vector2(rect.size.x * 0.34, rect.size.y * 0.84), " ".join(l.sponsors).left(18), 4, C_OUTLINE)
 
 
 ## Writing on the body, the right way round also when the car stands mirrored.

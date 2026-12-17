@@ -31,12 +31,10 @@ func test_body_squats_dips_and_lifts():
 	assert_lt(v.pitch, 0.0, "a dip on the shift")
 	_settle(v, 8.0, {"wheelie": true})
 	assert_lt(v.wheel_at(1, v.sprite_wheels()).y, front.y - 4.0, "front wheel off the road")
-	_settle(v, -8.0, {"chute": true})
-	assert_lt(v.pitch, 0.0, "dives under the parachute")
-	assert_eq(v.chute, 1.0)
+	_settle(v, -8.0, {})
+	assert_lt(v.pitch, 0.0, "dives under the brakes")
 	_settle(v, 0.0, {}, 240)
 	assert_almost_eq(v.pitch, 0.0, 0.002)
-	assert_eq(v.chute, 0.0)
 
 
 func test_smoke_flames_and_sparks_come_and_go():
@@ -80,14 +78,13 @@ func _race() -> Node:
 	return r
 
 
-## A whole race with the pictures on: launch kick, smoke, banner, parachute.
+## A whole race with the pictures on: launch kick, smoke, banner.
 func test_a_race_moves():
 	var r := _race()
 	var ai := AiDriver.new(AiProfile.get_profile("champ"), 3)
 	r.human_input_override = func(run): return ai.input_for(run)
 	var kicked := false
 	var puffs := 0
-	var chute := 0.0
 	var lit := false
 	for i in 120 * 60:
 		r._step_event()
@@ -95,14 +92,12 @@ func test_a_race_moves():
 		kicked = kicked or r.trauma > 0.6
 		puffs = maxi(puffs, r.fx.puff_count())
 		lit = lit or r.fx.lit.has("green")
-		chute = maxf(chute, r.car_view.chute)
-		if r._results_shown and r.overlay.confetti_count() == 0 and chute >= 1.0:
+		if r._results_shown and r.overlay.confetti_count() == 0:
 			break
 	assert_true(r._results_shown)
 	assert_true(kicked, "the launch is felt")
 	assert_true(lit, "the lights by the track work")
 	assert_gt(puffs, 5)
-	assert_eq(chute, 1.0)
 	assert_true(r.overlay.banner() in ["YOU WIN!", "YOU LOSE"], r.overlay.banner())
 
 
