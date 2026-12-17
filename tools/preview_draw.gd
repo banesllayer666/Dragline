@@ -34,6 +34,8 @@ func run(p_tree: SceneTree, a: PackedStringArray) -> void:
 			await load("res://tools/preview_all.gd").new().run(self, a[1])
 		"setup":
 			await load("res://tools/preview_setup.gd").new().run(self, a[1], a.size() > 2)
+		"book":
+			await load("res://tools/preview_book.gd").new().run(self, a[1], a.size() > 2)
 		"nights":
 			await load("res://tools/preview_nights.gd").new().run(self, a[1], a.size() > 2)
 		"road":
@@ -229,11 +231,11 @@ func _control(cv: Canvas, c: Control) -> void:
 			var left: bool = c is OptionButton or c is CheckBox or c.alignment == HORIZONTAL_ALIGNMENT_LEFT
 			var old := cv.clip
 			cv.clip = cv.clip.intersection(Canvas.px(Rect2(inner.position, inner.size + Vector2(1, 0))))
-			_text(cv, c, inner, c.text, col, HORIZONTAL_ALIGNMENT_LEFT if left else HORIZONTAL_ALIGNMENT_CENTER)
+			_text(cv, c, inner, c.atr(c.text), col, HORIZONTAL_ALIGNMENT_LEFT if left else HORIZONTAL_ALIGNMENT_CENTER)
 			cv.clip = old
 	elif c is LineEdit:
 		cv.style(c.get_theme_stylebox("normal"), r)
-		var shown: String = c.text if c.text != "" else c.placeholder_text
+		var shown: String = c.text if c.text != "" else c.atr(c.placeholder_text)
 		_text(cv, c, r.grow_individual(-4, 0, -4, 0), shown, c.get_theme_color("font_color") if c.text != "" else c.get_theme_color("font_placeholder_color"))
 	elif c is SpinBox:
 		var e: LineEdit = c.get_line_edit()
@@ -257,13 +259,13 @@ func _control(cv: Canvas, c: Control) -> void:
 				cv.d_texture_rect(icon, Rect2(Vector2(x, ir.position.y) + (room - icon.get_size() * k) / 2.0, icon.get_size() * k))
 				x += room.x + 4
 			var col: Color = c.get_item_custom_fg_color(i)
-			_text(cv, c, Rect2(x, ir.position.y, ir.size.x, ir.size.y), c.get_item_text(i), col if col != Color() and col.a > 0.0 else c.get_theme_color("font_color"))
+			_text(cv, c, Rect2(x, ir.position.y, ir.size.x, ir.size.y), c.atr(c.get_item_text(i)), col if col != Color() and col.a > 0.0 else c.get_theme_color("font_color"))
 		cv.clip = old
 	elif c is Label and c.text != "":
 		var fs := c.get_theme_font_size("font_size")
 		var font := c.get_theme_font("font")
 		var lines: PackedStringArray = []
-		for para in c.text.split("\n"):
+		for para in c.atr(c.text).split("\n"):
 			if c.autowrap_mode == TextServer.AUTOWRAP_OFF:
 				lines.append(para)
 				continue
