@@ -77,7 +77,7 @@ func advance(lanes: Array[DragRun], views: Array[CarView], fronts: Array[float],
 			if i == h:
 				busy = _show_animal(lanes[i], t, fronts[i], views[i], dt)
 			if mine:
-				_throw_about(t, views[i], speeds[i])
+				_throw_about(t, views[i], speeds[i], lanes[i].phase == DragRun.Phase.RUNNING)
 			continue
 		_begins(i, lanes[i], t, names[i] if i < names.size() else "", mine)
 		_goes_on(i, lanes[i], t, views[i], speeds[i], mine, dt)
@@ -98,7 +98,7 @@ static func _lamp_on(lane: DragRun, t: Trouble) -> bool:
 		Trouble.NO_START:
 			return lane.start_left_s > 0.0
 		Trouble.CLUTCH:
-			return t.slipping
+			return t.slipping and lane.phase == DragRun.Phase.RUNNING
 		Trouble.PLUG:
 			return true
 	return t.on
@@ -130,7 +130,7 @@ func _goes_on(i: int, lane: DragRun, t: Trouble, v: CarView, speed: float, mine:
 	match t.kind:
 		Trouble.NO_START:
 			if mine:
-				Sound.hold("starter", 0.9 if lane.cranking else 0.0, 0.94 + 0.05 * sin(_t * 2.1))
+				Sound.hold("starter", 0.9 if lane.cranking and lane.phase != DragRun.Phase.FINISHED else 0.0, 0.94 + 0.05 * sin(_t * 2.1))
 				if lane.start_left_s <= 0.0 and _seen.get(i) is bool:
 					_seen[i] = "running"
 					Sound.play("start", 1.0, -2.0)
@@ -143,7 +143,7 @@ func _goes_on(i: int, lane: DragRun, t: Trouble, v: CarView, speed: float, mine:
 			if t.on and speed > 1.0:
 				fx.blue_smoke(i, tail, px_s, size, dt)
 		Trouble.CLUTCH:
-			if t.slipping:
+			if t.slipping and lane.phase == DragRun.Phase.RUNNING:
 				fx.tyre_smoke(i, v.position + Vector2(-56, -3) * size, 0.3, size, dt)
 		Trouble.ENGINE:
 			if t.on and not _seen.has([i, "pieces"]):
@@ -162,24 +162,24 @@ func _goes_on(i: int, lane: DragRun, t: Trouble, v: CarView, speed: float, mine:
 					if fmod(_t, 0.12) < dt:
 						fx.sparks(tyre, px_s)
 	if t.kind == Trouble.TYRE and t.on:
-		_throw_about(t, v, speed)
+		_throw_about(t, v, speed, lane.phase == DragRun.Phase.RUNNING)
 
 
-## The car hangs on its flat side, comes round, or jumps aside.
-func _throw_about(t: Trouble, v: CarView, speed: float) -> void:
+## The car hangs on its flat side, comes round, or jumps aside. Past the line (not `racing`) it only rolls out.
+func _throw_about(t: Trouble, v: CarView, speed: float, racing: bool) -> void:
 	var pull := 0.0
 	var yaw := 0.0
-	if t.spin_s > 0.0:
+	if t.spin_s > 0.0 and racing:
 		yaw = TAU * (1.0 - t.spin_s / Trouble.SPIN_S)
 		pull = 1.0
 		v.scale.x = v.scale.y * (signf(cos(yaw)) * maxf(0.25, absf(cos(yaw))))
 	elif t.kind == Trouble.TYRE:
 		pull = clampf(speed / 25.0, 0.0, 1.0) * (0.55 + 0.25 * sin(_t * 8.0))
-	elif t.swerve_s > 0.0:
+	elif t.swerve_s > 0.0 and racing:
 		var k := sin(PI * (1.0 - t.swerve_s / Trouble.SWERVE_S))
 		pull = k
 		yaw = 0.22 * k
-	v.position.y += roundf(pull * (9.0 if t.swerve_s > 0.0 else 4.0)) * v.scale.y
+	v.position.y += roundf(pull * (9.0 if t.kind == Trouble.ANIMAL else 4.0)) * v.scale.y
 	if cockpit != null and v == race.car_view:
 		cockpit.pull = pull
 		cockpit.yaw = yaw if not Settings.calm or t.spin_s <= 0.0 else 0.15 * sin(yaw)
@@ -192,7 +192,7 @@ func _show_animal(lane: DragRun, t: Trouble, front: float, v: CarView, dt: float
 	var who := Trouble.animal(t.at_m)
 	if t.at_m < 0.0:
 		return _chase(lane, who)
-	if not t.on:
+	if not t.on or lane.phase == DragRun.Phase.FINISHED:
 		return false
 	if not _seen.has("animal"):
 		_seen["animal"] = true

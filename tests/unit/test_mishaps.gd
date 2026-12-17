@@ -668,6 +668,28 @@ func test_every_kind_on_a_test_drive():
 			await wait_process_frames(1)
 
 
+func test_over_the_line_while_it_comes_round():
+	Session.save_path = SAVE
+	Session.build = _car([])
+	Mishap.next = {"kind": Trouble.TYRE, "at_m": 330.0, "strength": 1.0}
+	var r := _race()
+	var ai := AiDriver.new(AiProfile.get_profile("veteran"), 5)
+	r.human_input_override = func(run):
+		var i := ai.input_for(run)
+		_flat_out(run, i)
+		return i
+	var turned := false
+	while not r._human_done:
+		r._step_solo()
+		r._update_views()
+		turned = turned or r.car_view.scale.x < 0.0
+	assert_true(turned, "it was seen from behind for a moment")
+	for i in 600:
+		r._update_views()
+	assert_eq(r.car_view.scale.x, r.car_view.scale.y, "it stands straight in the end")
+	assert_eq(r.cockpit.yaw, 0.0)
+
+
 func test_a_rival_that_breaks_is_told():
 	Session.save_path = SAVE
 	var ev := _event(_car([]))
