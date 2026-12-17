@@ -75,6 +75,40 @@ button puts everything back.
 way, ET and speed, and what went wrong. A page beside the dyno shows the last ones of this car, best first or newest first, marks what was
 changed since the one before, and "Use this tune" puts an old one back. At most 60 a car.
 
+## D. Breakdowns and surprises (after A, B and C are merged)
+
+Asked for by the owner on 2026-12-17: "random events can also be blown tire, engine blown, gearbox break, turbo break, spark plug failure, not
+started, clutch slip, animal on track".
+
+**Earned, not thrown at you.** The chance comes from the wear and quality of the part, what this run asks of it (stress, knock, driveline load, tyre
+heat) and the faults it already has. A fresh, sensibly driven car has about one mishap in 150 runs; a worn-out, pushed one about one in 8. The
+car gives signs beforehand: a line after the run before ("The gearbox is whining"), the plugs, the wear bars. Rivals have them too, at the
+rate of a well-kept car, and it is told ("Lou's engine let go!").
+
+**Rolled before the run**, once per lane, from a seeded dice, and put into `CarSpec` (`mishap`, `mishap_at_m`, `mishap_strength`), so the simulation stays
+deterministic and friends see the same. `break_at_m` stays what it is: no more drive.
+
+| What | When | What happens | Afterwards |
+|---|---|---|---|
+| Tyre bursts | worn or overheated tyres, high speed | bang, the car pulls aside, most of the grip is gone: lift off or spin; you can still roll over the line | new tyres |
+| Engine lets go | knock, over-revving, worn block | bang, smoke, oil; no more drive | block ruined, has to be renewed; sometimes heads too |
+| Stuck in gear | overloaded or worn gearbox | no more shifts; carry on in the gear you have | gearbox |
+| Turbo fails | worn, full boost | a screech and blue smoke, boost gone, the engine goes on without | turbo |
+| Fouled plug | rich mixture, worn ignition | one cylinder missing: 1/n of the torque gone (n = cylinders of the car), and you hear it | cleaning: cheap, half an hour |
+| Won't start | worn ignition or battery, cold night | the starter turns: hold the throttle key lightly until it catches (up to 6 s); in a race the rival waits a moment, then goes | nothing, or a fault found later |
+| Clutch slips | hot or worn clutch, too many launches in a row | revs run away from the wheels, the car pulls less until you shift | clutch wears |
+| Axle snaps | sticky tyres on factory axles | clunk at the launch, no drive | differential |
+| Animal on the road | street and test road only, about one night in 25 | a warning and its shadow ahead; lift off until it is gone (about a second). Keep your foot down and you may have to swerve: half a second and a fright. It always gets away | nothing |
+
+On a strip the animal holds the start instead: "A dog on the track. The crew is chasing it." and everybody laughs; tyres cool meanwhile.
+
+**Fairness.** At most one mishap a run. None in the lesson, in the first two races of a career, or in a tutorial step. A mishap never costs the car
+put up as a stake by itself: losing the race does, as always. On a test drive they happen as well; that is what it is for. Setting:
+"Breakdowns: Off, Rare, Realistic" (default Realistic; friends' rooms use the host's). Hardcore is always Realistic.
+
+**Seen, heard, said.** Each has its own sound, smoke or sparks, a banner of a few words, a line on the slip and in the run log, and what to do about it. From
+the driver's seat too: the warning lamp, the needle that drops, the pull of the wheel.
+
 ## Balance to hold
 
 The whole 0.15 test suite passes without loosening. `Campaign` (a simulated career) takes about as many days as before. No single new part
