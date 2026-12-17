@@ -143,7 +143,7 @@ func _shop() -> void:
 	var list := Array(SHOPPING)
 	var brace := Chassis.needed(build, 1.12)
 	if brace == "" and Under.strip_refusal(build) != "":
-		brace = "roll_cage" if CarStats.of(build).et <= Chassis.CAGE_ET + 0.15 else "roll_bar"
+		brace = "roll_cage" if Chassis.strip_et(build) <= Chassis.CAGE_ET + 0.15 else "roll_bar"  # by the inspectors' clock
 	if brace != "":
 		list.push_front(brace)
 	for id in list:
