@@ -19,7 +19,8 @@ const PRINT_STEPS := 8
 var _printing: Tween = null
 
 
-func show_slip(run: DragRun) -> void:
+## `footer`: the last line, "" = the keys of a run alone.
+func show_slip(run: DragRun, footer := "") -> void:
 	_show_portrait()
 	var s := run.timeslip
 	_lines.clear()
@@ -52,7 +53,7 @@ func show_slip(run: DragRun) -> void:
 		_append_shifts(run.car.shift_log, notes + 1 if notes > 0 else 0)
 	_append_notes(run.data_log.events)
 	_lines.append("")
-	_lines.append("%s - again  %s - tree  %s - garage" % [KeyBinds.hint("restart"), KeyBinds.hint("toggle_tree"), KeyBinds.hint("garage")])
+	_lines.append("%s - again  %s - tree  %s - garage" % [KeyBinds.hint("restart"), KeyBinds.hint("toggle_tree"), KeyBinds.hint("garage")] if footer == "" else footer)
 	visible = true
 	_print()
 	queue_redraw()

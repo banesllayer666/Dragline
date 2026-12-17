@@ -14,9 +14,11 @@ var _menu: VBoxContainer
 ## The question after choosing a car, while it is open.
 var asking: GameMenu = null
 var starter: StarterScreen = null
+var today: TodayScreen = null
 
 
 func _ready() -> void:
+	var from_today := Session.end_today()
 	size = Vector2(480, 270)
 	theme = PixelSkin.theme()
 	var bg := ColorRect.new()
@@ -55,6 +57,7 @@ func _ready() -> void:
 	pair2.add_theme_constant_override("separation", 4)
 	for b in [["continue", "Continue career", continue_career],
 			["plus", "New Game+", new_game_plus],
+			["today", "Today's run", show_today],
 			["normal", "New career - Normal", func(): new_career("normal")],
 			["hardcore", "New career - Hardcore (broke = over)", func(): new_career("hardcore")],
 			["sandbox", "Sandbox garage (free parts)", sandbox],
@@ -80,6 +83,8 @@ func _ready() -> void:
 	_refresh()
 	if Boot.crashed:
 		_show_crash_note()
+	if from_today:
+		show_today()
 
 
 const NEW_NAMES := {"normal": "New career - Normal", "hardcore": "New career - Hardcore (broke = over)"}
@@ -150,6 +155,19 @@ func show_glossary() -> Glossary:
 		buttons.glossary.grab_focus())
 	add_child(g)
 	return g
+
+
+## One race a day, the same for everybody (TodaysRun); no career needed.
+func show_today() -> TodayScreen:
+	today = TodayScreen.new()
+	_behind(true)
+	today.closed.connect(func():
+		today = null
+		_behind(false)
+		buttons.today.grab_focus())
+	today.started.connect(func(): scene_changer.call("res://src/race/race.tscn"))
+	add_child(today)
+	return today
 
 
 ## Only the front screen can be walked through.

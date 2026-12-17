@@ -18,11 +18,14 @@ var server_id := ""
 var runs := {}
 ## Bets and pink slips raced here: id -> {"type", "open"} then the result {"winner", "car"} or {"void"}.
 var stakes := {}
+## The boards of today's run, one for each of the last days. They have a file of their own.
+var days: DayBoard
 
 
 func _init(p_path := "") -> void:
 	path = p_path
 	_load()
+	days = DayBoard.new(path.get_basename() + "_days.json" if path != "" else "")
 	if server_id == "":
 		server_id = Crypto.new().generate_random_bytes(8).hex_encode()
 		_save()

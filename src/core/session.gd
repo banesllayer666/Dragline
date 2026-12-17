@@ -155,11 +155,77 @@ func note_test(run: DragRun) -> void:
 	var key := "%s %d" % [build.model.id, roundi(run.finish_m)]
 	var et := run.timeslip.et_s()
 	if et > 0.0 and (not test_bests.has(key) or et < float(test_bests[key].et)):
-		test_bests[key] = {"et": et, "mph": run.timeslip.mph()}
+		test_bests[key] = {"et": et, "mph": run.timeslip.mph(), "ghost": Ghost.of(run, livery).merged({"name": "You"}, true) if Ghost.from_green_s(run) >= 0.0 else {}}
 
 
 func test_best(m: float) -> Dictionary:
 	return test_bests.get("%s %d" % [build.model.id, roundi(m)], {}) if build != null else {}
+
+
+## The ghost in test drives: NextGhost.NOBODY, BEST or NEXT.
+var test_against := NextGhost.NOBODY
+
+
+# --- today's run (TodaysRun) -----------------------------------------------------------
+
+## What is put aside while you drive the car of the day: nothing of yours is touched, and nothing is saved until it is back.
+const ASIDE: PackedStringArray = ["build", "livery", "career", "conditions", "event", "ghost", "venue_id", "driver_id", "test_drive_m", "last_log", "last_slip_lines",
+	"advice", "underground", "sandbox_phase", "test_passes", "lesson"]
+## {"day", "back": the scene to go back to, "kept": {...}} while it is on.
+var _today := {}
+
+
+func is_today() -> bool:
+	return not _today.is_empty()
+
+
+## The date being driven, or -1.
+func today_day() -> int:
+	return _today.get("day", -1)
+
+
+func today_back() -> String:
+	return _today.get("back", "res://src/menu/title.tscn")
+
+
+## Puts the car of the day in the place of yours. `back`: the scene to come back to. "" or why not.
+func begin_today(back: String) -> String:
+	if is_today():
+		end_today()
+	if not Net.my_room().is_empty():
+		return "Leave the friends room first"
+	var day := TodaysRun.today()
+	if TodayBook.mine().tries_left(day) <= 0:
+		return "No tries left today"
+	var kept := {}
+	for f in ASIDE:
+		kept[f] = get(f)
+	_today = {"day": day, "back": back, "kept": kept}
+	var p := TodaysRun.plan(day)
+	career = null
+	event = null
+	lesson = false
+	driver_id = ""
+	test_drive_m = 0.0
+	ghost = {}
+	underground = false
+	sandbox_phase = "night"
+	build = TodaysRun.build(p)
+	livery = TodaysRun.look(day)
+	conditions = p.cond
+	venue_id = p.venue
+	return ""
+
+
+## Everything of yours is back as it was. Whether there was anything to bring back.
+func end_today() -> bool:
+	if not is_today():
+		return false
+	for f in ASIDE:
+		set(f, _today.kept[f])
+	_today = {}
+	Net.send_car()  # friends see yours again
+	return true
 
 
 ## The last place you were at, for how long the drive to the next one is.
@@ -616,7 +682,7 @@ func race_spec() -> CarSpec:
 ## `night`, `venue` and `by` (a hired driver's name) go into the car's notebook with the times.
 func after_run(run: DragRun, seed := -1, night: Conditions = null, venue := "", by := "") -> String:
 	advice = ""
-	if run == null or run.timeslip == null or not run.timeslip.has_left():
+	if is_today() or run == null or run.timeslip == null or not run.timeslip.has_left():
 		return ""
 	if not lesson and (event == null or not event.no_times):
 		Notebook.write(build, run, night if night != null else tonight(), venue, career.day if career != null else 0, by)
@@ -672,6 +738,8 @@ func build_from_dict(d) -> bool:
 
 
 func save_build(path := "") -> Error:
+	if is_today():
+		return OK  # that car and that night aren't yours to keep
 	var to := path if path != "" else save_path
 	var text := JSON.stringify(build_to_dict(), "  ")
 	var err := SafeFile.write(to, text)

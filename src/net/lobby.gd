@@ -21,7 +21,7 @@ var hall: Hall
 var threaded := false
 ## Runs simulated to see if they can be true (tests count them).
 var checks := 0
-## peer -> {"task", "ok": [bool], "name", "run"} while a run is being checked.
+## peer -> {"task", "ok": [bool], "name", "run", "day" (-1 = for the ladder)} while a run is being checked.
 var _checking := {}
 ## Seeds the events' races.
 var rng := RandomNumberGenerator.new()
@@ -74,6 +74,12 @@ func handle(peer: int, msg: Dictionary) -> void:
 		"get_ghost":
 			var g: Dictionary = hall.run_of(str(msg.get("name")), str(msg.get("class")))
 			send(peer, {"t": "ghost", "run": g} if not g.is_empty() else {"t": "error", "msg": "That run isn't on the ladder"})
+		"get_day":
+			_get_day(peer, msg)
+		"post_day":
+			_post_day(peer, msg)
+		"get_day_ghost":
+			_get_day_ghost(peer, msg)
 		"staged", "state", "result", "next":
 			var room := room_of(peer)
 			if room != null:
@@ -175,9 +181,13 @@ func _post_run(peer: int, msg: Dictionary) -> void:
 		if Hall.is_plausible(g):
 			_enter(players[peer].name, g)
 		return
+	_check_later(peer, g, -1, Hall.is_plausible.bind(g))
+
+
+func _check_later(peer: int, g: Dictionary, day: int, check: Callable) -> void:
 	var ok := [false]
-	_checking[peer] = {"ok": ok, "name": players[peer].name, "run": g,
-		"task": WorkerThreadPool.add_task(func(): ok[0] = Hall.is_plausible(g))}
+	_checking[peer] = {"ok": ok, "name": players[peer].name, "run": g, "day": day,
+		"task": WorkerThreadPool.add_task(func(): ok[0] = check.call())}
 
 
 func _collect_checks() -> void:
@@ -186,7 +196,9 @@ func _collect_checks() -> void:
 		if WorkerThreadPool.is_task_completed(c.task):
 			WorkerThreadPool.wait_for_task_completion(c.task)
 			_checking.erase(peer)
-			if c.ok[0]:
+			if c.ok[0] and c.day >= 0:
+				_enter_day(c.day, c.name, c.run)
+			elif c.ok[0]:
 				_enter(c.name, c.run)
 
 
@@ -195,6 +207,56 @@ func _enter(player: String, g: Dictionary) -> void:
 	if hall.submit(player, g):
 		for p in players:
 			send(p, {"t": "ladder", "classes": hall.ladder()})
+
+
+# --- today's run ------------------------------------------------------------------
+
+## The date a message is about, or -1.
+static func _day_of(msg: Dictionary) -> int:
+	var day = msg.get("day")
+	return int(day) if NetProtocol.is_number(day) and float(day) == floorf(float(day)) and TodaysRun.is_open(int(day)) else -1
+
+
+## The board of a date; whoever asked for it hears when it changes.
+func _get_day(peer: int, msg: Dictionary) -> void:
+	var day := _day_of(msg)
+	if day < 0:
+		return
+	players[peer]["day"] = day
+	send(peer, hall.days.message(day, players[peer].name))
+
+
+## A player's run of the day: with the car of the day, and only if it would be their best.
+func _post_day(peer: int, msg: Dictionary) -> void:
+	var day := _day_of(msg)
+	var g := Ghost.clean(msg.get("run"))
+	if day < 0 or g.is_empty() or _checking.has(peer) or not hall.days.is_better(day, players[peer].name, float(g.et)):
+		return
+	checks += 1
+	if not threaded:
+		if TodaysRun.problem(g, day) == "":
+			_enter_day(day, players[peer].name, g)
+		return
+	TodaysRun.spec(day)  # worked out here, so the other thread only reads it
+	_check_later(peer, g, day, func(): return TodaysRun.problem(g, day) == "")
+
+
+func _enter_day(day: int, player: String, g: Dictionary) -> void:
+	if hall.days.submit(day, player, g):
+		for p in players:
+			if players[p].get("day", -1) == day:
+				send(p, hall.days.message(day, players[p].name))
+
+
+## The ghost just ahead of a time; an empty one when nobody is.
+func _get_day_ghost(peer: int, msg: Dictionary) -> void:
+	var day := _day_of(msg)
+	if day < 0 or not NetProtocol.is_number(msg.get("et")):
+		return
+	var g := hall.days.ahead(day, players[peer].name, float(msg.et))
+	g = g.duplicate()
+	g.erase("n")
+	send(peer, {"t": "day_ghost", "day": day, "run": g})
 
 
 ## Before the server goes away.
