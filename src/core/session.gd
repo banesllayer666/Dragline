@@ -51,6 +51,12 @@ func _init() -> void:
 	reset_to_stock()
 
 
+## The first thing that runs: in a browser, who plays and which career is theirs (Net asks for it next).
+func _ready() -> void:
+	if Web.on():
+		Web.start()
+
+
 func model() -> CarModel:
 	return load(MODEL_PATH)
 
@@ -565,7 +571,12 @@ func build_from_dict(d) -> bool:
 
 
 func save_build(path := "") -> Error:
-	return SafeFile.write(path if path != "" else save_path, JSON.stringify(build_to_dict(), "  "))
+	var to := path if path != "" else save_path
+	var text := JSON.stringify(build_to_dict(), "  ")
+	var err := SafeFile.write(to, text)
+	if err == OK and to == CAREER_SAVE:
+		Web.career_saved(text)
+	return err
 
 
 func load_build(path := "") -> bool:

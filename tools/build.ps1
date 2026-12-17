@@ -31,6 +31,8 @@ foreach ($p in @(@("Windows", $exe), @("Linux server", $bin), @("Web", (Join-Pat
 $log = & $godot --headless --path $root --export-pack "Linux server" $pck 2>&1 | ForEach-Object { "$_" }
 if (-not (Test-Path $pck)) { $log | Select-Object -Last 15 | Write-Output; Write-Output "build: server pack FAILED"; exit 1 }
 Move-Item (Join-Path $web "$tag.html") (Join-Path $web "index.html")
+Copy-Item (Join-Path $root "web\player.js") (Join-Path $web "$tag.player.js")
+Copy-Item (Join-Path $root "web\app.webmanifest") $web
 # The packaged game checks its own content (files only found by listing folders are easy to lose).
 if (-not $NoRun) {
 $t = Start-Process -FilePath $exe -ArgumentList "--headless", "--", "--selftest" -PassThru -Wait -WindowStyle Hidden

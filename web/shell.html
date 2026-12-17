@@ -2,56 +2,145 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b1026">
+<meta name="description" content="Redline Garage: a drag racing career, from one car and a garage to number one. Alone or against friends, in the browser.">
 <title>$GODOT_PROJECT_NAME</title>
+<link rel="manifest" href="app.webmanifest">
 $GODOT_HEAD_INCLUDE
 <style>
-html,body{margin:0;height:100%;background:#07090f;color:#e8eaed;font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;touch-action:none}
-#canvas{display:block;outline:none;margin:0}
-#status{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#07090f;padding:24px;text-align:center}
-#status img{width:160px;height:160px;border-radius:24px;image-rendering:pixelated}
-#status h1{margin:0;font-size:24px}
-#bar{width:min(320px,80vw);height:10px;border-radius:5px;background:#1c2233;overflow:hidden}
+html,body{margin:0;height:100%;background:#07090f;color:#e8eaed;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body.on{overflow:hidden;touch-action:none}
+#canvas{display:block;outline:none;margin:0;position:fixed;inset:0}
+#front{position:fixed;inset:0;z-index:1;display:flex;overflow:auto;background:#07090f;padding:24px;text-align:center}
+#box{margin:auto;width:min(360px,100%);display:flex;flex-direction:column;gap:14px;align-items:stretch}
+#box img{width:132px;height:132px;border-radius:22px;align-self:center;image-rendering:pixelated}
+h1{margin:0;font-size:24px}
+p{margin:0;color:#9aa2b1}
+form,.part{display:flex;flex-direction:column;gap:10px}
+form{text-align:left}
+label{color:#e8eaed;font-weight:600}
+input{font:inherit;padding:11px 12px;border-radius:8px;border:1px solid #3a4460;background:#12172a;color:#fff}
+button{font:inherit;font-weight:600;padding:12px 14px;border-radius:8px;border:0;background:#ff9a3c;color:#1a1206;cursor:pointer}
+button.plain{background:none;color:#c9d1e0;border:1px solid #3a4460;font-weight:500}
+button:hover{filter:brightness(1.1)}
+:focus-visible{outline:3px solid #7fb2ff;outline-offset:2px}
+#canvas:focus-visible{outline:none}
+.no{color:#ff9d8f}
+#code{font:700 24px/1.4 ui-monospace,Consolas,monospace;letter-spacing:1px;color:#ffd08a;user-select:all;padding:10px;border-radius:8px;background:#12172a}
+#bar{height:10px;border-radius:5px;background:#1c2233;overflow:hidden}
 #bar i{display:block;height:100%;width:0;background:#ff9a3c;transition:width .2s}
-#note{margin:0;color:#9aa2b1;max-width:46ch}
-#status.bad #bar{display:none}
-#status a{color:#ff9a3c}
+#front a{color:#ff9a3c}
+#toast{position:fixed;z-index:2;left:50%;bottom:20px;transform:translateX(-50%);max-width:min(560px,90vw);background:#2a1410;border:1px solid #c05a40;color:#ffe9e2;padding:12px 16px;border-radius:8px}
+[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){#bar i{transition:none}}
 </style>
 </head>
 <body>
 <canvas id="canvas">Your browser can't show the game.</canvas>
-<div id="status" role="status">
-  <img src="$GODOT_SPLASH" alt="" id="pic">
+<main id="front"><div id="box">
+  <img src="$GODOT_SPLASH" alt="">
   <h1>Redline Garage</h1>
-  <div id="bar"><i id="fill"></i></div>
-  <p id="note">Loading the game. The first time takes a little longer.</p>
-</div>
+
+  <div id="who" class="part" hidden>
+    <form id="new">
+      <label for="name">Choose a name</label>
+      <input id="name" maxlength="16" autocomplete="nickname" required>
+      <button>Start playing</button>
+      <p class="no" role="alert" id="newNo" hidden></p>
+    </form>
+    <form id="old" hidden>
+      <label for="codeIn">Your code</label>
+      <input id="codeIn" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX" required>
+      <button>Continue my career</button>
+      <p class="no" role="alert" id="oldNo" hidden></p>
+    </form>
+    <button class="plain" id="swap" type="button">I already have a code</button>
+    <button class="plain" id="guest" type="button">Play without a name</button>
+    <p>Without a name your career stays in this browser, and you can't race friends.</p>
+  </div>
+
+  <div id="got" class="part" hidden>
+    <p>This is your code. Write it down: it opens your career in another browser or on another computer.</p>
+    <div id="code"></div>
+    <button id="go" type="button">Start the game</button>
+    <button id="copy" class="plain" type="button">Copy the code</button>
+  </div>
+
+  <div id="load" class="part" hidden>
+    <div id="bar"><i id="fill"></i></div>
+    <p id="note" role="status">Loading the game. The first time takes a little longer.</p>
+  </div>
+</div></main>
+<div id="toast" role="alert" hidden></div>
 <script src="$GODOT_URL"></script>
 <script>
 const CONFIG = $GODOT_CONFIG;
-const box = document.getElementById('status'), note = document.getElementById('note'), fill = document.getElementById('fill');
+const $ = id => document.getElementById(id);
+const only = id => { for (const x of ['who', 'got', 'load']) $(x).hidden = x !== id; };
+const toast = text => { $('toast').textContent = text; $('toast').hidden = false; setTimeout(() => { $('toast').hidden = true; }, 20000); };
+
 function failed(text) {
-  box.className = 'bad';
-  note.textContent = text + ' ';
+  only('load');
+  $('bar').hidden = true;
+  $('note').textContent = text + ' ';
   const a = document.createElement('a');
   a.href = '../'; a.textContent = 'Download the Windows version instead.';
-  note.append(a);
+  $('note').append(a);
 }
-// The game has no sound worklets or threads, so a plain home-network address (not https) will do.
-const missing = Engine.getMissingFeatures({threads: $GODOT_THREADS_ENABLED}).filter(m => !m.startsWith('Secure Context'));
-if (missing.length) {
-  failed('This browser is missing: ' + missing.join(', ') + '.');
-} else {
-  new Engine(CONFIG).startGame({
-    onProgress(now, all) {
-      if (all > 0) fill.style.width = Math.round(now / all * 100) + '%';
-      if (all > 0 && now >= all) note.textContent = 'Starting.';
-    }
-  }).then(() => { box.remove(); document.getElementById('canvas').focus(); },
-    e => { console.error(e); failed('The game could not start: ' + (e && e.message || e) + '.'); });
+
+async function play() {
+  only('load');
+  // No threads and no sound worklets in this game, so a plain address on the home network (not https) will do.
+  const missing = Engine.getMissingFeatures({threads: $GODOT_THREADS_ENABLED}).filter(m => !m.startsWith('Secure Context'));
+  if (missing.length) return failed('This browser is missing: ' + missing.join(', ') + '.');
+  const r = await Player.ready(toast);
+  if (r.gone) { ask(); return no('newNo', 'This browser was signed out. Use your code to continue.'); }
+  document.body.className = 'on';
+  try {
+    await new Engine(CONFIG).startGame({onProgress(now, all) {
+      if (all > 0) $('fill').style.width = Math.round(now / all * 100) + '%';
+      if (all > 0 && now >= all) $('note').textContent = 'Starting.';
+    }});
+    $('front').remove();
+    $('canvas').focus();
+  } catch (e) { console.error(e); failed('The game could not start: ' + (e && e.message || e) + '.'); }
 }
+
+const no = (id, text) => { $(id).textContent = text || ''; $(id).hidden = !text; };
+function ask() { only('who'); $('name').focus(); }
+let sending = false;
+const form = (id, input, act, after) => $(id).addEventListener('submit', async e => {
+  e.preventDefault();
+  if (sending) return;
+  sending = true; no(id + 'No', '');
+  const r = await act($(input).value);
+  sending = false;
+  r.error ? no(id + 'No', r.error) : after(r.player);
+});
+
+function begin() {
+  form('new', 'name', Player.create, p => { $('code').textContent = p.code; only('got'); $('go').focus(); });
+  form('old', 'codeIn', Player.enter, play);
+  $('swap').onclick = () => {
+    const old = $('old').hidden;
+    $('old').hidden = !old; $('new').hidden = old;
+    $('swap').textContent = old ? 'I am new here' : 'I already have a code';
+    $(old ? 'codeIn' : 'name').focus();
+  };
+  $('guest').onclick = play;
+  $('go').onclick = play;
+  $('copy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('code').textContent); $('copy').textContent = 'Copied'; }
+    catch { getSelection().selectAllChildren($('code')); $('copy').textContent = 'Selected: press Ctrl+C'; }
+  };
+  Player.me() ? play() : ask();
+}
+const s = document.createElement('script');
+s.src = CONFIG.executable + '.player.js';
+s.onload = begin;
+s.onerror = () => failed('Part of the page is missing.');
+document.head.append(s);
 </script>
 </body>
 </html>

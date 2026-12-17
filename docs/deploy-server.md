@@ -12,7 +12,7 @@ On your PC, in the project folder. The pack is made by `tools/build.ps1`, togeth
 
 ```
 ssh YOUR_USER@YOUR_SERVER "mkdir -p redline-garage/lib .config/systemd/user"
-scp export/RedlineGarage-0.13.1-server.pck YOUR_USER@YOUR_SERVER:redline-garage/game.pck
+scp export/RedlineGarage-0.13.2-server.pck YOUR_USER@YOUR_SERVER:redline-garage/game.pck
 ssh YOUR_USER@YOUR_SERVER
 ```
 
@@ -94,7 +94,7 @@ Garage → **FRIENDS** → type the address, your name and the group key → **C
 
 **For friends outside your home:** they install Tailscale, and you share the server with them from the Tailscale admin page (**Machines** → the server → **Share**). Sharing a machine can also let them reach its other open services, so limit shared users to port 7777 in **Access controls** if that matters to you.
 
-Send your friends three things: `export/RedlineGarage-0.13.1-windows.zip`, the address, and the group key. Send the key privately.
+Send your friends three things: `export/RedlineGarage-0.13.2-windows.zip`, the address, and the group key. Send the key privately.
 
 ## Looking after it
 
@@ -124,12 +124,31 @@ Send your friends three things: `export/RedlineGarage-0.13.1-windows.zip`, the a
 
 `tools/build.ps1` puts the game as a web page in `export/web` (it needs `web_nothreads_release.zip` from Godot's export templates). Copy that folder to your web server as `/redline/play/`. Any address works, with or without https. Its files are named after the version, so a browser never mixes two.
 
-The page looks for the friends server at `/redline/net` on its own address, so the web server has to pass that on. In a Caddyfile, before the block that serves the files:
+Players choose a name and get a recovery code; their career is kept on the server, and they race friends without the group key. That is done by a small Node service, `server/players` (run `npm install` there once). It needs the group key, so run it with the friends server's settings:
 
 ```
+[Service]
+WorkingDirectory=%h/redline-players
+EnvironmentFile=%h/redline-garage/server.env
+Environment=PORT=8425 DATA_DIR=%h/redline-players/data FRIENDS=127.0.0.1:7777
+ExecStart=/usr/bin/node server.mjs
+Restart=on-failure
+```
+
+In a Caddyfile, where no login is asked:
+
+```
+handle /redline/api/* {
+	reverse_proxy 127.0.0.1:8425
+}
 handle /redline/net {
-	reverse_proxy 127.0.0.1:7777
+	reverse_proxy 127.0.0.1:8425
+}
+redir /redline /redline/
+handle_path /redline/* {
+	root * /srv/www/redline
+	file_server
 }
 ```
 
-A career played in the browser is kept in that browser, apart from the Windows game's.
+`node players.mjs` lists the players, gives a new code to someone who lost theirs and removes one. Windows players can race there too: the address is `wss://YOUR_SERVER/redline/net` and their own code goes where the group key is asked. Anyone with the link can play, so keep the number of players in mind: 32 at once.

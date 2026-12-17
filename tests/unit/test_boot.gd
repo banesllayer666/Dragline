@@ -52,3 +52,21 @@ func test_a_browser_finds_the_friends_server_behind_its_page():
 	assert_eq(Web.friends_url("http:", "192.168.1.10:8080"), "ws://192.168.1.10:8080/redline/net")
 	assert_eq(Net.url_for("wss://my.server/redline/net"), "wss://my.server/redline/net")
 	assert_false(Web.on(), "not in a test")
+
+
+func test_a_browser_puts_the_right_career_in_place():
+	var path := "user://web_career.json"
+	SafeFile.write(path, "{\"a\": 1}")
+	Web.settle_career("keep", "{\"b\": 2}", path)
+	assert_eq(FileAccess.get_file_as_string(path), "{\"a\": 1}")
+	Web.settle_career("cloud", "not a career", path)
+	assert_eq(FileAccess.get_file_as_string(path), "{\"a\": 1}", "a broken answer changes nothing")
+	Web.settle_career("cloud", "{\"b\": 2}", path)
+	assert_eq(FileAccess.get_file_as_string(path), "{\"b\": 2}")
+	assert_eq(FileAccess.get_file_as_string(path + ".before"), "{\"a\": 1}", "the old one is set aside")
+	Web.settle_career("fresh", null, path)
+	assert_false(SafeFile.exists(path))
+	DirAccess.remove_absolute(path + ".before")
+	assert_eq(Web.read_player({"name": "Ana", "code": "x", "token": "y"}).name, "Ana")
+	assert_eq(Web.read_player({"name": "Ana"}), {})
+	assert_eq(Web.read_player(null), {})

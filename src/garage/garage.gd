@@ -2969,14 +2969,15 @@ func _refresh_friends() -> void:
 	Kit.clear(_friends_notes)
 	Kit.note(_friends_notes, Net.last_error)
 	Kit.note(_friends_notes, Net.stake_note, Net.stake_note.contains("won"))
-	_connect_button.visible = not online
+	_connect_button.visible = not online and (not Web.on() or not Web.player().is_empty())
 	_host_button.visible = not online and not Web.on()
-	_addr_edit.visible = not Web.on()  # the page knows its server
+	for field in [_addr_edit, _name_edit, _key_edit]:  # the page knows its server and its player
+		field.visible = not Web.on()
 	_leave_button.visible = Net.state != Net.State.OFFLINE
 	var who: Array[String] = []
 	for p in Net.players:
 		who.append(str(p.name))
-	_friends_label.text = ("Not connected. Ask whoever runs this server for the group key." if Web.on() else "Not connected. Use the address and key from whoever runs the server, or host on this PC.") if Net.state == Net.State.OFFLINE \
+	_friends_label.text = ("Not connected. You race as %s." % Web.player().name if not Web.player().is_empty() else "Choose a name in the main menu to race friends." if Web.on() else "Not connected. Use the address and key from whoever runs the server, or host on this PC.") if Net.state == Net.State.OFFLINE \
 		else ("Connecting..." if not online else "You're %s%s. Here now: %s" % [Net.player_name(Net.my_id), ", hosting" if Net.is_hosting() else "", ", ".join(who)])
 	for c in [_rooms_list, _rooms_box, _ladder_box]:
 		Kit.clear(c)

@@ -48,6 +48,7 @@ func _ready() -> void:
 			["hardcore", "New career - Hardcore (broke = over)", func(): new_career("hardcore")],
 			["sandbox", "Sandbox garage (free parts)", sandbox],
 			["controls", "Controls and screen", show_controls],
+			["player", "", show_player],
 			["quit", "Quit", func(): get_tree().quit()]]:
 		var btn := Button.new()
 		btn.text = b[1]
@@ -55,6 +56,9 @@ func _ready() -> void:
 		btn.visible = b[0] != "quit" or not Web.on()  # a browser tab is closed by its own cross
 		box.add_child(btn)
 		buttons[b[0]] = btn
+	var me := Web.player()
+	buttons.player.visible = Web.on()
+	buttons.player.text = "Player: " + me.name if not me.is_empty() else "Choose a name"
 	_refresh()
 	if Boot.crashed:
 		_show_crash_note()
@@ -122,6 +126,16 @@ func _show_crash_note() -> void:
 		OS.shell_open(ProjectSettings.globalize_path("user://"))
 		b.queue_free())
 	add_child(b)
+
+
+## In a browser: the code that opens this career elsewhere; pressed again, another player.
+func show_player() -> void:
+	if _confirm == "player" or Web.player().is_empty():
+		Web.change_player()
+		return
+	_confirm = "player"
+	_status.text = "Your code: %s. It opens your career in another browser." % Web.player().code
+	buttons.player.text = "Not %s? Press again" % Web.player().name
 
 
 func sandbox() -> void:

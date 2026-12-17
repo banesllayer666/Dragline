@@ -21,6 +21,9 @@ func _initialize() -> void:
 	var app := Image.load_from_file("res://art_src/icons/app.png")
 	app.convert(Image.FORMAT_RGBA8)
 	app.blit_rect(app, Rect2i(278, 596, 82, 46), Vector2i(196, 596))  # plain grille: no badge of any maker
+	var big := app.duplicate() as Image
+	big.resize(512, 512, Image.INTERPOLATE_LANCZOS)
+	big.save_png("res://web/icon-512.png")
 	app.resize(256, 256, Image.INTERPOLATE_LANCZOS)
 	bad += int(app.save_png("res://icon.png") != OK)
 	print("import_icons: %d failures" % bad)
