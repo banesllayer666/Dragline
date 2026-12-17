@@ -416,7 +416,7 @@ func test_the_winner_takes_what_both_put_in():
 	var rep := c.reputation
 	_night(true)
 	assert_eq(c.money, m + 500, "no entry, no prize, no other pot")
-	assert_eq(c.reputation, rep + 13 + GrudgeNight.REPUTATION, "word gets round")
+	assert_eq(c.reputation, rep + 1 + 2 + GrudgeNight.REPUTATION, "word gets round")
 	assert_string_contains(Session.last_night_message, "won $500 from %s" % rival.display_name)
 	assert_eq(c.weekday(), "Fri")
 	assert_gt(int(c.bet_wait[rival.id]), c.day, "they keep their money in their pocket for some days")
@@ -476,7 +476,7 @@ func test_no_money_without_risk():
 	assert_eq(Career.payout("grudge", 1, 2, true), 0, "nobody else pays")
 	assert_ne(c.start_night("grudge", "mill_road", rival.id, {"type": "bet", "amount": 0, "odds": 99.0}), "never")
 	assert_eq(int(c.night.stake.amount), Career.BET_MIN)
-	assert_lte(float(c.night.stake.odds), 2.0)
+	assert_lte(float(c.night.stake.odds), Career.ODDS_MAX)
 
 
 func test_a_played_career_never_goes_there():

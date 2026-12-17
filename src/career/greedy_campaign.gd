@@ -335,7 +335,7 @@ func _duel(v: Venue, id: String) -> Dictionary:
 	var out := {"kind": kind, "v": v, "id": id, "stake": {}, "worth": win + (2.0 * p - 1.0) * pot}
 	var odds := Career.bet_odds(best_et(v.finish_m) + Career.YOUR_REACTION, rival_et(driver, v.finish_m) + driver.reaction_mean_s)
 	if ways.bets:
-		for sum in _sums(RaceTerms.bet_limit(driver)):
+		for sum in _sums(RaceTerms.bet_limit(driver, Career.venue_mult(v.id)), Career.venue_mult(v.id)):
 			var stake := {"type": "bet", "amount": sum, "odds": odds}
 			var worth: float = win + p * sum * odds - (1.0 - p) * sum
 			if sum <= c.money - RaceTerms.entry(kind, v) - KEEP and worth > float(out.worth) and c.stake_refusal(stake, v.id, driver, build) == "":
@@ -350,8 +350,8 @@ func _duel(v: Venue, id: String) -> Dictionary:
 
 
 ## What people put on a race, up to their limit.
-static func _sums(limit: int) -> Array:
-	return [100, 250, 500, 1000, 2000].filter(func(s): return s <= limit)
+static func _sums(limit: int, mult: float) -> Array:
+	return Array(GrudgeNight.SUMS).map(func(s): return RaceTerms.bet_sum(s, mult)).filter(func(s): return s <= limit)
 
 
 func _qualify(v: Venue) -> void:
@@ -381,7 +381,7 @@ func _grudges(_mult: float) -> Array:
 		var p := AiProfile.get_profile(id)
 		var g := GrudgeNight.gap(c, p, build, RaceEvent.ai_entrant(p))
 		var sum := mini(GrudgeNight.limit(c, p, build), maxi(0, c.money - KEEP))
-		var fits := Array(GrudgeNight.SUMS).filter(func(s): return s <= sum)
+		var fits := GrudgeNight.sums(c).filter(func(s): return s <= sum)
 		if fits.is_empty():
 			continue
 		var odds := _grudge_odds(p, g, 0)

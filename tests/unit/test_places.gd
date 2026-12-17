@@ -143,7 +143,7 @@ func test_everyone_stands_at_the_meet_and_can_be_challenged():
 			g.close_window()
 
 
-func test_friendly_runs_pay_little_and_move_nobody():
+func test_friendly_runs_pay_the_first_win_and_move_nobody():
 	_open()
 	g.select_venue("harlan_dragway")
 	var c := Session.career
@@ -156,7 +156,14 @@ func test_friendly_runs_pay_little_and_move_nobody():
 	var pot := int(c.night.pot)
 	assert_eq(c.money, money, "no entry")
 	c.finish_night(1, 2, 1)
-	assert_eq(c.money, money + Career.FRIENDLY_PRIZE + pot)
+	assert_eq(c.money, money + Career.CALLOUT_PRIZE + pot, "the first win over somebody pays best, even as a friendly")
+	c.night = {}
+	assert_eq(g.challenge(far[-1]), "")
+	pot = int(c.night.pot)
+	money = c.money
+	c.finish_night(1, 2, 1)
+	assert_eq(c.money, money + Career.FRIENDLY_PRIZE + pot, "after that it pays little")
+	rep += 1
 	assert_eq(c.world.rank_of_player("harlan"), rank)
 	assert_eq(c.reputation, rep + 1)
 

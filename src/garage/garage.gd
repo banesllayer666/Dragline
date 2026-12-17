@@ -1501,8 +1501,8 @@ func career_lines() -> Array[String]:
 		"  (+%.1f h of work carried over)" % c.carry_hours if c.carry_hours > 0.0 else ""])
 	lines.append("Bills in %d days: %s (rent, utilities%s%s)" % [c.days_to_bills(), Career.fmt_money(c.bills_due()),
 		", wages" if c.wages() + c.salaries() > 0 else "", ", loan payment" if c.loan > 0 else ""])
-	lines.append("Loan: %s of %s   (2%% a week, 10%% repaid with the bills)" % [Career.fmt_money(c.loan),
-		Career.fmt_money(c.loan_limit())])
+	lines.append("Loan: %s of %s   (%d%% a week, 10%% repaid with the bills)" % [Career.fmt_money(c.loan),
+		Career.fmt_money(c.loan_limit()), roundi(Career.LOAN_INTEREST * 100.0)])
 	lines.append("Tonight: " + c.conditions.summary() + ("   racing: " + c.night.kind if not c.night.is_empty() else ""))
 	lines.append("%s mode%s" % [c.mode_name(), "  - losing everything ends the career" if c.difficulty == "hardcore" else ""])
 	for dl in c.deals:
@@ -1823,10 +1823,16 @@ func set_stake(s: String) -> void:
 	_refresh_odds()
 
 
-static func _stake_name(s: String) -> String:
+func _stake_name(s: String) -> String:
 	if s == "":
 		return "No stake"
-	return "Race for pink slips" if s == "pink" else "Bet " + Career.fmt_money(s.get_slice(":", 1).to_int())
+	return "Race for pink slips" if s == "pink" else "Bet " + Career.fmt_money(_bet_of(s))
+
+
+## What a "bet:N" stake is where you are: the first region's sum, grown with the prizes.
+func _bet_of(s: String) -> int:
+	var v := current_venue() if Session.career != null else null
+	return RaceTerms.bet_sum(s.get_slice(":", 1).to_int(), Career.venue_mult(v.id) if v != null else 1.0)
 
 
 ## The picked stake as the career takes it, with tonight's odds against `p`.
@@ -1834,7 +1840,7 @@ func _stake_against(p: AiProfile) -> Dictionary:
 	if stake_pick == "pink":
 		return {"type": "pink"}
 	if stake_pick.begins_with("bet:"):
-		return {"type": "bet", "amount": stake_pick.get_slice(":", 1).to_int(), "odds": odds_against(p)}
+		return {"type": "bet", "amount": _bet_of(stake_pick), "odds": odds_against(p)}
 	return {}
 
 
@@ -1854,6 +1860,8 @@ func my_best_et() -> float:
 	for gear in [1, 2, 3]:
 		driver.nos_from_gear = gear
 		best = minf(best, AiDriver.typical_et(driver, spec, v.finish_m if v != null else Timeslip.QUARTER_M))
+	if d == "":  # people saw what it did: the best pass with these parts counts as much as the tune
+		best = minf(best, Notebook.best_now(Session.build, v.finish_m if v != null else Timeslip.QUARTER_M))
 	return best
 
 
@@ -2049,7 +2057,7 @@ func _refresh_career() -> void:
 		Kit.figure(top, "%d of 9" % c.world.rank_of_player(c.world.region), WorldData.region(c.world.region).display_name + " ladder", PixelSkin.C_ACCENT)
 	Kit.figure(top, Career.fmt_money(c.bills_due()), "bills due " + ("tonight" if days == 0 else ("tomorrow" if days == 1 else "in %d days" % days)),
 		PixelSkin.C_BAD if c.bills_due() > c.money else PixelSkin.C_TEXT)
-	Kit.figure(top, Career.fmt_money(c.loan), "owed of %s, 2%% a week" % Career.fmt_money(c.loan_limit()))
+	Kit.figure(top, Career.fmt_money(c.loan), "owed of %s, %d%% a week" % [Career.fmt_money(c.loan_limit()), roundi(Career.LOAN_INTEREST * 100.0)])
 	Kit.figure(top, str(c.reputation), "reputation of 100")
 	var cols := Kit.row(_career_box)
 	var left := Kit.column(cols, 4)
@@ -2953,7 +2961,8 @@ func _race_what(kind: String) -> String:
 		"heads_up":
 			return "Entry %s, win %s%s." % [fee, win, " and their place, best of three" if v != null and v.legal and v.region != "finals" else ""] if career else "You choose who."
 		"bracket":
-			return "8 cars, lose and you're out." + (" Entry %s, win %s." % [fee, win] if career else "")
+			var tired := Session.career.purse_share(kind, v.id) if career and v != null else 1.0
+			return "8 cars, lose and you're out." + (" Entry %s, win %s." % [fee, win] if career else "") + (" You won it lately: %d%% of the purse." % roundi(tired * 100.0) if tired < 1.0 else "")
 		"dial_in":
 			return "Run close to the time you call. Quicker than it loses." + (" Entry %s, win %s." % [fee, win] if career else "")
 		"wide":
@@ -4329,12 +4338,12 @@ func _refresh_challenges() -> void:
 	for ch in c.challenges:
 		var def: Dictionary = Challenges.ALL[ch.id]
 		var card := Kit.card(box)
-		card.add_child(Kit.wrapped(def.text))
+		card.add_child(Kit.wrapped(Challenges.text_of(ch)))
 		var r := Kit.row(card, 8)
-		r.add_child(Kit.strong(Challenges.reward_text(ch.id), PixelSkin.C_GO))
-		if int(def.n) > 1:
-			r.add_child(Meter.new(float(ch.n) / float(def.n), PixelSkin.C_ACCENT, 70))
-			r.add_child(Kit.dim("%d of %d" % [ch.n, def.n]))
+		r.add_child(Kit.strong(Challenges.reward_text(ch.id, ch), PixelSkin.C_GO))
+		if Challenges.goal(ch) > 1:
+			r.add_child(Meter.new(float(ch.n) / float(Challenges.goal(ch)), PixelSkin.C_ACCENT, 70))
+			r.add_child(Kit.dim("%d of %d" % [ch.n, Challenges.goal(ch)]))
 		var left := int(ch.due) - c.day
 		var when := Kit.fill(Kit.text("last day" if left <= 0 else "%d day%s left" % [left, "" if left == 1 else "s"], PixelSkin.C_BAD if left <= 1 else PixelSkin.C_DIM))
 		when.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -4554,11 +4563,11 @@ func _refresh_rival_card() -> void:
 		var pot := RaceTerms.pot(c, kind, v, p.id)
 		var sums := Kit.row(deal, 12)
 		var prize := RaceTerms.prize(c, kind, v, 1, p.id)
-		var bet := stake_pick.get_slice(":", 1).to_int() if stake_pick.begins_with("bet:") else 0  # more on it takes the place of the usual pot
+		var bet := _bet_of(stake_pick) if stake_pick.begins_with("bet:") else 0  # more on it takes the place of the usual pot
 		var gain := prize + (pot if stake_pick == "" else (roundi(bet * odds_against(p)) if bet > 0 else 0))
 		Kit.figure(sums, "+" + Career.fmt_money(gain) + (" and their car" if stake_pick == "pink" else ""), "if you win", PixelSkin.C_GO)
 		Kit.figure(sums, "your car" if stake_pick == "pink" else Career.fmt_money(-(bet if bet > 0 else pot)), "if you lose", PixelSkin.C_BAD)
-		deal.add_child(Kit.wrapped("Put more on it? They go up to %s, or race for pink slips: the winner keeps both cars." % Career.fmt_money(RaceTerms.bet_limit(p)), PixelSkin.C_DIM))
+		deal.add_child(Kit.wrapped("Put more on it? They go up to %s, or race for pink slips: the winner keeps both cars." % Career.fmt_money(RaceTerms.bet_limit(p, Career.venue_mult(v.id))), PixelSkin.C_DIM))
 		var stakes := HFlowContainer.new()
 		deal.add_child(stakes)
 		for s in STAKES:

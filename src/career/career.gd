@@ -9,8 +9,16 @@ const HOURS_PER_DAY := 10.0
 const RENT := 350
 const UTILITIES := 60
 const LOAN_STEP := 500
+## The most the bank ever lends: on Hardcore, a debt above it ends the career.
 const LOAN_LIMIT := {"normal": 8000, "hardcore": 4000, "legend": 2000}
-const LOAN_INTEREST := 0.02
+## What it lends you today: this much, and more for every point of reputation, up to LOAN_LIMIT.
+const CREDIT_BASE := 1500
+const CREDIT_PER_REP := 100
+const LOAN_INTEREST := 0.05
+## A loan taken before the bank changed its terms keeps the old interest until it is paid back (Career.old_loan).
+const OLD_LOAN_INTEREST := 0.02
+## Owing more than it lends you today, this share of every prize goes to the bank until you are back under it.
+const BANK_SHARE := 0.3
 const LOAN_PAYMENT := 0.10
 const LOAN_MIN_PAYMENT := 50
 const WEEKDAYS: PackedStringArray = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
@@ -72,7 +80,20 @@ const BET_MIN := 100
 const BET_MAX := 2000
 ## A rival risks their car only against one worth at least this share of it, and never when the odds say you're this much quicker.
 const PINK_MIN_VALUE := 0.5
-const PINK_MIN_ODDS := 0.85
+const PINK_MIN_ODDS := 0.46
+## How sure people are of a race, from the gap between the two cars: a tenth of a second is a lot.
+const ODDS_SPREAD_S := 0.15
+## What a bet pays per dollar between equal cars (the rest is the house's), and the least and most.
+const ODDS_EVEN := 0.9
+const ODDS_MIN := 0.1
+const ODDS_MAX := 3.0
+## The nightly bracket of a strip pays less to somebody who won it lately: this much less for every one won in the last week,
+## and never less than the floor.
+const BRACKET_TIRE := 0.2
+const BRACKET_FLOOR := 0.4
+const BRACKET_DAYS := 7
+## On Normal nobody puts more than this share of what they have on one race.
+const BET_SHARE := 0.5
 ## Beating somebody above you at the strip pays more than a street race: it is what the car is built for.
 const CALLOUT_PRIZE := 800
 const STREET_PRIZE := 350
@@ -99,7 +120,7 @@ const SCRAP_VALUE := 20
 ## Cars up to this price are equally common on the market; dearer ones are rarer in proportion.
 const MARKET_COMMON_PRICE := 6000.0
 ## Entry fee per kind of night (test = track rental).
-const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300, "dial_in": 100, "qualifying": 300, "main_event": 0, "friendly": 0, "cash_days": 250, "shark_tank": 200, "speed_run": 100, "grudge": 0, "road_week": 0}
+const ENTRY := {"test": 40, "heads_up": 50, "bracket": 300, "wide": 300, "dial_in": 100, "qualifying": 300, "main_event": 0, "friendly": 0, "cash_days": 250, "shark_tank": 200, "speed_run": 100, "grudge": 0, "road_week": 0}
 ## Entry fees and prize money grow with the region.
 const REGION_MULT := {1: 1.0, 2: 1.5, 3: 2.0, 4: 3.0, 5: 3.5, 6: 4.0, 7: 5.0, 90: 4.0}
 ## Customers pay better there too.
@@ -147,6 +168,12 @@ var carry_hours := 0.0
 ## Garage staff: the day each of them started.
 var staff_since := {}
 var loan := 0
+## The part of the loan taken on the old terms (2 % a week, no limit by reputation): it only gets smaller.
+var old_loan := 0
+## Days on which the bracket at a strip was won, the last week.
+var bracket_wins: Array[int] = []
+## What the bank kept of the last prize, for the message after it.
+var last_bank := 0
 var over := false
 ## What ended it: "bank" or "car" (the last one lost on a pink slip).
 var over_why := "bank"
@@ -246,13 +273,21 @@ func days_to_bills() -> int:
 	return 6 - (day - 1) % 7
 
 
+## What the bank lends you today: more as people know your name.
 func loan_limit() -> int:
-	return LOAN_LIMIT[difficulty]
+	return mini(LOAN_LIMIT[difficulty], CREDIT_BASE + CREDIT_PER_REP * reputation)
+
+
+## This week's interest: the old part of the loan at the old rate.
+func loan_interest(balance := -1) -> int:
+	balance = loan if balance < 0 else balance
+	var old := mini(old_loan, balance)
+	return roundi(old * OLD_LOAN_INTEREST + (balance - old) * LOAN_INTEREST)
 
 
 ## What this week's bills will be: rent, utilities and the loan payment.
 func bills_due() -> int:
-	return RENT + UTILITIES + salaries() + wages() + _loan_payment(loan + _interest(loan))
+	return RENT + UTILITIES + salaries() + wages() + _loan_payment(loan + loan_interest())
 
 
 func can_afford(amount: int) -> bool:
@@ -378,7 +413,9 @@ func borrow(amount: int) -> String:
 	if amount <= 0 or amount % LOAN_STEP != 0:
 		return "Borrow in steps of $%d" % LOAN_STEP
 	if loan + amount > loan_limit():
-		return "The bank won't lend more than $%d" % loan_limit()
+		if loan >= loan_limit():
+			return "The bank lends you %s today, and you owe it %s. More reputation, more credit" % [fmt_money(loan_limit()), fmt_money(loan)]
+		return "The bank lends you %s today: %s, and %s for every point of reputation" % [fmt_money(loan_limit()), fmt_money(CREDIT_BASE), fmt_money(CREDIT_PER_REP)]
 	loan += amount
 	money += amount
 	_log("Loan", amount)
@@ -391,6 +428,7 @@ func repay(amount: int) -> String:
 	if amount > money:
 		return "Not enough money"
 	loan -= amount
+	old_loan = mini(old_loan, loan)
 	money -= amount
 	_log("Loan repaid", -amount)
 	return ""
@@ -486,16 +524,17 @@ func _pay_bills() -> void:
 		money -= salary
 		_log("Salary: " + p.display_name, -salary)
 	if loan > 0:
-		var interest := _interest(loan)
+		var interest := loan_interest()
 		loan += interest
 		var pay := _loan_payment(loan)
 		loan -= pay
+		old_loan = mini(old_loan, loan)
 		money -= pay
 		_log("Loan payment (interest $%d)" % interest, -pay)
 	if money >= 0:
 		return
 	var deficit := -money
-	if difficulty in ["hardcore", Legend.DIFFICULTY] and loan + deficit > loan_limit():
+	if difficulty in ["hardcore", Legend.DIFFICULTY] and loan + deficit > maxi(LOAN_LIMIT[difficulty], old_loan):
 		over = true
 		_log("Can't pay the bills - career over", 0)
 		return
@@ -506,6 +545,25 @@ func _pay_bills() -> void:
 
 static func _interest(balance: int) -> int:
 	return roundi(balance * LOAN_INTEREST)
+
+
+## Owing more than the bank lends you today, it keeps a share of a prize. Returns what it kept.
+func bank_share(prize: int) -> int:
+	var over := loan - maxi(loan_limit(), old_loan)
+	if prize <= 0 or over <= 0:
+		return 0
+	var kept := mini(over, roundi(prize * BANK_SHARE))
+	money -= kept
+	loan -= kept
+	_log("Loan: the bank kept part of the prize", -kept)
+	return kept
+
+
+## The share of the purse the nightly bracket at that strip pays you tonight: less for every one you won this week.
+func purse_share(kind: String, venue_id: String) -> float:
+	if kind != "bracket" or not is_ladder(venue_id):
+		return 1.0
+	return maxf(BRACKET_FLOOR, 1.0 - BRACKET_TIRE * bracket_wins.filter(func(d): return d > day - BRACKET_DAYS).size())
 
 
 static func _loan_payment(balance: int) -> int:
@@ -524,7 +582,7 @@ func _log(text: String, amount: int) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"difficulty": difficulty, "round_no": round_no, "money": money, "day": day, "hours_left": hours_left, "midnight": midnight, "night_min": night_min, "market_sold": market_sold.duplicate(), "carry_hours": carry_hours, "loan": loan,
+	return {"difficulty": difficulty, "round_no": round_no, "money": money, "day": day, "hours_left": hours_left, "midnight": midnight, "night_min": night_min, "market_sold": market_sold.duplicate(), "carry_hours": carry_hours, "loan": loan, "old_loan": old_loan, "bracket_wins": bracket_wins.duplicate(),
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
 		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "bet_wait": bet_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "staff_since": staff_since.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "road": road.duplicate(true), "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
 		"challenges_done": challenges_done, "orders": orders.duplicate(true), "records": records.to_dict(), "grudge": grudge.duplicate(true), "event": event.duplicate(), "last_event": last_event, "sale": sale, "purse_mult": purse_mult, "owed": owed.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
@@ -556,6 +614,11 @@ static func from_dict(d) -> Career:
 		if k is String:
 			c.market_sold.append(k)
 	c.loan = maxi(0, int(d.loan))
+	# A career from before the bank's new terms keeps its loan on the old ones.
+	c.old_loan = clampi(int(d.old_loan), 0, c.loan) if _num(d.get("old_loan")) else c.loan
+	for w in d.bracket_wins if d.get("bracket_wins") is Array else []:
+		if _num(w) and c.bracket_wins.size() < 10:
+			c.bracket_wins.append(int(w))
 	if _num(d.get("carry_hours")):
 		c.carry_hours = maxf(0.0, float(d.carry_hours))
 	c.over = d.over
@@ -612,7 +675,7 @@ static func from_dict(d) -> Career:
 		var n: Dictionary = d.night
 		c.night = {"kind": n.kind, "venue": n.get("venue") if n.get("venue") is String else "",
 			"opponent": n.get("opponent") if n.get("opponent") is String else "",
-			"mult": clampf(float(n.mult), 1.0, MULT_MAX) if _num(n.get("mult")) else 1.0}
+			"mult": clampf(float(n.mult), BRACKET_FLOOR, MULT_MAX) if _num(n.get("mult")) else 1.0}
 		var st := clean_stake(n.get("stake"))
 		if not st.is_empty():
 			c.night["stake"] = st
@@ -983,7 +1046,7 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 	var fee := roundi(ENTRY[kind] * mult)
 	if fee > 0 and not spend(fee, "%s entry" % kind.replace("_", "-").capitalize()):
 		return "Not enough money"
-	night = {"kind": kind, "venue": venue_id, "opponent": opponent, "mult": minf(MULT_MAX, mult * purse_mult), "pot": RaceTerms.pot(self, kind, there, opponent) if st.is_empty() else 0}
+	night = {"kind": kind, "venue": venue_id, "opponent": opponent, "mult": minf(MULT_MAX, mult * purse_mult) * purse_share(kind, venue_id), "pot": RaceTerms.pot(self, kind, there, opponent) if st.is_empty() else 0}
 	if kind == "main_event":
 		meet = {}  # one go at it
 	var v := WorldData.venue(venue_id)
@@ -1005,7 +1068,7 @@ static func payout(kind: String, place: int, field: int, ladder := false) -> int
 		return 0
 	match kind:
 		"friendly":
-			return FRIENDLY_PRIZE if place == 1 else 0
+			return (CALLOUT_PRIZE if ladder else FRIENDLY_PRIZE) if place == 1 else 0
 		"heads_up":
 			return (CALLOUT_PRIZE if ladder else STREET_PRIZE) if place == 1 else 0
 		"bracket":
@@ -1031,7 +1094,10 @@ static func is_ladder(venue_id: String) -> bool:
 
 
 ## One against one pays best for a place on the ladder, and the first time you beat somebody anywhere.
-func pays_well(venue_id: String, rival: String) -> bool:
+## A friendly run pays like that only the first time.
+func pays_well(venue_id: String, rival: String, kind := "") -> bool:
+	if kind == "friendly":
+		return rival != "" and not world.has_beaten(rival)
 	return is_ladder(venue_id) or (rival != "" and not world.has_beaten(rival))
 
 
@@ -1045,7 +1111,7 @@ func finish_night(place: int, field: int, race_wins := 0, broke := false, driver
 	if night.is_empty():
 		return 0
 	var against := str(night.get("opponent", ""))
-	var pay := roundi(payout(night.kind, place, field, pays_well(str(night.get("venue", "")), against)) * float(night.get("mult", 1.0)))
+	var pay := roundi(payout(night.kind, place, field, pays_well(str(night.get("venue", "")), against, night.kind)) * float(night.get("mult", 1.0)))
 	var pot := int(night.get("pot", 0))
 	if place == 1:
 		pay += pot
@@ -1057,20 +1123,25 @@ func finish_night(place: int, field: int, race_wins := 0, broke := false, driver
 	elif night.kind == "friendly":
 		reputation = mini(100, reputation + int(place == 1))
 	elif not night.kind in ["test", "speed_run"]:
-		team_result(race_wins, place == 1, broke)
+		team_result(race_wins, place == 1, broke, field > 2)
 		if night.kind == GrudgeNight.KIND and place == 1:
 			reputation = mini(100, reputation + GrudgeNight.REPUTATION)
 		for dl in deals:
 			if decals.has(dl.name):
 				dl.wins += race_wins
+	if night.kind == "bracket" and place == 1 and is_ladder(str(night.get("venue", ""))):
+		bracket_wins = bracket_wins.filter(func(d): return d > day - BRACKET_DAYS)
+		bracket_wins.append(day)
 	if driver_id != "" and not contract(driver_id).is_empty():
 		driver_result(driver_id, place == 1, broke)
 		if pay > 0:
 			var share := roundi(pay * DRIVER_SHARE)
 			money -= share
 			_log("%s's share" % AiProfile.get_profile(driver_id).display_name, -share)
+	last_bank = 0
 	if night.kind != "qualifying":
 		earn(pay, "Prize money (%s, P%d)" % [night.kind.replace("_", "-"), place])
+		last_bank = bank_share(pay)
 	if pot > 0 and place != 1:
 		var lost := mini(pot, maxi(0, money))  # nobody is sent home naked
 		if lost > 0:
@@ -1257,9 +1328,9 @@ func driver_result(id: String, won: bool, broke: bool) -> void:
 	ct.loyalty = clampi(ct.loyalty + (8 if won else -4) - (10 if broke else 0), 0, 100)
 
 
-## Reputation from a night of any car you prepared: +3 a race won, +10 the event, −2 a breakage.
-func team_result(race_wins: int, event_won: bool, broke: bool) -> void:
-	reputation = clampi(reputation + 3 * race_wins + (10 if event_won else 0) - (2 if broke else 0), 0, 100)
+## Reputation from a night of any car you prepared: +1 a race won, +2 the night (+4 against a whole field), −2 a breakage.
+func team_result(race_wins: int, event_won: bool, broke: bool, field := false) -> void:
+	reputation = clampi(reputation + race_wins + ((4 if field else 2) if event_won else 0) - (2 if broke else 0), 0, 100)
 
 
 ## Ids of the drivers under contract (they race for you, not against you).
@@ -1393,10 +1464,16 @@ func _roll_condition(b: CarBuild, low: float, high: float, faults: int) -> void:
 
 # --- street stakes --------------------------------------------------------------
 
-## What a bet pays per dollar: even money between equal cars, up to double against a quicker one,
-## half against a slower one (one more per second).
+## The share of races people think you win, from both cars' times (with the drivers' reactions).
+static func win_odds(my_et: float, rival_et: float) -> float:
+	return 0.5 + 0.5 * tanh((rival_et - my_et) / ODDS_SPREAD_S)
+
+
+## What a bet pays per dollar: a little under even money between equal cars, much more against a quicker one, very little against a
+## slower one. A tenth of a second decides.
 static func bet_odds(my_et: float, rival_et: float) -> float:
-	return snappedf(clampf(1.0 + my_et - rival_et, 0.5, 2.0), 0.05)
+	var p := win_odds(my_et, rival_et)
+	return snappedf(clampf(ODDS_EVEN * (1.0 - p) / maxf(p, 0.001), ODDS_MIN, ODDS_MAX), 0.05)
 
 
 ## "" when `rival` takes this stake against your car `mine` at the venue, else why not.
@@ -1407,12 +1484,16 @@ func stake_refusal(stake: Dictionary, venue_id: String, rival: AiProfile, mine: 
 	if v == null:
 		return "Nobody races there"
 	if stake.get("type") == "bet":
-		if int(stake.get("amount", 0)) < BET_MIN or int(stake.get("amount", 0)) > BET_MAX:
-			return "Bets go from %s to %s" % [fmt_money(BET_MIN), fmt_money(BET_MAX)]
+		var mult := venue_mult(venue_id)
+		var most := RaceTerms.bet_sum(BET_MAX, mult)
+		if int(stake.get("amount", 0)) < BET_MIN or int(stake.get("amount", 0)) > most:
+			return "Bets go from %s to %s here" % [fmt_money(BET_MIN), fmt_money(most)]
 		if int(bet_wait.get(rival.id, 0)) > day:
 			return "%s lost enough to you. No bets before day %d" % [rival.display_name, bet_wait[rival.id]]
-		if int(stake.amount) > RaceTerms.bet_limit(rival):
-			return "%s doesn't bet more than %s" % [rival.display_name, fmt_money(RaceTerms.bet_limit(rival))]
+		if int(stake.amount) > RaceTerms.bet_limit(rival, mult):
+			return "%s doesn't bet more than %s" % [rival.display_name, fmt_money(RaceTerms.bet_limit(rival, mult))]
+		if difficulty == "normal" and int(stake.amount) > maxi(BET_MIN, roundi(money * BET_SHARE)):
+			return "Keep half of what you have: on Normal you can put %s on a race at most" % fmt_money(maxi(BET_MIN, roundi(money * BET_SHARE)))
 		return ""
 	if cars.is_empty() and difficulty != "hardcore":
 		return "You need a second car, and a free place for theirs (the speed shop sells a bay)"
@@ -1433,7 +1514,7 @@ static func clean_stake(st) -> Dictionary:
 	if st.get("type") == "pink":
 		return {"type": "pink"}
 	if st.get("type") == "bet" and _num(st.get("amount")) and _num(st.get("odds")):
-		return {"type": "bet", "amount": clampi(int(st.amount), BET_MIN, BET_MAX), "odds": clampf(float(st.odds), 0.5, 2.0)}
+		return {"type": "bet", "amount": clampi(int(st.amount), BET_MIN, roundi(BET_MAX * MULT_MAX)), "odds": clampf(float(st.odds), ODDS_MIN, ODDS_MAX)}
 	return {}
 
 

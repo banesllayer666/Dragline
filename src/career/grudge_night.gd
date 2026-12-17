@@ -9,7 +9,10 @@ extends RefCounted
 
 const DAY := "Thu"
 const KIND := "grudge"
+## The sums of the first region; further on they grow with the prizes (sums()).
 const SUMS: PackedInt32Array = [100, 250, 500, 1000, 2000]
+## Before they put up their car they look under your bonnet: this much quicker than theirs, with the start, and they keep it.
+const PINK_LOOK_S := 0.175
 const OFFERS := 3
 ## The start, from -4 to 4: below 0 it helps them, above 0 you. The step says what it is: metres ahead of the line, or the break
 ## (leaving when they like, while the other has to wait and see).
@@ -19,7 +22,7 @@ const BREAK_STEP := 2
 ## What the break is worth: the time somebody needs to see it and react.
 const BREAK_S := 0.3
 ## Word gets round: on top of what any won race brings.
-const REPUTATION := 7
+const REPUTATION := 3
 const RESPECT_MAX := 3
 
 ## How sure they want to be of winning: nearly even (they are proud), more for more of their money, much more for their car.
@@ -59,6 +62,18 @@ static func spot(c: Career) -> Venue:
 		return null
 	var open := WorldData.venues_in(c.world.region).filter(func(v): return not v.legal and not v.roofed and c.world.is_open(v.id))
 	return open[(c.day - 1) / 7 % open.size()] if not open.is_empty() else null
+
+
+## × the first region's sums where it is tonight.
+static func mult(c: Career) -> float:
+	var v := spot(c)
+	return Career.venue_mult(v.id) if v != null else 1.0
+
+
+## What can be put on a race here: the first region's sums, grown with the prizes.
+static func sums(c: Career) -> Array:
+	var m := mult(c) if c != null else 1.0
+	return Array(SUMS).map(func(x): return RaceTerms.bet_sum(x, m))
 
 
 static func is_tonight(c: Career) -> bool:
@@ -150,9 +165,9 @@ static func your_name(c: Career, b: CarBuild) -> String:
 ## The most they put up against your car tonight.
 static func limit(c: Career, p: AiProfile, b: CarBuild) -> int:
 	var s := seen(c, b)
-	var most := RaceTerms.bet_limit(p) * minf(1.0, STRANGER + STRANGER_PER_NIGHT * (int(s.won) + int(s.lost)))
-	var out := SUMS[0]
-	for x in SUMS:
+	var most := RaceTerms.bet_limit(p, mult(c)) * minf(1.0, STRANGER + STRANGER_PER_NIGHT * (int(s.won) + int(s.lost)))
+	var out: int = sums(c)[0]
+	for x in sums(c):
 		if x <= most:
 			out = x
 	return out
@@ -232,7 +247,7 @@ static func talk(c: Career, id: String) -> Dictionary:
 		c.grudge["day"] = c.day
 		c.grudge["talks"] = {}
 	if not c.grudge.talks.has(id):
-		c.grudge.talks[id] = {"n": 0, "state": "open", "sum": 250, "pink": false, "start": 0, "car": ""}
+		c.grudge.talks[id] = {"n": 0, "state": "open", "sum": sums(c)[1], "pink": false, "start": 0, "car": ""}
 	return c.grudge.talks[id]
 
 
@@ -254,7 +269,7 @@ static func car_key(b: CarBuild) -> String:
 ## How sure they have to be for this.
 static func need(c: Career, p: AiProfile, sum: int, pink: bool) -> float:
 	var t := truth(c, p.id)
-	return NEED + (NEED_PINK if pink else NEED_SUM * sum / float(maxi(1, RaceTerms.bet_limit(p)))) + (EAGER if t.eager else TIGHT) + PER_RESPECT * int(c.grudge.get("respect", {}).get(p.id, 0))
+	return NEED + (NEED_PINK if pink else NEED_SUM * sum / float(maxi(1, RaceTerms.bet_limit(p, mult(c))))) + (EAGER if t.eager else TIGHT) + PER_RESPECT * int(c.grudge.get("respect", {}).get(p.id, 0))
 
 
 ## How sure they are of winning with this start, 0 to 1.
@@ -292,7 +307,7 @@ static func offer(c: Career, p: AiProfile, b: CarBuild, usual: Dictionary, sum: 
 	var state := "deal"
 	var sure_of := sure(g, start)
 	var first := int(t.n) == 1
-	if pink and Career.bet_odds(float(g["true"]) - worth_s(start, g.speed), 0.0) < Career.PINK_MIN_ODDS:
+	if pink and float(g["true"]) - worth_s(start, g.speed) < -PINK_LOOK_S:
 		# Before they put up their car they look: what yours really does counts, with the start you want. It costs an offer.
 		state = "more"
 		wants.pink = false
@@ -312,7 +327,7 @@ static func offer(c: Career, p: AiProfile, b: CarBuild, usual: Dictionary, sum: 
 		text = "That car is quicker than it looks. I want something for it."
 	elif first and not pink and sum < most and sure_of > need(c, p, sum, pink) + GREEDY:
 		state = "more"
-		wants.sum = SUMS[SUMS.find(sum) + 1]
+		wants.sum = sums(c)[mini(sums(c).find(sum) + 1, SUMS.size() - 1)]
 		text = "For %s I don't start my engine. Make it %s." % [Career.fmt_money(sum), Career.fmt_money(wants.sum)]
 	if state == "more" and (int(t.n) >= OFFERS or wants.start < -STEPS):
 		state = "no"
@@ -400,7 +415,7 @@ static func clean(d) -> Dictionary:
 	for id in d.talks if d.get("talks") is Dictionary else {}:
 		var t = d.talks[id]
 		if AiProfile.get_profile(str(id)) == null or not (t is Dictionary) or not ["n", "sum", "start"].all(func(k): return Career._num(t.get(k))) \
-				or not t.get("state") in ["open", "more", "deal", "no"] or not (t.get("pink") is bool) or not SUMS.has(int(t.sum)):
+				or not t.get("state") in ["open", "more", "deal", "no"] or not (t.get("pink") is bool) or int(t.sum) < SUMS[0] or int(t.sum) > roundi(SUMS[-1] * Career.MULT_MAX):
 			continue
 		out.talks[str(id)] = {"n": clampi(int(t.n), 0, OFFERS), "state": t.state, "sum": int(t.sum), "pink": t.pink, "start": clampi(int(t.start), -STEPS, STEPS), "car": str(t.get("car", ""))}
 	return out

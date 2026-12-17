@@ -42,10 +42,13 @@ func _race(stake: Dictionary, won: bool, finished := true) -> void:
 
 
 func test_odds_follow_the_cars():
-	assert_eq(Career.bet_odds(12.0, 12.0), 1.0)
-	assert_eq(Career.bet_odds(12.5, 12.0), 1.5)
-	assert_eq(Career.bet_odds(15.0, 12.0), 2.0)
-	assert_eq(Career.bet_odds(11.0, 12.0), 0.5)
+	assert_eq(Career.bet_odds(12.0, 12.0), 0.9, "between equal cars a little under even money")
+	assert_eq(Career.bet_odds(12.1, 12.0), 3.0, "a tenth slower: three times the money")
+	assert_eq(Career.bet_odds(12.05, 12.0), 1.75)
+	assert_eq(Career.bet_odds(11.95, 12.0), 0.45)
+	assert_eq(Career.bet_odds(11.9, 12.0), 0.25, "a tenth quicker: a quarter")
+	assert_eq(Career.bet_odds(11.8, 12.0), 0.1, "two tenths: hardly worth it")
+	assert_eq(Career.bet_odds(15.0, 12.0), 3.0)
 
 
 func test_won_bet_pays_stake_and_odds():

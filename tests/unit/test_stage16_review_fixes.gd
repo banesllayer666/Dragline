@@ -117,13 +117,13 @@ func test_cards_and_bills_agree_everywhere():
 				var rival: String = g.meet_ids()[0]
 				var kind := RaceTerms.kind_against(c, v, rival)
 				var said := RaceTerms.entry(kind, v)
-				var win := RaceTerms.prize(c, kind, v)
+				var win := RaceTerms.prize(c, kind, v, 1, rival)
 				c.money = 50000
 				c.night = {}
 				c.pending_raid = {}
 				assert_eq(g.challenge(rival), "", v.id)
 				assert_eq(50000 - c.money, said, "%s: what the card said is what it costs" % v.id)
-				assert_eq(roundi(Career.payout(c.night.kind, 1, 2, Career.is_ladder(v.id)) * float(c.night.mult)), win, "%s: and what it pays" % v.id)
+				assert_eq(roundi(Career.payout(c.night.kind, 1, 2, c.pays_well(v.id, rival, c.night.kind)) * float(c.night.mult)), win, "%s: and what it pays" % v.id)
 
 
 # M6
