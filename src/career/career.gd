@@ -561,8 +561,8 @@ func bank_share(prize: int) -> int:
 
 ## The share of the purse the nightly bracket at that strip pays you tonight: less for every one you won this week.
 func purse_share(kind: String, venue_id: String) -> float:
-	if kind != "bracket" or not is_ladder(venue_id):
-		return 1.0
+	if kind != "bracket" or not is_ladder(venue_id) or ClassNights.tonight(self, WorldData.venue(venue_id)) != "":
+		return 1.0  # a class night pays the full purse
 	return maxf(BRACKET_FLOOR, 1.0 - BRACKET_TIRE * bracket_wins.filter(func(d): return d > day - BRACKET_DAYS).size())
 
 
@@ -679,6 +679,8 @@ static func from_dict(d) -> Career:
 		var st := clean_stake(n.get("stake"))
 		if not st.is_empty():
 			c.night["stake"] = st
+		if ClassNights.ALL.has(n.get("cls")):
+			c.night["cls"] = n.cls
 		for k in ["best_et", "best_mph"]:
 			if _num(n.get(k)) and float(n[k]) > 0.0:
 				c.night[k] = float(n[k])
@@ -1033,6 +1035,8 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 		return world.closed_text(venue_id)
 	if there != null and there.legal and kind != "test":
 		var no := Under.strip_refusal(Session.build, world.region != "finals")
+		if no == "" and kind == "bracket":
+			no = ClassNights.refusal(self, Session.build, there)
 		if no != "":
 			return no
 	if impounded():
@@ -1047,6 +1051,8 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 	if fee > 0 and not spend(fee, "%s entry" % kind.replace("_", "-").capitalize()):
 		return "Not enough money"
 	night = {"kind": kind, "venue": venue_id, "opponent": opponent, "mult": minf(MULT_MAX, mult * purse_mult) * purse_share(kind, venue_id), "pot": RaceTerms.pot(self, kind, there, opponent) if st.is_empty() else 0}
+	if kind == "bracket" and ClassNights.tonight(self, there) != "":
+		night["cls"] = ClassNights.tonight(self, there)
 	if kind == "main_event":
 		meet = {}  # one go at it
 	var v := WorldData.venue(venue_id)
@@ -1129,7 +1135,7 @@ func finish_night(place: int, field: int, race_wins := 0, broke := false, driver
 		for dl in deals:
 			if decals.has(dl.name):
 				dl.wins += race_wins
-	if night.kind == "bracket" and place == 1 and is_ladder(str(night.get("venue", ""))):
+	if night.kind == "bracket" and place == 1 and is_ladder(str(night.get("venue", ""))) and str(night.get("cls", "")) == "":
 		bracket_wins = bracket_wins.filter(func(d): return d > day - BRACKET_DAYS)
 		bracket_wins.append(day)
 	if driver_id != "" and not contract(driver_id).is_empty():

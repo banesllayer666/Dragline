@@ -279,8 +279,17 @@ func _offers(region: String) -> Array:
 			out.append({"kind": "main_event", "v": strip, "worth": _cup_worth("main_event", strip, knock)})
 		elif c.qualifying_refusal(strip.id) == "" and ways.brackets:
 			out.append({"kind": "qualifying", "v": strip, "worth": (_cup_worth("main_event", strip, knock) - RaceTerms.entry("qualifying", strip)) / 2.0})
-		if ways.brackets:
+		var cls := ClassNights.tonight(c, strip)
+		if ways.brackets and cls == "":
 			out.append({"kind": "bracket", "v": strip, "worth": _cup_worth("bracket", strip, knock)})
+		elif cls != "" and ClassNights.fits(cls, build):
+			var n := _drivers(region).size()
+			var odds := range(n).map(func(i): return class_chance(cls, strip, i, n))
+			var mean := 0.0
+			for o in odds:
+				mean += o / n
+			out.append({"kind": "bracket", "v": strip, "worth": _cup_worth("bracket", strip, [mean, odds[-1]])})
+		if ways.brackets:
 			out.append({"kind": "dial_in", "v": strip, "worth": _cup_worth("dial_in", strip, _field_odds(strip, true))})
 	for v in WorldData.venues_in(region):
 		if not c.world.is_open(v.id) or (v.legal and (wet or Under.strip_refusal(build) != "")) or c.world.heat_at(v.id) > 75.0:

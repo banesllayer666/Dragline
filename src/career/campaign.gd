@@ -402,7 +402,9 @@ func _run_night(kind: String, v: Venue, id: String, stake: Dictionary, before: i
 		for r in 3:
 			runs += 1
 			var p: AiProfile = rivals[_dice.randi_range(0, rivals.size() - 1)] if r < 2 else rivals[-1]
-			if not (_dial_wins(p) if kind == "dial_in" else _wins(p.id, v.finish_m)):
+			var cls := str(c.night.get("cls", ""))
+			var beat: bool = _dial_wins(p) if kind == "dial_in" else (_class_wins(cls, v, rivals.find(p), rivals.size()) if cls != "" else _wins(p.id, v.finish_m))
+			if not beat:
 				won = false
 				place = [5, 3, 2][r]
 				break
@@ -464,6 +466,18 @@ func _wide_place(v: Venue, dice: RandomNumberGenerator) -> int:
 	for p in _drivers(v.region).slice(-7):
 		place += int(rival_et(p, v.finish_m) + dice.randfn(p.reaction_mean_s, sqrt(pow(p.reaction_spread_s, 2.0) + 0.0008)) < mine)
 	return place
+
+
+## A class night: the rival drives a car that runs the time of their place in the class.
+func class_chance(cls: String, v: Venue, i: int, n: int) -> float:
+	var p: AiProfile = _drivers(v.region)[i]
+	var gap: float = ClassNights.time_of(cls, v.region, i, n) + p.reaction_mean_s - best_et(v.finish_m) - who.react - float(who.shift) * 0.0001
+	return clampf(0.5 + 0.5 * tanh(gap / sqrt(pow(p.reaction_spread_s, 2.0) + pow(who.spread, 2.0) + 0.0016) / 1.25), 0.01, 0.99)
+
+
+func _class_wins(cls: String, v: Venue, i: int, n: int) -> bool:
+	runs_raced += 1
+	return _dice.randf() < class_chance(cls, v, i, n)
 
 
 ## A handicap race: both cars are as quick as they say, so the hands decide.

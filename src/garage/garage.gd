@@ -279,7 +279,9 @@ func start_bracket() -> String:
 		return _race_refused("Brackets run at the strip")
 	if _rained_out() or not _career_entry("bracket", v):
 		return race_message
-	_go_race(_at_venue(RaceEvent.bracket(_field(), _seed()), v))
+	var cls := ClassNights.tonight(Session.career, v)
+	var field := _field() if cls == "" else ClassNights.field(Session.career, cls, v.region, _you(), _rival)
+	_go_race(_at_venue(RaceEvent.bracket(field, _seed()), v))
 	return ""
 
 
@@ -2069,6 +2071,8 @@ func _refresh_career() -> void:
 	var week := Kit.card(left, "This week")
 	if c.world.region == "finals":
 		week.add_child(Kit.wrapped("Grand Finals: win the bracket to be number 1."))
+	for n in ClassNights.coming(c).slice(0, 2):
+		Kit.fact(week, "Class night, day %d" % int(n.day), ClassNights.title(n.class), PixelSkin.C_ACCENT)
 	for dl in c.deals:
 		var terms: Dictionary = Career.SPONSOR_DEALS[dl.name]
 		Kit.fact(week, dl.name, "%d of %d wins for %s" % [dl.wins, terms.wins, Career.fmt_money(terms.pay)], PixelSkin.C_GO if dl.wins >= terms.wins else PixelSkin.C_TEXT)
@@ -2925,6 +2929,8 @@ func _race_why(kind: String) -> String:
 				return "Only at the strip."
 			if wet:
 				return "Rained out tonight."
+			if kind == "bracket" and c != null:
+				return ClassNights.refusal(c, Session.build, v)
 		"special":
 			if not Session.underground:
 				return "Not up here."
@@ -2962,6 +2968,8 @@ func _race_what(kind: String) -> String:
 			return "Entry %s, win %s%s." % [fee, win, " and their place, best of three" if v != null and v.legal and v.region != "finals" else ""] if career else "You choose who."
 		"bracket":
 			var tired := Session.career.purse_share(kind, v.id) if career and v != null else 1.0
+			if career and ClassNights.tonight(Session.career, v) != "":
+				return "%s Entry %s, win %s, the full purse." % [ClassNights.ALL[ClassNights.tonight(Session.career, v)].rule, fee, win]
 			return "8 cars, lose and you're out." + (" Entry %s, win %s." % [fee, win] if career else "") + (" You won it lately: %d%% of the purse." % roundi(tired * 100.0) if tired < 1.0 else "")
 		"dial_in":
 			return "Run close to the time you call. Quicker than it loses." + (" Entry %s, win %s." % [fee, win] if career else "")
@@ -3003,7 +3011,7 @@ func _refresh_race() -> void:
 		_venue_pick.set_item_metadata(_venue_pick.item_count - 1, id)
 		if v != null and id == v.id:
 			_venue_pick.select(_venue_pick.item_count - 1)
-	_venue_text.text = _venue_line(v)
+	_venue_text.text = _venue_line(v) + ("\n" + ClassNights.line(c) if c != null and v != null and v.legal and ClassNights.line(c) != "" else "")
 	Kit.clear(_night_box)
 	_weather_row(_night_box, true)
 	var chosen: String = _opponent.get_item_metadata(_opponent.selected) if _opponent.selected >= 0 else ""
@@ -3032,6 +3040,9 @@ func _refresh_race() -> void:
 			row.card.visible = (kind == "special") == Session.underground
 		if kind == "special" and Session.underground:
 			row.title.text = Under.SPECIAL_TEXT[Under.special(c)][0]
+		if kind == "bracket":
+			var cls := ClassNights.tonight(c, v)
+			row.title.text = "Class night: " + ClassNights.title(cls) if cls != "" else "Bracket"
 		var why := _race_why(kind)
 		row.go.disabled = why != ""
 		row.what.text = why if why != "" else _race_what(kind)
