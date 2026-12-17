@@ -1,8 +1,10 @@
 # Sounds
 
-The engines (`audio/engines`) are made by `tools/gen_engines.mjs`: every layout from its own firing order, at a known engine
-speed, so the game plays them at exactly the revs on the dial. The turbo, blower, tyres, wind, nitrous and blow-off are made
-by `tools/import_sounds.mjs`.
+The engines (`audio/engines`) are real cars where a free recording was good enough, and built by `tools/gen_engines.mjs` from
+the layout's firing order where not. Either way every loop turns at a known engine speed, so the game plays them at exactly the
+revs on the dial. Who recorded which car is in `data/engine_credits.json` (with the page of each recording) and in the game under
+Glossary, Thanks: all CC BY 3.0, from Wikimedia Commons, changed (cut, evened out, looped). The turbo, blower, tyres, wind, nitrous
+and blow-off are made by `tools/import_sounds.mjs`.
 
 The rest are free recordings, all CC0 (public domain), cut and levelled by `tools/import_sounds.mjs`. Thank you to:
 

@@ -75,6 +75,7 @@ func _ready() -> void:
 	_list.size = Vector2(134, 212)
 	for p in PAGES:
 		_list.add_item(p[1])
+	_list.add_item("Thanks")
 	_list.item_selected.connect(show_page)
 	add_child(_list)
 	_scroll = ScrollContainer.new()
@@ -96,9 +97,12 @@ func _ready() -> void:
 func show_page(i: int) -> void:
 	Kit.clear(_page)
 	_scroll.scroll_vertical = 0
+	if i >= PAGES.size():
+		_thanks()
+		return
 	var p: Array = PAGES[i]
 	_page.add_child(Kit.text(p[1], PixelSkin.C_TEXT, PixelSkin.TITLE, "head"))
-	var tex := ArtLibrary._cached("res://art/glossary/%s.png" % p[0])
+	var tex: Texture2D = ArtLibrary._cached("res://art/glossary/%s%s.jpg" % ["pt/" if Lang.now() == "pt_PT" else "", p[0]])
 	if tex != null:
 		var pic := TextureRect.new()
 		pic.texture = tex
@@ -115,6 +119,21 @@ func show_page(i: int) -> void:
 			r.add_child(Kit.wrapped(line.substr(2)))
 		else:
 			_page.add_child(Kit.wrapped(line))
+
+
+## Whose cars you hear, as their licence asks, and everybody else who gave something away.
+func _thanks() -> void:
+	_page.add_child(Kit.text("Thanks", PixelSkin.C_TEXT, PixelSkin.TITLE, "head"))
+	_page.add_child(Kit.wrapped("The engines are real cars, recorded by these people and published under Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0). They were cut, evened out and looped for the game."))
+	var list = JSON.parse_string(FileAccess.get_file_as_string("res://data/engine_credits.json"))
+	for c in list if list is Array else []:
+		var l := Kit.wrapped("%s: %s" % [c.car, c.by])
+		l.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		_page.add_child(l)
+	_page.add_child(Kit.wrapped("The other recordings are free for everybody (CC0):"))
+	var others := Kit.wrapped("Ziph, bart, GGBotNet, looneybits, StarNinjas, eXpl0it3r, Wolfgang_, Kresiek, IgnasD, jasinski, isaiah658, Bashar3A, Independent.nu, GboxMikeFozzy, Spring Spring, Vinrax, Kenney", PixelSkin.C_DIM)
+	others.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_page.add_child(others)
 
 
 func close() -> void:

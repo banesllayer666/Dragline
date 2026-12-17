@@ -136,16 +136,16 @@
 					"frames": 34133
 				},
 				{
-					"file": "i4_on_1600.wav",
-					"rpm": 1600,
+					"file": "i4_on_1786.wav",
+					"rpm": 1786.2542,
 					"cycles": 8,
-					"frames": 19200
+					"frames": 17198
 				},
 				{
-					"file": "i4_on_2600.wav",
-					"rpm": 2600.0602,
-					"cycles": 9,
-					"frames": 13292
+					"file": "i4_on_2487.wav",
+					"rpm": 2486.7245,
+					"cycles": 15,
+					"frames": 23163
 				},
 				{
 					"file": "i4_on_4000.wav",
@@ -154,36 +154,48 @@
 					"frames": 13440
 				},
 				{
-					"file": "i4_on_6000.wav",
-					"rpm": 6000,
-					"cycles": 21,
-					"frames": 13440
+					"file": "i4_on_6419.wav",
+					"rpm": 6418.8791,
+					"cycles": 51,
+					"frames": 30510
 				},
 				{
-					"file": "i4_on_8600.wav",
-					"rpm": 8600.224,
-					"cycles": 30,
-					"frames": 13395
+					"file": "i4_on_7345.wav",
+					"rpm": 7345.4974,
+					"cycles": 52,
+					"frames": 27184
 				}
 			],
 			"off": [
 				{
-					"file": "i4_off_1100.wav",
-					"rpm": 1100.0107,
+					"file": "i4_off_900.wav",
+					"rpm": 900.0088,
 					"cycles": 8,
-					"frames": 27927
+					"frames": 34133
 				},
 				{
-					"file": "i4_off_2600.wav",
-					"rpm": 2600.0602,
-					"cycles": 9,
-					"frames": 13292
+					"file": "i4_off_1786.wav",
+					"rpm": 1786.2542,
+					"cycles": 8,
+					"frames": 17198
 				},
 				{
-					"file": "i4_off_5200.wav",
-					"rpm": 5200.1204,
-					"cycles": 18,
-					"frames": 13292
+					"file": "i4_off_2487.wav",
+					"rpm": 2486.7245,
+					"cycles": 15,
+					"frames": 23163
+				},
+				{
+					"file": "i4_off_5319.wav",
+					"rpm": 5319.3351,
+					"cycles": 38,
+					"frames": 27432
+				},
+				{
+					"file": "i4_off_7345.wav",
+					"rpm": 7345.4974,
+					"cycles": 52,
+					"frames": 27184
 				}
 			]
 		},
@@ -210,30 +222,30 @@
 					"frames": 13292
 				},
 				{
-					"file": "i5_on_4000.wav",
-					"rpm": 4000,
-					"cycles": 14,
-					"frames": 13440
+					"file": "i5_on_3429.wav",
+					"rpm": 3429.2518,
+					"cycles": 27,
+					"frames": 30234
 				},
 				{
-					"file": "i5_on_6000.wav",
-					"rpm": 6000,
-					"cycles": 21,
-					"frames": 13440
-				},
-				{
-					"file": "i5_on_8600.wav",
-					"rpm": 8600.224,
-					"cycles": 30,
-					"frames": 13395
+					"file": "i5_on_5002.wav",
+					"rpm": 5002.3448,
+					"cycles": 25,
+					"frames": 19191
 				}
 			],
 			"off": [
 				{
-					"file": "i5_off_1100.wav",
-					"rpm": 1100.0107,
+					"file": "i5_off_900.wav",
+					"rpm": 900.0088,
 					"cycles": 8,
-					"frames": 27927
+					"frames": 34133
+				},
+				{
+					"file": "i5_off_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
 				},
 				{
 					"file": "i5_off_2600.wav",
@@ -242,10 +254,16 @@
 					"frames": 13292
 				},
 				{
-					"file": "i5_off_5200.wav",
-					"rpm": 5200.1204,
-					"cycles": 18,
-					"frames": 13292
+					"file": "i5_off_3565.wav",
+					"rpm": 3565.4596,
+					"cycles": 7,
+					"frames": 7539
+				},
+				{
+					"file": "i5_off_5002.wav",
+					"rpm": 5002.3448,
+					"cycles": 25,
+					"frames": 19191
 				}
 			]
 		},
@@ -254,60 +272,72 @@
 			"cylinders": 6,
 			"on": [
 				{
-					"file": "i6_on_900.wav",
-					"rpm": 900.0088,
-					"cycles": 8,
-					"frames": 34133
+					"file": "i6_on_805.wav",
+					"rpm": 804.9977,
+					"cycles": 5,
+					"frames": 23851
 				},
 				{
-					"file": "i6_on_1600.wav",
-					"rpm": 1600,
-					"cycles": 8,
-					"frames": 19200
+					"file": "i6_on_942.wav",
+					"rpm": 941.902,
+					"cycles": 7,
+					"frames": 28538
 				},
 				{
-					"file": "i6_on_2600.wav",
-					"rpm": 2600.0602,
-					"cycles": 9,
-					"frames": 13292
+					"file": "i6_on_1410.wav",
+					"rpm": 1409.5035,
+					"cycles": 11,
+					"frames": 29968
 				},
 				{
-					"file": "i6_on_4000.wav",
-					"rpm": 4000,
-					"cycles": 14,
-					"frames": 13440
+					"file": "i6_on_2101.wav",
+					"rpm": 2101.0621,
+					"cycles": 17,
+					"frames": 31070
 				},
 				{
-					"file": "i6_on_6000.wav",
-					"rpm": 6000,
-					"cycles": 21,
-					"frames": 13440
+					"file": "i6_on_2548.wav",
+					"rpm": 2548.447,
+					"cycles": 20,
+					"frames": 30136
 				},
 				{
-					"file": "i6_on_8600.wav",
-					"rpm": 8600.224,
-					"cycles": 30,
-					"frames": 13395
+					"file": "i6_on_3673.wav",
+					"rpm": 3672.7374,
+					"cycles": 24,
+					"frames": 25093
+				},
+				{
+					"file": "i6_on_4305.wav",
+					"rpm": 4304.7604,
+					"cycles": 28,
+					"frames": 24977
 				}
 			],
 			"off": [
 				{
-					"file": "i6_off_1100.wav",
-					"rpm": 1100.0107,
-					"cycles": 8,
-					"frames": 27927
+					"file": "i6_off_950.wav",
+					"rpm": 949.8681,
+					"cycles": 6,
+					"frames": 24256
 				},
 				{
-					"file": "i6_off_2600.wav",
-					"rpm": 2600.0602,
+					"file": "i6_off_1450.wav",
+					"rpm": 1450.3075,
+					"cycles": 7,
+					"frames": 18534
+				},
+				{
+					"file": "i6_off_2560.wav",
+					"rpm": 2560.3793,
 					"cycles": 9,
-					"frames": 13292
+					"frames": 13498
 				},
 				{
-					"file": "i6_off_5200.wav",
-					"rpm": 5200.1204,
-					"cycles": 18,
-					"frames": 13292
+					"file": "i6_off_3419.wav",
+					"rpm": 3419.074,
+					"cycles": 9,
+					"frames": 10108
 				}
 			]
 		},
@@ -316,60 +346,72 @@
 			"cylinders": 6,
 			"on": [
 				{
-					"file": "v6_on_900.wav",
-					"rpm": 900.0088,
-					"cycles": 8,
-					"frames": 34133
-				},
-				{
-					"file": "v6_on_1600.wav",
-					"rpm": 1600,
-					"cycles": 8,
-					"frames": 19200
-				},
-				{
-					"file": "v6_on_2600.wav",
-					"rpm": 2600.0602,
+					"file": "v6_on_1197.wav",
+					"rpm": 1196.966,
 					"cycles": 9,
-					"frames": 13292
+					"frames": 28873
 				},
 				{
-					"file": "v6_on_4000.wav",
-					"rpm": 4000,
-					"cycles": 14,
-					"frames": 13440
+					"file": "v6_on_2096.wav",
+					"rpm": 2096.1414,
+					"cycles": 16,
+					"frames": 29311
 				},
 				{
-					"file": "v6_on_6000.wav",
-					"rpm": 6000,
-					"cycles": 21,
-					"frames": 13440
+					"file": "v6_on_2387.wav",
+					"rpm": 2386.6536,
+					"cycles": 19,
+					"frames": 30570
 				},
 				{
-					"file": "v6_on_8600.wav",
-					"rpm": 8600.224,
+					"file": "v6_on_3754.wav",
+					"rpm": 3753.6657,
 					"cycles": 30,
-					"frames": 13395
+					"frames": 30690
+				},
+				{
+					"file": "v6_on_4484.wav",
+					"rpm": 4483.5079,
+					"cycles": 36,
+					"frames": 30833
+				},
+				{
+					"file": "v6_on_5736.wav",
+					"rpm": 5735.8098,
+					"cycles": 46,
+					"frames": 30796
 				}
 			],
 			"off": [
 				{
-					"file": "v6_off_1100.wav",
-					"rpm": 1100.0107,
-					"cycles": 8,
-					"frames": 27927
+					"file": "v6_off_1229.wav",
+					"rpm": 1228.8786,
+					"cycles": 5,
+					"frames": 15624
 				},
 				{
-					"file": "v6_off_2600.wav",
-					"rpm": 2600.0602,
-					"cycles": 9,
-					"frames": 13292
+					"file": "v6_off_2096.wav",
+					"rpm": 2096.1414,
+					"cycles": 16,
+					"frames": 29311
 				},
 				{
-					"file": "v6_off_5200.wav",
-					"rpm": 5200.1204,
-					"cycles": 18,
-					"frames": 13292
+					"file": "v6_off_3030.wav",
+					"rpm": 3029.6777,
+					"cycles": 13,
+					"frames": 16477
+				},
+				{
+					"file": "v6_off_3796.wav",
+					"rpm": 3795.538,
+					"cycles": 7,
+					"frames": 7082
+				},
+				{
+					"file": "v6_off_5736.wav",
+					"rpm": 5735.8098,
+					"cycles": 46,
+					"frames": 30796
 				}
 			]
 		},
@@ -378,10 +420,10 @@
 			"cylinders": 4,
 			"on": [
 				{
-					"file": "flat4_on_900.wav",
-					"rpm": 900.0088,
-					"cycles": 8,
-					"frames": 34133
+					"file": "flat4_on_835.wav",
+					"rpm": 834.6375,
+					"cycles": 5,
+					"frames": 23004
 				},
 				{
 					"file": "flat4_on_1600.wav",
@@ -390,10 +432,10 @@
 					"frames": 19200
 				},
 				{
-					"file": "flat4_on_2600.wav",
-					"rpm": 2600.0602,
+					"file": "flat4_on_2348.wav",
+					"rpm": 2347.8261,
 					"cycles": 9,
-					"frames": 13292
+					"frames": 14720
 				},
 				{
 					"file": "flat4_on_4000.wav",
@@ -406,32 +448,38 @@
 					"rpm": 6000,
 					"cycles": 21,
 					"frames": 13440
-				},
-				{
-					"file": "flat4_on_8600.wav",
-					"rpm": 8600.224,
-					"cycles": 30,
-					"frames": 13395
 				}
 			],
 			"off": [
 				{
-					"file": "flat4_off_1100.wav",
-					"rpm": 1100.0107,
+					"file": "flat4_off_835.wav",
+					"rpm": 834.6375,
+					"cycles": 5,
+					"frames": 23004
+				},
+				{
+					"file": "flat4_off_1600.wav",
+					"rpm": 1600,
 					"cycles": 8,
-					"frames": 27927
+					"frames": 19200
 				},
 				{
-					"file": "flat4_off_2600.wav",
-					"rpm": 2600.0602,
+					"file": "flat4_off_2348.wav",
+					"rpm": 2347.8261,
 					"cycles": 9,
-					"frames": 13292
+					"frames": 14720
 				},
 				{
-					"file": "flat4_off_5200.wav",
-					"rpm": 5200.1204,
-					"cycles": 18,
-					"frames": 13292
+					"file": "flat4_off_4000.wav",
+					"rpm": 4000,
+					"cycles": 14,
+					"frames": 13440
+				},
+				{
+					"file": "flat4_off_6000.wav",
+					"rpm": 6000,
+					"cycles": 21,
+					"frames": 13440
 				}
 			]
 		},
@@ -502,10 +550,16 @@
 			"cylinders": 8,
 			"on": [
 				{
-					"file": "v8_on_900.wav",
-					"rpm": 900.0088,
-					"cycles": 8,
-					"frames": 34133
+					"file": "v8_on_914.wav",
+					"rpm": 913.5607,
+					"cycles": 6,
+					"frames": 25220
+				},
+				{
+					"file": "v8_on_1272.wav",
+					"rpm": 1272.2721,
+					"cycles": 9,
+					"frames": 27164
 				},
 				{
 					"file": "v8_on_1600.wav",
@@ -514,48 +568,48 @@
 					"frames": 19200
 				},
 				{
-					"file": "v8_on_2600.wav",
-					"rpm": 2600.0602,
+					"file": "v8_on_2754.wav",
+					"rpm": 2754.2238,
 					"cycles": 9,
-					"frames": 13292
+					"frames": 12548
 				},
 				{
-					"file": "v8_on_4000.wav",
-					"rpm": 4000,
-					"cycles": 14,
-					"frames": 13440
+					"file": "v8_on_3662.wav",
+					"rpm": 3662.3146,
+					"cycles": 29,
+					"frames": 30407
 				},
 				{
-					"file": "v8_on_6000.wav",
-					"rpm": 6000,
-					"cycles": 21,
-					"frames": 13440
+					"file": "v8_on_4707.wav",
+					"rpm": 4707.2486,
+					"cycles": 38,
+					"frames": 30999
 				},
 				{
-					"file": "v8_on_8600.wav",
-					"rpm": 8600.224,
-					"cycles": 30,
-					"frames": 13395
+					"file": "v8_on_5602.wav",
+					"rpm": 5601.8413,
+					"cycles": 45,
+					"frames": 30847
 				}
 			],
 			"off": [
 				{
-					"file": "v8_off_1100.wav",
-					"rpm": 1100.0107,
-					"cycles": 8,
-					"frames": 27927
+					"file": "v8_off_1230.wav",
+					"rpm": 1230.2763,
+					"cycles": 4,
+					"frames": 12485
 				},
 				{
-					"file": "v8_off_2600.wav",
-					"rpm": 2600.0602,
-					"cycles": 9,
-					"frames": 13292
+					"file": "v8_off_3033.wav",
+					"rpm": 3032.5765,
+					"cycles": 24,
+					"frames": 30390
 				},
 				{
-					"file": "v8_off_5200.wav",
-					"rpm": 5200.1204,
-					"cycles": 18,
-					"frames": 13292
+					"file": "v8_off_4796.wav",
+					"rpm": 4795.6962,
+					"cycles": 39,
+					"frames": 31228
 				}
 			]
 		},
@@ -576,48 +630,72 @@
 					"frames": 19200
 				},
 				{
-					"file": "v8_flat_on_2600.wav",
-					"rpm": 2600.0602,
-					"cycles": 9,
-					"frames": 13292
+					"file": "v8_flat_on_2124.wav",
+					"rpm": 2123.6589,
+					"cycles": 15,
+					"frames": 27123
 				},
 				{
-					"file": "v8_flat_on_4000.wav",
-					"rpm": 4000,
-					"cycles": 14,
-					"frames": 13440
+					"file": "v8_flat_on_3396.wav",
+					"rpm": 3395.6874,
+					"cycles": 13,
+					"frames": 14701
 				},
 				{
-					"file": "v8_flat_on_6000.wav",
-					"rpm": 6000,
-					"cycles": 21,
-					"frames": 13440
+					"file": "v8_flat_on_4394.wav",
+					"rpm": 4393.5927,
+					"cycles": 10,
+					"frames": 8740
 				},
 				{
-					"file": "v8_flat_on_8600.wav",
-					"rpm": 8600.224,
-					"cycles": 30,
-					"frames": 13395
+					"file": "v8_flat_on_5901.wav",
+					"rpm": 5901.3645,
+					"cycles": 33,
+					"frames": 21473
+				},
+				{
+					"file": "v8_flat_on_6900.wav",
+					"rpm": 6899.6054,
+					"cycles": 56,
+					"frames": 31167
+				},
+				{
+					"file": "v8_flat_on_7799.wav",
+					"rpm": 7798.5378,
+					"cycles": 55,
+					"frames": 27082
 				}
 			],
 			"off": [
 				{
-					"file": "v8_flat_off_1100.wav",
-					"rpm": 1100.0107,
+					"file": "v8_flat_off_900.wav",
+					"rpm": 900.0088,
 					"cycles": 8,
-					"frames": 27927
+					"frames": 34133
 				},
 				{
-					"file": "v8_flat_off_2600.wav",
-					"rpm": 2600.0602,
-					"cycles": 9,
-					"frames": 13292
+					"file": "v8_flat_off_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
 				},
 				{
-					"file": "v8_flat_off_5200.wav",
-					"rpm": 5200.1204,
-					"cycles": 18,
-					"frames": 13292
+					"file": "v8_flat_off_2595.wav",
+					"rpm": 2595.3461,
+					"cycles": 7,
+					"frames": 10357
+				},
+				{
+					"file": "v8_flat_off_4394.wav",
+					"rpm": 4393.5927,
+					"cycles": 10,
+					"frames": 8740
+				},
+				{
+					"file": "v8_flat_off_6333.wav",
+					"rpm": 6332.8336,
+					"cycles": 55,
+					"frames": 33350
 				}
 			]
 		},
@@ -626,10 +704,10 @@
 			"cylinders": 10,
 			"on": [
 				{
-					"file": "v10_on_900.wav",
-					"rpm": 900.0088,
-					"cycles": 8,
-					"frames": 34133
+					"file": "v10_on_930.wav",
+					"rpm": 929.8571,
+					"cycles": 6,
+					"frames": 24778
 				},
 				{
 					"file": "v10_on_1600.wav",
@@ -638,48 +716,60 @@
 					"frames": 19200
 				},
 				{
-					"file": "v10_on_2600.wav",
-					"rpm": 2600.0602,
+					"file": "v10_on_2576.wav",
+					"rpm": 2576.3952,
+					"cycles": 11,
+					"frames": 16395
+				},
+				{
+					"file": "v10_on_4500.wav",
+					"rpm": 4500,
 					"cycles": 9,
-					"frames": 13292
+					"frames": 7680
 				},
 				{
-					"file": "v10_on_4000.wav",
-					"rpm": 4000,
-					"cycles": 14,
-					"frames": 13440
+					"file": "v10_on_5799.wav",
+					"rpm": 5798.7405,
+					"cycles": 47,
+					"frames": 31124
 				},
 				{
-					"file": "v10_on_6000.wav",
-					"rpm": 6000,
-					"cycles": 21,
-					"frames": 13440
-				},
-				{
-					"file": "v10_on_8600.wav",
-					"rpm": 8600.224,
-					"cycles": 30,
-					"frames": 13395
+					"file": "v10_on_7157.wav",
+					"rpm": 7157.0423,
+					"cycles": 58,
+					"frames": 31119
 				}
 			],
 			"off": [
 				{
-					"file": "v10_off_1100.wav",
-					"rpm": 1100.0107,
+					"file": "v10_off_930.wav",
+					"rpm": 929.8571,
+					"cycles": 6,
+					"frames": 24778
+				},
+				{
+					"file": "v10_off_1600.wav",
+					"rpm": 1600,
 					"cycles": 8,
-					"frames": 27927
+					"frames": 19200
 				},
 				{
-					"file": "v10_off_2600.wav",
-					"rpm": 2600.0602,
+					"file": "v10_off_2730.wav",
+					"rpm": 2729.5748,
+					"cycles": 16,
+					"frames": 22509
+				},
+				{
+					"file": "v10_off_4500.wav",
+					"rpm": 4500,
 					"cycles": 9,
-					"frames": 13292
+					"frames": 7680
 				},
 				{
-					"file": "v10_off_5200.wav",
-					"rpm": 5200.1204,
-					"cycles": 18,
-					"frames": 13292
+					"file": "v10_off_7549.wav",
+					"rpm": 7548.7676,
+					"cycles": 13,
+					"frames": 6613
 				}
 			]
 		},
@@ -712,24 +802,30 @@
 					"frames": 13440
 				},
 				{
-					"file": "v12_on_6000.wav",
-					"rpm": 6000,
-					"cycles": 21,
-					"frames": 13440
+					"file": "v12_on_6389.wav",
+					"rpm": 6389.1466,
+					"cycles": 52,
+					"frames": 31253
 				},
 				{
-					"file": "v12_on_8600.wav",
-					"rpm": 8600.224,
-					"cycles": 30,
-					"frames": 13395
+					"file": "v12_on_8129.wav",
+					"rpm": 8128.8088,
+					"cycles": 66,
+					"frames": 31178
 				}
 			],
 			"off": [
 				{
-					"file": "v12_off_1100.wav",
-					"rpm": 1100.0107,
+					"file": "v12_off_900.wav",
+					"rpm": 900.0088,
 					"cycles": 8,
-					"frames": 27927
+					"frames": 34133
+				},
+				{
+					"file": "v12_off_1600.wav",
+					"rpm": 1600,
+					"cycles": 8,
+					"frames": 19200
 				},
 				{
 					"file": "v12_off_2600.wav",
@@ -738,10 +834,16 @@
 					"frames": 13292
 				},
 				{
-					"file": "v12_off_5200.wav",
-					"rpm": 5200.1204,
-					"cycles": 18,
-					"frames": 13292
+					"file": "v12_off_4000.wav",
+					"rpm": 4000,
+					"cycles": 14,
+					"frames": 13440
+				},
+				{
+					"file": "v12_off_6389.wav",
+					"rpm": 6389.1466,
+					"cycles": 52,
+					"frames": 31253
 				}
 			]
 		},
