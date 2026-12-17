@@ -27,6 +27,7 @@ static func of(b: CarBuild) -> Dictionary:
 		"top": Tuner.top_mph(s), "kg": s.mass_kg, "grip": s.tyre_grip, "drag": s.drag_area_m2, "gears": s.gear_count(), "shift_s": s.shift_time_s,
 		"drive": CarModel.DRIVES[int(s.drive)], "wear": wear_rate(b), "behind": maxf(FaultModel.driveline_wear(b, "gearbox", s), FaultModel.driveline_wear(b, "differential", s)),
 		"room": s.knock_room, "open": s.exhaust_open, "hot": EngineHeat.final_loss(b) * 100.0,
+		"spin": run.spin_s, "turns": s.wheel_inertia_kg, "auto": s.is_automatic(),
 		"twist": Chassis.load_nm(s) / maxf(1.0, s.rigidity_nm * Chassis.shell_left(b)), "takes": s.rigidity_nm * Chassis.shell_left(b)}
 	out["figures"] = {"power": roundi(clampf(log(hp / 60.0) / log(1600.0 / 60.0), 0.0, 1.0) * 100.0), "launch": _of_100("launch", run.sixty), "accel": _of_100("accel", run.et),
 		"top": _of_100("top", out.top), "grip": _of_100("grip", s.tyre_grip), "aero": _of_100("aero", s.drag_area_m2), "handling": _of_100("handling", s.handling),
@@ -84,6 +85,17 @@ static func _engine_gains(a: Dictionary, z: Dictionary, out: Array[String]) -> v
 		out.append("loses %d%% of its power in a hot third round instead of %d%%" % [roundi(z.hot), roundi(a.hot)])
 
 
+## More spinning than before, in seconds, that is worth a word.
+const SPUN_MORE := 0.1
+
+
+## A lighter part, or one that turns more easily, asks for another launch or longer gears when the old ones were as hard as the tyres took:
+## it is slower only until those are set again. Less grip or a twisting body is something else.
+static func _launch_again(a: Dictionary, z: Dictionary) -> bool:
+	return z.et - a.et >= 0.005 and z.spin - a.spin > SPUN_MORE and (z.kg < a.kg - 0.5 or z.turns < a.turns - 0.5) \
+		and z.grip > a.grip - 0.005 and not (z.twist > 1.005 and z.twist > a.twist + 0.01)
+
+
 ## The differences worth saying, in words: ["0.21 s quicker over the quarter", "+38 hp", ...], most important first.
 static func gains(d: Dictionary) -> Array[String]:
 	var a: Dictionary = d.before
@@ -103,6 +115,8 @@ static func gains(d: Dictionary) -> Array[String]:
 	elif a.twist > 1.005 and z.twist <= 1.005:
 		out.insert(1, "the body no longer twists")
 	_engine_gains(a, z, out)
+	if _launch_again(a, z):
+		out.insert(1, "set %s and gearing again: the tyres let go sooner now" % ("stall speed" if z.auto else "launch"))
 	for k in ["handling", "durability"]:
 		var by: int = z.figures[k] - a.figures[k]
 		if by != 0:
