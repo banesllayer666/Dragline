@@ -945,6 +945,9 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 		return "You're already racing tonight"
 	if not can_race_now():
 		return "Nobody races before midnight"
+	var ruined := Mishap.refusal(Session.build)
+	if ruined != "":
+		return ruined
 	var there := WorldData.venue(venue_id)
 	if there != null and not world.is_open(venue_id) and not kind in Under.SPECIALS:
 		return world.closed_text(venue_id)

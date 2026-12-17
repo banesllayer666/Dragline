@@ -71,6 +71,32 @@ func breakdown(lane: int, at: Vector2, car_v: float, dt: float) -> void:
 		_puff(at, Vector2(car_v * 0.5 + _dice.randf_range(-30, 8), _dice.randf_range(-48, -18)), _dice.randf_range(0.7, 1.6), 3.0, 10.0, Color(g, g, g + 0.03, 0.62))
 
 
+## Oil that burns in a turbo: thick and blue.
+func blue_smoke(lane: int, at: Vector2, car_v: float, scale_by: float, dt: float) -> void:
+	for i in _due("blue%d" % lane, 55.0, dt):
+		var g := _dice.randf_range(0.5, 0.72)
+		_puff(at, Vector2(car_v * 0.45 + _dice.randf_range(-40, 4), _dice.randf_range(-22, -2)), _dice.randf_range(0.7, 1.7), _dice.randf_range(2, 4) * scale_by, 10.0 * scale_by, Color(g * 0.78, g * 0.88, g * 1.2, 0.5))
+
+
+## Puffs of soot from an engine that doesn't burn all its fuel.
+func sooty(lane: int, at: Vector2, car_v: float, scale_by: float, dt: float) -> void:
+	for i in _due("soot%d" % lane, 40.0, dt):
+		var g := _dice.randf_range(0.12, 0.26)
+		_puff(at, Vector2(car_v * 0.6 + _dice.randf_range(-30, -4), _dice.randf_range(-12, 0)), _dice.randf_range(0.3, 0.8), 2.0 * scale_by, 7.0 * scale_by, Color(g, g, g, 0.5))
+
+
+## Bits of rubber or metal that fly off and fall.
+func pieces(at: Vector2, car_v: float, scale_by: float, c: Color) -> void:
+	for i in 18:
+		_puff(at, Vector2(car_v * _dice.randf_range(0.35, 0.95), _dice.randf_range(-150, -20)), _dice.randf_range(0.5, 1.2), _dice.randf_range(1.5, 4.0) * scale_by, 0.0, c.lightened(_dice.randf_range(0.0, 0.25)), 300.0)
+
+
+## A dark trail on the road behind an engine with a hole in it.
+func oil(lane: int, at: Vector2, scale_by: float, speed: float, dt: float) -> void:
+	for i in _due("oil%d" % lane, minf(60.0, speed * 3.0), dt):
+		_puff(at + Vector2(_dice.randf_range(-6, 6), _dice.randf_range(-1, 3)) * scale_by, Vector2.ZERO, 3.0, _dice.randf_range(2, 4) * scale_by, 0.6, Color(0.03, 0.03, 0.05, 0.8))
+
+
 func sparks(at: Vector2, car_v: float) -> void:
 	for i in 14:
 		_puff(at, Vector2(car_v - _dice.randf_range(10, 120), _dice.randf_range(-90, -10)), _dice.randf_range(0.2, 0.6), 1.5, 0.0, Color("ffd27a"), 260.0)

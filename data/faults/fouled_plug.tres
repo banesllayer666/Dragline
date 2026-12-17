@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_uj6lf"]
+
+[resource]
+script = ExtResource("1_uj6lf")
+id = "fouled_plug"
+display_name = "Fouled spark plug"
+category = "electrical"
+slot = "ignition"
+test = "inspect"
+effects = {
+"one_cylinder": true
+}
+clue = "One plug is black and wet - that cylinder doesn't fire"
+earned = true

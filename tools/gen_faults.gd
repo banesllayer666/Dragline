@@ -30,6 +30,19 @@ const FAULTS := [
 		"Split intercooler hose - boost leak"],
 	["broken_piston", "Broken piston", "mechanical", "short_block", "compression", {"break_part": "piston"},
 		"No compression in one cylinder - a piston is breaking up", true],
+	# What a breakdown on the road leaves behind (Mishap.after): never hidden, as you were there.
+	["burst_tyre", "Burst tyre", "tyres", "tyres", "inspect", {"grip_mult": 0.75},
+		"One tyre is in shreds - the car stands on its spare wheel", true],
+	["blown_engine", "Ruined engine", "mechanical", "short_block", "compression", {"break_part": "engine"},
+		"A hole in the block and oil everywhere", true],
+	["broken_gearbox", "Damaged gearbox", "mechanical", "gearbox", "inspect", {"shift_mult": 1.8},
+		"Bent shift forks - every shift takes much longer", true],
+	["dead_turbo", "Dead turbo", "mechanical", "power_adder", "inspect", {"boost_mult": 0.0},
+		"The shaft is broken - no boost at all", true],
+	["fouled_plug", "Fouled spark plug", "electrical", "ignition", "inspect", {"one_cylinder": true},
+		"One plug is black and wet - that cylinder doesn't fire", true],
+	["snapped_axle", "Snapped axle", "mechanical", "differential", "inspect", {"break_part": "axle"},
+		"One half of the axle turns, the other doesn't", true],
 ]
 
 

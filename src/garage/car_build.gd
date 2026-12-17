@@ -526,5 +526,8 @@ func _apply_faults(s: CarSpec) -> void:
 			if s.break_at_m < 0.0 or f.at_m < s.break_at_m:
 				s.break_at_m = f.at_m
 				s.break_reason = str(fx.break_part)
+		s.shift_time_s *= float(fx.get("shift_mult", 1.0))
+		if fx.get("one_cylinder", false):
+			_scale_curve(s, 1.0 - 1.0 / maxi(1, EngineVoice.cylinders(EngineVoice.layout(model.id))))
 		if fx.get("nos_fail", false):
 			s.nos_disabled = true

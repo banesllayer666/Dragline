@@ -30,6 +30,8 @@ static func after(b: CarBuild, s: CarSpec) -> Dictionary:
 	var mix := 0
 	if absf(lean) > MIX_A_BIT:
 		mix = int(signf(lean)) * (2 if absf(lean) > MIX_A_LOT else 1)
+	if b.has_fault(Mishap.PLUG_FAULT):
+		mix = -2
 	var early := b.clamped_tune().ignition_adv_deg - b.best_adv()
 	var specks := 0
 	if b.has_fault(Knock.PISTON):

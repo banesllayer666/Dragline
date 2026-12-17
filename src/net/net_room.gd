@@ -31,6 +31,8 @@ var phase := Phase.IDLE
 var race_id := 0
 ## Tonight's weather for this event (rolled at start; legal formats dry, 8-wide on the street).
 var conditions: Conditions = null
+## The host's setting for breakdowns (Settings.breakdowns).
+var breakdowns := 0
 ## What the race is for ({} = nothing), the car each member staked, and the running stake's id.
 var stake := {}
 var offers := {}
@@ -50,6 +52,9 @@ var _tree_at := 0.0
 var _results_at := 0.0
 var _entries := {}  ## lane -> RaceRules entry
 var _next_votes := {}
+## The start waits for an animal on the strip, and longer for a car that won't start.
+var _animal_until := 0.0
+var _arm_timeout := ARM_TIMEOUT_S
 
 
 func _init(p_lobby: Lobby, p_id: int, p_host: int, p_format: String, p_size: int) -> void:
@@ -130,6 +135,9 @@ func _begin() -> void:
 		if format == "heads_up":
 			event.format = "heads_up"
 	event.conditions = conditions
+	event.online = true
+	event.mishaps = Mishap.share_of(breakdowns) if Mishap.enabled else 0.0
+	event.on_road = format == "wide"
 	_next_race()
 
 
@@ -206,12 +214,20 @@ func _next_race() -> void:
 	_clock = 0.0
 	var lane_msgs := []
 	var has_ai := false
+	var specs: Array[CarSpec] = []
+	for i in r.entrants:
+		var risk_of: Dictionary = lobby.players.get(event.entrants[i].get("peer", 0), {}).get("risk", {})
+		event.entrants[i]["risk"] = risk_of  # as their car is now
+		specs.append(event.entrant_spec(i).duplicate() if event.mishaps > 0.0 else event.entrant_spec(i))
+	Mishap.before_race(event, r.entrants, specs)
+	_animal_until = MultiRace.waits_for_animal(specs)
+	_arm_timeout = MultiRace.waits_for_rival(specs)
 	for i in r.entrants:
 		var e: Dictionary = event.entrants[i]
 		var peer: int = e.get("peer", 0) if e.is_human else 0
 		var prof: AiProfile = e.profile
 		has_ai = has_ai or peer == 0
-		var spec := event.entrant_spec(i)
+		var spec := specs[_lanes.size()]
 		_lanes.append({"entrant": i, "peer": peer, "name": e.name, "spec": spec, "profile": prof})
 		var look: Dictionary = prof.look().to_dict() if prof != null else e.get("look", Livery.new().to_dict())
 		lane_msgs.append({"name": e.name, "peer": peer, "profile": prof.id if prof != null else "",
@@ -225,13 +241,13 @@ func _next_race() -> void:
 
 
 func _check_tree() -> void:
-	if phase != Phase.STAGING:
+	if phase != Phase.STAGING or _clock < _animal_until:
 		return
 	var all_ready := true
 	for lane in _human_lanes():
 		if members.has(_lanes[lane].peer) and not _ready.has(lane) and not _entries.has(lane):
 			all_ready = false
-	var timed_out := (_first_ready >= 0.0 and _clock >= _first_ready + ARM_TIMEOUT_S) \
+	var timed_out := (_first_ready >= 0.0 and _clock >= _first_ready + _arm_timeout) \
 		or _clock >= STAGE_TIMEOUT_S
 	if all_ready or timed_out:
 		_start_tree()

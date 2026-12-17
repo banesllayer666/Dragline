@@ -84,6 +84,11 @@ extends Resource
 @export var hold_rate: float = 1.0
 ## What tonight's track does to grip (Conditions.grip_factor); 1 = a prepared strip on a normal night.
 @export var track_grip: float = 1.0
+## What goes wrong on this run, rolled before it (Trouble's kinds, 0 = nothing), from which metre on (below 0: before the start),
+## and how badly: 0..1, read by each kind in its own way (see Trouble, Mishap).
+@export var mishap: float = 0.0
+@export var mishap_at_m: float = -1.0
+@export var mishap_strength: float = 0.0
 
 const BOOST_EFFICIENCY := 0.7
 const ATMOSPHERE_PSI := 14.7

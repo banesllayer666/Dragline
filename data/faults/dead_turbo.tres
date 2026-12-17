@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="Fault" format=3]
+
+[ext_resource type="Script" path="res://src/garage/fault.gd" id="1_tsis3"]
+
+[resource]
+script = ExtResource("1_tsis3")
+id = "dead_turbo"
+display_name = "Dead turbo"
+category = "mechanical"
+slot = "power_adder"
+test = "inspect"
+effects = {
+"boost_mult": 0.0
+}
+clue = "The shaft is broken - no boost at all"
+earned = true

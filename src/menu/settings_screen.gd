@@ -5,7 +5,11 @@ extends Control
 
 signal closed
 
-const PAGES := [["sound", "Sound"], ["picture", "Picture"], ["language", "Language and help"], ["keys", "Keys"]]
+const PAGES := [["sound", "Sound"], ["picture", "Picture"], ["races", "Races"], ["language", "Language and help"], ["keys", "Keys"]]
+## Settings.breakdowns: what each choice is called, and what it means.
+const BREAKDOWNS := [["Off", "Nothing breaks on a run. Parts still wear, and faults still come."],
+	["Rare", "About a third as often as in real life."],
+	["Realistic", "As often as you earn it: a fresh car about once in 150 runs, a worn-out one that is pushed hard once in 8."]]
 const VOLUME_NAMES := {"volume": "Everything", "volume_engines": "Engines", "volume_effects": "Tools, tyres, buttons", "volume_ambience": "Surroundings"}
 
 ## What can be pressed, by name ("sound", "Full screen", "volume", ...).
@@ -64,6 +68,18 @@ func show_page(id: String) -> void:
 			_check("Driver's seat", Settings.driver_view, "Races are seen from behind the wheel", func(on): Settings.driver_view = on)
 			_check("Screen shake", Settings.shake, "The picture kicks at the start and when something breaks", func(on): Settings.shake = on)
 			_check("Less flashing", Settings.calm, "No neon flicker, speed streaks or confetti", func(on): Settings.calm = on)
+		"races":
+			var row := Kit.row(_body)
+			row.add_child(Kit.fill(Kit.text("Breakdowns")))
+			for i in BREAKDOWNS.size():
+				var b := Kit.button(row, BREAKDOWNS[i][0], set_breakdowns.bind(i))
+				boxes[BREAKDOWNS[i][0]] = b
+				if Mishap.setting() == i:
+					b.add_theme_stylebox_override("normal", PixelSkin.button_box("pressed"))
+			_body.add_child(Kit.wrapped(BREAKDOWNS[Mishap.setting()][1]))
+			_body.add_child(Kit.wrapped("Tyres, engine, gearbox, turbo, plugs, starter, clutch, axle, and animals on the road. Never in your first two races. Rivals have them too.", PixelSkin.C_DIM, PixelSkin.SMALL))
+			if Mishap.setting() != Settings.breakdowns:
+				_body.add_child(Kit.wrapped("A Hardcore career is always realistic.", PixelSkin.C_ACCENT, PixelSkin.SMALL))
 		"language":
 			var r := Kit.row(_body)
 			r.add_child(Kit.fill(Kit.text("Language")))
@@ -87,6 +103,12 @@ func set_language(id: String) -> void:
 	Settings.save()
 	Lang.apply()
 	show_page("language")
+
+
+func set_breakdowns(to: int) -> void:
+	Settings.breakdowns = clampi(to, 0, 2)
+	Settings.save()
+	show_page("races")
 
 
 func _volume_row(id: String) -> void:

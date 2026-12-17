@@ -13,6 +13,8 @@ var loaded_from_disk := false
 var build: CarBuild
 var last_log: DataLog = null
 var last_slip_lines: Array[String] = []
+## What to do about the breakdown of the last run, or "" (Mishap.after).
+var advice := ""
 ## Set when a save existed but could not be used; the garage shows it.
 var load_warning := ""
 ## The race event in progress (heads-up, bracket, 8-wide), or null for a solo run.
@@ -592,6 +594,7 @@ func race_spec() -> CarSpec:
 
 ## `night`, `venue` and `by` (a hired driver's name) go into the car's notebook with the times.
 func after_run(run: DragRun, seed := -1, night: Conditions = null, venue := "", by := "") -> String:
+	advice = ""
 	if run == null or run.timeslip == null or not run.timeslip.has_left():
 		return ""
 	if not lesson:
@@ -603,6 +606,7 @@ func after_run(run: DragRun, seed := -1, night: Conditions = null, venue := "", 
 	if career != null and Fuel.price(build.tune.fuel, career) > 0:
 		career.spend(Fuel.price(build.tune.fuel, career), "Fuel: " + str(Fuel.of(build.tune.fuel).name))
 	var id := FaultModel.after_run(build, run.data_log, rng)
+	advice = Mishap.after(build, run)
 	build.plugs = Plugs.after(build, run.car.spec)
 	build.tune.fuel = want
 	save_build()

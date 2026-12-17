@@ -1,5 +1,5 @@
 extends GutHookScript
-## Before the suite: no random mornings, races at any hour and place, and no race-night surprises, as many tests count every dollar and hundredth.
+## Before the suite: no random mornings, races at any hour and place, no race-night surprises and no breakdowns, as many tests count every dollar and hundredth.
 ## Their own tests switch them on.
 
 
@@ -11,6 +11,7 @@ func run() -> void:
 		return
 	DayEvents.enabled = false
 	RaceSurprise.chance = 0.0
+	Mishap.enabled = false
 	Challenges.enabled = false
 	Career.any_hour = true  # the older tests race by day, anywhere
 	WorldState.all_open = true

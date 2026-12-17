@@ -30,6 +30,7 @@ const ALL := {
 ## The same for one page of a window: "window/page" -> [title, text].
 const PAGES := {
 	"tune/advanced": ["Finer settings", "You can win everything without this page. Change one thing, make a pass, and look in the notebook beside the dyno whether it helped."],
+	"breakdown": ["Something broke", "It happens to worn parts and to cars that are driven hard. Service shows what it was, what a repair costs, and what may break next. If you have no money, patch it up."],
 	"dyno/notebook": ["Your notebook", "Every pass this car makes is written down here, with its settings. A change made it slower? Take the old settings back."],
 }
 

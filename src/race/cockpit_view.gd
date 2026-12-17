@@ -30,6 +30,9 @@ var revs := -1.0
 ## How the body sits (CarView.pitch), the kick of the moment (0..1) and the lit lamps.
 var pitch := 0.0
 var trauma := 0.0
+## A car that hangs to one side (0..1) or comes round (radians); see MishapShow.
+var pull := 0.0
+var yaw := 0.0
 var lit: Array[String] = []
 ## Pictures made (tests check that it works headless).
 var draw_count := 0
@@ -118,8 +121,10 @@ func advance(dt: float) -> void:
 	_rush = move_toward(_rush, 1.0 if racing and run.car.nos_active else 0.0, dt * 3.0)
 	var slides := racing and run.car.wheelspin
 	var sway := sin(_t * 5.3) * 0.16 + sin(_t * 13.0) * 0.06 if slides else 0.0
+	sway += pull * 0.5
 	cabin.advance(run, revs if revs >= 0.0 or run == null else run.car.engine_rpm, speed_mps, _push, sway, dt)
-	_own.position = Vector3(front_m - cabin.shape.length / 2.0, 0, 0)
+	_own.position = Vector3(front_m - cabin.shape.length / 2.0, 0, pull * 0.45)
+	_own.rotation.y = -yaw
 	nose.settle(pitch)
 	cabin.transform = nose.body.transform
 	nose.advance(speed_mps, dt)
@@ -152,7 +157,7 @@ func _place_camera(sway: float, dt: float) -> void:
 	_look = _look.lerp(_wanted_look(), minf(1.0, dt * 8.0))
 	var eye: Vector3 = _own.transform * (cabin.transform * (cabin.eye + _head))
 	camera.position = eye
-	camera.rotation = Vector3(-0.13 + _look.y + pitch * 0.6, -PI / 2 - _look.x, sway * 0.03)
+	camera.rotation = Vector3(-0.13 + _look.y + pitch * 0.6, -PI / 2 - _look.x - yaw, sway * 0.03)
 	camera.fov = FOV + clampf(speed_mps / 90.0, 0.0, 1.0) * 9.0 * (0.0 if Settings.calm else 1.0) + _rush * 5.0
 	_mirror_cam.position = eye + Vector3(-cabin.eye.x - cabin.shape.length / 2.0 - 0.1, 0.25, -cabin.eye.z)
 	_mirror_cam.rotation = Vector3(-0.05, PI / 2, 0)
