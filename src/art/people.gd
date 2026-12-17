@@ -6,6 +6,8 @@ extends RefCounted
 ## How tall somebody stands at scale 1 (CarSize.PX_PER_M).
 const TALL := 1.78 * CarSize.PX_PER_M
 const CROWD := 16
+## The one with the flag (crowd_12) starts races and doesn't just stand about.
+const FLAG := 11
 const FACES := 8
 
 static var _cache := {}

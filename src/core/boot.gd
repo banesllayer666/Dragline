@@ -16,7 +16,9 @@ var crashed := false
 func _ready() -> void:
 	Settings.load_from()
 	var args := OS.get_cmdline_user_args()
-	if DisplayServer.get_name() != "headless" and args.is_empty():
+	if Web.on():  # the browser owns the window, and a closed tab isn't a crash
+		Settings.fullscreen = false
+	elif DisplayServer.get_name() != "headless" and args.is_empty():
 		crashed = FlightLog.start(FlightLog.LIVE, FlightLog.REPORT, FlightLog.previous_engine_log())
 		_fits = true
 		fit_screen()
@@ -58,6 +60,9 @@ func fit_screen() -> void:
 
 func set_fullscreen(on: bool) -> void:
 	Settings.fullscreen = on
+	if Web.on():
+		get_window().mode = Window.MODE_FULLSCREEN if on else Window.MODE_WINDOWED
+		return
 	Settings.save()
 	fit_screen()
 

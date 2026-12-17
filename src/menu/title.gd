@@ -52,6 +52,7 @@ func _ready() -> void:
 		var btn := Button.new()
 		btn.text = b[1]
 		btn.pressed.connect(b[2])
+		btn.visible = b[0] != "quit" or not Web.on()  # a browser tab is closed by its own cross
 		box.add_child(btn)
 		buttons[b[0]] = btn
 	_refresh()

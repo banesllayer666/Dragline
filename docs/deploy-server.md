@@ -12,7 +12,7 @@ On your PC, in the project folder. The pack is made by `tools/build.ps1`, togeth
 
 ```
 ssh YOUR_USER@YOUR_SERVER "mkdir -p redline-garage/lib .config/systemd/user"
-scp export/RedlineGarage-0.13.0-server.pck YOUR_USER@YOUR_SERVER:redline-garage/game.pck
+scp export/RedlineGarage-0.13.1-server.pck YOUR_USER@YOUR_SERVER:redline-garage/game.pck
 ssh YOUR_USER@YOUR_SERVER
 ```
 
@@ -94,7 +94,7 @@ Garage → **FRIENDS** → type the address, your name and the group key → **C
 
 **For friends outside your home:** they install Tailscale, and you share the server with them from the Tailscale admin page (**Machines** → the server → **Share**). Sharing a machine can also let them reach its other open services, so limit shared users to port 7777 in **Access controls** if that matters to you.
 
-Send your friends three things: `export/RedlineGarage-0.13.0-windows.zip`, the address, and the group key. Send the key privately.
+Send your friends three things: `export/RedlineGarage-0.13.1-windows.zip`, the address, and the group key. Send the key privately.
 
 ## Looking after it
 
@@ -119,3 +119,17 @@ Send your friends three things: `export/RedlineGarage-0.13.0-windows.zip`, the a
 | The game can't connect | Check `status` (step 5), then the port (step 6), then that Tailscale is on at both ends. |
 | `Wrong group key` | The key in the game must match `server.env` exactly. |
 | `Version mismatch` | The game and the server are different versions: update the older one. |
+
+## The browser version
+
+`tools/build.ps1` puts the game as a web page in `export/web` (it needs `web_nothreads_release.zip` from Godot's export templates). Copy that folder to your web server as `/redline/play/`. Any address works, with or without https. Its files are named after the version, so a browser never mixes two.
+
+The page looks for the friends server at `/redline/net` on its own address, so the web server has to pass that on. In a Caddyfile, before the block that serves the files:
+
+```
+handle /redline/net {
+	reverse_proxy 127.0.0.1:7777
+}
+```
+
+A career played in the browser is kept in that browser, apart from the Windows game's.

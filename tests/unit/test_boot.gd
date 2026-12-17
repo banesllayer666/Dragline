@@ -45,3 +45,10 @@ func test_title_shows_the_version():
 	var t: Node = add_child_autofree(load("res://src/menu/title.tscn").instantiate())
 	var texts: Array = t.find_children("*", "Label", true, false).map(func(l): return l.text)
 	assert_true(texts.any(func(x): return x.contains(ProjectSettings.get_setting("application/config/version"))), str(texts))
+
+
+func test_a_browser_finds_the_friends_server_behind_its_page():
+	assert_eq(Web.friends_url("https:", "my.server"), "wss://my.server/redline/net")
+	assert_eq(Web.friends_url("http:", "192.168.1.10:8080"), "ws://192.168.1.10:8080/redline/net")
+	assert_eq(Net.url_for("wss://my.server/redline/net"), "wss://my.server/redline/net")
+	assert_false(Web.on(), "not in a test")

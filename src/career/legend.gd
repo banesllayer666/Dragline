@@ -61,7 +61,7 @@ static func prepare(b: CarBuild, cond: Conditions, finish_m: float) -> void:
 
 
 static func _work(key: String, b: CarBuild, cond: Conditions, finish_m: float) -> void:
-	var t := Tuner.best(b, finish_m, cond, 2)
+	var t := Tuner.best(b, finish_m, cond, 1 if Web.on() else 2)  # a browser has no background: it waits
 	b.tune = t.tune
 	_best[key] = {"build": b, "et": float(t.et), "nos_from": int(t.nos_from)}
 

@@ -1,6 +1,15 @@
 class_name Icons
 extends RefCounted
-## Small one-colour pictures (11×11), written as text: the garage tabs and the weather.
+## The small painted pictures of the menus, the weather, the clock and the morning's cards (art/ui/icons, see
+## tools/import_icons.gd), and one-colour ones written as text (11×11) for whatever has no picture.
+
+## What each name shows.
+const PAINTED := {
+	"career": "scroll", "car": "car", "parts": "piston", "tune": "wrench", "dyno": "dial", "service": "toolbox", "shop": "box", "jobs": "clipboard", "drivers": "helmet",
+	"style": "spray", "log": "dial", "race": "flag", "friends": "hands", "stats": "chart", "challenges": "trophy", "travel": "sign", "computer": "monitor", "rival": "helmet",
+	"offer": "tag", "menu": "coffee", "sun": "sun", "rain": "rain", "morning": "sunrise", "day": "sun", "evening": "sunset", "night": "moon", "wait": "alarm", "market": "bottle",
+	"trophy": "trophy", "key": "key", "envelope": "envelope", "police": "police", "money": "money", "power": "bolt", "lock": "lock", "tyres": "tyre",
+}
 
 const ART := {
 	"career": ["..#######..", "..#######..", "#.#######.#", "#.#######.#", ".#.#####.#.", "...#####...", "....###....", ".....#.....", "....###....", "...#####...", "..........."],
@@ -36,8 +45,11 @@ const ART := {
 static var _cache := {}
 
 
-## The icon in `c`, or null for a name there is no icon for.
-static func get_icon(name: String, c := Color("ff9a3c")) -> ImageTexture:
+## The painted icon, else the written one in `c`, or null for a name there is no icon for.
+static func get_icon(name: String, c := Color("ff9a3c")) -> Texture2D:
+	var painted := ArtLibrary.ui("icons/" + PAINTED[name]) if PAINTED.has(name) else null
+	if painted != null:
+		return painted
 	if not ART.has(name):
 		return null
 	var key := name + c.to_html()

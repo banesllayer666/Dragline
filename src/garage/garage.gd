@@ -1887,7 +1887,7 @@ func _refresh_career() -> void:
 func _weather_row(parent: Control, one_line := false) -> void:
 	var w := Session.tonight()
 	var r := Kit.row(parent)
-	r.add_child(Kit.picture(Icons.get_icon("rain" if w.wet else "night")))
+	r.add_child(Kit.picture(Icons.get_icon("rain" if w.wet else "night"), Vector2(14, 13)))
 	var sky := "%s, %d°C, track %d°C" % ["Rain: the strip is closed" if w.wet else "Dry", roundi(w.air_c), roundi(w.track_c)]
 	var power := roundi((w.power_factor(0.0) - 1.0) * 100.0)
 	var grip := roundi((w.grip_factor() - 1.0) * 100.0)
@@ -2970,12 +2970,13 @@ func _refresh_friends() -> void:
 	Kit.note(_friends_notes, Net.last_error)
 	Kit.note(_friends_notes, Net.stake_note, Net.stake_note.contains("won"))
 	_connect_button.visible = not online
-	_host_button.visible = not online
+	_host_button.visible = not online and not Web.on()
+	_addr_edit.visible = not Web.on()  # the page knows its server
 	_leave_button.visible = Net.state != Net.State.OFFLINE
 	var who: Array[String] = []
 	for p in Net.players:
 		who.append(str(p.name))
-	_friends_label.text = "Not connected. Use the address and key from whoever runs the server, or host on this PC." if Net.state == Net.State.OFFLINE \
+	_friends_label.text = ("Not connected. Ask whoever runs this server for the group key." if Web.on() else "Not connected. Use the address and key from whoever runs the server, or host on this PC.") if Net.state == Net.State.OFFLINE \
 		else ("Connecting..." if not online else "You're %s%s. Here now: %s" % [Net.player_name(Net.my_id), ", hosting" if Net.is_hosting() else "", ", ".join(who)])
 	for c in [_rooms_list, _rooms_box, _ladder_box]:
 		Kit.clear(c)
@@ -3304,7 +3305,7 @@ func _hang_venue() -> void:
 		if Session.career == null and w.region != v.region:
 			continue
 		var open: bool = Session.career == null or Session.career.world.is_open(id)
-		var b := Kit.button(place_view, w.display_name + ("" if open else ": closed"), select_venue.bind(id))
+		var b := Kit.button(place_view, w.display_name, select_venue.bind(id))
 		b.add_theme_font_size_override("font_size", PixelSkin.SMALL)
 		b.position = Vector2(x, 25)
 		b.set_meta("venue", id)
@@ -3313,6 +3314,8 @@ func _hang_venue() -> void:
 			b.add_theme_color_override("font_color", PixelSkin.C_ACCENT)
 		elif not open:
 			b.add_theme_color_override("font_color", PixelSkin.C_DIM)
+			b.icon = Icons.get_icon("lock")
+			b.add_theme_constant_override("icon_max_width", 9)
 		x += b.get_combined_minimum_size().x + 4.0
 		_venue_signs.append(b)
 
@@ -3333,7 +3336,7 @@ func _park_rivals() -> void:
 	var targets: Array = c.world.targets_at(v.id, c.team_ids()) if c != null and v.legal and c.world.ladders.has(v.region) else left
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash([v.id, c.day if c != null else 0, "lot"])
-	var crowd := range(People.CROWD)
+	var crowd := range(People.CROWD).filter(func(k): return k != People.FLAG)
 	for i in crowd.size():
 		var k := dice.randi_range(i, crowd.size() - 1)
 		var held: int = crowd[i]
@@ -3380,9 +3383,9 @@ func _park_rivals() -> void:
 			place_view.things[-1]["tag"] = feet + Vector2(float(bay.side) * 7.0 * s, -30.0 * s)
 			place_view.things[-1]["side"] = bay.side
 		# And somebody looking: behind the car, or at its tail.
-		if i < 6:
-			_stand(next.call(), nose + Vector2(float(bay.side) * long * dice.randf_range(0.28, 0.62), -7.0 * s), s, dice.randf() < 0.5, dim)
 		if i < 4:
+			_stand(next.call(), nose + Vector2(float(bay.side) * long * dice.randf_range(0.28, 0.62), -7.0 * s), s, dice.randf() < 0.5, dim)
+		if i < 3:
 			_stand(next.call(), nose + Vector2(float(bay.side) * (long + 9.0 * s), 1.0), s, not mirrored, dim)
 	for at in [Vector2(-9, 232), Vector2(10, 196)]:  # a few in the lane
 		var s := MeetGround.scale_at(at.y)
@@ -3576,7 +3579,7 @@ func _refresh_top() -> void:
 		_top.add_child(Kit.dim("Sandbox: everything is free" if c == null else "Career over"))
 		return
 	_top.add_child(Kit.dim("Day %d" % c.day))
-	_top.add_child(Kit.picture(Icons.get_icon(c.phase())))
+	_top.add_child(Kit.picture(Icons.get_icon(c.phase()), Vector2(16, 15)))
 	_top.add_child(Kit.text("%s %s" % [c.weekday(), c.clock_text()], PixelSkin.C_TEXT, PixelSkin.TITLE, "head"))
 	_top.add_child(Kit.text("%.1f h of work left" % c.hours_left if not c.midnight else "Race time", PixelSkin.C_TEXT if c.hours_left >= 1.0 else (PixelSkin.C_GO if c.midnight else PixelSkin.C_BAD)))
 	_top.add_child(Kit.text(Career.fmt_money(c.money), PixelSkin.C_ACCENT, PixelSkin.TITLE, "head"))
@@ -3764,12 +3767,12 @@ func _refresh_computer() -> void:
 	box.add_child(grid)
 	for e in [["shop", "order", "Parts store", "New parts 10% cheaper than in town, delivered tomorrow", true], ["career", "", "Bills and papers", "What you owe, loans, money in and out", true],
 			["stats", "", "Statistics", "Every race, every dollar, your best times", true], ["challenges", "", "Challenges", "What people dare you to do", true],
-			["log", "", "Run log", "The data of your last pass", false], ["friends", "", "Race with friends", "Connect, or host on this PC", false]]:
+			["log", "", "Run log", "The data of your last pass", false], ["friends", "", "Race with friends", "Connect to the friends server" if Web.on() else "Connect, or host on this PC", false]]:
 		if e[4] and c == null:
 			continue
 		var card := Kit.card(grid)
 		var r := Kit.row(card, 8)
-		r.add_child(Kit.picture(Icons.get_icon(e[0])))
+		r.add_child(Kit.picture(Icons.get_icon(e[0]), Vector2(30, 30)))
 		var col := Kit.column(r, 0)
 		col.add_child(Kit.heading(e[2]))
 		col.add_child(Kit.wrapped(e[3], PixelSkin.C_DIM, PixelSkin.SMALL))

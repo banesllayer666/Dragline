@@ -8,6 +8,7 @@ A side-scrolling pixel-art drag racing game (Godot 4.8, GDScript): build and tun
 - Weather and faults: tonight's conditions on the RACE tab (Next night), burnout before the beams (throttle + transbrake), wear and diagnosis on the SERVICE tab.
 - Career: New career (Normal / Hardcore) on the title screen — customer jobs by day (JOBS), parts and tools (SHOP), race nights for prize money, weekly bills and loans (CAREER). The sandbox garage keeps every part free.
 - Places: you go around a town (garage, office, junkyard, used car lot, dealership, speed shop, diner, tonight's meet) and click the things in it; `src/town/places.gd` says what is where. Esc or Back goes one step back.
+- In a browser: `tools/build.ps1` also makes `export/web`, a page with the whole game (WebGL 2, no threads, its own saves in the browser). The page finds the friends server at `/redline/net` on the same address: see docs/deploy-server.md.
 - The day: work from eight in the morning, races from midnight. Every place looks different in the morning, by day, in the evening and at night; shops close at midnight.
 - The meet: a parking lot with the rivals' cars on both sides and people around them; click a car to see how good its driver is and how strong it is, and challenge them.
 - Parts: over the counter in the speed shop, or 10 % cheaper on the office computer, delivered the next morning. Any part can be fitted without its tool, in three times the hours and never under a day.

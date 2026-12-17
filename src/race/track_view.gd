@@ -77,10 +77,12 @@ func _draw_people(top: float) -> void:
 	var k := People.TALL / 118.0 * (1.0 if lane_count <= 2 else 0.7)
 	var dice := RandomNumberGenerator.new()
 	dice.seed = (venue_id + "people").hash()
+	var bag := []  # everybody once before anybody again
 	for spot in [[-9.0, 24.0, 22], [finish_m - 16.0, finish_m + 10.0, 14], [60.0, finish_m - 30.0, 18]]:
 		for i in spot[2]:
-			var who := dice.randi_range(0, People.CROWD - 2)
-			var tex := People.onlooker(who if who < 11 else who + 1)  # not the one with the flag
+			if bag.is_empty():
+				bag = range(People.CROWD).filter(func(k): return k != People.FLAG)
+			var tex := People.onlooker(bag.pop_at(dice.randi_range(0, bag.size() - 1)))
 			var x: float = lerpf(spot[0], spot[1], (i + dice.randf_range(0.1, 0.9)) / spot[2]) * px_per_m
 			var y := top - 40.0 - dice.randf_range(0.0, 3.0)
 			var flip := dice.randf() < 0.5

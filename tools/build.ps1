@@ -13,18 +13,24 @@ $version = (Select-String -Path (Join-Path $root "project.godot") -Pattern 'conf
 $win = Join-Path $root "export\windows"
 $srv = Join-Path $root "export\server"
 New-Item -ItemType Directory -Force $win, $srv | Out-Null
+Set-Content -Path (Join-Path $root "export\.gdignore") -Value ""  # or Godot packs what it built into the next build
 $exe = Join-Path $win "RedlineGarage.exe"
 $bin = Join-Path $srv "redline-garage-server.x86_64"
 $pck = Join-Path $root "export\RedlineGarage-$version-server.pck"
+$web = Join-Path $root "export\web"  # the browser version, its files named after the version so no browser keeps an old one
+$tag = "redline-" + ($version -replace "\.", "")
+Remove-Item $web -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force $web | Out-Null
 Remove-Item $exe, $bin, $pck -ErrorAction SilentlyContinue
 
 & $godot --headless --path $root --import 2>&1 | Out-Null
-foreach ($p in @(@("Windows", $exe), @("Linux server", $bin))) {
+foreach ($p in @(@("Windows", $exe), @("Linux server", $bin), @("Web", (Join-Path $web "$tag.html")))) {
     $log = & $godot --headless --path $root --export-release $p[0] $p[1] 2>&1 | ForEach-Object { "$_" }
     if (-not (Test-Path $p[1])) { $log | Select-Object -Last 15 | Write-Output; Write-Output "build: $($p[0]) FAILED"; exit 1 }
 }
 $log = & $godot --headless --path $root --export-pack "Linux server" $pck 2>&1 | ForEach-Object { "$_" }
 if (-not (Test-Path $pck)) { $log | Select-Object -Last 15 | Write-Output; Write-Output "build: server pack FAILED"; exit 1 }
+Move-Item (Join-Path $web "$tag.html") (Join-Path $web "index.html")
 # The packaged game checks its own content (files only found by listing folders are easy to lose).
 if (-not $NoRun) {
 $t = Start-Process -FilePath $exe -ArgumentList "--headless", "--", "--selftest" -PassThru -Wait -WindowStyle Hidden
@@ -40,3 +46,4 @@ if (-not (Test-Path $zip)) { Write-Output "build: could not zip $exe (in use?)";
 Write-Output "build: OK  $zip  ($([math]::Round((Get-Item $zip).Length / 1MB)) MB)"
 Write-Output "build: OK  $bin"
 Write-Output "build: OK  $pck"
+Write-Output "build: OK  $web"

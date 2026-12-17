@@ -165,7 +165,7 @@ static func name_of(slot: String, c) -> String:
 	if slot == "pad":
 		return PAD_NAMES.get(str(c).substr(1).to_int(), "Pad " + str(c).substr(1)) if str(c).begins_with("b") else AXIS_NAMES.get(str(c).substr(1), str(c))
 	var k := int(c)
-	if DisplayServer.get_name() != "headless":
+	if DisplayServer.get_name() != "headless" and not Web.on():  # a browser doesn't tell the keyboard's layout
 		var local := DisplayServer.keyboard_get_keycode_from_physical(k)
 		k = local if local != 0 else k
 	var n := OS.get_keycode_string(k)

@@ -58,7 +58,7 @@ func _process(delta: float) -> void:
 
 
 static func default_settings() -> Dictionary:
-	return {"address": "127.0.0.1:%d" % NetProtocol.DEFAULT_PORT, "name": "", "key": ""}
+	return {"address": Web.friends_address() if Web.on() else "127.0.0.1:%d" % NetProtocol.DEFAULT_PORT, "name": "", "key": ""}
 
 
 ## "host", "host:port" or a ws:// URL → a ws:// URL (default port 7777).
@@ -253,7 +253,7 @@ func load_settings() -> void:
 	if json.parse(FileAccess.get_file_as_string(settings_path)) != OK or not (json.data is Dictionary):
 		return
 	for k in settings:
-		if json.data.get(k) is String:
+		if json.data.get(k) is String and not (k == "address" and Web.on()):  # a page only reaches its own server
 			settings[k] = json.data[k]
 
 
