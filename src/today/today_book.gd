@@ -10,7 +10,7 @@ const WEEK := 7
 ## What a try is until it ends: whoever closes the game has used it.
 const LEFT := "left"
 ## Why a try has no time.
-const WHY := {LEFT: "Given up", "red": "Red light", "rolled": "Rolled through the lights", "none": "No time"}
+const WHY := {LEFT: "Given up", "red": "Red light", "rolled": "Rolled through the lights", "none": "Without a time"}
 
 var path := ""
 ## day -> {"tries": [{"et", "mph", "why"}], "best": ghost without its car, or {}}

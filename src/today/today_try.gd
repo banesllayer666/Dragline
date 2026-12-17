@@ -88,7 +88,7 @@ func finished(run: DragRun) -> void:
 	if book.trophies > had:
 		lines.append(["Seven days with a time: a trophy for you.", PixelSkin.C_ACCENT])
 	close_card()
-	card = TodayCard.open(_race._ui, "%.3f s" % float(g.et) if why == "" else "No time", "Try %d of %d" % [number(), TodaysRun.TRIES], lines)
+	card = TodayCard.open(_race._ui, "%.3f s" % float(g.et) if why == "" else "Without a time", "Try %d of %d" % [number(), TodaysRun.TRIES], lines)
 	card.add_buttons(_race.restart if tries_left() > 0 else Callable(), _race.go_to_garage)
 
 
