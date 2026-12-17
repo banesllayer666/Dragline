@@ -15,7 +15,7 @@ const STEPS: Array = [
 	["running", "Full THROTTLE ({throttle}) now, with TRANSBRAKE held. Let go of TRANSBRAKE when the lamps turn green, not before!"],
 	["second", "Go! Keep THROTTLE down. Shift up ({shift_up}) when the red lamp lights."],
 	["finished", "Again at every red lamp, all the way to the line."],
-	["read", "That is your timeslip. R/T is how fast you reacted to green. 60' is your launch. 1/4 ET is the whole run: lower is better. MPH is your speed at the line."],
+	["read", "That is your timeslip. R/T is how fast you reacted to green. 18 m is your launch. 402 m is the whole run: lower is better. The km/h under it are your speed at the line."],
 	["read", "In a real race somebody stands beside you, and whoever is first over the line wins. {view} puts you in the driver's seat. Esc opens the menu, also to give up a race."],
 ]
 

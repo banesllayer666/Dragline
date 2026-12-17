@@ -23,6 +23,17 @@ static func prize(c: Career, kind: String, v: Venue, place := 1, rival := "") ->
 	return roundi(Career.payout(kind, place, RaceEvent.MAX_ENTRANTS if kind in ["wide", "bracket", "dial_in", "main_event", "cash_days"] else 2, v != null and (Career.is_ladder(v.id) or (c != null and c.pays_well(v.id, rival)))) * mult)
 
 
+## What both put in the pot in a race of one against one: the winner takes it on top of the prize, the loser pays it.
+const POT_SHARE := 0.15
+const POT_MIN := 50
+
+
+static func pot(c: Career, kind: String, v: Venue, rival := "") -> int:
+	if c == null or not kind in ["heads_up", "friendly"]:
+		return 0
+	return maxi(POT_MIN, roundi(prize(c, kind, v, 1, rival) * POT_SHARE / 10.0) * 10)
+
+
 ## The most a driver puts on a race against you: who loses often bets little.
 static func bet_limit(p: AiProfile) -> int:
 	return [0, 250, 500, 1000, 2000, 2000][clampi(p.skill, 1, 5)]

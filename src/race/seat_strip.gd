@@ -12,7 +12,7 @@ const ROAD := """
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 uniform vec3 road; uniform vec3 verge; uniform vec3 seam; uniform vec3 line;
-uniform float left; uniform float right; uniform float finish; uniform float nose;
+uniform float left; uniform float right; uniform float finish; uniform float nose; uniform float day = 0.0;
 varying vec3 w;
 void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 float dice(vec2 p) { return fract(sin(dot(mod(p, 977.0), vec2(12.9898, 78.233))) * 4375.85); }
@@ -40,7 +40,7 @@ void fragment() {
 	c = mix(grass, c, step(left, w.z) * step(w.z, right));
 	float ahead = w.x - nose;
 	float beam = smoothstep(0.5, 6.0, ahead) * (1.0 - smoothstep(18.0, 75.0, ahead)) * (1.0 - smoothstep(0.1, 1.0, abs(w.z) / (2.2 + max(ahead, 0.0) * 0.16)));
-	float night = 0.6 + 0.35 * (1.0 - smoothstep(0.0, 45.0, w.x));
+	float night = mix(0.6 + 0.35 * (1.0 - smoothstep(0.0, 45.0, w.x)), 1.0, day);
 	ALBEDO = c * (night + beam * vec3(0.75, 0.7, 0.55));
 }
 """
@@ -82,14 +82,17 @@ func _build(finish: float, left: float, right: float, sides: Vector2) -> void:
 	_road.set_shader_parameter("finish", finish)
 	var ground := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(1900, 500)
+	plane.size = Vector2(maxf(1900.0, finish + 1100.0), 500)
 	ground.mesh = plane
-	ground.position = Vector3(800, 0, 0)
+	ground.position = Vector3(plane.size.x / 2.0 - 150.0, 0, 0)
 	ground.material_override = _road
 	add_child(ground)
 	_build_sky()
 	_build_edges(s, left - 1.1, right + 1.1)
-	_build_people(left - 2.6, right + 2.6, finish)
+	if venue_id != TestGround.ID:
+		_build_people(left - 2.6, right + 2.6, finish)
+	else:
+		_road.set_shader_parameter("day", TestGround.light(Session.phase()))
 	_build_tree(LANE_M * (0.5 if sides.y > 0.0 else -0.5))
 	_build_finish(left - 0.8, right + 0.8, finish)
 	for b in TrackView.BOARDS:

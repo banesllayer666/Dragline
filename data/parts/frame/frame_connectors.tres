@@ -10,10 +10,10 @@ slot = "frame"
 engine_families = PackedStringArray()
 chassis = PackedStringArray()
 effects = {
-"mass_kg": 14.0,
+"mass_kg": 8.0,
 "rigidity_add": 0.25
 }
 price = 350
 install_hours = 5.0
 required_tool = "welder"
-weight_kg = 14.0
+weight_kg = 8.0

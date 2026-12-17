@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-const { choose } = createRequire(import.meta.url)('./player.js');
+const { choose, isPreview } = createRequire(import.meta.url)('./player.js');
 
 test('which career a browser starts with', () => {
   const is = (a, want, why) => assert.equal(choose({ id: 'me', have: 'me', known: 4, server: 4, ...a }), want, why);
@@ -17,4 +17,10 @@ test('which career a browser starts with', () => {
   is({ have: 'other', server: null, known: 7 }, 'fresh');
   is({ id: null, have: 'guest' }, 'keep');
   is({ id: null, have: 'me' }, 'fresh', 'a guest does not get the last player\'s career');
+});
+
+test("the preview keeps to itself", () => {
+  assert.ok(isPreview("/redline/preview/"));
+  assert.ok(isPreview("/redline/preview/index.html"));
+  assert.ok(!isPreview("/redline/play/"));
 });

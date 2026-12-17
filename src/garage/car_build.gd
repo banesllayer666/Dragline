@@ -329,7 +329,7 @@ func _engine_weight(s: CarSpec) -> void:
 			extra += float(parts[slot].effects.get("mass_kg", 0.0))
 	var at := 0.95 if s.rear_weight_fraction > 0.54 and not HEAVY_TAIL.has(model.id) else 0.05
 	if extra != 0.0:
-		s.rear_weight_fraction = snappedf(clampf((s.mass_kg * s.rear_weight_fraction + extra * at) / maxf(1.0, s.mass_kg + extra), 0.05, 0.95), 0.0001)
+		s.rear_weight_fraction = roundf(clampf((s.mass_kg * s.rear_weight_fraction + extra * at) / maxf(1.0, s.mass_kg + extra), 0.05, 0.95) * 10000.0) / 10000.0  # four places exactly: it travels as text
 
 
 ## What the fitted lines add outside the engine (engine lines are in effects()).

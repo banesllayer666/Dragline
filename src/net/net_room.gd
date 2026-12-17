@@ -393,7 +393,7 @@ static func _row_text(e: Dictionary) -> String:
 	if e.dnf or e.red_light:
 		return e.reason
 	if e.has("et"):
-		return "%.3f  (ET %.3f @ %.1f)" % [e.total_s, e.et, e.mph]
+		return "%.3f  (ET %.3f, %.1f km/h)" % [e.total_s, e.et, Units.kmh(e.mph)]
 	return "%.3f" % e.total_s
 
 

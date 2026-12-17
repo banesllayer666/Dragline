@@ -5,7 +5,7 @@ extends Node2D
 ## Long enough for the braking from any stage-1 trap speed.
 const TRACK_END_M := 650.0
 const FENCE_SPACING_M := 8.0
-const BOARDS := [[18.288, "60'"], [100.584, "330'"], [201.168, "1/8"], [304.8, "1000'"], [402.336, "1/4"], [804.672, "1/2"]]
+const BOARDS := [[18.288, "18 m"], [100.584, "100 m"], [201.168, "201 m"], [304.8, "305 m"], [402.336, "402 m"], [804.672, "805 m"], [1207.008, "1207 m"], [1609.344, "1609 m"]]
 const C_LINE := Color("e8e8e8")
 const C_BOARD := Color("1c2a3c")
 const C_BOARD_TEXT := Color("f2d24b")
@@ -56,7 +56,8 @@ func _draw() -> void:
 	var line := Color(_surface.line)
 	draw_rect(Rect2(x0, top - 40, x1 - x0, 12), Color(_surface.verge))
 	_draw_tufts(x0, x1, top)
-	_draw_people(top)
+	if venue_id != TestGround.ID:
+		_draw_people(top)
 	_draw_edge(x0, x1, top)
 	draw_texture_rect(_road, Rect2(x0, top - 28, x1 - x0, strip_h), true)
 	draw_rect(Rect2(x0, top - 28, x1 - x0, 1), line.darkened(0.25))

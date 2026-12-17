@@ -6,6 +6,7 @@ extends RefCounted
 ## road, seam (dark joints and patches), verge, line, post; edge: "wall", "rail", "fence" or "kerb".
 const PLAIN := {"road": "34343e", "seam": "2a2a32", "verge": "2f4a2a", "line": "d8d8d8", "post": "8a8f9e", "edge": "fence"}
 const BY_VENUE := {
+	"test_road": {"road": "54565a", "seam": "44464a", "verge": "52703c", "line": "d8d8d0", "post": "8a8f86", "edge": "none"},
 	"harlan_dragway": {"road": "3a3a44", "seam": "2e2e38", "verge": "2f4a2a", "line": "e8e8e8", "post": "9aa0b0", "edge": "wall"},
 	"mill_road": {"road": "32333a", "seam": "282930", "verge": "24381f", "line": "8a8560", "post": "6a5040", "edge": "fence"},
 	"truck_stop": {"road": "38363a", "seam": "2c2a2e", "verge": "3a3630", "line": "a89040", "post": "8a8f9e", "edge": "kerb"},

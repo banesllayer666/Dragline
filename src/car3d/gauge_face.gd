@@ -4,7 +4,7 @@ extends Node2D
 ## speedometer of the fifties or a display, in the car's own arrangement and colours or the ones the player chose.
 
 const SIZE := Vector2(320, 112)
-const TOP_MPH := 220.0
+const TOP_MPH := 223.694  # 360 km/h, what the dial says
 ## Arrangements: [what, x, y, radius].
 const LAYOUTS := {
 	"twin": [["rpm", 88, 56, 47], ["mph", 232, 56, 47], ["boost", 160, 31, 21], ["nos", 160, 80, 21]],
@@ -90,7 +90,7 @@ func _dial(what: String, p: Vector2, r: float) -> void:
 	draw_circle(p, r - 2.5, face)
 	draw_circle(p, r * 0.8, Color(accent, 0.07))
 	var small := r < 28.0
-	var steps := int(rpm_top() / 1000.0) if what == "rpm" else (11 if what == "mph" else 4)
+	var steps := int(rpm_top() / 1000.0) if what == "rpm" else (12 if what == "mph" else 4)
 	var font := PixelSkin.font("strong")
 	for i in steps + 1:
 		var v := Vector2.from_angle(deg_to_rad(135.0 + 270.0 * i / steps))
@@ -98,12 +98,12 @@ func _dial(what: String, p: Vector2, r: float) -> void:
 		draw_line(p + v * r * 0.74, p + v * r * 0.9, Color("ff4434") if hot else ink, 2.0)
 		if not small and (what == "rpm" or i % 2 == 0):
 			var fs := 11 if r > 40.0 else 9
-			draw_string(font, p + v * r * 0.55 + Vector2(-12, fs * 0.36), str(i if what == "rpm" else i * 20), HORIZONTAL_ALIGNMENT_CENTER, 24, fs, Color("ff6a5a") if hot else ink)
+			draw_string(font, p + v * r * 0.55 + Vector2(-12, fs * 0.36), str(i if what == "rpm" else i * 30), HORIZONTAL_ALIGNMENT_CENTER, 24, fs, Color("ff6a5a") if hot else ink)
 	if not small:
 		for i in steps:
 			var v := Vector2.from_angle(deg_to_rad(135.0 + 270.0 * (i + 0.5) / steps))
 			draw_line(p + v * r * 0.82, p + v * r * 0.9, Color(ink, 0.6), 1.0)
-	var title: String = {"rpm": "x1000", "mph": "MPH", "boost": "PSI", "nos": "NOS"}[what]
+	var title: String = {"rpm": "x1000", "mph": "km/h", "boost": "BAR", "nos": "NOS"}[what]
 	draw_string(font, p + Vector2(-r, r * 0.74), title, HORIZONTAL_ALIGNMENT_CENTER, r * 2, 8 if not small else 7, Color(ink, 0.75))
 	var a := deg_to_rad(135.0 + 270.0 * float(needles[what]))
 	var v := Vector2.from_angle(a)
@@ -117,11 +117,11 @@ func _half(foot: Vector2, r: float) -> void:
 	draw_circle(foot, r, ring_c)
 	draw_circle(foot, r - 3.0, face)
 	draw_rect(Rect2(foot.x - r, foot.y, r * 2, 120), Color("0b0b0f"))
-	for i in 12:
-		var v := Vector2.from_angle(PI + PI * (0.05 + 0.9 * i / 11.0))
+	for i in 13:
+		var v := Vector2.from_angle(PI + PI * (0.05 + 0.9 * i / 12.0))
 		draw_line(foot + v * r * 0.84, foot + v * r * 0.94, ink, 2.0)
 		if i % 2 == 0:
-			draw_string(PixelSkin.font("strong"), foot + v * r * 0.68 + Vector2(-14, 4), str(i * 20), HORIZONTAL_ALIGNMENT_CENTER, 28, 11, ink)
+			draw_string(PixelSkin.font("strong"), foot + v * r * 0.68 + Vector2(-14, 4), str(i * 30), HORIZONTAL_ALIGNMENT_CENTER, 28, 11, ink)
 	var b := Vector2.from_angle(PI + PI * (0.05 + 0.9 * float(needles.mph)))
 	draw_line(foot, foot + b * r * 0.86, needle, 3.0)
 	draw_circle(foot, 7.0, Color("2a2a30"))
@@ -140,8 +140,8 @@ func _screen(b: Rect2) -> void:
 	var head := PixelSkin.font("head")
 	var fs := int(b.size.y * 0.46)
 	var y := b.position.y + b.size.y * 0.78
-	draw_string(head, Vector2(b.position.x, y), "%d" % roundi(float(needles.mph) * TOP_MPH), HORIZONTAL_ALIGNMENT_CENTER, b.size.x, fs, Color("f0f4ff"))
-	draw_string(PixelSkin.font("strong"), Vector2(b.position.x + 6, y), "MPH", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.6))
+	draw_string(head, Vector2(b.position.x, y), "%d" % roundi(Units.kmh(float(needles.mph) * TOP_MPH)), HORIZONTAL_ALIGNMENT_CENTER, b.size.x, fs, Color("f0f4ff"))
+	draw_string(PixelSkin.font("strong"), Vector2(b.position.x + 6, y), "km/h", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1, 1, 1, 0.6))
 	if run != null:
 		draw_string(head, Vector2(b.end.x - 44, y), "-" if run.car.is_shifting else str(run.car.gear), HORIZONTAL_ALIGNMENT_RIGHT, 38, int(fs * 0.8), accent)
 	var half := b.size.x / 2.0 - 8.0

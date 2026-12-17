@@ -82,7 +82,7 @@ func _draw_corner() -> void:
 	var left := 4.0 if CockpitData.of(CarCatalog.id_for_name(car.spec.display_name)).x > 240.0 else 398.0
 	_plate(Rect2(left, 246, 78, 20), Color("1a1c26"))
 	draw_string(PixelSkin.font("head"), Vector2(left + 5, 262), "-" if car.is_shifting else str(car.gear), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, PixelSkin.C_ACCENT)
-	draw_string(PixelSkin.font("head"), Vector2(left + 18, 261), "%d mph" % int(display_speed_mps * Timeslip.MPS_TO_MPH), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, C_TEXT)
+	draw_string(PixelSkin.font("head"), Vector2(left + 18, 261), "%d km/h" % int(display_speed_mps * 3.6), HORIZONTAL_ALIGNMENT_LEFT, -1, 12, C_TEXT)
 	if car.spec.nos_capacity_s > 0.0:
 		draw_rect(Rect2(left + 58, 251, 15, 10), Color("0c0c14"))
 		draw_rect(Rect2(left + 59, 252, 13.0 * car.nos_remaining_s / car.spec.nos_capacity_s, 8), _nos_color())
@@ -199,8 +199,8 @@ func _draw_dash(font: Font) -> void:
 	_plate(Rect2(260, 238, 22, 25), Color("0e1018"))
 	draw_string(font, Vector2(260, 257), "-" if car.is_shifting else str(car.gear), HORIZONTAL_ALIGNMENT_CENTER, 22, 16, PixelSkin.C_ACCENT)
 	_plate(Rect2(287, 238, 88, 25), Color("0e1018"))
-	draw_string(font, Vector2(290, 257), str(int(display_speed_mps * Timeslip.MPS_TO_MPH)), HORIZONTAL_ALIGNMENT_RIGHT, 48, 16, C_TEXT)
-	draw_string(font, Vector2(342, 257), "MPH", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, PixelSkin.C_DIM)
+	draw_string(font, Vector2(290, 257), str(int(display_speed_mps * 3.6)), HORIZONTAL_ALIGNMENT_RIGHT, 48, 16, C_TEXT)
+	draw_string(font, Vector2(342, 257), "km/h", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, PixelSkin.C_DIM)
 	var cap := maxf(car.spec.nos_capacity_s, 0.001)
 	draw_string(font, Vector2(382, 247), "NOS", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, _nos_color())
 	draw_rect(Rect2(402, 239, 62, 9), Color("0c0c14"))  # the bottle, lying down

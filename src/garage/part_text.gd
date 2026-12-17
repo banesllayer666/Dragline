@@ -47,7 +47,7 @@ static func effects(p: Part) -> String:
 			"fuel_support_hp":
 				out.append("feeds %d hp" % int(v))
 			"boost_max_psi":
-				out.append("up to %d psi boost" % int(v))
+				out.append("up to %.2f bar boost" % Units.bar(float(v)))
 			"nos_stages":
 				out.append("%d stage%s" % [int(v), "" if int(v) == 1 else "s"])
 			"nos_max_jet_hp":

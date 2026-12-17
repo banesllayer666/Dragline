@@ -98,11 +98,11 @@ const PARTS := [
 	["body", "slippery", "Wind-tunnel body", {"mass_kg": -95.0, "drag_area_m2": -0.14, "rigidity_add": -0.08}, 8800, 12.0, "welder", 3, ANY],
 	["tyres", "pro_slick", "Pro slicks", {"tyre_grip": 2.2, "tyre_radius_m": 0.34, "tyre_opt_psi": 11.0, "tyre_opt_c": 88.0, "tyre_window_c": 7.0}, 2200, 1.0, "", 3, ANY],
 	# What holds the car together (stage 21): stiffer, and nearly always heavier.
-	["frame", "frame_connectors", "Frame connectors", {"rigidity_add": 0.25, "mass_kg": 14.0}, 350, 5.0, "welder", 1, ANY],
-	["frame", "welded_shell", "Seam-welded shell", {"rigidity_add": 0.45, "mass_kg": 9.0}, 800, 24.0, "welder", 2, ANY],
-	["frame", "roll_bar", "Roll bar", {"rigidity_add": 0.5, "mass_kg": 36.0, "handling_add": 0.02, "protection": 1}, 1100, 10.0, "welder", 2, ANY],
-	["frame", "roll_cage", "Roll cage", {"rigidity_add": 0.95, "mass_kg": 68.0, "handling_add": 0.04, "protection": 2}, 2800, 18.0, "welder", 3, ANY],
-	["frame", "tube_chassis", "Tube chassis", {"rigidity_add": 1.9, "mass_kg": -40.0, "handling_add": 0.06, "protection": 2}, 14500, 40.0, "welder", 3, ANY],
+	["frame", "frame_connectors", "Frame connectors", {"rigidity_add": 0.25, "mass_kg": 8.0}, 350, 5.0, "welder", 1, ANY],
+	["frame", "welded_shell", "Seam-welded shell", {"rigidity_add": 0.45, "mass_kg": 14.0}, 800, 24.0, "welder", 2, ANY],
+	["frame", "roll_bar", "Roll bar", {"rigidity_add": 0.5, "mass_kg": 24.0, "handling_add": 0.02, "protection": 1}, 700, 8.0, "", 2, ANY],
+	["frame", "roll_cage", "Roll cage", {"rigidity_add": 0.95, "mass_kg": 50.0, "handling_add": 0.04, "protection": 2}, 2200, 14.0, "welder", 3, ANY],
+	["frame", "tube_chassis", "Tube chassis", {"rigidity_add": 1.9, "mass_kg": 30.0, "handling_add": 0.06, "protection": 2}, 14500, 40.0, "welder", 3, ANY],
 	# Automatic gearboxes (stage 22): a converter instead of a clutch.
 	["gearbox", "auto_3", "Three-speed automatic", {"gear_ratios": [2.48, 1.48, 1.0], "shift_time_s": 0.16, "mass_kg": 22.0, "efficiency_add": -0.03, "automatic": true, "stall_min": 1800.0, "stall_max": 2800.0, "converter_mult": 1.9}, 1400, 9.0, "lift", 1, ANY],
 	["gearbox", "auto_6", "Six-speed automatic", {"gear_ratios": [4.06, 2.37, 1.55, 1.16, 0.85, 0.67], "shift_time_s": 0.09, "mass_kg": 34.0, "efficiency_add": -0.01, "automatic": true, "stall_min": 2000.0, "stall_max": 3600.0, "converter_mult": 1.8}, 4800, 11.0, "lift", 2, ANY],

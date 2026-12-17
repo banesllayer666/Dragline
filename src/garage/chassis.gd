@@ -5,9 +5,9 @@ extends RefCounted
 ## Also what a legal strip asks for before it lets a quick car run.
 
 ## Torque at the driven wheels a kind of car takes, against its weight on tyres of the usual size.
-const KINDS := {"Classic": 1.06, "Muscle": 1.22, "Hot hatch": 1.22, "Sports": 1.26, "Truck": 1.3, "Modern": 1.5, "Track": 1.9, "Supercar": 2.0, "Hypercar": 2.4}
+const KINDS := {"Classic": 1.06, "Muscle": 1.28, "Hot hatch": 1.22, "Sports": 1.4, "Truck": 1.3, "Modern": 1.5, "Track": 1.9, "Supercar": 2.0, "Hypercar": 2.4}
 ## Open cars have no roof to hold them together; a rail or a race car is nothing but tubes.
-const OWN := {"kanzai_mame": 0.95, "ashdown_wisp": 0.7, "vortek_deuce": 0.85, "vortek_rail": 1.6, "vortek_outlaw": 1.5, "vortek_reaper": 1.3}
+const OWN := {"ashdown_wisp": 0.7, "vortek_deuce": 0.85, "vortek_rail": 1.6, "vortek_outlaw": 1.5, "vortek_reaper": 1.3}
 const USUAL_RADIUS_M := 0.32
 ## No car twists as it left the factory: at least this much over what its own engine and tyres can do.
 const FACTORY_ROOM := 1.12
@@ -78,6 +78,7 @@ static func load_nm(s: CarSpec) -> float:
 	if engine > s.clutch_nm:
 		engine = s.clutch_nm + (engine - s.clutch_nm) * CarSim.CLUTCH_SLIP_PASSES
 	var sent := engine * s.gear_ratios[0] * s.final_drive * s.drivetrain_efficiency
+	var grip := s.tyre_grip * (1.0 + CarSim.WARM_GRIP)  # on tyres that are warm
 	var w := s.mass_kg * CarSim.G
 	var held := w
 	var grip := s.tyre_grip * (1.0 + CarSim.WARM_GRIP)  # after a good burnout, or the sheet would promise too much

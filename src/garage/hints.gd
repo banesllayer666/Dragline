@@ -15,6 +15,7 @@ const ALL := {
 	"meet": ["The meet", "Everybody who races is here. A green edge on a name means you haven't beaten them yet. Click a car to race its owner, or look at tonight's events below."],
 	"under": ["The Undermarket", "No rules, no papers. What you buy here is fast and doesn't last. One special race a night."],
 	"parts": ["Fitting parts", "Choose a slot on the left, then a part. You see what it changes and how long it takes, with the tool and by hand."],
+	"testdrive": ["Try it first", "The road by the old airfield is always free. Change one thing, drive, look at the slip: that is how you find what your car likes."],
 	"tune": ["Tuning", "Settings cost nothing. Start with the launch revs: high enough to pull, low enough not to spin. Then measure on the dyno."],
 	"dyno": ["The dyno", "The curve shows power at every engine speed. Shift a little after its highest point."],
 	"service": ["Service", "Worn parts lose power and break. Renew the worst one first, and repair faults before you race."],

@@ -61,7 +61,7 @@ func test_panel_eighth_lines():
 	var panel: TimeslipPanel = autofree(TimeslipPanel.new())
 	panel.show_slip(e)
 	var text := "\n".join(panel.lines())
-	assert_true(text.contains("1/8 ET"), text)
+	assert_true(text.contains("201 m"), text)
 	assert_false(text.contains("1/4"), text)
 	assert_false(text.contains("1000'"), text)
 
