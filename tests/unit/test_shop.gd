@@ -45,6 +45,7 @@ func test_used_offers_ranges_and_determinism():
 	assert_eq(a.used_offers, b.used_offers)
 	assert_eq(a.used_offers.size(), 4)
 	var faults := 0
+	var can := 0
 	for d in 60:
 		a.end_day()
 		for o in a.used_offers:
@@ -52,10 +53,11 @@ func test_used_offers_ranges_and_determinism():
 			assert_gt(p.price, 0, "no stock parts on the used market")
 			assert_between(float(o.price), p.price * 0.45 - 1.0, p.price * 0.65 + 1.0)
 			assert_between(o.wear, 30.0, 70.0)
+			can += 1 if not FaultCatalog.for_slot(p.slot).is_empty() else 0
 			if o.fault != "":
 				faults += 1
 				assert_eq(FaultCatalog.get_fault(o.fault).slot, p.slot)
-	assert_between(faults, 20, 110, "about a quarter of 240 offers, where the slot has faults")
+	assert_between(float(faults) / maxi(1, can), 0.12, 0.45, "about a quarter of the offers where the slot has faults")
 
 
 func test_buy_used():

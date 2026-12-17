@@ -116,7 +116,7 @@ func test_junkyard_offers_each_morning():
 		Session.career.money = 50000
 		assert_eq(Session.career.junk_offers.size(), Career.JUNK_OFFERS)
 		for o in Session.career.junk_offers:
-			total += 1
+			total += 1 if not FaultCatalog.for_slot(PartCatalog.get_part(o.part).slot).is_empty() else 0  # where the slot has faults
 			var line: String = o.get("line", "standard")
 			seen_lines[line] = true
 			seen_fault += 1 if o.fault != "" else 0
