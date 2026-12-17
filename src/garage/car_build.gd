@@ -3,7 +3,7 @@ extends RefCounted
 ## A car as the player has built it: model + installed parts + tune.
 ## to_spec() is the single, pure place where parts and tune become the CarSpec that races.
 
-const OPTIONAL_SLOTS: PackedStringArray = ["power_adder", "nos", "wheelie_bars", "body", "frame"]
+const OPTIONAL_SLOTS: PackedStringArray = ["power_adder", "nos", "wheelie_bars", "body", "frame", "exhaust", "cooling", "driveshaft", "wheels", "electronics"]
 
 var model: CarModel
 var parts: Dictionary = {}  ## slot -> Part
@@ -166,9 +166,33 @@ func clamped_tune() -> Tune:
 	else:
 		t.tyre_pressure_psi = minf(t.tyre_pressure_psi, 40.0)
 	t.ballast_kg = clampf(t.ballast_kg, 0.0, 150.0)
+	t.stall_rpm = clampf(t.stall_rpm, float(fx.get("stall_min", 0.0)), float(fx.get("stall_max", 0.0)))
+	t.boost_by_gear = _shares(t.boost_by_gear, gears) if fx.get("boost_by_gear", false) and parts.has("power_adder") else PackedFloat32Array()
+	t.timing_by_gear = _degrees(t.timing_by_gear, gears) if fx.get("timing_by_gear", false) else PackedFloat32Array()
+	t.traction_control = clampf(t.traction_control, 0.0, 1.0) if fx.has("traction_control") else 0.0
+	t.fuel = clampi(t.fuel, 0, 3)
+	t.front_rebound = clampi(t.front_rebound, 0, 10)
+	t.rear_rebound = clampi(t.rear_rebound, 0, 10)
+	t.wheelie_bar = clampi(t.wheelie_bar, 0, 10)
 	t.front_shock = clampi(t.front_shock, 0, 10)
 	t.rear_shock = clampi(t.rear_shock, 0, 10)
 	return t
+
+
+## A share of the full boost for every gear, 0.2..1 (missing = all of it).
+static func _shares(a: PackedFloat32Array, gears: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for i in gears:
+		out.append(clampf(a[i], 0.2, 1.0) if i < a.size() else 1.0)
+	return out
+
+
+## Degrees of ignition taken out in every gear, 0..15 (missing = none).
+static func _degrees(a: PackedFloat32Array, gears: int) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for i in gears:
+		out.append(clampf(a[i], 0.0, 15.0) if i < a.size() else 0.0)
+	return out
 
 
 const BEST_AFR := 12.5
@@ -206,7 +230,8 @@ func line_perf(slot: String) -> float:
 
 func effects() -> Dictionary:
 	var fx := {"torque_mult": 1.0, "rpm_shift": 0.0, "mass_kg": 0.0, "drag_area_m2": 0.0,
-		"efficiency_add": 0.0, "weight_transfer_add": 0.0, "handling_add": 0.0, "rigidity_add": 0.0, "rev_limiter_max": INF}
+		"efficiency_add": 0.0, "weight_transfer_add": 0.0, "handling_add": 0.0, "rigidity_add": 0.0, "wheel_inertia_add": 0.0,
+		"cool_rate_add": 0.0, "heat_add": 0.0, "knock_margin": 0.0, "rev_limiter_max": INF}
 	for slot in Part.SLOTS:
 		if not parts.has(slot):
 			continue
@@ -216,7 +241,7 @@ func effects() -> Dictionary:
 			match k:
 				"torque_mult":
 					fx[k] *= float(v)
-				"rpm_shift", "mass_kg", "drag_area_m2", "efficiency_add", "weight_transfer_add", "handling_add", "rigidity_add":
+				"rpm_shift", "mass_kg", "drag_area_m2", "efficiency_add", "weight_transfer_add", "handling_add", "rigidity_add", "wheel_inertia_add", "cool_rate_add", "heat_add", "knock_margin":
 					fx[k] += float(v)
 				"rev_limiter_max":
 					fx[k] = minf(fx[k], float(v))

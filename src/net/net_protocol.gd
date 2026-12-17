@@ -4,7 +4,7 @@ extends RefCounted
 ## snapshot (a CarSpec as plain JSON) and a sanity check for reported results.
 
 ## Content + physics version: only matching builds can race each other.
-const VERSION := "rg-0.15"
+const VERSION := "rg-0.16"
 const DEFAULT_PORT := 7777
 
 const FLOAT_FIELDS: PackedStringArray = ["mass_kg", "idle_rpm", "rev_limiter_rpm", "shift_light_rpm",
@@ -12,8 +12,9 @@ const FLOAT_FIELDS: PackedStringArray = ["mass_kg", "idle_rpm", "rev_limiter_rpm
 	"rear_weight_fraction", "cg_height_m", "wheelbase_m", "drag_area_m2", "rolling_resistance", "nos_hp",
 	"nos_capacity_s", "nos_min_rpm", "clutch_lock_rpm_s", "weight_transfer_mult", "boost_psi", "spool_rpm",
 	"afr", "air_density", "misfire_rpm", "cutout_at_m", "break_at_m", "drive", "handling", "clutch_nm",
-	"rigidity_nm", "track_c", "tyre_opt_c", "tyre_window_c"]
-const FLOAT_ARRAY_FIELDS: PackedStringArray = ["gear_ratios", "nos_hp_by_gear"]
+	"rigidity_nm", "track_c", "tyre_opt_c", "tyre_window_c",
+	"wheel_inertia_kg", "automatic", "stall_rpm", "converter_mult", "traction_control", "engine_c", "exhaust_open", "bar_height", "settle_rate"]
+const FLOAT_ARRAY_FIELDS: PackedStringArray = ["gear_ratios", "nos_hp_by_gear", "boost_by_gear", "torque_by_gear"]
 
 
 static func encode(msg: Dictionary) -> String:
@@ -60,6 +61,8 @@ const LIMITS := {
 	"afr": [1.0, 40.0], "air_density": [0.3, 3.0], "misfire_rpm": [0.0, 25000.0], "cutout_at_m": [-10.0, 100000.0], "break_at_m": [-10.0, 100000.0],
 	"drive": [0.0, 2.0], "handling": [0.0, 1.0], "clutch_nm": [1.0, 10000000.0],
 	"rigidity_nm": [50.0, 1000000000.0], "track_c": [-60.0, 120.0], "tyre_opt_c": [0.0, 250.0], "tyre_window_c": [0.5, 100.0],
+	"wheel_inertia_kg": [20.0, 1000.0], "automatic": [0.0, 1.0], "stall_rpm": [0.0, 12000.0], "converter_mult": [1.0, 4.0], "traction_control": [0.0, 1.0],
+	"engine_c": [-60.0, 250.0], "exhaust_open": [0.0, 1.0], "bar_height": [0.0, 1.0], "settle_rate": [0.1, 5.0],
 }
 const MAX_CURVE := 256
 const MAX_GEARS := 12
@@ -74,9 +77,13 @@ static func _within(f: String, v: float) -> bool:
 static func fill_old(car) -> void:
 	if car is Dictionary:
 		var usual := CarSpec.new()
-		for f in ["rigidity_nm", "track_c", "tyre_opt_c", "tyre_window_c"]:
+		for f in ["rigidity_nm", "track_c", "tyre_opt_c", "tyre_window_c", "wheel_inertia_kg", "automatic", "stall_rpm", "converter_mult",
+				"traction_control", "engine_c", "exhaust_open", "bar_height", "settle_rate"]:
 			if not car.has(f):
 				car[f] = usual.get(f)
+		for f in ["boost_by_gear", "torque_by_gear"]:
+			if not car.has(f):
+				car[f] = []
 
 
 ## A CarSpec from a snapshot, or null when anything is missing, mistyped or impossible.

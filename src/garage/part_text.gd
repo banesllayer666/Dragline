@@ -4,7 +4,8 @@ extends RefCounted
 
 const SLOT_NAMES := {"short_block": "Engine block", "cams": "Camshafts", "heads": "Cylinder heads", "intake": "Intake", "fuel_system": "Fuel system",
 	"ignition": "Ignition", "power_adder": "Turbo / blower", "nos": "Nitrous", "gearbox": "Gearbox", "differential": "Differential", "clutch": "Clutch",
-	"suspension_front": "Front suspension", "suspension_rear": "Rear suspension", "wheelie_bars": "Wheelie bars", "tyres": "Tyres", "body": "Bodywork", "frame": "Chassis"}
+	"suspension_front": "Front suspension", "suspension_rear": "Rear suspension", "wheelie_bars": "Wheelie bars", "tyres": "Tyres", "body": "Bodywork", "frame": "Chassis",
+	"exhaust": "Exhaust", "cooling": "Cooling", "driveshaft": "Shafts and axles", "wheels": "Wheels", "electronics": "Electronics"}
 ## The same places on an electric car.
 const ELECTRIC_NAMES := {"short_block": "Motor", "cams": "Controller", "heads": "Inverter", "intake": "Cooling", "gearbox": "Reduction gear", "fuel_system": "Battery", "ignition": "Software"}
 const TOOL_NAMES := {"lift": "Car lift", "welder": "Welder", "engine_hoist": "Engine hoist", "dyno": "Dyno", "bay_3": "Garage bay 3", "bay_4": "Garage bay 4"}

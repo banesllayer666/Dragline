@@ -59,6 +59,26 @@ extends Resource
 @export var tyre_opt_c: float = 58.0
 @export var tyre_window_c: float = 10.0
 
+## Turning parts between engine and road (wheels, shafts), as weight the engine has to spin up.
+@export var wheel_inertia_kg: float = 150.0
+## 1 = automatic: a torque converter instead of a clutch, letting go at stall_rpm and multiplying torque while it slips.
+@export var automatic: float = 0.0
+@export var stall_rpm: float = 0.0
+@export var converter_mult: float = 1.0
+## × boost and × torque in every gear (index 0 = 1st). Empty = all of it.
+@export var boost_by_gear: PackedFloat32Array = PackedFloat32Array()
+@export var torque_by_gear: PackedFloat32Array = PackedFloat32Array()
+## 0 = none .. 1 = cuts at the first slip.
+@export var traction_control: float = 0.0
+## The engine's temperature at the start of a run, and how its power takes it (see EngineHeat).
+@export var engine_c: float = 90.0
+## 0 = silenced .. 1 = open pipes (what you hear, and what the neighbours hear).
+@export var exhaust_open: float = 0.2
+## 0 low .. 1 high: how far the nose may come up before the wheelie bars catch it.
+@export var bar_height: float = 0.5
+## How quickly the weight goes back and how quickly it comes down again; 1 = as ever.
+@export var settle_rate: float = 1.0
+
 const BOOST_EFFICIENCY := 0.7
 const ATMOSPHERE_PSI := 14.7
 

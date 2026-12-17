@@ -6,7 +6,8 @@ extends RefCounted
 ## Wear per run in %, at stress 1 and quality 2.
 const SLOT_WEAR := {"tyres": 2.2, "clutch": 1.2, "nos": 0.6, "power_adder": 0.5, "gearbox": 0.4,
 	"differential": 0.5, "ignition": 0.5, "fuel_system": 0.5, "short_block": 0.3, "heads": 0.35,
-	"cams": 0.4, "intake": 0.2, "suspension_front": 0.2, "suspension_rear": 0.2, "wheelie_bars": 0.2, "body": 0.05, "frame": 0.03}
+	"cams": 0.4, "intake": 0.2, "suspension_front": 0.2, "suspension_rear": 0.2, "wheelie_bars": 0.2, "body": 0.05, "frame": 0.03,
+	"exhaust": 0.1, "cooling": 0.2, "driveshaft": 0.3, "wheels": 0.1, "electronics": 0.05}
 const QUALITY_FACTOR := {1: 1.5, 2: 1.0, 3: 0.7}
 const FAULT_RATE := 0.25
 const BLACK_WEAR := 2.0

@@ -31,7 +31,7 @@ extends Resource
 const FAMILY_NAMES := {"vortek_v8": "Vortek engine", "kanzai_i6": "Kanzai engine", "euro_six": "European engine", "exotic_v12": "exotic engine", "electric": "electric motor"}
 const DRIVES := ["Rear-wheel drive", "Front-wheel drive", "All-wheel drive"]
 ## What an electric car hasn't got.
-const NOT_ELECTRIC: PackedStringArray = ["gearbox", "fuel_system", "ignition", "power_adder", "nos"]
+const NOT_ELECTRIC: PackedStringArray = ["gearbox", "fuel_system", "ignition", "power_adder", "nos", "exhaust", "cooling", "electronics"]
 
 
 func is_electric() -> bool:
