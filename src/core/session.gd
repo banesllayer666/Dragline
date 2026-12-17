@@ -57,6 +57,8 @@ func _init() -> void:
 func _ready() -> void:
 	if Web.on():
 		Web.start()
+	elif Preview.on() and DisplayServer.get_name() != "headless":
+		Preview.bring_career()
 
 
 func model() -> CarModel:
