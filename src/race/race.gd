@@ -74,6 +74,12 @@ var _online := false
 var _next_sent := false
 var _lost_shown := false
 var _pit_panel: PanelContainer = null
+## Which lane to take (LaneCard), while that is the question. The race waits.
+var lane_card: LaneCard = null
+## The lane every car is in for this race (Lanes.LEFT, RIGHT), -1 = it doesn't matter; and how far ahead of the line it stands.
+var _sides: Array[int] = []
+var _ahead: Array[float] = []
+var _jumped := false
 ## Drives your car when you sent a contracted driver (you watch).
 var _driver_ai: AiDriver = null
 ## The recorded pass in the second lane of a solo run, or null.
@@ -147,6 +153,8 @@ func start_new_run(seed: int) -> void:
 	_human_done = false
 	_results_shown = false
 	_ghost_run = null
+	_close_lane_card()
+	_jumped = false
 	timeslip_panel.visible = false
 	fx.clear()
 	overlay.clear()
@@ -165,12 +173,13 @@ func start_new_run(seed: int) -> void:
 		if race_def.is_empty():
 			_show_event_over()
 			return
+		Session.event.lanes.settle(Session.event, race_def)
 		_build_event_race(seed)
 	else:
 		race = null
 		human_lane = 0
 		var v := WorldData.venue(track_view.venue_id)
-		spec = (Session.night_at(v) if _speed_run() else Session.tonight()).apply(Session.race_spec())  # wear and faults change between passes
+		spec = (Session.night_at(v) if _speed_run() else Session.tonight()).apply(Session.race_spec(), _solo_lane())  # wear and faults change between passes
 		run = DragRun.new(spec, ChristmasTree.TreeType.FLAG if _speed_run() else tree_type, seed)
 		if _speed_run():
 			run.finish_m = v.finish_m
@@ -203,8 +212,44 @@ func start_new_run(seed: int) -> void:
 	var dry := Fuel.short_of_money(Session.build, Session.career)
 	if dry != "":
 		hud.watch_text = dry  # it matters more than who drives
+	hud.ahead = _ahead
+	hud.lane_text = Session.event.lanes.told(Session.event, race_def) if is_event_mode() and race != null else ""
+	hud.start_hint = _break_hint()
 	_update_buttons()
 	_update_views()
+	if is_event_mode() and race != null and Session.event.lanes.asks():
+		lane_card = LaneCard.open(_ui, Session.event, race_def)
+		lane_card.chosen.connect(take_lane.bind(seed))
+		hud.slip_out = true  # what to do next comes after this
+
+
+## Your word on the lanes (-1 = let them choose), and the cars line up.
+func take_lane(lane: int, seed: int) -> void:
+	var ev := Session.event
+	if lane < 0:
+		ev.lanes.let_them(ev, race_def, Session.career)
+	else:
+		ev.lanes.take(race_def, ev.lanes.who, lane)
+	start_new_run(seed)
+
+
+func _close_lane_card() -> void:
+	if lane_card != null:
+		lane_card.queue_free()
+		lane_card = null
+
+
+## Alone on a strip you are on the right. The airfield road is the same all over.
+func _solo_lane() -> int:
+	return -1 if _testing or Session.lesson else Lanes.SOLO
+
+
+## On a grudge night somebody may have the break: what to do then.
+func _break_hint() -> String:
+	var gr := race as GrudgeRace
+	if gr == null or gr.break_lane < 0 or human_lane < 0:
+		return ""
+	return ("Your break: let go of TRANSBRAKE (%s) when you like" if gr.break_lane == human_lane else "Their break: let go of TRANSBRAKE (%s) when they move") % _key("transbrake")
 
 
 ## Alone on the airfield road, for the sake of knowing (TestGround).
@@ -274,6 +319,8 @@ func _input(event: InputEvent) -> void:
 ## R: solo → restart the pass. Event → after the race, go on; during it, forfeit (a race can't
 ## be wiped and re-run, so a red light still loses).
 func restart() -> void:
+	if lane_card != null and is_event_mode():  # given up before it was chosen
+		_close_lane_card()
 	if _online:
 		_online_restart()
 	elif not is_event_mode():
@@ -423,7 +470,7 @@ func _build_event_race(seed: int) -> void:
 		if e.is_human:
 			human_lane = k
 			var cond: Conditions = ev.conditions if ev.conditions != null else Conditions.standard()
-			var mine := cond.apply(Session.race_spec())
+			var mine := cond.apply(Session.race_spec(), ev.lanes.side_of(race_def.entrants[k]))
 			EngineHeat.apply(mine, ev.engine_c)
 			if ev.driver_id != "" and ev.plan.get("soft_launch", false):
 				mine.launch_rpm = maxf(mine.idle_rpm + 500.0, mine.launch_rpm - 800.0)
@@ -436,7 +483,10 @@ func _build_event_race(seed: int) -> void:
 		else:
 			specs.append(ev.race_spec(race_def.entrants[k]))
 			_ai_drivers[k] = AiDriver.new(e.profile, seed * 8 + k)
-	race = MultiRace.new(specs, ev.tree_type, seed, ev.finish_m, ev.race_delays(race_def.entrants), ev.race_dials(race_def.entrants))
+	if ev.no_times:
+		race = GrudgeRace.new(specs, seed, ev.finish_m, race_def.entrants.map(func(i): return ev.ahead.get(i, 0.0)), race_def.entrants.find(ev.break_for), ev.break_for == race_def.entrants[human_lane])
+	else:
+		race = MultiRace.new(specs, ev.tree_type, seed, ev.finish_m, ev.race_delays(race_def.entrants), ev.race_dials(race_def.entrants))
 	run = race.lanes[maxi(human_lane, 0)]
 	_set_lane_views(specs.size())
 
@@ -450,8 +500,9 @@ func _set_lane_views(n: int) -> void:
 	for list in [_was_shifting, _was_running, _was_broken]:
 		list.resize(n)
 		list.fill(false)
+	_note_lanes(n)
 	track_view.set_lanes(n, lane_spacing(n))
-	track_view.finish_m = run.finish_m if run != null else Timeslip.QUARTER_M
+	track_view.finish_m = (run.finish_m + _ahead[clampi(human_lane, 0, n - 1)]) if run != null else Timeslip.QUARTER_M
 	track_view.queue_redraw()
 	var names := _lane_names(n)
 	for i in n:
@@ -474,7 +525,7 @@ func _set_lane_views(n: int) -> void:
 		if _ghost_run != null and race == null and net_race == null and i == 1:
 			v.livery = Livery.from_dict(Session.ghost.look)
 			v.modulate.a = 0.6
-		v.z_index = n - display_order(i)  # the human's (front) lane draws on top
+		v.z_index = n - _row(i)  # the front lane draws on top
 		add_child(v)
 		lane_views.append(v)
 		_view_front.append(DragRun.START_FRONT_M)
@@ -520,9 +571,46 @@ func display_order(i: int) -> int:
 	return 0 if i == human_lane else (i + 1 if i < human_lane else i)
 
 
-## Screen y of a lane's ground line: the human is always the front (bottom) lane.
+## Screen y of a lane's ground line: the right lane is the front (bottom) one, and the human's where that makes no difference.
 func lane_y(i: int) -> float:
-	return GROUND_Y - display_order(i) * lane_spacing(lane_views.size())
+	return GROUND_Y - _row(i) * lane_spacing(lane_views.size())
+
+
+func _row(i: int) -> int:
+	return (0 if _sides[i] == Lanes.RIGHT else 1) if i < _sides.size() and _sides[i] >= 0 else display_order(i)
+
+
+## Who is in which lane and how far out, and what their rubber looks like, for this race.
+func _note_lanes(n: int) -> void:
+	_sides.resize(n)
+	_sides.fill(-1)
+	_ahead.resize(n)
+	_ahead.fill(0.0)
+	if race != null and net_race == null and is_event_mode():
+		for i in n:
+			_sides[i] = Session.event.lanes.side_of(race_def.entrants[i])
+			_ahead[i] = float(Session.event.ahead.get(race_def.entrants[i], 0.0))
+		if Session.event.lanes.asks() and n == 2:  # nobody has chosen yet: the track shows both, and you stand on the right
+			for i in n:
+				_sides[i] = Lanes.RIGHT if i == human_lane else Lanes.LEFT
+	elif race == null and net_race == null and _solo_lane() >= 0:
+		for i in n:
+			_sides[i] = Lanes.RIGHT if i == 0 else Lanes.LEFT
+	var c := _night()
+	var differ := _sides[0] >= 0 and not c.has_equal_lanes()
+	track_view.inks = [Lanes.ink(c.lane_grip[Lanes.RIGHT]), Lanes.ink(c.lane_grip[Lanes.LEFT])] if differ else []
+	track_view.bumps = [c.lane_bump[Lanes.RIGHT], c.lane_bump[Lanes.LEFT]] if differ else []
+	track_view.stands = []
+	for i in n:
+		if _ahead[i] > 0.0:
+			track_view.stands.append([_row(i), _ahead[i]])
+	var mine := _sides[clampi(human_lane, 0, n - 1)]
+	cockpit.lane_ink = Vector2(Lanes.ink(c.lane_grip[mine]), Lanes.ink(c.lane_grip[1 - mine])) if differ else Vector2.ONE
+	cockpit.lane_bump = Vector2(c.lane_bump[mine], c.lane_bump[1 - mine]) if differ else Vector2.ZERO
+	cockpit.finish_m = track_view.finish_m if run == null else run.finish_m + _ahead[clampi(human_lane, 0, n - 1)]
+	var at := WorldData.venue(track_view.venue_id)
+	track_view.flag_start = at != null and at.flag_start or race is GrudgeRace
+	cockpit.flag_start = track_view.flag_start
 
 
 func _physics_process(_delta: float) -> void:
@@ -547,7 +635,7 @@ func _physics_process(_delta: float) -> void:
 		_read_net_messages()
 		if Net.state == Net.State.OFFLINE and not _lost_shown:
 			_show_connection_lost()
-	if run == null:
+	if run == null or lane_card != null:
 		return
 	if lesson != null and lesson.visible:
 		if lesson.is_reading():
@@ -614,9 +702,12 @@ func _step_event() -> void:
 func _on_human_finished() -> void:
 	_human_done = true
 	_count_test_pass()
-	if _driver_ai == null:
+	var clocks := not (race != null and is_event_mode() and Session.event.no_times)
+	if _driver_ai == null and clocks:
 		Net.post_run(run)
-	Session.last_log = run.data_log
+	Session.last_log = run.data_log if clocks else null
+	if LaneChoice.felt(run) != "":
+		run.data_log.events.append({"t": run.car.time_s, "text": LaneChoice.felt(run)})
 	if run.timeslip != null and run.timeslip.has_left() and Knock.words(run.car.spec.knock_room) != "":
 		run.data_log.events.append({"t": run.car.time_s, "text": Knock.words(run.car.spec.knock_room)})
 	Session.after_run(run, -1, _night(), "friends" if net_race != null else track_view.venue_id, _driver_ai.profile.display_name if _driver_ai != null else "")
@@ -643,13 +734,14 @@ func _show_race_results() -> void:
 	for r in race.results():
 		var entrant: int = race_def.entrants[r.lane]
 		order.append(entrant)
-		var what := result_text(r)
+		var what := result_text(r) if not ev.no_times else (race as GrudgeRace).told(r)
 		lines.append("%d. %s  %s" % [r.place, ev.entrants[entrant].name, what])
 		if r.lane == human_lane:
 			_celebrate(int(r.place))
 	if run.disqualified_reason.begins_with("Broke"):
 		ev.human_broke = true
 	var label: String = race_def.label
+	ev.lanes.note(ev, race_def, race)
 	ev.report(order)
 	_record_event_race(ev)
 	_settle_if_career(ev)
@@ -662,7 +754,7 @@ func _show_race_results() -> void:
 		footer = _key("restart") + " - next race"
 	else:
 		footer = "Out! %s - see the rest" % _key("restart")
-	timeslip_panel.show_results(label, lines, run.timeslip, footer, run.data_log.events)
+	timeslip_panel.show_results(label, lines, run.timeslip if not ev.no_times else null, footer, run.data_log.events)
 	_update_buttons()
 	Session.last_slip_lines = timeslip_panel.lines().duplicate()
 
@@ -686,7 +778,7 @@ func _record_event_race(ev: RaceEvent) -> void:
 		rival = p.id if p != null else ""
 	var won: bool = int(mine.get("place", 0)) == 1
 	var done := Session.record_race(run, {"hired": ev.driver_id != "", "kind": str(Session.career.night.get("kind", ev.format)), "rival": rival, "won": won, "place": int(mine.get("place", 0)),
-		"of": rows.size(), "margin": other - float(mine.get("total_s", INF)) if won and other < INF else 9.0,
+		"of": rows.size(), "margin": other - float(mine.get("total_s", INF)) if won and other < INF and not ev.no_times else 9.0, "no_times": ev.no_times, "finish": ev.finish_m,
 		"event_won": ev.is_done() and ev.champion() >= 0 and ev.entrants[ev.champion()].is_human})
 	_tell_challenges(done)
 
@@ -758,13 +850,13 @@ func _update_views() -> void:
 		var lane: DragRun = lanes[i]
 		var crossed := lane.timeslip != null and lane.timeslip.is_complete()
 		if lane.phase == DragRun.Phase.FINISHED and (crossed or lane.car.broken):  # a broken car rolls out
-			if _coast[i] == 0.0 and _view_front[i] < lane.finish_m + 1.0:
+			if _coast[i] == 0.0 and _view_front[i] < lane.finish_m + _ahead[i] + 1.0:
 				_coast[i] = lane.car.speed_mps
-				_view_front[i] = lane.front_m
+				_view_front[i] = lane.front_m + _ahead[i]
 			_coast[i] = maxf(0.0, _coast[i] - (BRAKE_DECEL_MPS2 if crossed else ROLL_OUT_DECEL_MPS2) * DT)
 			_view_front[i] += _coast[i] * DT
 		else:
-			_view_front[i] = lane.front_m
+			_view_front[i] = lane.front_m + _ahead[i]
 		var v := lane_views[i]
 		v.position = Vector2(_view_front[i] * PX_PER_M, lane_y(i))
 		var finished := lane.phase == DragRun.Phase.FINISHED
@@ -786,7 +878,7 @@ func _update_views() -> void:
 	camera.position = Vector2(_view_front[h] * PX_PER_M + _lead, minf(135.0, mid_y - 40.0))
 	backdrop.scroll_x = camera.position.x
 	backdrop.ground_y = track_view.top_y() - 40.0 - camera.position.y + 135.0
-	hud.slip_out = timeslip_panel.visible
+	hud.slip_out = timeslip_panel.visible or lane_card != null
 	hud.from_ai = _driver_ai != null
 	hud.coach = Session.career == null or int(Session.career.records.sums.races) < 5
 	hud.stage_left_s = maxf(0.0, MultiRace.ARM_TIMEOUT_S - (race.time_s - race._first_ready_s)) if race != null and race.tree == null and race._first_ready_s >= 0.0 else -1.0
@@ -836,6 +928,9 @@ func _animate_lane(i: int, lane: DragRun, v: CarView, finished: bool) -> void:
 		fx.tyre_smoke(i, tyre, 0.25, size, DT)
 	if lane.phase == DragRun.Phase.RUNNING and not _was_running[i] and i == human_lane:
 		_kick(0.75)
+	if i == human_lane and not _jumped and LaneChoice.passed_bump(lane):
+		_jumped = true
+		_kick(0.7)
 	if car.broken:
 		if not _was_broken[i]:
 			fx.sparks(v.position + Vector2(-50, -4) * size, px_s)
@@ -854,7 +949,7 @@ func _kick(strength: float) -> void:
 func _animate_screen(lane: DragRun) -> void:
 	var lit: Array[String] = []
 	if lane.tree != null:
-		lit.assign(lane.tree.lit_lights(lane.time_s))
+		lit.assign(lane.tree.lit_lights(lane.time_s) if hud.start_hint == "" else ([] as Array[String]))  # with the break nothing lights or sounds
 	if lane.stage_lit() and lane.phase != DragRun.Phase.FINISHED:
 		lit.append("stage")
 	if lane.timeslip != null and lane.timeslip.red_light():
@@ -908,7 +1003,10 @@ func _seat(lane: DragRun, lit: Array[String]) -> void:
 		n += 1
 		var v := lane_views[i]
 		# One each side in turn: right, left, two to the right, ...
-		cockpit.others.append({"run": runs[i], "model": v.model_id, "livery": v.livery, "tyre": v.tyre_part, "pitch": v.pitch, "front": _view_front[i], "side": float((n + 1) / 2) * (1.0 if n % 2 == 1 else -1.0)})
+		var side := float((n + 1) / 2) * (1.0 if n % 2 == 1 else -1.0)
+		if _sides[h] >= 0 and _sides[i] >= 0:
+			side = float(_sides[i] - _sides[h])
+		cockpit.others.append({"run": runs[i], "model": v.model_id, "livery": v.livery, "tyre": v.tyre_part, "pitch": v.pitch, "front": _view_front[i], "side": side})
 	cockpit.advance(DT)
 
 

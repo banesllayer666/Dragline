@@ -27,6 +27,9 @@ var prepped := true
 var wet := false
 ## A surprise on the track tonight (oil, fresh prep): × grip.
 var grip_mult := 1.0
+## Grip of the left and the right lane where the cars leave, and how far out each has a bump (0 = none): see Lanes.
+var lane_grip: Array[float] = [1.0, 1.0]
+var lane_bump: Array[float] = [0.0, 0.0]
 
 
 static func standard() -> Conditions:
@@ -71,9 +74,17 @@ func grip_factor() -> float:
 	return g * grip_mult
 
 
-## A copy of `spec` as it runs tonight (the original is not changed).
-func apply(spec: CarSpec) -> CarSpec:
+func has_equal_lanes() -> bool:
+	return lane_grip[0] == 1.0 and lane_grip[1] == 1.0 and lane_bump[0] == 0.0 and lane_bump[1] == 0.0
+
+
+## A copy of `spec` as it runs tonight (the original is not changed), in one of the two lanes or, with -1, in neither:
+## the same for everybody.
+func apply(spec: CarSpec, lane := -1) -> CarSpec:
 	var s: CarSpec = spec.duplicate(true)
+	if lane >= 0:
+		s.lane_grip = lane_grip[lane]
+		s.bump_at_m = lane_bump[lane]
 	var p := power_factor(spec.boost_psi)
 	if p != 1.0:
 		var curve := PackedVector2Array()
@@ -94,8 +105,12 @@ func summary() -> String:
 
 
 func to_dict() -> Dictionary:
-	return {"air_c": air_c, "humidity_pct": humidity_pct, "altitude_m": altitude_m, "track_c": track_c,
+	var d := {"air_c": air_c, "humidity_pct": humidity_pct, "altitude_m": altitude_m, "track_c": track_c,
 		"prepped": prepped, "wet": wet, "grip_mult": grip_mult}
+	if not has_equal_lanes():
+		d["lane_grip"] = lane_grip.duplicate()
+		d["lane_bump"] = lane_bump.duplicate()
+	return d
 
 
 static func from_dict(d) -> Conditions:
@@ -117,6 +132,11 @@ static func from_dict(d) -> Conditions:
 	c.altitude_m = clampf(c.altitude_m, -500.0, 5000.0)
 	c.air_c = clampf(c.air_c, -40.0, 60.0)
 	c.track_c = clampf(c.track_c, -40.0, 80.0)
+	for f in [["lane_grip", 0.9, 1.1], ["lane_bump", 0.0, 200.0]]:  # nights from before the lanes differed have none
+		var two = d.get(f[0])
+		if two is Array and two.size() == 2 and two.all(func(x): return (x is float or x is int) and is_finite(float(x))):
+			for lane in 2:
+				c.get(f[0])[lane] = clampf(float(two[lane]), f[1], f[2])
 	return c
 
 

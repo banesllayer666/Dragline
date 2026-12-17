@@ -99,13 +99,13 @@ const SCRAP_VALUE := 20
 ## Cars up to this price are equally common on the market; dearer ones are rarer in proportion.
 const MARKET_COMMON_PRICE := 9000.0
 ## Entry fee per kind of night (test = track rental).
-const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300, "dial_in": 100, "qualifying": 300, "main_event": 0, "friendly": 0, "cash_days": 250, "shark_tank": 200, "speed_run": 100}
+const ENTRY := {"test": 40, "heads_up": 50, "bracket": 150, "wide": 300, "dial_in": 100, "qualifying": 300, "main_event": 0, "friendly": 0, "cash_days": 250, "shark_tank": 200, "speed_run": 100, "grudge": 0}
 ## Entry fees and prize money grow with the region.
 const REGION_MULT := {1: 1.0, 2: 1.5, 3: 2.0, 4: 3.0, 5: 3.5, 6: 4.0, 7: 5.0, 90: 4.0}
 ## Customers pay better there too.
 const WORK_MULT := {1: 1.0, 2: 1.4, 3: 1.8, 4: 2.4, 5: 3.0, 6: 3.5, 7: 3.6}
 ## Street heat added by a night there.
-const HEAT_ADD := {"heads_up": 20.0, "wide": 30.0}
+const HEAT_ADD := {"heads_up": 20.0, "wide": 30.0, "grudge": 20.0}
 ## Open pipes bring up to this much more; FACTORY_OPEN is how open a factory exhaust is.
 const NOISE_HEAT := 0.5
 const FACTORY_OPEN := 0.2
@@ -205,6 +205,8 @@ var challenges_done := 0
 ## Parts ordered on the computer: {"part", "line", "day" they arrive}.
 var orders: Array[Dictionary] = []
 var records := Records.new()
+## What was said on grudge night (GrudgeNight).
+var grudge := {}
 ## This morning's event waiting for an answer (DayEvents), or {}; and the one before it.
 var event := {}
 var last_event := ""
@@ -428,6 +430,7 @@ func _end_day() -> void:
 ## What a new morning brings: tonight's weather (then job and market offers).
 func _start_day() -> void:
 	conditions = Conditions.roll_for(rng, WorldData.region(world.region), WorldData.legal_venue(world.region))
+	Lanes.roll(conditions, own_dice("lanes"))
 	roll_used_offers()
 	roll_jobs()
 	roll_junk_offers()
@@ -514,7 +517,7 @@ func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "round_no": round_no, "money": money, "day": day, "hours_left": hours_left, "midnight": midnight, "night_min": night_min, "market_sold": market_sold.duplicate(), "carry_hours": carry_hours, "loan": loan,
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
 		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "bet_wait": bet_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "staff_since": staff_since.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
-		"challenges_done": challenges_done, "orders": orders.duplicate(true), "records": records.to_dict(), "event": event.duplicate(), "last_event": last_event, "sale": sale, "purse_mult": purse_mult, "owed": owed.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
+		"challenges_done": challenges_done, "orders": orders.duplicate(true), "records": records.to_dict(), "grudge": grudge.duplicate(true), "event": event.duplicate(), "last_event": last_event, "sale": sale, "purse_mult": purse_mult, "owed": owed.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
 static func from_dict(d) -> Career:
@@ -639,6 +642,7 @@ static func from_dict(d) -> Career:
 		if o is Dictionary and o.get("part") is String and PartCatalog.get_part(o.part) != null and _num(o.get("day")):
 			c.orders.append({"part": o.part, "line": o.line if PartLine.valid(o.get("line")) else PartLine.STANDARD, "day": int(o.day)})
 	c.records = Records.from_dict(d.get("records"))
+	c.grudge = GrudgeNight.clean(d.get("grudge"))
 	c.event = DayEvents.clean(d.get("event"))
 	c.last_event = d.last_event if d.get("last_event") is String else ""
 	c.sale = d.get("sale") is bool and d.sale
@@ -1038,6 +1042,8 @@ func finish_night(place: int, field: int, race_wins := 0, broke := false, driver
 		reputation = mini(100, reputation + int(place == 1))
 	elif not night.kind in ["test", "speed_run"]:
 		team_result(race_wins, place == 1, broke)
+		if night.kind == GrudgeNight.KIND and place == 1:
+			reputation = mini(100, reputation + GrudgeNight.REPUTATION)
 		for dl in deals:
 			if decals.has(dl.name):
 				dl.wins += race_wins
@@ -1100,7 +1106,7 @@ func _night_results(place: int) -> void:
 	if v == null:
 		return
 	var absent := world.absent_at(v.id) if world.ladders.has(v.region) else []
-	if place == 1 and night.kind in ["heads_up", "friendly"] and str(night.get("opponent", "")) != "":
+	if place == 1 and (night.kind in ["heads_up", "friendly"] or night.kind == GrudgeNight.KIND and not night.get("helped", false)) and str(night.get("opponent", "")) != "":
 		world.beat(night.opponent)
 	if not v.legal:
 		if not v.roofed:
@@ -1572,7 +1578,7 @@ func _finish_qualifying() -> void:
 		return
 	var runs := [{"id": "player", "et": et}]
 	for p in _meet_rivals(v.region):
-		var spec := conditions.apply(p.build().to_spec())
+		var spec := conditions.apply(p.build().to_spec(), Lanes.SOLO)  # one at a time, in the same lane as you
 		runs.append({"id": p.id, "et": AiDriver.typical_et(p, spec, v.finish_m) + rng.randf_range(0.0, 0.05)})
 	runs.sort_custom(func(a, b): return a.et < b.et)
 	var order := runs.map(func(r): return r.id)

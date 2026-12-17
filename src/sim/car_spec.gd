@@ -84,6 +84,9 @@ extends Resource
 @export var hold_rate: float = 1.0
 ## What tonight's track does to grip (Conditions.grip_factor); 1 = a prepared strip on a normal night.
 @export var track_grip: float = 1.0
+## The lane it runs in (Conditions, Lanes): × grip where it leaves, and how far out there is a bump (0 = none).
+@export var lane_grip: float = 1.0
+@export var bump_at_m: float = 0.0
 
 const BOOST_EFFICIENCY := 0.7
 const ATMOSPHERE_PSI := 14.7

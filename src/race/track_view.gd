@@ -28,6 +28,11 @@ var lane_count := 1
 var lane_spacing := 0.0
 ## Times _draw ran (tests check drawing works headless).
 var draw_count := 0
+## How dark each lane's rubber is and where it has a bump, front lane first (empty = all alike); and who stands ahead of the
+## line: [[lane, metres], ...].
+var inks: Array = []
+var bumps: Array = []
+var stands: Array = []
 var _surface := Surface.PLAIN
 var _road: Texture2D = Surface.road_tile("")
 
@@ -67,7 +72,9 @@ func _draw() -> void:
 	for lane in range(1, lane_count):
 		_dashes(x0, x1, ground_y - (lane - 0.5) * lane_spacing, 2.0, 5.0, 1, line.darkened(0.35))
 	for lane in lane_count:
-		_draw_rubber(ground_y - lane * lane_spacing)
+		_draw_rubber(ground_y - lane * lane_spacing, float(inks[lane]) if lane < inks.size() else 1.0)
+		if lane < bumps.size() and float(bumps[lane]) > 0.0:
+			_draw_bump(ground_y - lane * lane_spacing, float(bumps[lane]))
 	_draw_start(top, strip_h, line)
 	_draw_boards(top)
 	_draw_finish(top, strip_h)
@@ -152,12 +159,23 @@ func _posts(x0: float, x1: float, y: float, h: float, every_m: float, c: Color) 
 		x += every_m * px_per_m
 
 
-## Burnout and launch marks, fading out over the first 30 m.
-func _draw_rubber(y: float) -> void:
+## A joint in the road that has sunk: two seams and darker tar between them.
+func _draw_bump(y: float, at_m: float) -> void:
+	var x := at_m * px_per_m
+	draw_rect(Rect2(x, y - 8, Lanes.BUMP_LONG_M * px_per_m, 15), Color(0, 0, 0, 0.28))
+	for seam in [x, x + Lanes.BUMP_LONG_M * px_per_m]:
+		draw_rect(Rect2(seam, y - 8, 1, 15), Color(0, 0, 0, 0.6))
+		draw_rect(Rect2(seam + 1, y - 8, 1, 15), Color(1, 1, 1, 0.14))
+
+
+## Burnout and launch marks, fading out over the first 30 m. `ink`: how many cars have left theirs in this lane.
+func _draw_rubber(y: float, ink := 1.0) -> void:
 	for k in 10:
 		var x := (-7.0 + k * 3.6) * px_per_m
 		var c := C_RUBBER
-		c.a *= 1.0 - k / 10.0
+		c.a *= (1.0 - k / 10.0) * ink
+		if not inks.is_empty():  # two lanes that differ: the stain round the tracks tells them apart
+			draw_rect(Rect2(x, y - 7, 3.6 * px_per_m, 13), Color(c, c.a * 0.4 * ink))
 		draw_rect(Rect2(x, y - 2, 3.6 * px_per_m, 2), c)
 		draw_rect(Rect2(x, y + 2, 3.6 * px_per_m, 1), Color(c, c.a * 0.6))
 
@@ -171,6 +189,8 @@ func _draw_start(top: float, strip_h: float, line: Color) -> void:
 			var bx: float = beam_m * px_per_m
 			draw_rect(Rect2(bx - 2, y - 5, 4, 6), C_OUTLINE)
 			draw_rect(Rect2(bx - 1, y - 4, 2, 4), Color("ff4a3a"))
+	for s in stands:  # chalk on the road, where the one with the head start stands
+		draw_rect(Rect2(s[1] * px_per_m - 1.0, ground_y - s[0] * lane_spacing - 9.0, 3, 16), Color("f2eee3"))
 	if flag_start:
 		var tex := People.body("crowd_12")
 		if tex != null:
