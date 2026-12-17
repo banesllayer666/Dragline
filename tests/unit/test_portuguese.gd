@@ -103,7 +103,7 @@ func test_every_screen_in_portuguese():
 	for s in Starters.ALL:
 		_line(s.name, "starters")
 		_line(s.text, "starters")
-	for h in Hints.ALL.values():
+	for h in Hints.ALL.values() + Hints.PAGES.values():
 		_line(h[0], "hints")
 		_line(h[1], "hints")
 	for s in Lesson.STEPS:
