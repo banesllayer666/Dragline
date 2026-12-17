@@ -202,8 +202,7 @@ func _days(left: VBoxContainer, day: int) -> void:
 	r.add_child(cup)
 	var col := Kit.column(r, 0)
 	var row := book.row_on(day)
-	col.add_child(Kit.wrapped("Trophies: %d" % book.trophies))
-	col.add_child(Kit.wrapped("Days in a row with a time: %d" % row))
+	col.add_child(Kit.wrapped("Trophies: %d. Days in a row with a time: %d" % [book.trophies, row]))  # one line: the card is low
 	col.add_child(Kit.wrapped("Seven make a trophy. " + ("Your missed day is forgiven." if row > 0 and book.missed else "One missed day is forgiven."), PixelSkin.C_DIM, PixelSkin.SMALL))
 
 
