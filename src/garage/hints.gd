@@ -26,6 +26,7 @@ const ALL := {
 	"twist": ["Your car twisted", "More torque reached the ground than the body takes, so it lost grip. Under Fit parts, Chassis makes it stiffer, for some weight. Service welds a tired shell up again. Newer cars take more from the start."],
 	"grudge": ["Grudge night", "No clocks here. Listen to what people say, then talk about money and the start. If they think you are slow, they give you more. If your car keeps winning, they want something for it."],
 	"roadweek": ["Road Week", "The car has to get there, run a good time, and get to the next one. Read what stays behind, pack the boot, and leave it some strength for the last day."],
+	"lot": ["Next door", "Buy the lot, then build. A car stand sells your cars for what they are worth, not what a dealer pays. A parts shop sells spare parts, and its bench rebuilds worn ones. Buyers come in the mornings; ask less and they come sooner."],
 	"career": ["Money", "Rent, light, wages and the bank are paid every Sunday night. If you can't pay, you lose things."],
 }
 

@@ -220,6 +220,8 @@ var contracts: Array[Dictionary] = []
 var reputation := 0
 ## Road Week (RoadWeek): when the next one starts, and everything about the one you are on; {} = never signed up.
 var road := {}
+## The plot next door with its car stand and parts shop (Land); {} = not yours.
+var land := {}
 
 
 static func create(p_difficulty: String, seed: int) -> Career:
@@ -252,7 +254,7 @@ func loan_limit() -> int:
 
 ## What this week's bills will be: rent, utilities and the loan payment.
 func bills_due() -> int:
-	return RENT + UTILITIES + salaries() + wages() + _loan_payment(loan + _interest(loan))
+	return RENT + UTILITIES + salaries() + wages() + Land.upkeep(self) + _loan_payment(loan + _interest(loan))
 
 
 func can_afford(amount: int) -> bool:
@@ -460,6 +462,7 @@ func _start_day() -> void:
 			inventory.append(make_item(o.part, 0.0, "", o.line))
 			_log("Delivered: " + PartLine.part_name(PartCatalog.get_part(o.part), o.line), 0)
 	Under.morning(self)
+	Land.morning(self)
 	if event.is_empty() or not event.id in DayEvents.STORY:  # what Under just told stays
 		event = DayEvents.roll(self)
 	last_event = event.get("id", "")
@@ -474,6 +477,9 @@ func _pay_bills() -> void:
 		var wage := roundi(STAFF[s].wage * days_worked(int(staff_since.get(s, 0))) / 7.0)
 		money -= wage
 		_log("Wages: " + s, -wage)
+	if Land.upkeep(self) > 0:
+		money -= Land.upkeep(self)
+		_log("Upkeep of your land", -Land.upkeep(self))
 	if not on_road():
 		_sponsors_pay()
 	for ct in contracts.duplicate():
@@ -527,6 +533,7 @@ func to_dict() -> Dictionary:
 	return {"difficulty": difficulty, "round_no": round_no, "money": money, "day": day, "hours_left": hours_left, "midnight": midnight, "night_min": night_min, "market_sold": market_sold.duplicate(), "carry_hours": carry_hours, "loan": loan,
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
 		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "bet_wait": bet_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "staff_since": staff_since.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "road": road.duplicate(true), "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
+		"land": land.duplicate(true),
 		"challenges_done": challenges_done, "orders": orders.duplicate(true), "records": records.to_dict(), "grudge": grudge.duplicate(true), "event": event.duplicate(), "last_event": last_event, "sale": sale, "purse_mult": purse_mult, "owed": owed.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
@@ -662,6 +669,7 @@ static func from_dict(d) -> Career:
 	c.sale = d.get("sale") is bool and d.sale
 	c.purse_mult = clampf(float(d.purse_mult), 1.0, 2.0) if _num(d.get("purse_mult")) else 1.0
 	c.road = RoadWeek.clean(d.get("road"), c)
+	c.land = Land.clean(d.get("land"))
 	var ow = d.get("owed")
 	if ow is Dictionary and _num(ow.get("day")) and _num(ow.get("amount")):
 		c.owed = {"day": int(ow.day), "amount": clampi(int(ow.amount), 0, 5000)}
@@ -1460,6 +1468,10 @@ func take_rival_car(rival: AiProfile) -> void:
 ## The next stored car after losing the one you drove, or {} (a hardcore career without one is over).
 func lose_car(to: AiProfile, model_name: String, friend := "a rival") -> Dictionary:
 	_log("Lost the %s to %s" % [model_name, to.display_name if to != null else friend], 0)
+	if cars.is_empty():  # a car on the stand comes home rather than the career ending
+		var back := Land.recall_first(self)
+		if not back.is_empty():
+			cars.append(back)
 	if not cars.is_empty():
 		return cars.pop_front()
 	if difficulty == "hardcore":

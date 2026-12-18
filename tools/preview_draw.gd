@@ -40,6 +40,8 @@ func run(p_tree: SceneTree, a: PackedStringArray) -> void:
 			await load("res://tools/preview_nights.gd").new().run(self, a[1], a[2] if a.size() > 2 else "")
 		"road":
 			await load("res://tools/preview_road.gd").new().run(self, a[1], a[2] if a.size() > 2 else "")
+		"land":
+			await load("res://tools/preview_land.gd").new().run(self, a[1], a.size() > 2)
 		"mishaps":
 			await load("res://tools/preview_mishaps.gd").new().run(self, a[1], a.size() > 2)
 		"wheels":
