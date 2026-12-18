@@ -143,7 +143,8 @@ func test_one_part_at_a_time_runs_out_of_hours():
 	assert_lt(done, Repair.slots_to_repair(Starters.build("brennwald_stark")).size(), "not everything on day one")
 	assert_eq(c.hours_left, 0.0)
 	var still := Session.build.wear.values().filter(func(w): return w > 50.0).size()
-	assert_eq(still + done, 13, "the rest wait for tomorrow (and the tyres for new ones)")
+	var worn := Starters.build("brennwald_stark").wear.values().filter(func(w): return w > 50.0).size()
+	assert_eq(still + done, worn, "the rest wait for tomorrow (and the tyres for new ones)")
 
 
 func test_no_tool_is_slower():
@@ -161,20 +162,41 @@ func test_a_new_factory_block_takes_a_day_of_work():
 	assert_eq(Session.career.fit_hours(_stock("tyres")), 0.5)
 
 
-## Repair your starter and sell it: less than the same hours of customer work would have paid.
+## Repair your starter and sell it at its best (the stand, Land.best_price): what the repairs add pays less than the same
+## hours of customer work. (Repair.restore picks the repairs that pay.)
 func test_repairing_then_selling_your_car_pays_less_than_working():
 	for s in Starters.ALL:
 		var b := Starters.build(s.id)
-		var before := Career.car_sell_price(b)
+		var before := Land.best_price(b)
 		var r := Repair.restore(b)
 		if r.slots.is_empty():
 			continue
 		var gain: int = int(r.sell) - before - int(r.money)
-		gut.p("%s: +%s for %.1f h" % [s.id, Career.fmt_money(gain), r.hours])
+		gut.p("%s: +%s for %.1f h at the stand, $%.0f an hour" % [s.id, Career.fmt_money(gain), r.hours, gain / maxf(0.5, r.hours)])
 		assert_lt(gain, float(r.hours) * HOUR_PAY, s.id)
 
 
-## Cars from the market (inspected, at the asking price), repaired as well as it pays and sold to the dealer: a loss.
+## Every repair adds to a car's worth about what it costs with its hours (Career.put_right), for a $2k car as for a
+## supercar: at the stand, no single repair pays better than customer work.
+func test_no_single_repair_pays_better_than_working():
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5
+	for m in CarCatalog.all():
+		var b := CarBuild.stock(m)
+		for slot in b.parts:
+			b.wear[slot] = float(dice.randi_range(10, 95))
+		for slot in Repair.slots_to_repair(b):
+			var t := CarSave.twin(b)
+			var p: Part = t.parts[slot]
+			var w := float(t.wear[slot])
+			var before := Land.best_price(t)
+			Repair.apply(t, slot)
+			var gain := Land.best_price(t) - before - Repair.price(p, t.line_of(slot), w, m)
+			assert_lt(gain, Repair.hours(p, w) * HOUR_PAY + 2.0, "%s %s at %d%%" % [m.id, slot, w])
+
+
+## Cars from the market (inspected, at the asking price), repaired as well as it pays and sold at the stand a little over
+## what its buyers think (or to the dealer): never more than the hours would have paid at customer work.
 func test_market_cars_cannot_be_flipped_with_repairs():
 	Session.start_career("normal", 5)
 	var c := Session.career
@@ -188,13 +210,14 @@ func test_market_cars_cannot_be_flipped_with_repairs():
 			var b := CarSave.parse(o.car)
 			var r := Repair.restore(b)
 			var profit: int = int(r.sell) - int(o.price) - int(r.money)
-			best = maxf(best, profit)
-			assert_lt(profit, 0, "%s %s" % [o.kind, b.model.id])
+			best = maxf(best, profit - float(r.hours) * HOUR_PAY)
+			assert_lt(profit, float(r.hours) * HOUR_PAY, "%s %s" % [o.kind, b.model.id])
+			assert_lt(Career.car_sell_price(b) - int(o.price), 0, "nor straight to the dealer")
 		c.day += 1
-	gut.p("best market flip: %d" % best)
+	gut.p("best market flip, over the hours' pay: %d" % best)
 
 
-## The barn find is a bargain to race, but repairing and selling it on makes nothing.
+## The barn find is a bargain to race, but repairing and selling it on at the stand pays no more than the hours.
 func test_barn_finds_cannot_be_flipped_with_repairs():
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 11
@@ -207,10 +230,11 @@ func test_barn_finds_cannot_be_flipped_with_repairs():
 			var price := DayEvents.barn_price(b)
 			assert_lt(price, Career.car_value(b), m.id + ": cheaper than the market")
 			var r := Repair.restore(b)
-			assert_lte(int(r.sell) - price - int(r.money), 0, m.id)
+			assert_lte(int(r.sell) - price - int(r.money), roundi(float(r.hours) * HOUR_PAY), m.id)
 
 
-## A junkyard part repaired and sold to the dealer: the hours it takes pay worse than customer work.
+## A junkyard part fitted, repaired and taken off again, sold to the dealer or at a parts shop: the hours it takes pay
+## worse than customer work (Career.part_floor prices junk so).
 func test_junk_parts_repaired_pay_less_than_working():
 	Session.start_career("normal", 5)
 	var c := Session.career
@@ -221,10 +245,37 @@ func test_junk_parts_repaired_pay_less_than_working():
 			if not Repair.worn(p, float(o.wear)):
 				continue
 			var cost := Repair.price(p, o.get("line"), float(o.wear))
-			var fixed := Career.make_item(p.id, Repair.after(float(o.wear)), "", o.get("line"))
-			var gain := Career.sell_value(fixed) - int(o.price) - cost
-			assert_lt(gain, Repair.hours(p, float(o.wear), c) * HOUR_PAY, "%s %s at %d%%" % [o.get("line", "standard"), p.id, o.wear])
+			var fixed := Career.make_item(p.id, Repair.after(float(o.wear)), str(o.fault), o.get("line"))
+			var hours := Repair.hours(p, float(o.wear)) + 1.5 * Repair.labour_hours(p)
+			var gain := maxf(Career.sell_value(fixed), Land.part_fair(fixed) * Land.BEST_ASK) - int(o.price) - cost
+			assert_lt(gain, hours * HOUR_PAY, "%s %s at %d%%" % [o.get("line", "standard"), p.id, o.wear])
 		c.day += 1
+
+
+## A bought part is repaired on the same curve as a factory one: cheap when a little worn, dear when worn out, and at
+## most 60 % of its rebuild (Replace), so repairing a worn-out forged block is clearly the cheaper choice.
+func test_bought_parts_follow_the_curve():
+	var m := CarCatalog.get_model(STINGER)
+	for id in ["forged_54", "t61_turbo", "drag_shocks"]:
+		var p := PartCatalog.get_part(id)
+		var new := Repair.new_price(p, "standard", m)
+		assert_lte(Repair.price(p, "standard", 90.0, m), ceili(new * 0.52), id + ": at 90 % about half of Replace")
+		assert_lte(Repair.price(p, "standard", 10.0, m), ceili(new * 0.06), id + ": at 10 % a small job")
+		assert_gt(Repair.price(p, "standard", 90.0, m), Repair.price(p, "standard", 50.0, m) * 2, id + ": a curve, not a line")
+
+
+## A car in pieces can't be sold or sent to friends until the work is done.
+func test_a_car_in_pieces_is_not_sold():
+	Session.start_career("normal", 3)
+	var c := Session.career
+	c.cars.append(CarSave.to_dict(CarBuild.stock(CarCatalog.get_model("kanzai_mame")), Livery.new()))
+	c.cars[0]["apart"] = true
+	var money := c.money
+	assert_eq(Session.sell_car(0), "That car is still in pieces")
+	assert_eq(c.money, money)
+	assert_eq(c.cars.size(), 1)
+	c.cars[0].erase("apart")
+	assert_eq(Session.sell_car(0), "")
 
 
 func test_the_service_tab_shows_repair_and_new_prices():
@@ -259,4 +310,7 @@ func test_report():
 		for w in [10.0, 50.0, 90.0]:
 			cells.append("$%d, %.1f h" % [Repair.price(p, "standard", w, m), Repair.hours(p, w)])
 		gut.p("%-18s %6s | %-14s | %-14s | %-14s" % [p.id, "$%d, %.1f h" % [Repair.new_price(p, "standard", m), maxf(0.5, Repair.labour_hours(p))], cells[0], cells[1], cells[2]])
-	assert_true(true)
+		for w in [10.0, 50.0, 90.0]:
+			assert_lt(Repair.price(p, "standard", w, m), Repair.new_price(p, "standard", m), p.id)
+	assert_eq(Repair.price(rows[0], "standard", 10.0, m), 19, "the note's table: a factory block at 10 %")
+	assert_eq(Repair.price(rows[4], "standard", 10.0, m), 5, "and front suspension")

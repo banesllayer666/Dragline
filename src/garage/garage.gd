@@ -4677,7 +4677,7 @@ func _refresh_market() -> void:
 	var region := WorldData.region(c.world.region)
 	for job in [["The police forget your face", "Every street in %s is quiet again." % region.display_name, Under.heat_fee(c), func(): return Under.clear_heat(c)],
 			["Your car comes back tonight", "If the police have it.", Under.IMPOUND_FEE, func(): return Under.free_car(c)],
-			["Papers for the %s" % Session.build.model.display_name, "Then it may race at a strip, and sells like any other." if Session.build.origin == "hot" else "Its papers are in order.", Under.papers_fee(Session.build), func(): return Under.make_papers(c, Session.build)]]:
+			["Papers for the %s" % Session.build.model.display_name, "Then it may race at a strip and a dealer buys it, though buyers at a stand pay little for its past." if Session.build.origin == "hot" else "Its papers are in order.", Under.papers_fee(Session.build), func(): return Under.make_papers(c, Session.build)]]:
 		var r := Kit.row(Kit.card(boxes.fixer), 8)
 		var col := Kit.column(r, 0)
 		col.add_child(Kit.heading(job[0]))

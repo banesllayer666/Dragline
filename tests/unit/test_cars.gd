@@ -95,19 +95,27 @@ func test_cars_survive_closing_the_game():
 	assert_eq(Session.career.cars[0].model, "vortek_stinger_gt")
 
 
+## A car is worth its model's price and what its upgrades fetch, less what putting it right costs: the workshop's prices
+## and Career.HOUR_PAY for every hour (a worn part repaired, a known fault a new part).
 func test_car_value():
 	var b := CarBuild.stock(CarCatalog.get_model("vortek_stinger_gt"))
 	assert_eq(Career.car_value(b), 6500)
+	b.wear["short_block"] = 50.0
+	var block: Part = b.parts.short_block
+	assert_eq(Career.car_value(b), 6500 - roundi(Repair.price(block, "standard", 50.0, b.model) + Repair.hours(block, 50.0) * Career.HOUR_PAY), "less by its repair and the hours")
 	for slot in b.parts:
 		b.wear[slot] = 100.0
-	assert_eq(Career.car_value(b), roundi(6500 * 0.35))
+	assert_eq(Career.car_value(b), roundi(maxf(6500 * Career.WRECK_SHARE, 6500 - Career.put_right(b))))
+	assert_lt(Career.car_value(b), 6500 * 0.6, "a worn-out car is worth a good deal less")
 	b.wear.clear()
 	b.install(PartCatalog.get_part("drag_radial"))
 	assert_eq(Career.car_value(b), 6500 + roundi(900 * Career.SELL_RATE))
 	b.add_fault(FaultCatalog.for_slot("ignition")[0].id, 100.0)
 	assert_eq(Career.car_value(b), 6500 + 360, "a hidden fault isn't given away by the price")
 	b.faults[0].diagnosed = true
-	assert_eq(Career.car_value(b), roundi(6500 * 0.95) + 360)
+	var ignition: Part = b.parts.ignition
+	var renew := Career.renew_cost(ignition, "standard", b.model) + Repair.labour_hours(ignition) * Career.HOUR_PAY
+	assert_eq(Career.car_value(b), 6500 + 360 - roundi(renew), "a known fault: a new part and its fitting")
 
 
 func test_market_each_morning():

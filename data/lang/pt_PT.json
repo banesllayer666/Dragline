@@ -3548,5 +3548,9 @@
 	"yours, by power and weight": "a tua, por potência e peso",
 	"React in under 0.880 s in a race, without a red light (0.400 would be leaving exactly on green)": "Reage em menos de 0.880 s numa corrida, sem luz vermelha (0.400 seria arrancar mesmo no verde)",
 	"On a full tree three amber lamps light one by one, half a second apart. On a pro tree all three light together. Then green comes after a wait that changes every time, so you can't count it: watch for it. On the street somebody drops a flag, and you never know when.": "No semáforo normal, três luzes amarelas acendem uma a uma, com meio segundo entre elas. No semáforo pro acendem as três juntas. Depois o verde vem ao fim de uma espera que muda sempre, por isso não dá para contar: tens de estar atento. Na rua alguém baixa uma bandeira, e nunca sabes quando.",
-	"%s: these wheels bring their own rims. Take them off to choose a style.": "%s: estas rodas trazem as próprias jantes. Tira-as para escolher um estilo."
+	"%s: these wheels bring their own rims. Take them off to choose a style.": "%s: estas rodas trazem as próprias jantes. Tira-as para escolher um estilo.",
+	"It is welded into the car": "Está soldada ao carro",
+	"Asking %s, %d%% of what buyers pay, %d days here: %s.": "Pedes %s, %d%% do que os compradores pagam, %d dias aqui: %s.",
+	"%d shelves for parts, and a bench to rebuild worn ones. Buyers pay a little over half a new part's price, less for wear.": "%d prateleiras para peças, e uma bancada para recondicionar as gastas. Pagam pouco mais de metade do preço de uma peça nova, menos o desgaste.",
+	"Then it may race at a strip and a dealer buys it, though buyers at a stand pay little for its past.": "Depois já pode correr na pista e um stand compra-o, mas no parque de vendas pagam pouco por um carro com este passado."
 }

@@ -12,7 +12,7 @@ const CARS := 2
 const HOT_PRICE := 0.42
 ## A dealer asks no questions about a car without papers, and pays accordingly.
 const HOT_SELL_RATE := 0.3
-const PAPERS_RATE := 0.18
+const PAPERS_RATE := 0.2
 const HEAT_FEE := 300
 const IMPOUND_FEE := 1500
 ## The special race of the night, in turn.
@@ -184,8 +184,10 @@ static func free_car(c: Career) -> String:
 	return ""
 
 
+## Papers cost PAPERS_RATE of what the car is worth (or of its model's price, if more): with the hot price that is more
+## than a dealer pays for it afterwards (Career.CAR_SELL_RATE), so papers never turn a hot car into money.
 static func papers_fee(b: CarBuild) -> int:
-	return roundi(b.model.price * PAPERS_RATE / 50.0) * 50
+	return roundi(maxf(b.model.price, Career.car_value(b)) * PAPERS_RATE / 50.0) * 50
 
 
 ## Papers for the car you drive: then it may race at a strip and sells like any other.
@@ -197,5 +199,5 @@ static func make_papers(c: Career, b: CarBuild) -> String:
 		return "Its papers are in order"
 	if not c.spend(papers_fee(b), "Papers for the " + b.model.display_name):
 		return "Not enough money"
-	b.origin = "classified"
+	b.origin = "papered"  # it races and sells like any other, but buyers at a stand see its history (Land.PAPERED_RATE)
 	return ""

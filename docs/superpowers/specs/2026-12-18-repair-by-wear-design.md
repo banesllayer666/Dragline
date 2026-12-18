@@ -1,4 +1,4 @@
-# Repair by wear (0.18.x, branch f20-repair)
+# Repair by wear (0.20; economy fixes after the EGM review, branch g20-econ)
 
 The owner, after playing: repairs should be affordable from the start, always cheaper than buying the part, priced by
 the wear *and* by what the part is worth (an engine at 10 % costs more than a suspension at 10 %), and a worn car must
@@ -22,23 +22,23 @@ not be put right in one afternoon. Until now the SERVICE tab could only replace 
 
 ## Formulas
 
-Wear `w` = 0..1.
+`w` = wear / 100 (the code keeps wear in percent, 0..100).
 
 **Reference price** `new` = `Career.renew_cost(part, line, model)`, which is what Replace charges: a factory part
 costs `stock_part_cost(model) × SLOT_WEIGHT[slot]`, a bought part is rebuilt for 30 % of its price (as before).
 
-**Price** = `ceil(min(CAP × new, max(new × share(w), resale_gain)))`
+**Price** = `ceil(new × share(w))`, for factory and bought parts alike.
 
 - `share(w) = 0.03 + 0.17 w + 0.40 w²`. 10 %: 5 %, 50 %: 22 %, 90 %: 51 %, 100 %: 60 % of new. Convex: a little wear
   is a small job; the last half of the wear costs three times the first.
-- `resale_gain` (bought parts only) = what a dealer pays more for the part once repaired:
-  `line price × SELL_RATE (0.4) × (wear − wear after)`. Without it a junkyard part bought at 10 % of its price,
-  repaired and sold to the dealer would make money.
-- `CAP = 0.95`: a repair is always cheaper than Replace. (For bought parts at high wear the resale floor brings it
-  close to the 30 % rebuild, but it stays far under buying the part: at most ≈ 36 % of its price.)
+- A bought part's "new" is its 30 % rebuild, so its repair is at most 18 % of its price (a forged block at 90 %: $639
+  and 13 h against Replace $1,260 and 14 h). Until the EGM review a resale floor (what a dealer pays more for the part
+  repaired) made it a straight line close to Replace; that guard now sits in the junk prices (`Career.part_floor`).
+- `CAP = 0.95` is only a safety net: `share` never passes 0.6.
 
-**Hours** = `labour_hours × (0.2 + 0.8 w)`, × `NO_TOOL_FACTOR` (3) without the part's tool, to the half hour (at least
-0.5 h). Opening a part up takes a fifth of the job however little is wrong.
+**Hours** = `labour_hours × (0.2 + 0.8 w)`, to the half hour (at least 0.5 h); without the part's tool × `NO_TOOL_FACTOR`
+(3), like fitting but without its 10 h minimum (a small job on a part that stays put doesn't take a day).
+Opening it up takes a fifth of the job however little is wrong.
 
 **After the repair** the part keeps 10 % of its wear (`LEFT`): 60 % → 6 %. Parts work as new below 20 % wear
 (`CarAge.FRESH_WEAR`), so this is only a small mark on its value. Under 5 % wear there is nothing to repair
@@ -69,9 +69,9 @@ Vortek Stinger GT, standard line (from `test_repair.gd` test_report):
 | Factory cams | $150, 4 h | $8, 1 h | $33, 2.5 h | $77, 3.5 h |
 | Factory front suspension | $85, 2 h | $5, 0.5 h | $19, 1 h | $44, 2 h |
 | Factory ignition | $75, 1 h | $4, 0.5 h | $17, 0.5 h | $39, 1 h |
-| Forged 5.4 block ($4,200) | $1,260, 14 h | $152, 4 h | $756, 8.5 h | $1,197, 13 h |
-| T61 turbo ($3,800) | $1,140, 12 h | $137, 3.5 h | $684, 7 h | $1,083, 11 h |
-| Drag shocks ($700) | $210, 3 h | $26, 1 h | $126, 2 h | $200, 3 h |
+| Forged 5.4 block ($4,200) | $1,260, 14 h | $65, 4 h | $271, 8.5 h | $639, 13 h |
+| T61 turbo ($3,800) | $1,140, 12 h | $59, 3.5 h | $246, 7 h | $578, 11 h |
+| Drag shocks ($700) | $210, 3 h | $11, 1 h | $46, 2 h | $107, 3 h |
 
 Starters (career starts with $4,000; a day has 10 workshop hours): repairing every worn part costs the Kanzai Mame
 (62 % worn) $643 and 27.5 h, the Brennwald Stark (66 %) $695 and 28.5 h: three days of work, about a sixth of the
@@ -79,26 +79,62 @@ starting money. Replacing the same parts would cost about $1,950. One part at a 
 
 ## The economy
 
-The rule is that repairing and selling must not make money that the market doesn't already allow.
+The rule is that repairing and selling must not make money that the market doesn't already allow: a car or part done up
+and sold, wherever, pays at most about what customer work pays for the same hours (`Career.HOUR_PAY`, $40 an hour,
+region 1).
 
-- **Cars from the market** (classified and junkyard, inspected, at the asking price), repaired as far as it pays and sold
-  to the dealer: always a loss (best of 80 offers: −$400). The dealer buys at 60 % of a car's worth and sells at
-  100–120 %, which no repair can bridge.
-- **Barn finds** used to be 65 % of the car's worth. Cheap repairs would have made them pay (up to 10 % of a car's price
-  for 30 h). `DayEvents.barn_price` is now the higher of 65 % of its worth and what it sells for once repaired minus
-  the repairs (+$1): still far under the market, never a money machine.
-- **Parts**: the resale floor keeps a repaired junkyard part from selling to the dealer for more than it cost.
-- **Your own car**: a repaired starter sells for more than the repairs cost (the Stark: +$613 for 20 h of the repairs
-  that pay), because a car's worth counts every slot alike while factory parts are cheap. That is less than the same
-  hours of customer work pay (~$40 an hour in the first region), and you only have one starter.
-  `Career.car_value` was left alone (another branch works on car value): if it starts weighting slots or wins, this
-  test (`test_repairing_then_selling_your_car_pays_less_than_working`) is the one to watch.
+**A car's worth (`Career.car_value`)** was, until the EGM review, its model's price × (35 % + 65 % of what is left of its
+parts). Every slot counted alike, so a worn-out slot took 5.4 % of the price off while its repair cost 0.3-0.9 %: a
+repair added 6-8 times its cost, and the car stand (which pays the worth, not the dealer's 60 %) turned that into
+$170-350 an hour on $20k-40k cars. Now (`Career.plain_value`):
+
+```
+worth = price × mileage factor + what the upgrades fetch new (each less its own repair, never below 0)
+        - what putting it right costs: every worn part repaired (tyres by their wear), every known fault and missing
+          part a new part, the shell welded, at the workshop's prices + HOUR_PAY for each hour (with the tools)
+        never under 25 % of price × mileage (WRECK_SHARE; known faults can take it to 10 %)
+      + its wins (CarWins: up to 15 % of that, so a famous wreck is still a wreck; a win with a handicap counts as
+        an even race at most, and a car won from a friend brings its wins but not its fame)
+```
+
+So a repair adds about what it costs with its hours, on a $2k car as on a $165k one, and the dealer, the stand and the
+market all agree. Worn cars are worth more than they were, cheap ones a little (a 60 %-worn Kanzai Mame was 61 % of its
+price, now 72 %), dear ones much more (a 60 %-worn Corvara Zenit 61 %, now 94 %), since their repairs are small next to
+their price. Inspection now takes off what the faults it finds take off the worth (it was 8 % each).
+
+**Parts**: with the curve, a junkyard part repaired is worth nearly a repaired one, so junk and used parts cost at least
+what they would fetch done up (at a parts shop 10 % over what buyers pay, or at the dealer), less the work at
+HOUR_PAY (`Career.part_floor`). Junk now averages about 35 % of its new price (it was 10-35 %); a used part costs more
+only when it is little worn and quick to work on.
+
+**Where a car can be sold**: the dealer 60 % of its worth, the stand 82 % (`Land.STAND_RATE`, up to about 90 % asking
+10 % over, `Land.best_price`). `Repair.restore` judges repairs against that best price, and `DayEvents.barn_price` is the
+higher of 65 % of the worth and `best price after repairs − repairs − hours × HOUR_PAY`.
+
+Measured by `tests/unit/test_land_economy.gd` (every catalogue car, $1,900 to $165,000, plus the market as it rolls),
+before → after the fix, each car done up as far as it pays and sold at the stand at 100 % / 110 % of what buyers pay:
+
+| Loop | Before | After |
+|---|---|---|
+| Junkyard car, done up | $226 / $286 an hour, the Zenit +$52k | −$114 / −$46 an hour |
+| Classified car, done up | $179 / $314 an hour | −$216 / −$100 an hour |
+| Car bought and put straight on the stand (110 %) | +$15k on a Zenit | always a loss (−10 %) |
+| The market as it comes | $54 / $92 an hour | −$80 / −$48 an hour |
+| Barn find, done up | $283 / $346 an hour | −$35 / +$31 an hour |
+| Your starter, repaired first | $45 / $52 an hour | $15 / $19 an hour |
+| Hot car with papers | $1,317 / $1,626 an hour (+60 %) | −20 % / −12 % |
+| A famous car (18 hard wins) sold | +35 % of what it cost | +2.9 % at best |
+
+`tests/unit/test_repair.gd` also checks that no single repair, on any model, adds more at the stand than its price
+and its hours at $40.
 
 ## Tests
 
 `tests/unit/test_repair.gd`: engine > suspension at 10/50/90 %; price and hours rise with wear for every part; repair
 < replace for every part, line and wear (factory parts ≤ 60 %); tyres not repaired, faults stay, a little wear stays;
 a worn starter needs more than two days and less than a fifth of the starting money; one repair at a time runs out of
-hours on day 1; no tool is slower; a factory block takes 8 h to change; repair-then-sell of a starter pays less than
-working; market cars and barn finds can't be flipped; junk parts repaired pay less than working; the SERVICE tab shows
-both prices and Repair all.
+hours on day 1; no tool is slower; a factory block takes 8 h to change; repair-then-sell of a starter at the stand pays
+less than working; no single repair on any model pays better than working; market cars and barn finds can't be
+flipped; junk parts repaired pay less than working; bought parts follow the curve; a car in pieces isn't sold; the
+SERVICE tab shows both prices and Repair all. The money loops themselves (stand, shop, papers, fame) are simulated in
+`tests/unit/test_land_economy.gd`.

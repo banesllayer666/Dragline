@@ -81,7 +81,7 @@ func _building(box: VBoxContainer, c: Career, what: String) -> void:
 	var col := Kit.column(r, 0)
 	col.add_child(Kit.fill(Kit.strong(title)))
 	col.add_child(Kit.wrapped("Room for %d cars. Buyers come by every day and pay what a car is worth, and more if they like it." % Land.STAND_PLACES if what == "stand"
-		else "%d shelves for parts, and a bench to rebuild worn ones. Buyers pay about two thirds of a new part's price, less for wear." % Land.SHELVES, PixelSkin.C_DIM, PixelSkin.SMALL))
+		else "%d shelves for parts, and a bench to rebuild worn ones. Buyers pay a little over half a new part's price, less for wear." % Land.SHELVES, PixelSkin.C_DIM, PixelSkin.SMALL))
 	if Land.is_open(c, what):
 		r.add_child(Kit.strong("It is open", PixelSkin.C_GO))
 		Kit.button(r, "Go in", func(): _garage.show_section("lot", what), true)
@@ -140,7 +140,7 @@ func _stand(box: VBoxContainer, c: Career) -> void:
 		var r: HBoxContainer = _garage._car_row(box, l.car)
 		Kit.button(r, "Take back", func(): _did(Land.unlist_car(c, int(l.id)), "Back in your garage."))
 		var info := Kit.row(box, 4)
-		info.add_child(Kit.fill(Kit.text("Asking %s, %d%% of its worth, %d days here: %s." % [Career.fmt_money(int(l.price)), roundi(100.0 * int(l.price) / fair),
+		info.add_child(Kit.fill(Kit.text("Asking %s, %d%% of what buyers pay, %d days here: %s." % [Career.fmt_money(int(l.price)), roundi(100.0 * int(l.price) / fair),
 			c.day - int(l.since), _chance_text(Land.car_chance(c, l))], PixelSkin.C_TEXT, PixelSkin.SMALL)))
 		Kit.button(info, "-5%", func(): _did(Land.price_car(c, int(l.id), _step(int(l.price), fair, -1, 50))))
 		Kit.button(info, "+5%", func(): _did(Land.price_car(c, int(l.id), _step(int(l.price), fair, 1, 50))))
@@ -155,7 +155,7 @@ func _stand(box: VBoxContainer, c: Career) -> void:
 		var asking := roundi(fair / 50.0) * 50
 		var r: HBoxContainer = _garage._car_row(box, c.cars[i])
 		var col := Kit.column(r, 0)
-		col.add_child(Kit.dim("Worth %s" % Career.fmt_money(roundi(fair)), PixelSkin.SMALL))
+		col.add_child(Kit.dim("Buyers pay about %s" % Career.fmt_money(roundi(fair)), PixelSkin.SMALL))
 		col.add_child(Kit.dim("Dealer %s" % Career.fmt_money(Career.car_sell_price(b)), PixelSkin.SMALL))
 		var put := Kit.button(r, "Put up for %s" % Career.fmt_money(asking), func(): _did(Land.list_car(c, i, asking), "It's on the stand. Buyers come in the morning."), true)
 		put.disabled = c.land.cars.size() >= Land.STAND_PLACES or b.origin == "hot"
@@ -193,7 +193,7 @@ func _shop(box: VBoxContainer, c: Career) -> void:
 		var fair := Land.part_fair(item)
 		var asking := maxi(Land.MIN_PRICE, roundi(fair / 5.0) * 5)
 		acts.add_child(Kit.fill(Kit.text("Buyers pay about %s" % Career.fmt_money(roundi(fair)), PixelSkin.C_DIM, PixelSkin.SMALL)))
-		if float(item.wear) > Land.REBUILT_WEAR:
+		if float(item.wear) > Land.REBUILT_WEAR and Repair.can_repair(p):
 			var cost: Array = Land.rebuild_cost(item)
 			var fix := Kit.button(acts, "Rebuild: %s, %s" % [Career.fmt_money(int(cost[0])), _hours(float(cost[1]))], func(): _did(_rebuild(c, i), "Rebuilt: like new, and looked over."))
 			fix.disabled = c.money < int(cost[0]) or c.hours_left + 1e-6 < float(cost[1])

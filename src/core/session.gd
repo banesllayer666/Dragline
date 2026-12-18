@@ -412,6 +412,7 @@ func settle_friend_stake(msg: Dictionary) -> String:
 		else:
 			var car := Career.clean_car(msg.get("car"))
 			if not car.is_empty():
+				car.erase("fame")  # its wins came with it, its name stays where it was made (CarWins)
 				career.cars.append(car)
 			note = "You won %s's car" % st.against
 	elif st.type == "bet":
@@ -467,6 +468,8 @@ func sell_car(i: int) -> String:
 	var why := _garage_closed()
 	if why == "" and (i < 0 or i >= career.cars.size()):
 		why = "No such car"
+	if why == "" and career.cars[i].get("apart", false):
+		why = "That car is still in pieces"
 	if why != "":
 		return why
 	var b := CarSave.parse(career.cars[i])

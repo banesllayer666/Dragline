@@ -107,7 +107,7 @@ static func _parse_wear_and_faults(b: CarBuild, d: Dictionary) -> void:
 		var v = d.get(k)
 		if (v is float or v is int) and is_finite(float(v)):
 			b.set(k, clampi(int(v), 0, CarAge.MAX_KM))
-	if d.get("origin") in ["new", "classified", "junkyard", "hot"]:
+	if d.get("origin") in ["new", "classified", "junkyard", "hot", "papered"]:
 		b.origin = d.origin
 	b.apart = d.get("apart") is bool and d.apart
 	b.plugs = Plugs.clean(d.get("plugs"))

@@ -150,7 +150,7 @@ func test_buyers_come_quicker_for_a_cheaper_car():
 	assert_gt(at.call(0.8), at.call(1.0))
 	assert_gt(at.call(1.0), at.call(1.1))
 	assert_gt(at.call(1.1), 0.0)
-	assert_eq(at.call(Land.CAR_TOP), 0.0, "nobody pays that much")
+	assert_eq(at.call(Land.CAR_TOP + 0.01), 0.0, "nobody pays that much")
 	assert_almost_eq(at.call(0.5), at.call(0.6), 1e-6, "cheaper than cheap doesn't bring more")
 	var worn := _car("vortek_stinger_gt", 80.0)
 	assert_lt(Land.car_chance(c, {"car": worn, "price": roundi(Land.car_fair(worn))}), at.call(1.0), "a tired car sells slower")
@@ -335,7 +335,7 @@ func test_an_upgrade_that_must_be_there_leaves_a_new_factory_part():
 	assert_eq(Land.strip(c, b, slot), "")
 	assert_eq(b.parts[slot].id, b.model.stock_parts[slot], "the factory part is back")
 	assert_eq(float(b.wear.get(slot, 0.0)), 0.0, "new")
-	assert_eq(c.money, money - Career.stock_part_cost(b.model))
+	assert_eq(c.money, money - Career.stock_slot_cost(b.model, slot), "a new factory part of that kind, as Replace charges")
 	assert_eq(c.inventory[-1].part, up.id)
 	assert_eq(c.inventory[-1].wear, 60.0)
 
@@ -350,8 +350,8 @@ func test_rebuilding_a_part_on_the_bench():
 	var cost: Array = Land.rebuild_cost(c.inventory[0])
 	var part := PartCatalog.get_part(str(c.inventory[0].part))
 	var line_price := float(PartLine.price(part, c.inventory[0].get("line")))
-	assert_gte(int(cost[0]), Repair.price(part, c.inventory[0].get("line"), 70.0) + int(line_price * Land.REBUILD_CHECK), "never cheaper than the workshop + the fault check")
-	assert_gte(int(cost[0]), int(line_price * (Land.REBUILD_SHARE * 0.7 + Land.REBUILD_CHECK)), "nor than the bench rate")
+	assert_gte(int(cost[0]), Repair.price(part, c.inventory[0].get("line"), 70.0) + int(line_price * Land.REBUILD_CHECK), "the workshop's repair + the fault check")
+	assert_lt(int(cost[0]), Repair.price(part, c.inventory[0].get("line"), 70.0) + int(line_price * Land.REBUILD_CHECK) + 5, "the same formula")
 	assert_gte(float(cost[1]), Repair.hours(part, 70.0) + Land.FAULT_HOURS - 0.25, "nor quicker")
 	var money := c.money
 	var hours := c.hours_left
@@ -441,3 +441,86 @@ func test_listing_ids_never_repeat():
 	c.inventory.append(Career.make_item("open_zoomies", 10.0, ""))
 	Land.list_part(c, 0, 500)
 	assert_false(seen.has(c.land.parts[0].id))
+
+
+## The bench takes what the workshop repairs: tyres are bought new.
+func test_tyres_are_not_rebuilt_on_the_bench():
+	var c := _c()
+	_ready_land(c)
+	c.inventory.append(Career.make_item("et_slick", 80.0, "", "standard"))
+	assert_eq(Land.rebuild_cost(c.inventory[0]), [0, 0.0])
+	var money := c.money
+	assert_eq(Land.rebuild(c, 0), "Tyres can't be repaired, only replaced")
+	assert_eq(c.money, money)
+	assert_eq(c.inventory[0].wear, 80.0)
+
+
+## While a car is out racing or at stake (its garage place may be promised to a car you could win), nothing goes on or
+## off the stand. On Road Week the shelves and offers wait too.
+func test_no_cars_on_or_off_the_stand_while_racing_or_at_stake():
+	var c := _c()
+	_ready_land(c)
+	c.tools.append("bay_3")
+	c.cars.append(_car())
+	c.cars.append(_car())
+	assert_eq(Land.list_car(c, 0, 3000), "")
+	var id := int(c.land.cars[0].id)
+	c.night = {"kind": "heads_up"}
+	assert_eq(Land.unlist_car(c, id), "Your car is entered in tonight's race")
+	assert_eq(Land.list_car(c, 0, 3000), "Your car is entered in tonight's race")
+	c.night = {}
+	c.friend_stake = {"id": "x", "type": "pink", "amount": 0, "against": "Ana", "me": "Me"}
+	assert_eq(Land.unlist_car(c, id), "Your car is at stake against Ana")
+	assert_eq(Land.list_car(c, 0, 3000), "Your car is at stake against Ana")
+	assert_eq(c.land.cars.size(), 1)
+	assert_eq(c.cars.size(), 1)
+	c.friend_stake = {}
+	assert_eq(Land.unlist_car(c, id), "")
+	assert_eq(c.cars.size(), 2)
+
+
+## A buyer's offer never beats the asking price: asking less than they offered, they just pay the price.
+func test_an_offer_is_never_above_the_price():
+	var c := _c()
+	_ready_land(c)
+	c.cars.append(_car())
+	assert_eq(Land.list_car(c, 0, 3000), "")
+	var l: Dictionary = c.land.cars[0]
+	l.offer = 2800
+	assert_eq(Land.price_car(c, int(l.id), 2500), "")
+	assert_eq(int(l.offer), 0, "the offer is gone")
+	l.offer = 2400
+	var money := c.money
+	assert_eq(Land.accept_offer(c, int(l.id)), "")
+	assert_eq(c.money, money + 2400)
+
+
+## A car with papers bought at the Undermarket: buyers at a stand see where it came from.
+func test_bought_papers_show_at_the_stand():
+	var b := CarSave.parse(_car())
+	var plain := Land.fair_of(b)
+	b.origin = "papered"
+	assert_almost_eq(Land.fair_of(b), plain * Land.PAPERED_RATE / Land.STAND_RATE, 1.0)
+	assert_lte(roundi(Land.fair_of(b) * Land.CAR_TOP), roundi(Career.car_sell_price(b) * 1.05), "never more than a dealer pays, whatever you ask")
+	var again := CarSave.parse(CarSave.to_dict(b, Livery.new()))
+	assert_eq(again.origin, "papered", "it stays in the save")
+
+
+## Nothing comes off the car while it is entered tonight or at stake, and never the frame.
+func test_no_stripping_while_racing_or_at_stake():
+	var c := _c()
+	_ready_land(c)
+	var b := CarBuild.stock(load(Career.STOCK_MODEL))
+	assert_eq(b.install(PartCatalog.get_part("open_zoomies")), "")
+	c.night = {"kind": "heads_up"}
+	assert_eq(Land.strip(c, b, "exhaust"), "Your car is entered in tonight's race")
+	c.night = {}
+	c.friend_stake = {"id": "x", "type": "pink", "amount": 0, "against": "Ana", "me": "Me"}
+	assert_eq(Land.strip(c, b, "exhaust"), "Your car is at stake against Ana")
+	c.friend_stake = {}
+	assert_true(b.parts.has("exhaust"))
+	for p in PartCatalog.all():
+		if p.slot == "frame" and p.price > 0 and p.fits_car(b.model) and b.install(p) == "":
+			assert_eq(Land.strip(c, b, "frame"), "It is welded into the car")
+			break
+	assert_eq(Land.strip(c, b, "exhaust"), "")

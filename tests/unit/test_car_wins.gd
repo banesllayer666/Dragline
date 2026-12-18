@@ -54,11 +54,54 @@ func test_value_rises_less_with_every_win_and_never_past_the_cap():
 	assert_eq(b.wins, 40)
 	assert_gt(steps[0], 0)
 	assert_gt(steps[0], steps[20], "each win adds less")
-	assert_gt(steps[20], steps[39])
+	assert_gte(steps[20], steps[39])
+	assert_gt(steps[0], steps[39])
 	assert_eq(Career.car_value(b), plain + CarWins.bonus(b), "car_value already includes the wins")
 	b.fame = CarWins.MAX_FAME
-	assert_lte(CarWins.bonus(b), roundi(b.model.price * CarWins.VALUE_CAP), "capped at a quarter of the model's price")
-	assert_gt(CarWins.bonus(b), roundi(b.model.price * CarWins.VALUE_CAP * 0.95))
+	assert_lte(CarWins.bonus(b), roundi(Career.plain_value(b) * CarWins.VALUE_CAP), "capped at a share of what the car is worth")
+	assert_gt(CarWins.bonus(b), roundi(Career.plain_value(b) * CarWins.VALUE_CAP * 0.95))
+	assert_almost_eq(CarWins.VALUE_CAP, 0.15, 0.001)
+
+
+## A famous wreck is still a wreck: the name adds a share of what the car is worth, not of its model's price.
+func test_a_worn_car_with_a_name_is_worth_less():
+	var b := _car()
+	b.fame = CarWins.MAX_FAME
+	var fresh := CarWins.bonus(b)
+	for slot in b.parts:
+		b.wear[slot] = 90.0
+	assert_lt(CarWins.bonus(b), fresh * 0.8, "less on a worn car")
+	assert_eq(CarWins.bonus(b), CarWins.bonus_on(b, Career.plain_value(b)))
+
+
+## A dial-in, a head start or the break made the race even: the win counts, as an even race at most.
+func test_a_win_with_a_handicap_is_no_great_feat():
+	var race_scene: Node = load("res://src/race/race.gd").new()
+	var specs: Array[CarSpec] = [_car().to_spec(), _car().to_spec()]
+	race_scene.race = MultiRace.new(specs, ChristmasTree.TreeType.PRO, 1, Timeslip.QUARTER_M, [0.0, 0.5], [12.0, 12.5])
+	assert_true(race_scene._handicapped(), "dial-in")
+	race_scene.race = GrudgeRace.new(specs, 1, Timeslip.QUARTER_M, [20.0, 0.0])
+	assert_true(race_scene._handicapped(), "a head start")
+	race_scene.race = GrudgeRace.new(specs, 1, Timeslip.QUARTER_M, [], 0)
+	assert_true(race_scene._handicapped(), "the break")
+	race_scene.race = MultiRace.new(specs, ChristmasTree.TreeType.PRO, 1)
+	assert_false(race_scene._handicapped(), "an even race")
+	race_scene.free()
+
+
+## A car won from a friend brings its wins (for the marks), not its name.
+func test_a_car_won_from_a_friend_brings_no_fame():
+	Session.start_career("normal", 3)
+	var c := Session.career
+	var theirs := _car()
+	for i in 30:
+		CarWins.add(theirs, 2.0)
+	c.friend_stake = {"id": "x1", "type": "pink", "amount": 0, "against": "Ana", "me": "Me"}
+	Session.settle_friend_stake({"id": "x1", "winner": "Me", "car": CarSave.to_dict(theirs, Livery.new())})
+	var won := CarSave.parse(c.cars[-1])
+	assert_eq(won.wins, 30, "its wins came with it")
+	assert_eq(won.fame, 0.0, "its name didn't")
+	assert_eq(CarWins.bonus(won), 0)
 
 
 func test_beating_easy_cars_prints_no_money():

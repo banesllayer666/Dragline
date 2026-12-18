@@ -26,7 +26,7 @@ const SHARE_SQUARE := 0.40
 const HOURS_BASE := 0.2
 ## A repaired part keeps this share of its wear: it is never quite new.
 const LEFT := 0.1
-## A repair never costs more than this share of a new one (it only gets near when a dealer would pay a lot for the difference).
+## A repair never costs more than this share of a new one.
 const CAP := 0.95
 ## Below this much wear there is nothing to repair.
 const MIN_WEAR := 5.0
@@ -69,27 +69,18 @@ static func share(wear: float) -> float:
 
 
 ## What repairing the part costs, $ (0 when there is nothing to repair or it can't be repaired): the share of a new
-## one by the wear, but never less than what a dealer pays more for it repaired (Career.sell_value), or a junk part
-## repaired and sold would be money for nothing. Always under a new one (CAP).
+## one by the wear, for factory and bought parts alike (a bought part is "new" for a rebuild, Career.renew_cost). Junk
+## parts are priced so that repairing and selling them makes no money (Career.part_floor), not the repair.
 static func price(p: Part, line, wear: float, m: CarModel = null) -> int:
 	if not worn(p, wear):
 		return 0
 	var new := new_price(p, line, m)
-	var cost := new * share(wear)
-	if p.price > 0:
-		cost = maxf(cost, resale_gain(p, line, wear))
-	return maxi(1, ceili(minf(cost, new * CAP)))
-
-
-## What a dealer pays more for the part once it is repaired (factory parts are scrap either way).
-static func resale_gain(p: Part, line, wear: float) -> float:
-	if p.price <= 0:
-		return 0.0
-	return PartLine.price(p, line) * Career.SELL_RATE * (clampf(wear, 0.0, 100.0) - after(wear)) / 100.0
+	return maxi(1, ceili(minf(new * share(wear), new * CAP)))
 
 
 ## Workshop hours for the repair, to the half hour. Without the part's tool (career `c` doesn't have it) it takes
-## NO_TOOL_FACTOR as long, like fitting. `c` null: with the tools.
+## NO_TOOL_FACTOR as long, like fitting, but without fitting's day-long minimum (Career.NO_TOOL_MIN): a small job on a
+## part that stays where it is doesn't take a day. `c` null: with the tools.
 static func hours(p: Part, wear: float, c: Career = null) -> float:
 	if not worn(p, wear):
 		return 0.0
@@ -121,9 +112,10 @@ static func apply(b: CarBuild, slot: String) -> void:
 		b.wear[slot] = after(float(b.wear.get(slot, 0.0)))
 
 
-## What a careful mechanic makes of the car: every repair that raises the dealer's price by more than it costs is done
-## (on a twin; `b` is not touched). {"money": repairs $, "hours": h, "slots": [...], "sell": dealer price afterwards}.
-## A car that can be had for less than sell - money would be money for nothing (DayEvents prices the barn find by it).
+## What a careful mechanic makes of the car for its best buyer (Land.best_price: the stand at a little over its worth):
+## every repair that raises that price by more than it costs is done (on a twin; `b` is not touched).
+## {"money": repairs $, "hours": h, "slots": [...], "sell": that price afterwards}. A car that can be had for less than
+## sell - money - hours of pay would be money for nothing (DayEvents prices the barn find by it).
 static func restore(b: CarBuild) -> Dictionary:
 	var t := CarSave.twin(b)
 	var out := {"money": 0, "hours": 0.0, "slots": [], "sell": 0}
@@ -131,13 +123,13 @@ static func restore(b: CarBuild) -> Dictionary:
 		var p: Part = t.parts[slot]
 		var wear := float(t.wear[slot])
 		var cost := price(p, t.line_of(slot), wear, t.model)
-		var before := Career.car_sell_price(t)
+		var before := Land.best_price(t)
 		apply(t, slot)
-		if Career.car_sell_price(t) - before <= cost:
+		if Land.best_price(t) - before <= cost:
 			t.wear[slot] = wear
 			continue
 		out.money += cost
 		out.hours += hours(p, wear)
 		out.slots.append(slot)
-	out.sell = Career.car_sell_price(t)
+	out.sell = Land.best_price(t)
 	return out

@@ -2,11 +2,15 @@ class_name CarWins
 extends RefCounted
 ## A car's wins: how many races it has won and what they did for its name (fame), which a buyer pays a little for.
 ## An easy win against a much slower car adds nothing to its name, an even race 1, a much quicker rival up to 2, and a
-## pink slip twice that. What the name is worth grows more slowly with every win and never passes a quarter of the
-## model's price, so beating the same weak car every night can't print money.
+## pink slip twice that. What the name is worth grows more slowly with every win and never passes VALUE_CAP of what the car
+## is worth without it (a wreck with a name is still a wreck), so beating the same weak car every night can't print money.
+## A win with a handicap (a dial-in, a head start, the break) counts at most as an even race (HANDICAP_FAME), and a car
+## that came from a friend brings its wins but not its name (Session.settle_friend_stake).
 
-## The most its wins can add: this share of the model's price.
-const VALUE_CAP := 0.25
+## The most its wins can add: this share of what the car is worth without them (Career.plain_value).
+const VALUE_CAP := 0.15
+## The most a win with a handicap does for a car's name.
+const HANDICAP_FAME := 1.0
 ## The fame at which the bonus has reached 63 % of the cap (about a dozen even races).
 const FAME_SCALE := 12.0
 const MAX_WINS := 9999
@@ -37,7 +41,14 @@ static func add(b: CarBuild, fame: float) -> void:
 static func bonus(b: CarBuild) -> int:
 	if b == null or b.model == null or b.fame <= 0.0:
 		return 0
-	return floori(b.model.price * VALUE_CAP * (1.0 - exp(-b.fame / FAME_SCALE)) / 10.0) * 10
+	return bonus_on(b, Career.plain_value(b))
+
+
+## The same, for a car worth `plain` without its wins.
+static func bonus_on(b: CarBuild, plain: int) -> int:
+	if b == null or b.fame <= 0.0 or plain <= 0:
+		return 0
+	return floori(plain * VALUE_CAP * (1.0 - exp(-b.fame / FAME_SCALE)) / 10.0) * 10
 
 
 ## Wins and fame from a saved or received car, with anything odd taken out.

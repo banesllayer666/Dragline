@@ -148,9 +148,9 @@ func _mend(slot: String) -> void:
 	var p: Part = build.parts[slot]
 	var wear := float(build.wear.get(slot, 0.0))
 	var cost := Repair.price(p, build.line_of(slot), wear, build.model)
-	if c.money >= cost + 100 and c.hours_left > 0.0 and c.spend(cost, "Repair"):
-		Repair.apply(build, slot)
-		c.use_hours_spanning(Repair.hours(p, wear, c))
+	if c.money >= cost + 500 + c.bills_due() and c.hours_left > 0.0 and c.spend(cost, "Repair"):
+		if c.use_hours_spanning(Repair.hours(p, wear, c)):  # hours_left > 0, so it always starts
+			Repair.apply(build, slot)
 		build.apart = build.apart or c.carry_hours > 0.0
 
 
