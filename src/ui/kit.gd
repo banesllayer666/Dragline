@@ -137,6 +137,12 @@ static func tip(parent: Control, s: String) -> void:
 		_amber(parent, "Next: " + s, PixelSkin.SMALL)
 
 
+## Something worth knowing here, small: like a tip, without "Next".
+static func aside(parent: Control, s: String) -> void:
+	if s != "":
+		_amber(parent, s, PixelSkin.SMALL)
+
+
 ## An answer that is neither yes nor no.
 static func offer(parent: Control, s: String) -> void:
 	if s != "":

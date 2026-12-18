@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Session": the player's car build and last run, shared by the garage and race scenes.
 ## The build is saved as versioned JSON; anything invalid on load falls back to the stock build.
 
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 const CAREER_SAVE := "user://career.json"
 const DEFAULT_SAVE := "user://build.json"
 const MODEL_PATH := "res://data/cars/models/vortek_stinger_gt.tres"
@@ -234,6 +234,9 @@ func settle_career_night(keep := false) -> Dictionary:
 	var open := career.world.unlocked.size()
 	var champion := career.world.won
 	var stake: Dictionary = career.night.get("stake", {})
+	var share := career.later_pay()
+	var had_climbed := career.climbed_tonight
+	var nth := career.races_tonight + 1
 	var pay := career.finish_night(place, field, wins, broke, drv, livery.sponsors, keep)
 	night_open = keep
 	night_open_day = career.day
@@ -244,6 +247,8 @@ func settle_career_night(keep := false) -> Dictionary:
 	var climbed := ""
 	if ladder != "" and career.world.rank_of_player(ladder) < rank:
 		climbed = ". You are now number %d of %d in %s" % [career.world.rank_of_player(ladder), career.world.ladders[ladder].size(), WorldData.region(ladder).display_name]
+	elif had_climbed and place == 1 and Career.is_ladder(at) and kind in ["bracket", "heads_up"]:
+		climbed = ". No new place on the ladder: one a night"
 	if career.event.get("id") == "black_card" and (career.world.unlocked.size() > open or career.world.won and not champion):
 		career.world.found_under = false  # one thing at a time: it comes tomorrow
 	if not career.over and career.world.unlocked.size() > open:
@@ -256,6 +261,8 @@ func settle_career_night(keep := false) -> Dictionary:
 		career.records.add_race({"round": career.round_no, "day": on_day, "venue": at, "kind": kind, "rival": rival.id if rival != null else "", "won": false, "place": field, "of": field, "et": -1.0,
 			"rt": -1.0, "mph": -1.0, "finish": event.finish_m if event != null else (v.finish_m if v != null else Timeslip.QUARTER_M), "car": build.model.id, "pay": 0})
 	last_night_message = ("Race over (%s): %s" if keep else "Night over (%s): %s") % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else ("lost, and paid " + Career.fmt_money(career.last_loss) if career.last_loss > 0 else "no prize money")]
+	if pay > 0 and share < 1.0 and kind != "speed_run":
+		last_night_message += (" (%d %%: second race tonight)" if nth == 2 else " (%d %%: third race tonight)") % roundi(share * 100.0)
 	if kind == GrudgeNight.KIND:
 		last_night_message = GrudgeNight.message(place == 1, stake, rival)
 	last_night_message += climbed
@@ -597,9 +604,22 @@ func peek_career() -> Career:
 	if not career_exists():
 		return null
 	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(CAREER_SAVE)) != OK or not (json.data is Dictionary):
+	if json.parse(FileAccess.get_file_as_string(CAREER_SAVE)) != OK or not (json.data is Dictionary) or _too_new(json.data):
 		return null
 	return Career.from_dict(json.data.get("career"))
+
+
+## Whether the career save was written by a newer version of the game: it is never read, nor saved over (start_career
+## keeps it as .bad).
+func career_too_new() -> bool:
+	if not career_exists():
+		return false
+	var json := JSON.new()
+	return json.parse(FileAccess.get_file_as_string(CAREER_SAVE)) == OK and _too_new(json.data)
+
+
+static func _too_new(d) -> bool:
+	return d is Dictionary and (d.get("version") is float or d.get("version") is int) and int(d.version) > SAVE_VERSION
 
 
 ## Loads the career save; false (and no career) if it is missing or damaged.
@@ -619,7 +639,8 @@ func load_career() -> bool:
 	career = c
 	event = null
 	underground = false
-	night_open = false
+	night_open = c.races_tonight > 0 and c.night.is_empty() and c.pending_raid.is_empty() and not c.over  # saved between two events: the meet, or home
+	night_open_day = c.day
 	save_path = CAREER_SAVE
 	loaded_from_disk = true
 	return true
@@ -740,7 +761,8 @@ func _parse(d) -> CarBuild:
 	if not (d is Dictionary):
 		return null
 	var version = d.get("version")
-	# Version 1 had no wear, faults or workshop totals; version 3 no stored cars; they load with none.
+	# Version 1 had no wear, faults or workshop totals; version 3 no stored cars; version 4 (0.18) no land, wins or night
+	# events; they load with none. A newer version is refused (and kept as .bad by load_build).
 	if not (version is float or version is int) or int(version) < 1 or int(version) > SAVE_VERSION:
 		return null
 	return CarSave.parse(d)

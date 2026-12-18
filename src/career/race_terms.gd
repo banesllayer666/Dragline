@@ -15,11 +15,11 @@ static func entry(kind: String, v: Venue) -> int:
 	return roundi(int(Career.ENTRY.get(kind, 0)) * Career.venue_mult(v.id if v != null else ""))
 
 
-## Prize for a place, with tonight's bonus.
+## Prize for a place, with tonight's bonus, and less for the night's second and third event (Career.later_pay).
 static func prize(c: Career, kind: String, v: Venue, place := 1, rival := "") -> int:
 	var mult := Career.venue_mult(v.id if v != null else "")
 	if c != null:
-		mult = minf(Career.MULT_MAX, mult * c.purse_mult)
+		mult = minf(Career.MULT_MAX, mult * c.purse_mult) * c.later_pay()
 	return roundi(Career.payout(kind, place, RaceEvent.MAX_ENTRANTS if kind in ["wide", "bracket", "dial_in", "main_event", "cash_days"] else 2, v != null and (Career.is_ladder(v.id) or (c != null and c.pays_well(v.id, rival)))) * mult)
 
 

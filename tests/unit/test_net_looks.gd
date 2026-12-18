@@ -4,7 +4,7 @@ const STOCK := "res://data/cars/vortek_stinger_gt.tres"
 
 
 func test_version():
-	assert_eq(NetProtocol.VERSION, "rg-0.18")
+	assert_eq(NetProtocol.VERSION, "rg-0.20")
 
 
 func test_look_travels_to_the_other_client():

@@ -64,4 +64,34 @@ func run(p: RefCounted, dir: String, pt := false) -> void:
 	g.close_window()
 	g.go_to("garage")
 	await p._shot(g, dir + "/land_garage_built.png")
+	# Taking an offer asks first.
+	g.open_window("lot", "")
+	g.show_section("lot", "stand")
+	g._refresh()
+	for b in g._pages.lot.boxes.stand.find_children("*", "Button", true, false):
+		if b.text.begins_with("Take $"):
+			b.pressed.emit()
+	await p._shot(g, dir + "/land_stand_ask.png")
+	# The morning after a sale at the stand and two at the shop.
+	g.close_window()
+	g.go_to("garage")
+	c.news = [{"text": "Sold at your stand: Kanzai Shiro", "amount": 6350}, {"text": "Sold at your shop: Apex Open zoomies", "amount": 450},
+		{"text": "Sold at your shop: Rusk race cam", "amount": 900}, {"text": "Rent", "amount": -350}] as Array[Dictionary]
+	g.news.clear()
+	g._tell_the_night()
+	g._refresh()
+	await p._shot(g, dir + "/land_morning_news.png")
+	g.queue_free()
+	# Work that runs into the next days: Repair all asks, and says until when.
+	s.start_career("normal", 7, "brennwald_stark")
+	s.place = "garage"
+	g = load("res://src/garage/garage.tscn").instantiate()
+	root.add_child(g)
+	g.open_window("service")
+	g._refresh()
+	await p._shot(g, dir + "/service_long_work.png")
+	for b in g._service_box.find_children("*", "Button", true, false):
+		if b.text.begins_with("Repair all"):
+			b.pressed.emit()
+	await p._shot(g, dir + "/service_ask.png")
 	g.queue_free()

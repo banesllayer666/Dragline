@@ -11,6 +11,8 @@ var _garage: Node
 var _boxes: Dictionary
 var _buttons: Dictionary
 
+const LISTED := "It's on the stand and out of your garage. A buyer who pays your price takes it without asking: they come in the morning."
+
 
 static func pages() -> Array:
 	return [["land", "Your land"], ["stand", "Car stand"], ["shop", "Parts shop"]]
@@ -54,8 +56,14 @@ func _land(box: VBoxContainer, c: Career) -> void:
 	if not Land.owned(c):
 		var card := Kit.card(box, "The lot next door")
 		card.add_child(Kit.wrapped("An empty lot beside the garage, fenced, with a gate onto the road. Build a car stand on it and people who drive by buy your cars for more than any dealer pays. Build a parts shop and sell the parts you don't need, or rebuild junk on its bench and sell that."))
-		Kit.fact(card, "Price", Career.fmt_money(Land.PRICE), PixelSkin.C_ACCENT)
-		Kit.fact(card, "Upkeep, with the bills", "%s a week" % Career.fmt_money(Land.UPKEEP.land))
+		Kit.fact(card, "The land", "%s, then %s a week" % [Career.fmt_money(Land.PRICE), Career.fmt_money(int(Land.UPKEEP.land))], PixelSkin.C_ACCENT)
+		var all := Land.PRICE
+		var weekly := int(Land.UPKEEP.land)
+		for what in Land.BUILD:
+			Kit.fact(card, "Car stand, built later" if what == "stand" else "Parts shop, built later", "%s, then %s a week" % [Career.fmt_money(int(Land.BUILD[what].price)), Career.fmt_money(int(Land.UPKEEP[what]))])
+			all += int(Land.BUILD[what].price)
+			weekly += int(Land.UPKEEP[what])
+		Kit.fact(card, "All of it", "%s, then %s a week with the bills" % [Career.fmt_money(all), Career.fmt_money(weekly)], PixelSkin.C_ACCENT)
 		var r := Kit.row(box)
 		var b := Kit.button(r, "Buy the land for %s" % Career.fmt_money(Land.PRICE), func(): _did(Land.buy(c), "The land is yours. Build on it."), true)
 		Kit.ask(b, "Buy it? Press again", func(): _did(Land.buy(c), "The land is yours. Build on it."))
@@ -130,8 +138,10 @@ func _stand(box: VBoxContainer, c: Career) -> void:
 			var name := CarCatalog.get_model(str(l.car.model)).display_name
 			Kit.offer(box, "A buyer offers %s for your %s (you ask %s). The offer is good until tonight." % [Career.fmt_money(int(l.offer)), name, Career.fmt_money(int(l.price))])
 			var r := Kit.row(box)
-			Kit.button(r, "Take %s" % Career.fmt_money(int(l.offer)), func(): _did(Land.accept_offer(c, int(l.id)), "Sold. The money is yours."), true)
-			Kit.button(r, "No", func(): _did(Land.decline_offer(c, int(l.id)), "They shrug and leave."))
+			var take := Kit.button(r, "Take %s" % Career.fmt_money(int(l.offer)), func(): pass, true)
+			Kit.ask(take, "Sell it for %s? Press again" % Career.fmt_money(int(l.offer)), func(): _did(Land.accept_offer(c, int(l.id)), "Sold. The money is yours."))
+			var no := Kit.button(r, "No", func(): pass)
+			Kit.ask(no, "Send them away? Press again", func(): _did(Land.decline_offer(c, int(l.id)), "They shrug and leave."))
 	box.add_child(Kit.heading("On the stand: %d of %d" % [c.land.cars.size(), Land.STAND_PLACES]))
 	if c.land.cars.is_empty():
 		box.add_child(Kit.wrapped("Nothing on the stand. Put a car from your garage on it below.", PixelSkin.C_DIM))
@@ -156,9 +166,12 @@ func _stand(box: VBoxContainer, c: Career) -> void:
 		var r: HBoxContainer = _garage._car_row(box, c.cars[i])
 		var col := Kit.column(r, 0)
 		col.add_child(Kit.dim("Worth %s" % Career.fmt_money(roundi(fair)), PixelSkin.SMALL))
-		col.add_child(Kit.dim("Dealer %s" % Career.fmt_money(Career.car_sell_price(b)), PixelSkin.SMALL))
-		var put := Kit.button(r, "Put up for %s" % Career.fmt_money(asking), func(): _did(Land.list_car(c, i, asking), "It's on the stand. Buyers come in the morning."), true)
+		col.add_child(Kit.dim("A dealer pays %s" % Career.fmt_money(Career.car_sell_price(b)), PixelSkin.SMALL))
+		var put := Kit.button(r, "Put up for %s" % Career.fmt_money(asking), func(): pass, true)
+		Kit.ask(put, "Out of your garage? Press again", func(): _did(Land.list_car(c, i, asking), LISTED))
 		put.disabled = c.land.cars.size() >= Land.STAND_PLACES or b.origin == "hot"
+		if put.disabled:
+			col.add_child(Kit.dim("No papers: not for the stand" if b.origin == "hot" else "The stand is full", PixelSkin.SMALL))
 	box.add_child(Kit.wrapped("Buyers come in the morning. At what it's worth a car usually goes within a week; ask more and you wait longer, and some offer less. Weekends are busier.", PixelSkin.C_DIM, PixelSkin.SMALL))
 
 
@@ -195,8 +208,12 @@ func _shop(box: VBoxContainer, c: Career) -> void:
 		acts.add_child(Kit.fill(Kit.text("Buyers pay about %s" % Career.fmt_money(roundi(fair)), PixelSkin.C_DIM, PixelSkin.SMALL)))
 		if float(item.wear) > Land.REBUILT_WEAR:
 			var cost: Array = Land.rebuild_cost(item)
-			var fix := Kit.button(acts, "Rebuild: %s, %s" % [Career.fmt_money(int(cost[0])), _hours(float(cost[1]))], func(): _did(_rebuild(c, i), "Rebuilt: like new, and looked over."))
+			var fix := Kit.button(acts, "Rebuild: %s, %s" % [Career.fmt_money(int(cost[0])), _hours(float(cost[1]))], func(): pass)
+			Kit.ask(fix, "Pay %s? Press again" % Career.fmt_money(int(cost[0])), func(): _did(_rebuild(c, i), "Rebuilt: like new, and looked over."))
 			fix.disabled = c.money < int(cost[0]) or c.hours_left + 1e-6 < float(cost[1])
+			if fix.disabled:
+				fix.tooltip_text = "Not enough money" if c.money < int(cost[0]) else "Not enough hours left today"
+				acts.add_child(Kit.dim(fix.tooltip_text, PixelSkin.SMALL))
 		var put := Kit.button(acts, "On a shelf for %s" % Career.fmt_money(asking), func(): _did(Land.list_part(c, i, asking), "On the shelf. Buyers come in the morning."), true)
 		put.disabled = c.land.parts.size() >= Land.SHELVES
 	_off_the_car(box, c)
@@ -232,7 +249,10 @@ func _off_the_car(box: VBoxContainer, c: Career) -> void:
 		var cost: Array = Land.strip_cost(c, b, slot)
 		var label := "Take off, %s" % _hours(float(cost[1])) if int(cost[0]) == 0 else "Take off: factory part %s, %s" % [Career.fmt_money(int(cost[0])), _hours(float(cost[1]))]
 		var off := Kit.button(r, label, func(): _did(_strip(c, slot), "It's in your storage now."))
-		Kit.ask(off, "Take it off? Press again", func(): _did(_strip(c, slot), "It's in your storage now."))
+		var long := float(cost[1]) > c.hours_left + 1e-6 and c.hours_left > 0.0
+		if long:
+			col.add_child(Kit.fill(Kit.text("Takes more than today: the car is in pieces until day %d" % c.ready_day(float(cost[1])), PixelSkin.C_ACCENT, PixelSkin.SMALL)))
+		Kit.ask(off, "In pieces until day %d. Press again" % c.ready_day(float(cost[1])) if long else "Take it off? Press again", func(): _did(_strip(c, slot), "It's in your storage now." if c.carry_hours <= 0.0 else "It's in your storage. The car is in pieces until day %d." % c.ready_day()))
 
 
 func _strip(c: Career, slot: String) -> String:

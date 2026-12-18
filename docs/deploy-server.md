@@ -57,7 +57,7 @@ To choose your own, edit `server.env`. Use only letters and numbers.
 (set -a; . ./server.env; sh run.sh)
 ```
 
-You should see `Redline Garage friends server rg-0.15 listening on port 7777`. Stop it with **Ctrl+C**. Don't go on until this works.
+You should see `Redline Garage friends server rg-0.20 listening on port 7777`. Stop it with **Ctrl+C**. Don't go on until this works.
 
 ## 5. Start it for good
 
