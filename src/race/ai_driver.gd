@@ -9,6 +9,8 @@ const FLAG_REACTION_S := 0.21
 ## From something going wrong to the foot coming off, and the foot they keep on with a burst tyre.
 const FRIGHT_S := 0.35
 const LAME_FOOT := 0.35
+## They wait until it is this close: an animal is in sight for longer than anybody has to be off the throttle.
+const ANIMAL_LIFT_S := 1.25
 
 var profile: AiProfile
 var _rng := RandomNumberGenerator.new()
@@ -65,7 +67,7 @@ func _drive(car: CarSim) -> RunInput:
 ## the last gear. Everything else is driven through.
 func _foot(car: CarSim) -> float:
 	var t := car.trouble
-	var off := t.animal_left_s > 0.0 or (t.kind == Trouble.TYRE and t.on) or (t.slipping and car.gear >= car.spec.gear_count())
+	var off := (t.animal_left_s > 0.0 and t.animal_left_s <= ANIMAL_LIFT_S) or (t.kind == Trouble.TYRE and t.on) or (t.slipping and car.gear >= car.spec.gear_count())
 	_fright_s = _fright_s + 1.0 / 120.0 if off else 0.0
 	if _fright_s < FRIGHT_S:
 		return 1.0

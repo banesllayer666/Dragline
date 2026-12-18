@@ -91,6 +91,8 @@ func add_thing(thing: Dictionary) -> Button:
 	for s in ["normal", "hover", "pressed", "disabled", "focus"]:
 		b.add_theme_stylebox_override(s, StyleBoxEmpty.new())
 	b.tooltip_text = ""
+	b.accessibility_name = Lang.t(thing.get("name", ""))  # its tag is drawn, so a screen reader finds it here
+	b.accessibility_description = Lang.t(thing.get("hint", ""))
 	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.pressed.connect(func(): picked.emit(thing))
 	b.mouse_entered.connect(_hold.bind(b))

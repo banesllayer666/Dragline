@@ -417,7 +417,9 @@ func _evening(box: VBoxContainer, c: Career) -> void:
 		if int(e.out) == int(c.road.day):
 			box.add_child(Kit.wrapped("%s is out: %s." % [AiProfile.get_profile(e.id).display_name, e.why], PixelSkin.C_DIM))
 	var acts := Kit.row(box, 6)
-	Kit.button(acts, "To the prize-giving" if last else "Sleep", sleep, true)
+	var bed := Kit.button(acts, "To the prize-giving" if last else "Sleep", sleep, true)
+	if not last and c.hours_left >= 2.0:
+		Kit.ask(bed, "Leave %d h unused? Press again" % int(c.hours_left), sleep)
 	if not last:
 		_favour(acts, c)
 		_ways(box, c)

@@ -95,11 +95,15 @@ func _show_rival(col: VBoxContainer, c: Career, v: Venue) -> void:
 		terms.add_child(Kit.heading("No race with them tonight", PixelSkin.C_BAD))
 		terms.add_child(Kit.wrapped("Talk to somebody else. They'll be back next Thursday.", PixelSkin.C_DIM))
 	else:
-		_stepper(terms, "Each puts in", GrudgeNight.sum_text(sum, pink), _more_money)
-		_stepper(terms, "The start", GrudgeNight.start_text(start), _more_start)
+		_stepper(terms, "Each puts in", GrudgeNight.sum_text(sum, pink), _more_money, not pink and sum <= GrudgeNight.SUMS[0], pink)
+		_stepper(terms, "The start", GrudgeNight.start_text(start), _more_start, start <= -GrudgeNight.STEPS, start >= GrudgeNight.STEPS)
 		terms.add_child(Kit.wrapped(GrudgeNight.start_help(start), PixelSkin.C_DIM, PixelSkin.SMALL))
 		_stakes(terms, sum, pink, p)
-	Kit.note(col, "%s: \"%s\"" % [p.display_name, said] if said != "" and not said.begins_with("!") else said.trim_prefix("!"), t.state == "deal")
+	var words := "%s: \"%s\"" % [p.display_name, said] if said != "" and not said.begins_with("!") else said.trim_prefix("!")
+	if t.state == "more":
+		Kit.offer(col, words)  # they want something else: that is no refusal
+	else:
+		Kit.note(col, words, t.state == "deal")
 	var foot := Kit.row(col)
 	if t.state == "deal":
 		Kit.button(foot, "Race", race, true)
@@ -119,16 +123,17 @@ func _stakes(card: VBoxContainer, money: int, cars: bool, p: AiProfile) -> void:
 		Kit.figure(r, Career.fmt_money(Career.car_value(p.own_car())), "theirs is worth")
 
 
-func _stepper(card: VBoxContainer, what: String, now: String, action: Callable) -> void:
+## `first`, `last`: it doesn't go further that way.
+func _stepper(card: VBoxContainer, what: String, now: String, action: Callable, first: bool, last: bool) -> void:
 	var r := Kit.row(card)
 	var name := Kit.dim(what)
 	name.custom_minimum_size.x = 62
 	r.add_child(name)
-	Kit.button(r, "<", action.bind(-1))
+	Kit.button(r, "<", action.bind(-1)).disabled = first
 	var l := Kit.fill(Kit.strong(now))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	r.add_child(l)
-	Kit.button(r, ">", action.bind(1))
+	Kit.button(r, ">", action.bind(1)).disabled = last
 
 
 # --- what you can do ------------------------------------------------------------------------

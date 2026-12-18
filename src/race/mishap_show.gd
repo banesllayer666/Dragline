@@ -115,7 +115,7 @@ func _begins(i: int, lane: DragRun, t: Trouble, who: String, mine: bool) -> void
 		Sound.play(SOUNDS[t.kind], PITCHES.get(t.kind, 1.0), 0.0 if mine else -9.0)
 	if mine:
 		_quiet_until = _t + BANNER_S
-		_say(Mishap.named(Mishap.BANNERS[t.kind], lane.car.spec), C_OWN, BANNER_S if t.kind != Trouble.NO_START else 4.0)
+		_say(Mishap.banner(t.kind, lane.car.spec), C_OWN, BANNER_S if t.kind != Trouble.NO_START else 4.0)
 		race._kick(1.0 if t.kind in [Trouble.TYRE, Trouble.ENGINE, Trouble.AXLE] else 0.4)
 	elif who != "" and _t >= _quiet_until:
 		_say(Mishap.named(Mishap.RIVALS[t.kind], lane.car.spec) % who, C_OTHERS)
@@ -200,7 +200,7 @@ func _show_animal(lane: DragRun, t: Trouble, front: float, v: CarView, dt: float
 		Sound.play("horn", 1.0, -2.0)
 		if who == "dog":
 			Sound.play("bark", 1.0, -3.0)
-		_say(Mishap.animal_banner(t.at_m), C_OTHERS, 1.6)
+		_say(Mishap.animal_banner(t.at_m), C_OTHERS, 2.0)
 	if t.swerve_s > 0.0 and not _seen.has("swerve"):
 		_seen["swerve"] = true
 		Sound.play("burst", 1.5, -14.0)

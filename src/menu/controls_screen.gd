@@ -24,8 +24,8 @@ func _ready() -> void:
 	dim.size = size
 	add_child(dim)
 	var panel := Panel.new()
-	panel.position = Vector2(30, 12)
-	panel.size = Vector2(420, 246)
+	panel.position = Vector2(30, 4)
+	panel.size = Vector2(420, 262)
 	add_child(panel)
 	var title := Label.new()
 	title.text = "Controls and screen"
@@ -36,7 +36,7 @@ func _ready() -> void:
 	panel.add_child(title)
 	var grid := GridContainer.new()
 	grid.columns = 5
-	grid.position = Vector2(10, 24)
+	grid.position = Vector2(10, 22)
 	grid.add_theme_constant_override("h_separation", 5)
 	grid.add_theme_constant_override("v_separation", 1)
 	panel.add_child(grid)
@@ -50,17 +50,17 @@ func _ready() -> void:
 		grid.add_child(l)
 		for s in KeyBinds.SLOTS:
 			var b := Button.new()
-			b.custom_minimum_size = Vector2(71, 17)
+			b.custom_minimum_size = Vector2(71, 16)
 			b.clip_text = true
 			b.pressed.connect(ask.bind(a, s))
 			grid.add_child(b)
 			boxes[a + "/" + s] = b
 	_note = _label("")
-	_note.position = Vector2(10, 205)
+	_note.position = Vector2(10, 224)
 	_note.size = Vector2(400, 12)
 	panel.add_child(_note)
 	var row := HBoxContainer.new()
-	row.position = Vector2(10, 222)
+	row.position = Vector2(10, 240)
 	row.add_theme_constant_override("separation", 8)
 	panel.add_child(row)
 	for b_spec in [["Done", close], ["Defaults", defaults]]:

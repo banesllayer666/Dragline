@@ -149,7 +149,7 @@ func test_title_opens_the_screen_and_it_fits():
 	var s: ControlsScreen = t.find_children("*", "ControlsScreen", true, false)[0] if not t.find_children("*", "ControlsScreen", true, false).is_empty() else null
 	assert_not_null(s)
 	for b in s.boxes.values():
-		assert_true(Rect2(30, 12, 420, 246).encloses(b.get_global_rect()), b.text)
+		assert_true(Rect2(30, 4, 420, 262).encloses(b.get_global_rect()), b.text)
 	s.close()
 	await wait_process_frames(2)
 	assert_false(is_instance_valid(s))

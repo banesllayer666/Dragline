@@ -44,7 +44,7 @@ func _shop(kind: String) -> Control:
 func test_picking_a_line_keeps_the_chosen_part():
 	_open(false)
 	garage.select_tab("parts")
-	garage._slot_select.select(Part.SLOTS.find("tyres"))
+	garage.show_slot("tyres")
 	garage._refresh()
 	for i in garage._part_list.item_count:
 		if garage._part_list.get_item_metadata(i).id == "drag_radial":

@@ -655,7 +655,7 @@ func test_every_kind_on_a_test_drive():
 			_play(r)
 			var name: String = Mishap.KEYS.get(kind, "animal")
 			assert_eq(Mishap.of(r.run), kind, name)
-			assert_has(r.mishaps.told, Mishap.BANNERS.get(kind, "A dog on the road! Foot off"), name)
+			assert_has(r.mishaps.told, Mishap.banner(kind, r.run.car.spec) if Mishap.BANNERS.has(kind) else "A dog! Let go of THROTTLE (W)", name)
 			var slip: Array = r.timeslip_panel.lines()
 			assert_true(slip.any(func(l): return l.strip_edges() == r.run.data_log.events[0].text), name)
 			if kind != Trouble.ANIMAL:

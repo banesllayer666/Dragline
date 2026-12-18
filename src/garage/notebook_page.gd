@@ -22,6 +22,9 @@ var _page: VBoxContainer
 var _empty: Label
 var _order: Array = []
 var _at := -1  ## place in the notebook of the pass shown
+## The settings the car had before the last "Use this tune", and whose they are.
+var _mine: Tune = null
+var _mine_of: CarBuild = null
 
 
 func _init(garage: Node, box: VBoxContainer) -> void:
@@ -68,7 +71,23 @@ func use_tune() -> void:
 	var e := shown()
 	if e.is_empty():
 		return
+	# Settings that are in no pass would be lost: they are kept, until they are asked for. (Those of a pass are in the notebook.)
+	var now := Notebook.short_tune(Session.build.clamped_tune()).hash()
+	if not Session.build.notebook.any(func(x): return x.tune.hash() == now):
+		_mine = Session.build.tune.duplicate(true)
+		_mine_of = Session.build
 	said = "Done: the car has these settings now." if Notebook.use(Session.build, e) else "Done, but the parts in the car don't allow all of it. What didn't fit stays at the nearest."
+	_garage._after_change("")
+
+
+## Takes the last "Use this tune" back: the settings the car had before it.
+func put_back() -> void:
+	if _mine == null or _mine_of != Session.build:
+		return
+	Session.build.tune = _mine
+	Session.build.apply_clamp()
+	_mine = null
+	said = "Done: your own settings are back."
 	_garage._after_change("")
 
 
@@ -111,6 +130,8 @@ func _show_pass() -> void:
 	if e.is_empty():
 		return
 	Kit.note(_page, said, said.begins_with("Done: "))
+	if _mine != null and _mine_of == Session.build:
+		Kit.button(Kit.row(_page), "Put mine back", put_back)
 	var top := Kit.row(_page)
 	Kit.figure(top, "%.3f s" % e.et, "%d km/h after %s" % [roundi(Units.kmh(e.mph)), Units.distance(e.finish)], PixelSkin.C_ACCENT)
 	var same: bool = Notebook.short_tune(Session.build.clamped_tune()).hash() == e.tune.hash()

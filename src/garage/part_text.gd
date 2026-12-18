@@ -6,6 +6,9 @@ const SLOT_NAMES := {"short_block": "Engine block", "cams": "Camshafts", "heads"
 	"ignition": "Ignition", "power_adder": "Turbo / blower", "nos": "Nitrous", "gearbox": "Gearbox", "differential": "Differential", "clutch": "Clutch",
 	"suspension_front": "Front suspension", "suspension_rear": "Rear suspension", "wheelie_bars": "Wheelie bars", "tyres": "Tyres", "body": "Bodywork", "frame": "Chassis",
 	"exhaust": "Exhaust", "cooling": "Cooling", "driveshaft": "Shafts and axles", "wheels": "Wheels", "electronics": "Electronics"}
+## Part.SLOTS as the drawers stand in the garage: the engine, what feeds it, what carries its power, what it stands on, the body.
+const ORDER: PackedStringArray = ["short_block", "cams", "heads", "intake", "fuel_system", "ignition", "exhaust", "cooling", "power_adder", "nos",
+	"clutch", "gearbox", "driveshaft", "differential", "suspension_front", "suspension_rear", "wheelie_bars", "tyres", "wheels", "body", "frame", "electronics"]
 ## The same places on an electric car.
 const ELECTRIC_NAMES := {"short_block": "Motor", "cams": "Controller", "heads": "Inverter", "intake": "Cooling", "gearbox": "Reduction gear", "fuel_system": "Battery", "ignition": "Software"}
 const TOOL_NAMES := {"lift": "Car lift", "welder": "Welder", "engine_hoist": "Engine hoist", "dyno": "Dyno", "bay_3": "Garage bay 3", "bay_4": "Garage bay 4"}
