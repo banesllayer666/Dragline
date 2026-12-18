@@ -12,9 +12,9 @@ chassis = PackedStringArray()
 effects = {
 "boost_max_psi": 10.0,
 "mass_kg": 18.0,
-"spool_rpm": 3400.0
+"spool_rpm": 3200.0
 }
-price = 4200
+price = 3200
 install_hours = 9.0
 required_tool = "lift"
 quality = 2

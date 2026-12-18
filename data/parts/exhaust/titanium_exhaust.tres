@@ -10,12 +10,12 @@ slot = "exhaust"
 engine_families = PackedStringArray()
 chassis = PackedStringArray()
 effects = {
-"exhaust_open": 0.7,
+"exhaust_open": 0.45,
 "mass_kg": -19.0,
 "rpm_shift": 150.0,
 "torque_mult": 1.045
 }
-price = 4200
+price = 2900
 install_hours = 6.0
 required_tool = "lift"
 quality = 3

@@ -1275,6 +1275,7 @@ func buy_new(id: String, line := PartLine.STANDARD) -> String:
 	var p := PartCatalog.get_part(id)
 	if p == null:
 		return "Unknown part"
+	line = PartLine.for_slot(p.slot, line)
 	if not p.fits_car(Session.build.model):
 		return p.misfit(Session.build.model)
 	var price := _shop_price(p, line)
@@ -2495,7 +2496,8 @@ func _refresh_dyno() -> void:
 	Kit.clear(_dyno_figures)
 	if Session.career != null and not Session.career.has_tool("dyno"):
 		_dyno_graph.set_series([] as Array[Dictionary])
-		_dyno_peaks.text = "You have no dyno. The speed shop sells one for %s." % Career.fmt_money(Career.TOOLS.dyno)
+		_dyno_peaks.text = "You have no dyno. The speed shop sells one for %s.%s" % [Career.fmt_money(Career.TOOLS.dyno), "\n" + _dyno_said if _dyno_said != "" else ""]
+		Kit.button(_dyno_figures, "Rent one for an hour, %s: it finds the best mixture and ignition" % Career.fmt_money(Career.DYNO_RENT), dyno_tune, true)
 		return
 	var d := dyno_result()
 	var series: Array[Dictionary] = [
@@ -2508,7 +2510,32 @@ func _refresh_dyno() -> void:
 	Kit.figure(_dyno_figures, "%d hp" % roundi(d.peak_hp), "at %d rpm" % int(d.peak_hp_rpm), C_POWER)
 	Kit.figure(_dyno_figures, "%d Nm" % roundi(d.peak_torque_nm), "at %d rpm" % int(d.peak_torque_rpm), C_TORQUE)
 	Kit.figure(_dyno_figures, "%d hp" % roundi(tonight), "in tonight's air")
-	_dyno_peaks.text = Knock.words(Session.tonight().apply(Session.build.to_spec()).knock_room)
+	_dyno_peaks.text = Knock.words(Session.tonight().apply(Session.build.to_spec()).knock_room) + ("\n" + _dyno_said if _dyno_said != "" else "")
+	Kit.button(_dyno_figures, "Best mixture and ignition, %s" % _hours(Career.DYNO_HOURS), dyno_tune)
+
+
+## What the dyno said last.
+var _dyno_said := ""
+
+
+## An hour on the dyno: it finds where this engine makes its best power, and sets mixture and ignition there. Without a dyno of
+## your own you rent one for that hour.
+func dyno_tune() -> String:
+	var c := Session.career
+	var rent := Career.DYNO_RENT if c != null and not c.has_tool("dyno") else 0
+	var why := Session.can_work(Career.DYNO_HOURS, rent)
+	if why != "":
+		_dyno_said = why + "."
+		_refresh()
+		return why
+	var b := Session.build
+	b.tune.afr = b.best_afr()
+	b.tune.ignition_adv_deg = b.best_adv()
+	b.apply_clamp()
+	Session.charge(rent, Career.DYNO_HOURS, "Hired the dyno for an hour" if rent > 0 else "")
+	_dyno_said = "Best power at a mixture of %.1f and %+.0f° of ignition. Both are set." % [b.tune.afr, b.tune.ignition_adv_deg]
+	_refresh()
+	return ""
 
 
 func _build_log_panel() -> void:
@@ -4863,7 +4890,8 @@ func _shop_new(box: VBoxContainer, c: Career, focus_key: String, order: bool) ->
 	var line_row := Kit.row(box)
 	line_row.add_child(Kit.dim("Brand"))
 	var line := _line_picker(line_row)
-	line_row.add_child(Kit.fill(Kit.text(PartLine.get_line(shop_line).blurb)))
+	var blurb := Kit.fill(Kit.text(PartLine.get_line(shop_line).blurb))
+	line_row.add_child(blurb)
 	var card := Kit.card(box)
 	var acts := Kit.row(box)
 	var buy := Kit.button(acts, "", func():
@@ -4879,8 +4907,11 @@ func _shop_new(box: VBoxContainer, c: Career, focus_key: String, order: bool) ->
 		buy.set_meta("focus_key", "buy")
 	var show_part := func(i: int) -> void:
 		_shop_part = pick.get_item_metadata(i)
+		var one := PartLine.ONE_MAKER.has(PartCatalog.get_part(_shop_part).slot)
+		line.disabled = one
+		blurb.text = "Only one maker makes these" if one else PartLine.get_line(shop_line).blurb
 		_shop_card(card, PartCatalog.get_part(_shop_part))
-		var price := _shop_price(PartCatalog.get_part(_shop_part), shop_line)
+		var price := _shop_price(PartCatalog.get_part(_shop_part), PartLine.for_slot(PartCatalog.get_part(_shop_part).slot, shop_line))
 		if order:
 			price = roundi(price * Career.ORDER_RATE)
 		buy.text = "%s for %s" % ["Order" if order else "Buy", Career.fmt_money(price)]
@@ -4902,6 +4933,7 @@ func order_new(id: String, line := PartLine.STANDARD) -> String:
 	var p := PartCatalog.get_part(id)
 	if p == null:
 		return "Unknown part"
+	line = PartLine.for_slot(p.slot, line)
 	if not p.fits_car(Session.build.model):
 		return p.misfit(Session.build.model)
 	var price := roundi(_shop_price(p, line) * Career.ORDER_RATE)
@@ -4924,7 +4956,7 @@ func _shop_card(card: VBoxContainer, p: Part) -> void:
 	var r := Kit.row(card, 10)
 	r.add_child(Kit.picture(ArtLibrary.part(p.id), Vector2(60, 56)))
 	var col := Kit.column(r, 2)
-	col.add_child(Kit.fill(Kit.heading(PartLine.part_name(p, shop_line))))
+	col.add_child(Kit.fill(Kit.heading(PartLine.part_name(p, PartLine.for_slot(p.slot, shop_line)))))
 	Kit.fact(col, "Goes on", PartText.slot(p.slot))
 	Kit.fact(col, "Quality", ["", "Street", "Sport", "Race"][clampi(p.quality, 1, 3)])
 	for l in fit_lines(p):

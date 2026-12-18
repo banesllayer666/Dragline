@@ -13,8 +13,8 @@ const METHANOL := 3
 const ALL: Array[Dictionary] = [
 	{"id": "pump", "name": "Pump petrol", "price": 0, "knock": 0.0, "power": 1.0, "flow": 1.0, "wear": 1.0,
 		"what": "Free, and fine for most cars. Very high boost makes it knock."},
-	{"id": "race", "name": "Race fuel", "price": 35, "knock": 3.0, "power": 1.01, "flow": 1.0, "wear": 1.0,
-		"what": "Takes high boost with the fuel system you have. The dearest by the run."},
+	{"id": "race", "name": "Race fuel", "price": 20, "knock": 3.0, "power": 1.01, "flow": 1.0, "wear": 1.0,
+		"what": "Takes high boost with the fuel system you have: no bigger pump needed."},
 	{"id": "e85", "name": "E85", "price": 12, "knock": 4.5, "power": 1.02, "flow": 1.3, "wear": 1.0,
 		"what": "Cheap and takes a lot of boost, but a third more of it has to flow: it needs a bigger fuel system."},
 	{"id": "methanol", "name": "Methanol", "price": 25, "knock": 7.0, "power": 1.05, "flow": 2.0, "wear": 3.0,

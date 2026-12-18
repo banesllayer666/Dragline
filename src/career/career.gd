@@ -31,6 +31,9 @@ const PHASE_FROM := {"morning": 8.0, "day": 12.0, "evening": 18.0, "night": 24.0
 static var any_hour := false
 ## Driving from place to place takes no time (the older tests count every hour).
 static var free_trips := false
+## The dyno finds the best mixture and ignition in an hour; without one of your own you rent one for that hour.
+const DYNO_HOURS := 1.0
+const DYNO_RENT := 150
 const TOOLS := {"lift": 2500, "welder": 1500, "engine_hoist": 1000, "dyno": 5000, "bay_3": 3000, "bay_4": 3000}
 const LEDGER_KEEP := 200
 const USED_OFFERS := 4
@@ -829,7 +832,7 @@ func roll_junk_offers() -> void:
 		return
 	for i in JUNK_OFFERS:
 		var p: Part = pool[rng.randi_range(0, pool.size() - 1)]
-		var line: String = PartLine.ORDER[rng.randi_range(0, PartLine.ORDER.size() - 1)]
+		var line: String = PartLine.for_slot(p.slot, PartLine.ORDER[rng.randi_range(0, PartLine.ORDER.size() - 1)])
 		var item := make_item(p.id, roundf(rng.randf_range(50.0, 90.0)), _maybe_fault(p.slot, JUNK_FAULT_CHANCE), line)
 		var price := PartLine.price(p, line) * rng.randf_range(JUNK_PRICE_MIN, JUNK_PRICE_MAX)
 		item.price = ceili(maxf(price, sell_value(item) * JUNK_OVER_RESALE))
@@ -1454,7 +1457,8 @@ func _market_model() -> CarModel:
 func _random_upgrade(b: CarBuild) -> void:
 	var pool := _parts_for([b.model] as Array[CarModel])
 	if not pool.is_empty():
-		b.install(pool[rng.randi_range(0, pool.size() - 1)], PartLine.ORDER[rng.randi_range(0, PartLine.ORDER.size() - 1)])
+		var p: Part = pool[rng.randi_range(0, pool.size() - 1)]
+		b.install(p, PartLine.for_slot(p.slot, PartLine.ORDER[rng.randi_range(0, PartLine.ORDER.size() - 1)]))
 
 
 ## Wears every part somewhere in the range and hides up to `faults` faults.

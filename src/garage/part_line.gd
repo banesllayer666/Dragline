@@ -15,6 +15,15 @@ const LINES := {
 }
 
 
+## Made by one maker only: a brand would change nothing there. Parts bought before keep their names.
+const ONE_MAKER: PackedStringArray = ["body", "exhaust", "cooling", "driveshaft", "wheels", "electronics"]
+
+
+## The line a part of that slot can be bought in: the one asked for, or standard where there is only one maker.
+static func for_slot(slot: String, id) -> String:
+	return STANDARD if ONE_MAKER.has(slot) or not valid(id) else id
+
+
 static func valid(id) -> bool:
 	return id is String and LINES.has(id)
 

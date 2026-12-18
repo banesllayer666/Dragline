@@ -12,7 +12,7 @@ chassis = PackedStringArray()
 effects = {
 "boost_by_gear": true,
 "timing_by_gear": true,
-"torque_mult": 1.01
+"torque_mult": 1.03
 }
 price = 2600
 install_hours = 4.0

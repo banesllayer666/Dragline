@@ -188,6 +188,7 @@ func test_a_driven_race_is_recorded():
 	var g := _garage()
 	c.conditions = Conditions.standard()
 	g.select_venue("mill_road")
+	var pot := RaceTerms.pot(c, "heads_up", WorldData.venue("mill_road"), "rookie")
 	assert_eq(g.start_heads_up("rookie"), "")
 	var r: Node = add_child_autofree(load("res://src/race/race.tscn").instantiate())
 	r.scene_changer = func(_p): pass
@@ -202,7 +203,7 @@ func test_a_driven_race_is_recorded():
 	var x: Dictionary = c.records.races[0]
 	assert_eq([x.rival, x.venue, x.kind, x.car], ["rookie", "mill_road", "heads_up", "vortek_stinger_gt"])
 	assert_gt(x.et, 5.0)
-	assert_eq(x.pay, Career.CALLOUT_PRIZE if x.won else 0, "the first win over somebody pays best")
+	assert_eq(x.pay, Career.CALLOUT_PRIZE + pot if x.won else 0, "the first win over somebody pays best, and the pot on top")
 	assert_eq(c.records.against("rookie"), [int(x.won), int(not x.won)])
 	assert_eq(c.records.days.size(), 1)
 	var back := Records.from_dict(JSON.parse_string(JSON.stringify(c.records.to_dict())))
