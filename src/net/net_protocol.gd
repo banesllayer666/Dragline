@@ -4,7 +4,7 @@ extends RefCounted
 ## snapshot (a CarSpec as plain JSON) and a sanity check for reported results.
 
 ## Content + physics version: only matching builds can race each other.
-const VERSION := "rg-0.18"
+const VERSION := "rg-0.19"
 const DEFAULT_PORT := 7777
 
 
