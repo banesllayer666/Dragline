@@ -87,17 +87,17 @@ func test_home_to_bed_from_the_meet():
 
 func test_the_next_event_of_the_night_pays_less_and_three_is_the_most():
 	_won_heads_up()
-	assert_almost_eq(Session.career.later_pay(), 0.7, 0.001)
+	assert_almost_eq(Session.career.later_pay(), 0.4, 0.001)
 	var before := Session.career.money
 	assert_eq(Session.career.start_night("heads_up", "harlan_dragway", AiProfile.for_region("harlan")[1].id), "")
 	var entry := before - Session.career.money
 	var n := Session.career.night.duplicate()
 	var full := Career.payout("heads_up", 1, 2, Session.career.pays_well("harlan_dragway", str(n.opponent))) * float(n.mult)
 	var pay := Session.career.finish_night(1, 2, 1, false, "", [], true)
-	assert_eq(pay, roundi(full * 0.7) + int(n.get("pot", 0)), "the second event of the night pays 70 %")
+	assert_eq(pay, roundi(full * 0.4) + int(n.get("pot", 0)), "the second event of the night pays 40 %")
 	assert_gt(pay, 0)
 	assert_eq(Session.career.races_tonight, 2)
-	assert_almost_eq(Session.career.later_pay(), 0.5, 0.001)
+	assert_almost_eq(Session.career.later_pay(), 0.2, 0.001)
 	assert_gt(entry, 0)
 	Session.career.night = {"kind": "heads_up"}
 	assert_false(Session.career.night_goes_on(), "the third is the last of the night")

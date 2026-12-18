@@ -888,7 +888,21 @@ func _show_race_results() -> void:
 ## "   M - back to the meet" on the results, when that is a way to go.
 func _meet_hint() -> String:
 	var to := meet_place()
+	if to == "" and _end_why != "":
+		return "   " + _end_why
 	return "" if to == "" else "   %s - %s" % [_key("meet"), "back to the meet" if to == "meet" else "back to the market"]
+
+
+## Why the night ended with this race, when it came from the meet (Career.night_end_why), for the results.
+var _end_why := ""
+
+
+## A career race from the meet: leaving goes home to bed and the day ends.
+func _night_from_meet() -> bool:
+	var c := Session.career
+	if c == null or c.over or Session.lesson or _online or _testing or _road_week() or not Session.place in ["meet", "under"]:
+		return false
+	return not c.night.is_empty() or (Session.night_open and Session.night_open_day == c.day)
 
 
 ## A race the car won goes on its record (CarWins): against a much slower car it counts, but does nothing for its name.
@@ -960,7 +974,7 @@ func _update_buttons() -> void:
 	if buttons.is_empty():
 		return
 	_named_for_pad = KeyBinds.on_pad
-	for n in [["menu", "menu", " menu"], ["tree", "toggle_tree", " tree"], ["view", "view", " view"], ["pit", "pit", " pit stop"], ["meet", "meet", " meet" if meet_place() != "under" else " market"], ["garage", "garage", " leave"]]:
+	for n in [["menu", "menu", " menu"], ["tree", "toggle_tree", " tree"], ["view", "view", " view"], ["pit", "pit", " pit stop"], ["meet", "meet", " meet" if meet_place() != "under" else " market"], ["garage", "garage", " home to bed" if _night_from_meet() else " leave"]]:
 		buttons[n[0]].text = _key(n[1]) + n[2]
 	buttons.meet.visible = meet_place() != "" and not is_racing()
 	var b: Button = buttons.restart
@@ -1318,6 +1332,8 @@ func _wear_if_abandoned() -> void:
 ## the game on this screen can't lose it.
 func _settle_if_career(ev: RaceEvent) -> void:
 	if Session.career != null and (ev.is_done() or not ev.human_alive()):
+		if not Session.career.night.is_empty():
+			_end_why = Session.career.night_end_why() if _night_from_meet() else ""
 		Session.settle_career_night(meet_place() != "")  # the night may go on: the player chooses, the meet or home
 		if Net.state == Net.State.ONLINE:
 			Net.send_car()  # a lost pink slip changes the car you bring

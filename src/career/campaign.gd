@@ -35,6 +35,12 @@ var _won_today := false
 ## Runs raced, and the breakdowns on them by name (none while Mishap is switched off).
 var runs_raced := 0
 var mishaps := {}
+## Events a night: 1 goes home after the first race; more go back to the meet for another while the night goes on
+## (Career.night_goes_on), as a player may.
+var events := 1
+## Events raced, and nights raced (more events than nights: it went back to the meet).
+var events_raced := 0
+var nights_raced := 0
 
 
 func _init(kind := "decent", difficulty := "normal", seed := 1) -> void:
@@ -239,6 +245,21 @@ func _evening() -> void:
 			return
 	var strip := WorldData.legal_venue(region)
 	var dry := not c.conditions.wet
+	var raced := -1
+	while _can_race(day) and c.races_tonight != raced:  # back to the meet for another, while something there is worth it
+		raced = c.races_tonight
+		_tonight(day, region, strip, dry)
+	if c.day == day:
+		_end()
+
+
+## Whether tonight has room for another event.
+func _can_race(day: int) -> bool:
+	return c.day == day and c.night.is_empty() and c.races_tonight < events
+
+
+## One pick of tonight's races: the one that gets them furthest.
+func _tonight(day: int, region: String, strip: Venue, dry: bool) -> void:
 	if region == "finals":
 		if dry:
 			_race("bracket", strip, "")
@@ -250,22 +271,23 @@ func _evening() -> void:
 				continue
 			if (dry or not v.legal) and c.world.heat_at(v.id) < 70.0:
 				for id in left:
-					if c.day == day and _chance(id, v.finish_m) > 0.3:
+					if _can_race(day) and _chance(id, v.finish_m) > 0.3:
 						_race(RaceTerms.kind_against(c, v, id), v, id)
 			break
 		# Else a call-out up the ladder, or somebody on the street who can be beaten.
-		if c.day == day and dry:
+		if _can_race(day) and dry:
 			for id in c.world.targets_at(strip.id):
-				if c.day == day and _chance(id, strip.finish_m) > 0.4:
+				if _can_race(day) and _chance(id, strip.finish_m) > 0.4:
 					_race("heads_up", strip, id)
-		if c.day == day:
+		if _can_race(day):
 			var spots := WorldData.venues_in(region).filter(func(v): return not v.legal and c.world.is_open(v.id))
 			spots.sort_custom(func(a, b): return c.world.heat_at(a.id) < c.world.heat_at(b.id))
 			var drivers: Array = Array(c.world.present_at(spots[0].id)).filter(func(id): return _chance(id, spots[0].finish_m) > 0.5) if not spots.is_empty() else []
 			if not drivers.is_empty() and c.world.heat_at(spots[0].id) < 45.0 and c.money > 150:
 				_race("heads_up", spots[0], drivers[-1])
-	if c.day == day:
-		_end()
+		# Back at the meet with nothing else worth it: the strip's bracket, once a night.
+		if events > 1 and c.races_tonight > 0 and _can_race(day) and dry and not c.bracket_tonight and _chance(_drivers(region)[-1].id, strip.finish_m) > 0.35:
+			_race("bracket", strip, "")
 
 
 func _end() -> void:
@@ -336,6 +358,8 @@ func _race(kind: String, v: Venue, id: String) -> void:
 			_end()
 			_book("police", before)
 		return
+	events_raced += 1
+	nights_raced += int(c.races_tonight == 0)
 	_book("entries", before)
 	var runs := 1
 	var won := true
@@ -372,8 +396,11 @@ func _race(kind: String, v: Venue, id: String) -> void:
 		FaultModel.after_run(build, pass_log.log, _dice)
 	before = c.money
 	var bills := c.bills_due() if c.day % 7 == 0 else 0
+	var today := c.day
 	var rank := c.world.left_in(v.region).size() if v.region != "finals" else 0
-	c.finish_night(place, field, runs if won else 0, false, "", c.deals.map(func(d): return d.name))
+	c.finish_night(place, field, runs if won else 0, false, "", c.deals.map(func(d): return d.name), c.races_tonight + 1 < events)
+	if c.day == today:  # the night goes on: the bills come when it ends (_end)
+		bills = 0
 	_book("prizes on the ladder" if v.legal else "prizes on the street", before - bills)
 	books["bills and interest"] = int(books.get("bills and interest", 0)) - bills
 	if c.world.won:

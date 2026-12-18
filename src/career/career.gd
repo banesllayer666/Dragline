@@ -23,8 +23,10 @@ const PHASE_FROM := {"morning": 8.0, "day": 12.0, "evening": 18.0, "night": 24.0
 const NIGHT_END_MIN := 330
 const EVENT_MIN := 90
 const NIGHT_EVENTS := 3
-## Prize money of the first, second and third event of a night.
-const LATER_PAY: Array[float] = [1.0, 0.7, 0.5]
+## Prize money, pot, reputation and sponsor wins of the first, second and third event of a night: the crowd has seen you.
+const LATER_PAY: Array[float] = [1.0, 0.4, 0.2]
+## Events with a field of cars: one of them a night (the field won't line up for you twice).
+const ONCE_A_NIGHT: PackedStringArray = ["bracket", "wide", "dial_in"]
 ## The events after which you can go back to the meet for another.
 const AGAIN_KINDS: PackedStringArray = ["test", "heads_up", "bracket", "wide", "dial_in", "friendly"]
 ## Races at any hour (the older tests don't wait for midnight).
@@ -150,6 +152,9 @@ var midnight := false
 var night_min := 0
 ## Events raced tonight (a night can go on after one: back to the meet for another).
 var races_tonight := 0
+## Whether tonight had a bracket (Career.ONCE_A_NIGHT) and moved you up a ladder: once a night each.
+var bracket_tonight := false
+var climbed_tonight := false
 ## What was bought in the Undermarket tonight (Under), by its key.
 var market_sold: Array[String] = []
 ## Work started today that runs into the next day(s): taken from tomorrow's hours.
@@ -366,6 +371,15 @@ func use_hours_spanning(h: float) -> bool:
 	return true
 
 
+## The day a car is whole again once `more` hours of work start now (on top of what is carried over already): today when
+## today's hours are enough, else the morning the carried-over work is done (_end_day takes it from each day's hours).
+func ready_day(more := 0.0) -> int:
+	var carry := carry_hours + maxf(0.0, more - hours_left)
+	if carry <= 1e-6:
+		return day
+	return day + maxi(1, ceili(carry / day_hours() - 1e-6))
+
+
 ## Hours to put `p` on a car: as listed with its tool (a factory part by its kind), much longer without.
 func fit_hours(p: Part) -> float:
 	var h := maxf(0.5, Repair.labour_hours(p)) * (RoadWeek.work_factor(self) if on_road() else 1.0)
@@ -438,6 +452,8 @@ func _end_day() -> void:
 	midnight = false
 	night_min = 0
 	races_tonight = 0
+	bracket_tonight = false
+	climbed_tonight = false
 	market_sold.clear()
 	var busy := minf(carry_hours, day_hours())
 	carry_hours -= busy
@@ -541,7 +557,7 @@ func _log(text: String, amount: int) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"difficulty": difficulty, "round_no": round_no, "money": money, "day": day, "hours_left": hours_left, "midnight": midnight, "night_min": night_min, "races_tonight": races_tonight, "market_sold": market_sold.duplicate(), "carry_hours": carry_hours, "loan": loan,
+	return {"difficulty": difficulty, "round_no": round_no, "money": money, "day": day, "hours_left": hours_left, "midnight": midnight, "night_min": night_min, "races_tonight": races_tonight, "bracket_tonight": bracket_tonight, "climbed_tonight": climbed_tonight, "market_sold": market_sold.duplicate(), "carry_hours": carry_hours, "loan": loan,
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
 		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "bet_wait": bet_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "staff_since": staff_since.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "road": road.duplicate(true), "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
 		"land": land.duplicate(true),
@@ -571,6 +587,8 @@ static func from_dict(d) -> Career:
 	c.midnight = d.get("midnight") is bool and d.midnight
 	c.night_min = clampi(int(d.night_min), 0, NIGHT_END_MIN) if d.get("night_min") is float or d.get("night_min") is int else 0
 	c.races_tonight = clampi(int(d.races_tonight), 0, NIGHT_EVENTS) if _num(d.get("races_tonight")) else 0
+	c.bracket_tonight = d.get("bracket_tonight") is bool and d.bracket_tonight
+	c.climbed_tonight = d.get("climbed_tonight") is bool and d.climbed_tonight
 	for k in d.market_sold if d.get("market_sold") is Array else []:
 		if k is String:
 			c.market_sold.append(k)
@@ -975,6 +993,10 @@ static func _clean_job(j) -> Dictionary:
 
 # --- race nights ----------------------------------------------------------------
 
+## Why a second bracket tonight is refused.
+const ONE_BRACKET := "One bracket a night: the field won't line up for you twice. Race one against one, or come back tomorrow"
+
+
 ## Pays tonight's entry for `kind` ("test", "heads_up", "bracket", "wide"); "" or why not.
 ## `venue_id` (scales entry and prizes by its region) and `opponent` (a call-out) are remembered for
 ## the settlement. `stake`: {} or {"type": "bet", "amount", "odds"} or {"type": "pink"} (check stake_refusal first).
@@ -997,6 +1019,8 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 		return "That's enough racing for one night. Go home and sleep"
 	if races_tonight > 0 and night_min_left() < EVENT_MIN:
 		return "The meet is breaking up: everyone is going home"
+	if bracket_tonight and kind in ONCE_A_NIGHT:
+		return ONE_BRACKET
 	var ruined := Mishap.refusal(Session.build)
 	if ruined != "":
 		return ruined
@@ -1010,7 +1034,7 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 	if impounded():
 		return "Your car is impounded until the end of day %d" % world.impound_until
 	if carry_hours > 0.0 and Session.build.apart:
-		return "Your car is still in pieces: %.1f h of work to go. End the day to finish it%s." % [carry_hours, ", or drive another car" if not cars.is_empty() else ""]
+		return "Your car is still in pieces: %.1f h of work to go, ready on day %d." % [carry_hours, ready_day()] + (" Or drive another car." if not cars.is_empty() else "")
 	var mult := venue_mult(venue_id)
 	var st := clean_stake(stake)
 	if st.get("type") == "bet" and not can_afford(roundi(ENTRY[kind] * mult) + int(st.amount)):
@@ -1082,7 +1106,8 @@ func finish_night(place: int, field: int, race_wins := 0, broke := false, driver
 		return 0
 	go_on = go_on and night_goes_on()
 	var against := str(night.get("opponent", ""))
-	var pay := roundi(payout(night.kind, place, field, pays_well(str(night.get("venue", "")), against)) * float(night.get("mult", 1.0)) * later_pay())
+	var later := later_pay()
+	var pay := roundi(payout(night.kind, place, field, pays_well(str(night.get("venue", "")), against)) * float(night.get("mult", 1.0)) * later)
 	var pot := int(night.get("pot", 0))
 	if place == 1:
 		pay += pot
@@ -1092,14 +1117,14 @@ func finish_night(place: int, field: int, race_wins := 0, broke := false, driver
 	if night.kind == "qualifying":
 		_finish_qualifying()
 	elif night.kind == "friendly":
-		reputation = mini(100, reputation + int(place == 1))
+		reputation = mini(100, reputation + int(place == 1 and races_tonight == 0))
 	elif not night.kind in ["test", "speed_run"]:
-		team_result(race_wins, place == 1, broke)
+		team_result(race_wins, place == 1, broke, later)
 		if night.kind == GrudgeNight.KIND and place == 1:
 			reputation = mini(100, reputation + GrudgeNight.REPUTATION)
 		for dl in deals:
 			if decals.has(dl.name):
-				dl.wins += race_wins
+				dl.wins += roundi(race_wins * later)
 	if driver_id != "" and not contract(driver_id).is_empty():
 		driver_result(driver_id, place == 1, broke)
 		if pay > 0:
@@ -1122,6 +1147,7 @@ func finish_night(place: int, field: int, race_wins := 0, broke := false, driver
 		bet_wait[str(night.get("opponent", ""))] = day + BET_WAIT_DAYS
 	if night.kind != "test":  # a test night is practice: it doesn't count, only its time does
 		races_tonight = mini(NIGHT_EVENTS, races_tonight + 1)
+		bracket_tonight = bracket_tonight or night.kind in ONCE_A_NIGHT
 	night = {}
 	if go_on:  # the night goes on: an event takes this long
 		if midnight:
@@ -1151,6 +1177,42 @@ func night_min_left() -> int:
 ## Prize money of tonight's next event: the crowd has seen you already.
 func later_pay() -> float:
 	return LATER_PAY[clampi(races_tonight, 0, LATER_PAY.size() - 1)]
+
+
+## When everyone goes home: "05:30".
+static func night_end_text() -> String:
+	return "%02d:%02d" % [NIGHT_END_MIN / 60, NIGHT_END_MIN % 60]
+
+
+## The meet tonight in a few sentences: which event is next and what it pays, how many are left, when the night ends.
+func night_note() -> String:
+	if races_tonight >= NIGHT_EVENTS:
+		return "That was %d events: that's the night. Home to bed." % NIGHT_EVENTS
+	if races_tonight > 0 and night_min_left() < EVENT_MIN:
+		return "It's %s: the meet is breaking up. Home to bed." % clock_text()
+	if races_tonight == 0:
+		return "Up to %d events tonight: the 2nd pays %d %%, the 3rd %d %%. One bracket a night. The meet breaks up at %s." % [NIGHT_EVENTS,
+			roundi(LATER_PAY[1] * 100.0), roundi(LATER_PAY[2] * 100.0), night_end_text()]
+	var out := "Event %d of %d tonight: prizes %d %% (the crowd has seen you). The meet breaks up at %s." % [races_tonight + 1, NIGHT_EVENTS,
+		roundi(later_pay() * 100.0), night_end_text()]
+	if bracket_tonight:
+		out += " No more brackets tonight."
+	if climbed_tonight:
+		out += " You moved up the ladder tonight: the next place waits till tomorrow."
+	return out
+
+
+## Why tonight's event, once raced, ends the night, or "" when it can go on (night_goes_on).
+func night_end_why() -> String:
+	if night.is_empty() or night_goes_on():
+		return ""
+	if not (night.get("stake", {}) as Dictionary).is_empty():
+		return "A race for a stake ends the night"
+	if not AGAIN_KINDS.has(str(night.get("kind", ""))):
+		return "This event ends the night"
+	if races_tonight + int(night.kind != "test") >= NIGHT_EVENTS:
+		return "That was %d events: the most in one night" % NIGHT_EVENTS
+	return "It's %s: the meet breaks up at %s" % [clock_text(), night_end_text()]
 
 
 ## Moves to an unlocked region: $300 × its number, and the day is spent on the road.
@@ -1201,10 +1263,16 @@ func _night_results(place: int) -> void:
 	if v.region == "finals" and night.kind == "bracket":
 		world.won = true
 		_log("Won the Grand Finals - Number 1!", 0)
-	elif night.kind == "bracket" or night.kind == "main_event":
+	elif night.kind == "main_event":  # invited: it always counts
 		world.apply_bracket_win(v.region)
+		climbed_tonight = true
+	elif climbed_tonight:
+		return  # one place a night: the rest of the ladder heard about it and won't race you for theirs till tomorrow
+	elif night.kind == "bracket":
+		world.apply_bracket_win(v.region)
+		climbed_tonight = true
 	elif night.kind == "heads_up" and str(night.get("opponent", "")) != "":
-		world.apply_callout_win(v.region, night.opponent, team_ids() + absent)
+		climbed_tonight = world.apply_callout_win(v.region, night.opponent, team_ids() + absent)
 
 
 ## × street heat: the louder the car, the sooner somebody calls the police. Factory pipes 1, open ones 1.5.
@@ -1322,9 +1390,10 @@ func driver_result(id: String, won: bool, broke: bool) -> void:
 	ct.loyalty = clampi(ct.loyalty + (8 if won else -4) - (10 if broke else 0), 0, 100)
 
 
-## Reputation from a night of any car you prepared: +3 a race won, +10 the event, −2 a breakage.
-func team_result(race_wins: int, event_won: bool, broke: bool) -> void:
-	reputation = clampi(reputation + 3 * race_wins + (10 if event_won else 0) - (2 if broke else 0), 0, 100)
+## Reputation from a night of any car you prepared: +3 a race won, +10 the event, −2 a breakage. `share`: the night's
+## later events count less (later_pay), and only the first earns the +10.
+func team_result(race_wins: int, event_won: bool, broke: bool, share := 1.0) -> void:
+	reputation = clampi(reputation + roundi(3 * race_wins * share) + (10 if event_won and share >= 1.0 else 0) - (2 if broke else 0), 0, 100)
 
 
 ## Ids of the drivers under contract (they race for you, not against you).
