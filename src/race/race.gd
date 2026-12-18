@@ -915,9 +915,27 @@ func _count_win(won: bool) -> void:
 		if i != human_lane:
 			theirs = maxf(theirs, Ghost.power_index(race.lanes[i].car.spec))
 	var pink: bool = Session.career != null and Session.career.night.get("stake", {}).get("type") == "pink"
-	Session.count_win(CarWins.fame_for(mine, theirs, pink))
+	var fame := CarWins.fame_for(mine, theirs, pink)
+	if _handicapped():
+		fame = minf(fame, CarWins.HANDICAP_FAME)  # the handicap made it even, so it was no great feat
+	Session.count_win(fame)
 	if Session.career == null:
 		Session.save_build()
+
+
+## A race with a handicap: a dial-in (the tree starts the cars apart), a head start or the break on a grudge night.
+func _handicapped() -> bool:
+	if race == null:
+		return false
+	if not race.delays.is_empty():
+		return true
+	var gr := race as GrudgeRace
+	if gr != null and gr.break_lane >= 0:
+		return true
+	for lane in race.lanes:
+		if not is_equal_approx(lane.finish_m, race.lanes[0].finish_m):
+			return true
+	return false
 
 
 ## Into the career's statistics; a challenge it finished is told on the banner.

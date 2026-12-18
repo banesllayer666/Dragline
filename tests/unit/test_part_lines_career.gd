@@ -122,7 +122,10 @@ func test_junkyard_offers_each_morning():
 			seen_fault += 1 if o.fault != "" else 0
 			assert_between(float(o.wear), 50.0, 90.0)
 			assert_gt(int(o.price), Career.sell_value(o), "never resold at a profit")
-			assert_lt(int(o.price), PartLine.price(PartCatalog.get_part(o.part), line) * 0.4)
+			var list_price := PartLine.price(PartCatalog.get_part(o.part), line)
+			if int(o.price) > list_price * Career.JUNK_PRICE_MAX + 1:
+				assert_eq(int(o.price), Career.part_floor(Career.clean_item(o)) + 1, "dearer only when it is worth that done up (Career.part_floor)")
+			assert_lt(int(o.price), list_price * 0.6, "still a junkyard price")
 	assert_eq(seen_lines.size(), 5, "every line turns up")
 	assert_between(float(seen_fault) / total, 0.3, 0.65)
 

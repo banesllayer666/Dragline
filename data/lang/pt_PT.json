@@ -3604,5 +3604,9 @@
 	"It's in your storage. The car is in pieces until day %d.": "Está no teu armazém. O carro fica desmontado até ao dia %d.",
 	"A dealer pays %s": "Um stand paga %s",
 	"No papers: not for the stand": "Sem papéis: não vai para o parque",
-	"The stand is full": "O parque está cheio"
+	"The stand is full": "O parque está cheio",
+	"It is welded into the car": "Está soldada ao carro",
+	"Asking %s, %d%% of what buyers pay, %d days here: %s.": "Pedes %s, %d%% do que os compradores pagam, %d dias aqui: %s.",
+	"%d shelves for parts, and a bench to rebuild worn ones. Buyers pay a little over half a new part's price, less for wear.": "%d prateleiras para peças, e uma bancada para recondicionar as gastas. Pagam pouco mais de metade do preço de uma peça nova, menos o desgaste.",
+	"Then it may race at a strip and a dealer buys it, though buyers at a stand pay little for its past.": "Depois já pode correr na pista e um stand compra-o, mas no parque de vendas pagam pouco por um carro com este passado."
 }

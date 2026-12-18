@@ -19,6 +19,18 @@ const SOLD_KEEP := 8
 const MIN_PRICE := 50
 const MAX_PRICE := 2000000
 
+## What a private buyer at the stand thinks a car is worth, × what it is worth (Career.car_value): more than a dealer pays
+## (60 %), less than the market asks for one (100-120 %), since they get no warranty and no trade-in. So a car bought in
+## town and put straight on the stand never makes money, and one done up for it pays about a wage for the hours
+## (test_land_economy).
+const STAND_RATE := 0.82
+## A car whose papers were bought at the Undermarket: its history shows, and buyers at a stand pay half its worth. Even
+## asking over that (up to BEST_ASK and beyond) it fetches no more than a dealer pays (Career.CAR_SELL_RATE), so a hot
+## car with papers is a car to race, not to sell on.
+const PAPERED_RATE := 0.5
+## The most a car on the stand really fetches, × what its buyers think it is worth: over it buyers come rarely, at
+## CAR_TOP never. What a car could be sold for (best_price) is judged by it.
+const BEST_ASK := 1.1
 ## Car buyers: the chance a day of one who pays, at an asking price of what the car is worth, before demand and condition.
 const CAR_BASE := 0.22
 ## Asking × what it is worth at which nobody pays the price any more (offers still come now and then).
@@ -36,20 +48,20 @@ const LOWBALL_OFFER := [0.78, 0.9]
 const WEEKEND := 1.3
 
 ## Part buyers: the chance a day for each part, and what they think a part is worth: × its new price in its line, less its wear.
+## The top (PART_FAIR × PART_TOP, 0.667) stays under a new part at its cheapest, on a supplier's sale day ordered on the
+## computer (SALE_RATE × ORDER_RATE, 0.675), so new parts never sell on at a profit.
 const PART_BASE := 0.18
-const PART_FAIR := 0.65
+const PART_FAIR := 0.58
 const PART_TOP := 1.15
 ## A part with a fault is worth this share to a buyer (they check it).
 const FAULTY := 0.4
 
-## Rebuilding a part on the shop's bench: × its new price in its line for every 100 % of wear, plus a look over it that
-## finds and fixes its faults; it comes out like this; the hours × its fitting hours for every 100 % of wear.
-## A rebuild on the bench brings a part back to nearly new and finds its faults: never cheaper or quicker than the
-## same wear repaired in the workshop (Repair.price, Repair.hours), and at least REBUILD_SHARE of the part by its wear
-## + REBUILD_CHECK, REBUILD_HOURS of its fitting by its wear. Keeps junk rebuilt and sold at about a wage (test_land_economy).
-const REBUILD_SHARE := 0.4
+## Rebuilding a part on the shop's bench: the same repair as in the workshop (Repair.price, Repair.hours, one formula for
+## both), plus a look over it for REBUILD_CHECK of its new price in its line that finds its faults, and FAULT_HOURS more
+## to fix them. It comes out at REBUILT_WEAR at most, its faults gone (a workshop repair leaves 10 % of the wear and the
+## faults). Tyres are not rebuilt, as they are not repaired. Junk is priced so that a rebuild pays about a wage
+## (Career.part_floor, test_land_economy).
 const REBUILD_CHECK := 0.05
-const REBUILD_HOURS := 1.5
 const REBUILT_WEAR := 5.0
 const FAULT_HOURS := 1.0
 
@@ -77,6 +89,19 @@ static func _closed(c: Career) -> String:
 		return "Career over"
 	if c.on_road():
 		return "You are away on Road Week"
+	return ""
+
+
+## Why no car may come or go between the garage and the stand now (a garage place may be promised to a car you could
+## win, or your car is out racing), or "". As Session._garage_closed.
+static func _garage_busy(c: Career) -> String:
+	var why := _closed(c)
+	if why != "":
+		return why
+	if not c.friend_stake.is_empty():
+		return "Your car is at stake against %s" % c.friend_stake.get("against", "")
+	if not c.night.is_empty():
+		return "Your car is entered in tonight's race"
 	return ""
 
 
@@ -148,16 +173,18 @@ static func morning(c: Career) -> void:
 		l.offer = 0
 		if not is_open(c, "stand"):
 			continue
+		# Each car its own dice, with its price in them: asking a little less after a reload doesn't find the same buyer.
+		var own := c.own_dice("land car %d %d" % [int(l.id), int(l.price)])
 		var fair := car_fair(l.car)
 		var ratio := float(l.price) / fair
-		var roll := dice.randf()
+		var roll := own.randf()
 		if roll < car_chance(c, l):
-			if ratio > HAGGLE_FROM and dice.randf() < HAGGLE and not c.on_road():
-				_offered(c, l, _offer(fair, OFFER, dice, int(l.price)))
+			if ratio > HAGGLE_FROM and own.randf() < HAGGLE and not c.on_road():
+				_offered(c, l, _offer(fair, OFFER, own, int(l.price)))
 			else:
 				_sold_car(c, l, int(l.price))
-		elif ratio >= CAR_TOP and not c.on_road() and roll < CAR_BASE * _people(c) * LOWBALL:
-			_offered(c, l, _offer(fair, LOWBALL_OFFER, dice, int(l.price)))
+		elif ratio >= CAR_TOP and not c.on_road() and roll < _car_buyers(c, l) * LOWBALL:
+			_offered(c, l, _offer(fair, LOWBALL_OFFER, own, int(l.price)))
 	for l in c.land.parts.duplicate():
 		if is_open(c, "shop") and dice.randf() < part_chance(c, l):
 			c.land.parts.erase(l)
@@ -198,14 +225,30 @@ static func price_factor(ratio: float, top: float) -> float:
 
 # --- the car stand ------------------------------------------------------------------------------
 
-## What buyers think a car is worth: what it is worth (Career.car_value).
+## What buyers at the stand think a car is worth (saved car data).
 static func car_fair(car: Dictionary) -> float:
 	var b := CarSave.parse(car)
-	return maxf(1.0, float(Career.car_value(b))) if b != null else 1.0
+	return fair_of(b) if b != null else 1.0
+
+
+## What buyers at the stand think car `b` is worth: STAND_RATE of its worth, PAPERED_RATE with bought papers.
+static func fair_of(b: CarBuild) -> float:
+	return maxf(1.0, Career.car_value(b) * (PAPERED_RATE if b.origin == "papered" else STAND_RATE))
+
+
+## The most car `b` could really be sold for, at the stand a little over what its buyers think (BEST_ASK) or to the
+## dealer, whichever is more. What no car may be bought for less than with its repairs and their hours (DayEvents.barn_price).
+static func best_price(b: CarBuild) -> int:
+	return maxi(Career.car_sell_price(b), roundi(fair_of(b) * BEST_ASK))
 
 
 ## The chance a day that a buyer comes for this car (and pays, or offers less).
 static func car_chance(c: Career, l: Dictionary) -> float:
+	return clampf(_car_buyers(c, l) * price_factor(float(l.price) / car_fair(l.car), CAR_TOP), 0.0, 0.9)
+
+
+## How many buyers a day come to look at a car at its worth: fewer for a tired car and for a supercar.
+static func _car_buyers(c: Career, l: Dictionary) -> float:
 	var b := CarSave.parse(l.car)
 	if b == null:
 		return 0.0
@@ -215,7 +258,7 @@ static func car_chance(c: Career, l: Dictionary) -> float:
 	var condition := 0.6 + 0.4 * (1.0 - worn / 100.0)
 	# Cheap cars have more buyers than supercars.
 	var demand := clampf(sqrt(Career.MARKET_COMMON_PRICE / maxf(1.0, b.model.price)), 0.45, 1.0)
-	return clampf(CAR_BASE * demand * condition * _people(c) * price_factor(float(l.price) / car_fair(l.car), CAR_TOP), 0.0, 0.9)
+	return CAR_BASE * demand * condition * _people(c)
 
 
 static func car_listing(c: Career, id: int) -> Dictionary:
@@ -227,7 +270,7 @@ static func car_listing(c: Career, id: int) -> Dictionary:
 
 ## Puts stored car `i` (Career.cars) on the stand at `price`. It leaves the garage.
 static func list_car(c: Career, i: int, price: int) -> String:
-	var why := _closed(c)
+	var why := _garage_busy(c)
 	if why != "":
 		return why
 	if not is_open(c, "stand"):
@@ -257,8 +300,9 @@ static func unlist_car(c: Career, id: int) -> String:
 	var l := car_listing(c, id)
 	if l.is_empty():
 		return "That car isn't on the stand"
-	if c.over:
-		return "Career over"
+	var why := _garage_busy(c)
+	if why != "":
+		return why
 	if not c.has_free_bay():
 		return "No free garage place for it"
 	c.land.cars.erase(l)
@@ -273,6 +317,8 @@ static func price_car(c: Career, id: int, price: int) -> String:
 	if price < MIN_PRICE or price > MAX_PRICE:
 		return "Ask between %s and %s" % [Career.fmt_money(MIN_PRICE), Career.fmt_money(MAX_PRICE)]
 	l.price = price
+	if int(l.offer) > price:
+		l.offer = 0  # asking less than they offered: they pay the price instead, tomorrow
 	return ""
 
 
@@ -283,9 +329,10 @@ static func accept_offer(c: Career, id: int) -> String:
 		return "That car isn't on the stand"
 	if int(l.offer) <= 0:
 		return "Nobody is offering anything for it today"
-	if c.over:
-		return "Career over"
-	_sold_car(c, l, int(l.offer))
+	var why := _closed(c)
+	if why != "":
+		return why
+	_sold_car(c, l, mini(int(l.offer), int(l.price)))
 	return ""
 
 
@@ -372,6 +419,9 @@ static func unlist_part(c: Career, id: int) -> String:
 	var l := part_listing(c, id)
 	if l.is_empty():
 		return "That part isn't on the shelves"
+	var why := _closed(c)
+	if why != "":
+		return why
 	c.land.parts.erase(l)
 	c.inventory.append(Career.clean_item(l))
 	return ""
@@ -387,18 +437,16 @@ static func price_part(c: Career, id: int, price: int) -> String:
 	return ""
 
 
-## What a rebuild of a storage item costs: [money, hours].
+## What a rebuild of a storage item costs: [money, hours]; [0, 0.0] for what can't be rebuilt.
 static func rebuild_cost(item: Dictionary) -> Array:
 	var p := PartCatalog.get_part(str(item.part))
-	if p == null or p.price <= 0:
+	if p == null or p.price <= 0 or not Repair.can_repair(p):
 		return [0, 0.0]
 	var wear := clampf(float(item.wear), 0.0, 100.0)
 	var faulty: bool = str(item.get("fault", "")) != "" or not (item.get("also", []) as Array).is_empty()
-	var line_price := float(PartLine.price(p, item.get("line")))
-	var bench := line_price * (REBUILD_SHARE * wear / 100.0 + REBUILD_CHECK)
-	var shop := float(Repair.price(p, item.get("line"), wear)) + (line_price * REBUILD_CHECK if faulty else 0.0)
-	var hours := maxf(p.install_hours * REBUILD_HOURS * wear / 100.0, Repair.hours(p, wear) + (FAULT_HOURS if faulty else 0.0))
-	return [maxi(10, ceili(maxf(bench, shop) / 5.0) * 5), maxf(0.5, snappedf(hours, 0.5))]
+	var money := float(Repair.price(p, item.get("line"), wear)) + PartLine.price(p, item.get("line")) * REBUILD_CHECK
+	var hours := Repair.hours(p, wear) + (FAULT_HOURS if faulty else 0.0)
+	return [maxi(10, ceili(money / 5.0) * 5), maxf(0.5, snappedf(hours, 0.5))]
 
 
 ## Rebuilds storage item `i` on the shop's bench: like new (REBUILT_WEAR), its faults found and fixed. Today's hours.
@@ -414,6 +462,8 @@ static func rebuild(c: Career, i: int) -> String:
 	var p := PartCatalog.get_part(str(item.part))
 	if p == null or p.price <= 0:
 		return "A factory part isn't worth rebuilding"
+	if not Repair.can_repair(p):
+		return "Tyres can't be repaired, only replaced"
 	if float(item.wear) <= REBUILT_WEAR and str(item.fault) == "" and item.get("also", []).is_empty():
 		return "It is as good as it gets"
 	var cost: Array = rebuild_cost(item)
@@ -439,6 +489,12 @@ static func strip(c: Career, b: CarBuild, slot: String) -> String:
 		return "Nothing fitted there"
 	if part.price <= 0 or b.model.stock_parts.get(slot) == part.id:
 		return "That is the factory part: it's worth nothing to a buyer"
+	if not strippable(b).has(slot):
+		return "It is welded into the car"
+	if not c.friend_stake.is_empty():
+		return "Your car is at stake against %s" % c.friend_stake.get("against", "")
+	if not c.night.is_empty():
+		return "Your car is entered in tonight's race"
 	var cost := strip_cost(c, b, slot)
 	if c.hours_left <= 0.0:
 		return "No hours left today"
@@ -473,7 +529,7 @@ static func strip_cost(c: Career, b: CarBuild, slot: String) -> Array:
 		return [0, 0.0]
 	if CarBuild.OPTIONAL_SLOTS.has(slot):
 		return [0, c.fit_hours(part) * 0.5]
-	return [Career.stock_part_cost(b.model), c.fit_hours(part)]
+	return [Career.stock_slot_cost(b.model, slot), c.fit_hours(part)]
 
 
 ## Upgrades on car `b` that could go to the shop: [slot, ...].

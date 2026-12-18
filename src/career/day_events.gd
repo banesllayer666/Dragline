@@ -280,13 +280,14 @@ static func answer(c: Career, choice: int, mine: CarBuild) -> String:
 
 
 ## What the farmer wants for the car in his barn: a bargain (BARN_SHARE of its worth) to anyone who wants to race it,
-## but never so little that repairing it and selling it on makes money (Repair.restore).
+## but never so little that repairing it and selling it on at the stand pays more than the same hours of work
+## (Repair.restore, Career.HOUR_PAY).
 const BARN_SHARE := 0.65
 
 
 static func barn_price(b: CarBuild) -> int:
 	var r := Repair.restore(b)
-	return maxi(roundi(Career.car_value(b) * BARN_SHARE), int(r.sell) - int(r.money) + 1)
+	return maxi(roundi(Career.car_value(b) * BARN_SHARE), int(r.sell) - int(r.money) - roundi(float(r.hours) * Career.HOUR_PAY) + 1)
 
 
 ## Half the trouble with a gamble is not knowing: a fault goes in undiagnosed, and the card only says it runs.

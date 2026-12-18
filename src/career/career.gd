@@ -70,8 +70,13 @@ const WARRANTY_DAYS := 14
 const OFFER_KM := {"classified": [30000, 150000], "junkyard": [120000, 280000]}
 const INSPECT_COST := 50
 const INSPECT_HOURS := 0.5
-## Off the price for every fault an inspection finds.
-const FAULT_REBATE := 0.08
+## What an hour of work on a car is worth to anyone pricing it: about what customer work pays in the first region. A car is
+## worth less by its repairs and their hours at this rate (plain_value), and nothing done up for sale pays more an hour.
+const HOUR_PAY := 40
+## A car that is more work than it is worth still fetches this share of its model's price, for its parts; with known
+## faults less again, but never under FAULTY_SHARE.
+const WRECK_SHARE := 0.25
+const FAULTY_SHARE := 0.1
 ## Grand Finals × full grandstands × a doubled purse.
 const MULT_MAX := 15.0
 ## A driver who lost a bet to you keeps their money in their pocket this long.
@@ -801,11 +806,11 @@ func roll_used_offers() -> void:
 		var price := roundi(p.price * rng.randf_range(USED_PRICE_MIN, USED_PRICE_MAX))
 		var wear := roundf(rng.randf_range(30.0, 70.0))
 		var fault := _maybe_fault(p.slot, USED_FAULT_CHANCE)
-		used_offers.append({"part": p.id, "wear": wear, "fault": fault, "price": price})
+		used_offers.append({"part": p.id, "wear": wear, "fault": fault, "price": maxi(price, part_floor(make_item(p.id, wear, fault)) + 1)})
 
 
 ## Four junkyard parts today: any line, 50–90 % worn, half with a hidden fault, 10–35 % of the new price
-## (but always more than a dealer would pay, so junk can't be flipped for a profit).
+## (but always more than a dealer would pay and than part_floor, so junk can't be flipped for a profit).
 func roll_junk_offers() -> void:
 	junk_offers.clear()
 	var pool := _market_parts()
@@ -816,8 +821,32 @@ func roll_junk_offers() -> void:
 		var line: String = PartLine.ORDER[rng.randi_range(0, PartLine.ORDER.size() - 1)]
 		var item := make_item(p.id, roundf(rng.randf_range(50.0, 90.0)), _maybe_fault(p.slot, JUNK_FAULT_CHANCE), line)
 		var price := PartLine.price(p, line) * rng.randf_range(JUNK_PRICE_MIN, JUNK_PRICE_MAX)
-		item.price = ceili(maxf(price, sell_value(item) * JUNK_OVER_RESALE))
+		item.price = ceili(maxf(maxf(price, sell_value(item) * JUNK_OVER_RESALE), part_floor(item) + 1))
 		junk_offers.append(item)
+
+
+## The least a part on offer (junkyard, used) may cost: the most it could be sold for, at a parts shop a little over what
+## buyers pay (Land.BEST_ASK) or to the dealer, as it is or after the work it needs, less that work at HOUR_PAY an hour:
+## repaired in the workshop (fitted to a car, repaired, taken off again: 1.5 × its fitting at the least), or rebuilt on
+## the shop's bench. Repairs are cheap, so a worn part is worth nearly what a repaired one is: junk is cheap to race,
+## never free money.
+static func part_floor(item: Dictionary) -> int:
+	var p := PartCatalog.get_part(str(item.part))
+	if p == null or p.price <= 0:
+		return 0
+	var wear := clampf(float(item.wear), 0.0, 100.0)
+	var line = item.get("line")
+	var best := Land.part_fair(item) * Land.BEST_ASK
+	if Repair.worn(p, wear):
+		var fixed := item.duplicate(true)
+		fixed.wear = Repair.after(wear)
+		var work := Repair.price(p, line, wear) + (Repair.hours(p, wear) + 1.5 * Repair.labour_hours(p)) * HOUR_PAY
+		best = maxf(best, maxf(Land.part_fair(fixed) * Land.BEST_ASK, sell_value(fixed)) - work)
+	var bench: Array = Land.rebuild_cost(item)
+	if int(bench[0]) > 0:
+		var rebuilt := make_item(p.id, minf(wear, Land.REBUILT_WEAR), "", line)
+		best = maxf(best, Land.part_fair(rebuilt) * Land.BEST_ASK - float(bench[0]) - float(bench[1]) * HOUR_PAY)
+	return ceili(best)
 
 
 ## Parts with a price that go on one of the career's cars (the one being driven or a stored one).
@@ -1412,22 +1441,76 @@ func has_free_bay() -> bool:
 	return cars.size() + 1 < bays()
 
 
-## What a car is worth: its model's price by condition (wear and known faults), plus its upgrades and its wins (CarWins).
-## A missing factory part counts as worn out, so stripping a car never raises its value.
+## What a car is worth: what it is worth put right, less what putting it right costs (plain_value), plus its wins (CarWins).
 static func car_value(b: CarBuild) -> int:
+	var plain := plain_value(b)
+	return plain + CarWins.bonus_on(b, plain)
+
+
+## What a car is worth without its wins: its model's price (by its mileage) and what its upgrades fetch, less what it costs to
+## put right: every worn part repaired (tyres by their wear), every known fault and missing part a new part, the shell welded,
+## at the workshop's prices and HOUR_PAY for each hour of it (put_right). So a repair adds to a car's worth about what it
+## costs with its hours, on a cheap car as on a supercar, and no buyer (dealer, stand, market) turns it into money for
+## nothing. A wreck that is more work than it is worth is still worth WRECK_SHARE of its model (its parts), less its
+## known faults (never under FAULTY_SHARE). An upgrade adds what a dealer pays for it new less its own repair, never
+## less than nothing (so taking a worn-out one off never raises the worth).
+static func plain_value(b: CarBuild) -> int:
+	var base := b.model.price * CarAge.value_factor(b.km)
+	var fix := _fix(b)
+	return roundi(maxf(base * FAULTY_SHARE, maxf(base * WRECK_SHARE, base + fix[2] - fix[0]) - fix[1]))
+
+
+## What it costs to put a car right, $: the workshop's prices plus HOUR_PAY an hour (with the tools).
+static func put_right(b: CarBuild) -> float:
+	var fix := _fix(b)
+	return fix[0] + fix[1] + fix[3]
+
+
+## [the factory parts' wear, missing parts and shell put right, the known faults put right, what the upgrades add,
+## the upgrades' wear put right], $ (see plain_value).
+static func _fix(b: CarBuild) -> Array[float]:
 	var wear := 0.0
-	var extras := 0
-	var missing := b.model.stock_parts.keys().filter(func(s): return not b.parts.has(s)).size()
-	var count := b.parts.size() + missing
-	wear += 100.0 * missing / count
+	var faults := 0.0
+	var extras := 0.0
+	var upgrades := 0.0
+	var renewed := {}
+	for f in b.faults:
+		var fault := FaultCatalog.get_fault(f.id)
+		if not f.diagnosed or fault == null or renewed.has(fault.slot):
+			continue
+		if f.id == Mishap.PLUG_FAULT:
+			faults += Mishap.PLUGS_PRICE + Mishap.PLUGS_HOURS * HOUR_PAY
+			continue
+		var p: Part = b.parts.get(fault.slot)
+		if p != null:  # a new part cures it (and its wear)
+			faults += renew_cost(p, b.line_of(fault.slot), b.model) + Repair.labour_hours(p) * HOUR_PAY
+			renewed[fault.slot] = true
+	for slot in b.model.stock_parts:
+		if not b.parts.has(slot):
+			var stock := PartCatalog.get_part(str(b.model.stock_parts[slot]))
+			if stock == null:
+				wear += stock_slot_cost(b.model, slot) + float(Repair.SLOT_HOURS.get(slot, 0.5)) * HOUR_PAY
+			else:  # a new one fitted: never less than the worn-out one repaired, so taking parts off never pays
+				wear += maxi(stock_slot_cost(b.model, slot), renew_cost(stock, PartLine.STANDARD, b.model)) + Repair.labour_hours(stock) * HOUR_PAY
 	for slot in b.parts:
+		var p: Part = b.parts[slot]
 		var w := float(b.wear.get(slot, 0.0))
-		wear += w / count
-		if b.parts[slot].price > 0 and b.model.stock_parts.get(slot) != b.parts[slot].id:
-			extras += sell_value(make_item(b.parts[slot].id, w, "", b.line_of(slot)))
-	var known := b.faults.filter(func(f): return f.diagnosed).size()
-	var condition := maxf(0.1, 0.35 + 0.65 * (1.0 - wear / 100.0) - 0.05 * known)
-	return roundi(b.model.price * condition * CarAge.value_factor(b.km)) + extras - mini(roundi(b.model.price * condition * 0.5), Chassis.mend_price(b) if b.shell >= 1.0 else 0) + CarWins.bonus(b)
+		var cost := 0.0
+		if renewed.has(slot):
+			pass  # the new part for its fault is counted with the faults
+		elif Repair.can_repair(p):
+			cost = Repair.price(p, b.line_of(slot), w, b.model) + Repair.hours(p, w) * HOUR_PAY
+		else:  # tyres wear out and are bought again
+			cost = renew_cost(p, b.line_of(slot), b.model) * clampf(w, 0.0, 100.0) / 100.0
+		if p.price > 0 and b.model.stock_parts.get(slot) != p.id:
+			var worth := float(sell_value(make_item(p.id, 0.0, "", b.line_of(slot))))
+			extras += maxf(0.0, worth - cost)
+			upgrades += cost
+		else:
+			wear += cost
+	if b.shell >= 1.0:
+		wear += Chassis.mend_price(b) + Chassis.MEND_HOURS * HOUR_PAY
+	return [wear, faults, extras, upgrades]
 
 
 ## What the dealer asks for a new one. (It is worth less the moment it leaves.)
@@ -1483,14 +1566,16 @@ func inspect_offer(i: int) -> String:
 	if not spend(INSPECT_COST, "Inspected a %s" % CarCatalog.get_model(o.car.model).display_name):
 		return "Not enough money"
 	use_hours(INSPECT_HOURS)
+	var was := car_value(CarSave.parse(o.car))
 	var found := 0
 	for f in o.car.faults:
 		if not f.diagnosed:
 			f.diagnosed = true
 			found += 1
 	o["inspected"] = true
-	# Never below what a dealer pays, or it could be sold on at a profit.
-	o.price = maxi(car_sell_price(CarSave.parse(o.car)) + 1, roundi(int(o.price) * (1.0 - FAULT_REBATE * found)))
+	# As much off as the faults take off its worth (a new part and its hours), never below what a dealer pays.
+	var now := car_value(CarSave.parse(o.car))
+	o.price = maxi(car_sell_price(CarSave.parse(o.car)) + 1, roundi(int(o.price) * float(now) / maxf(1.0, was)))
 	return ""
 
 
