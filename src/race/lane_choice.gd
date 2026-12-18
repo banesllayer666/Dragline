@@ -61,7 +61,7 @@ func settle(ev: RaceEvent, def: Dictionary) -> void:
 		_gives(mini(a, b), "seed")
 	else:
 		_gives(a if _dice(ev, "coin").randf() < 0.5 else b, "coin")
-	if not ev.entrants[who].is_human:
+	if not ev.entrants[who].is_human or not Steps.has(Session.career, "lanes"):  # a new career chooses for you until the street is open
 		take(def, who, picks(ev, who))
 
 

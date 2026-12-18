@@ -1474,7 +1474,9 @@ func _tell_the_night() -> void:
 			news.append({"text": n.text, "good": n.text.begins_with("Delivered")})
 	if bills != 0:
 		news.append({"text": "Overnight: %s%s in bills, wages and what people owed you." % ["+" if bills > 0 else "", Career.fmt_money(bills)], "good": bills > 0})
-	if c.weekday() == "Mon" and RoadWeek.refusal(c, Session.build) == "":
+	for st in Steps.fresh(c):
+		news.push_front({"text": Steps.NEWS[st], "good": true})
+	if c.weekday() == "Mon" and RoadWeek.refusal(c, Session.build) == "" and Steps.has(c, "roadweek"):
 		news.append({"text": "Road Week takes names again: the list hangs in the diner.", "good": true})
 	news = news.slice(0, 5)
 
@@ -2351,6 +2353,9 @@ func _refresh_parts() -> void:
 	_installed.text = "%s: %s" % [PartText.slot(slot), "nothing fitted" if current == null else _fitted_name(slot)]
 	for i in Part.SLOTS.size():
 		_slot_select.set_item_custom_fg_color(i, PixelSkin.C_TEXT if Session.build.parts.has(Part.SLOTS[i]) else Color("7b8394"))
+		var later := Steps.later(Session.career, Part.SLOTS[i])
+		_slot_select.set_item_disabled(i, later != "")
+		_slot_select.set_item_text(i, PartText.slot(Part.SLOTS[i]) + (" (later)" if later != "" else ""))
 	var sel := _part_list.get_selected_items()
 	var chosen: Dictionary = _part_list.get_item_metadata(sel[0]) if not sel.is_empty() else {}
 	_part_list.clear()
@@ -2708,7 +2713,7 @@ func _shop_parts() -> Array[Part]:
 	var out: Array[Part] = []
 	for slot in Part.SLOTS:
 		for part in PartCatalog.for_car(slot, Session.build.model):
-			if part.price > 0:
+			if part.price > 0 and Steps.has(Session.career, slot):
 				out.append(part)
 	return out
 
@@ -2785,6 +2790,10 @@ func _refresh_drivers() -> void:
 		return
 	for id in boxes:
 		Kit.note(boxes[id], race_message)
+		if Steps.later(c, id) != "":
+			boxes[id].add_child(Kit.wrapped(Steps.later(c, id) + ".", PixelSkin.C_DIM))
+	if Steps.later(c, "drivers") != "":
+		return
 	boxes.drivers.add_child(Kit.wrapped("A driver on your team can race your car for you. They take %d%% of the prize and leave if they lose too much." % roundi(Career.DRIVER_SHARE * 100.0), PixelSkin.C_DIM))
 	for ct in c.contracts:
 		var p := AiProfile.get_profile(ct.id)
@@ -3076,6 +3085,8 @@ func _refresh_race() -> void:
 		row.what.add_theme_color_override("font_color", PixelSkin.C_BAD if why != "" else PixelSkin.C_DIM)
 		if kind in ["qualifying", "main_event"]:
 			row.card.visible = c != null and not Session.underground
+		if c != null and not Steps.has(c, kind):
+			row.card.visible = false
 
 
 func _venue_line(v: Venue) -> String:
@@ -3526,7 +3537,21 @@ func _shut(id: String) -> String:
 	return ""
 
 
+## What a thing in a place leads to, as Steps knows it.
+static func _step_thing(t: Dictionary) -> String:
+	if t.has("go"):
+		return t.go
+	if t.get("open", "") == "drivers":
+		return t.get("page", "drivers")
+	return t.get("open", "")
+
+
 func _use_thing(t: Dictionary) -> void:
+	var later := Steps.later(Session.career, _step_thing(t))
+	if later != "":
+		race_message = later + "."
+		_refresh()
+		return
 	if t.has("go"):
 		go_to(t.go)
 	elif t.has("talk"):
@@ -3601,6 +3626,8 @@ func _refresh_place() -> void:
 			thing.hint = "You have one" if Session.career.has_tool(thing.tool) else Career.fmt_money(Career.TOOLS[thing.tool]) + ". " + PartText.TOOL_USES[thing.tool]
 		if thing.has("go") and _shut(thing.go) != "":
 			thing.hint = "Races start at midnight" if thing.go == "meet" else "Closed until the morning"
+		if career and Steps.later(Session.career, _step_thing(thing)) != "":
+			thing.hint = Steps.later(Session.career, _step_thing(thing))
 		if thing.id == "dyno" and place == "garage" and career and not Session.career.has_tool("dyno"):
 			thing.hint = "You don't have one yet"
 		if thing.has("go") and career and not Career.free_trips and _shut(thing.go) == "" and Places.minutes(Session.last_stop, thing.go) > 0:
@@ -3636,7 +3663,7 @@ func _refresh_place() -> void:
 			continue
 		if place == "meet" and (e.get("go", "") == ("town" if Session.underground else "under") or Session.underground and e.get("open", "") == "grudge"):
 			continue
-		if Places.there(e, career):
+		if Places.there(e, career) and (not career or Steps.has(Session.career, _step_thing(e))):
 			var sign := place_view.add_sign(e.name, _use_thing.bind(e))
 			if e.get("open", "") == "grudge" and GrudgeNight.is_tonight(Session.career):
 				PixelSkin.make_primary(sign)

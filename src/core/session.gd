@@ -514,6 +514,7 @@ func start_career(difficulty: String, seed := -1, starter := "") -> void:
 	driver_id = ""
 	reset_to_stock()
 	career = Career.create(difficulty, seed if seed >= 0 else Time.get_ticks_usec())
+	career.steps = Steps.enabled
 	if starter != "":
 		build = Starters.build(starter)
 		livery = Starters.look(starter)

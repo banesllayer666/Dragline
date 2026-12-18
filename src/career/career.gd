@@ -248,6 +248,9 @@ var owed := {}
 ## Contracted drivers: {"id", "loyalty"}; and the mechanic's reputation (0..100).
 var contracts: Array[Dictionary] = []
 var reputation := 0
+## A new career shows things step by step (Steps); and the steps already told.
+var steps := false
+var steps_told: Array[String] = []
 ## Road Week (RoadWeek): when the next one starts, and everything about the one you are on; {} = never signed up.
 var road := {}
 
@@ -585,7 +588,7 @@ func _log(text: String, amount: int) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"difficulty": difficulty, "round_no": round_no, "money": money, "day": day, "hours_left": hours_left, "midnight": midnight, "night_min": night_min, "market_sold": market_sold.duplicate(), "carry_hours": carry_hours, "loan": loan, "old_loan": old_loan, "bracket_wins": bracket_wins.duplicate(),
+	return {"difficulty": difficulty, "round_no": round_no, "money": money, "day": day, "hours_left": hours_left, "midnight": midnight, "night_min": night_min, "market_sold": market_sold.duplicate(), "carry_hours": carry_hours, "loan": loan, "old_loan": old_loan, "bracket_wins": bracket_wins.duplicate(), "steps": steps, "steps_told": steps_told.duplicate(),
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
 		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "bet_wait": bet_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "staff_since": staff_since.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "road": road.duplicate(true), "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
 		"challenges_done": challenges_done, "orders": orders.duplicate(true), "records": records.to_dict(), "grudge": grudge.duplicate(true), "event": event.duplicate(), "last_event": last_event, "sale": sale, "purse_mult": purse_mult, "owed": owed.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
@@ -619,6 +622,10 @@ static func from_dict(d) -> Career:
 	c.loan = maxi(0, int(d.loan))
 	# A career from before the bank's new terms keeps its loan on the old ones.
 	c.old_loan = clampi(int(d.old_loan), 0, c.loan) if _num(d.get("old_loan")) else c.loan
+	c.steps = d.get("steps") is bool and d.steps  # a career from before has everything
+	for st in d.steps_told if d.get("steps_told") is Array else []:
+		if st in Steps.ORDER and not c.steps_told.has(st):
+			c.steps_told.append(st)
 	for w in d.bracket_wins if d.get("bracket_wins") is Array else []:
 		if _num(w) and c.bracket_wins.size() < 10:
 			c.bracket_wins.append(int(w))
@@ -846,7 +853,7 @@ func _market_parts() -> Array[Part]:
 		var m := CarCatalog.get_model(d.get("model"))
 		if m != null:
 			models.append(m)
-	return _parts_for(models).filter(func(p: Part) -> bool: return p.slot != "frame")  # welded into the car they came from
+	return _parts_for(models).filter(func(p: Part) -> bool: return p.slot != "frame" and Steps.has(self, p.slot))  # frames are welded into the car they came from
 
 
 static func _parts_for(models: Array[CarModel]) -> Array[Part]:
@@ -1020,6 +1027,8 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 		return "Career over"
 	if not ENTRY.has(kind) or kind == "road_week":
 		return "Unknown event"
+	if Steps.later(self, kind) != "":
+		return Steps.later(self, kind)
 	if on_road():
 		return "You are away on Road Week"
 	if not friend_stake.is_empty():

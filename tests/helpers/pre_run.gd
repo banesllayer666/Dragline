@@ -19,3 +19,4 @@ func run() -> void:
 	Settings.hints = false
 	Lanes.enabled = false
 	ClassNights.enabled = false
+	Steps.enabled = false

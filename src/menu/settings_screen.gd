@@ -90,6 +90,7 @@ func show_page(id: String) -> void:
 				if Lang.now() == l[0]:
 					b.add_theme_stylebox_override("normal", PixelSkin.button_box("pressed"))
 			_check("Show hints", Settings.hints, "A short explanation the first time you come somewhere", func(on): Settings.hints = on)
+			_check("Show everything from the start", Settings.show_all, "A new career opens things step by step. Tick this to have all of it at once", func(on): Settings.show_all = on)
 			boxes["again"] = Kit.button(Kit.row(_body), "Show every hint again", func():
 				Settings.hints_seen.clear()
 				Settings.hints = true
