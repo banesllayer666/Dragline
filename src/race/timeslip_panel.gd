@@ -143,7 +143,7 @@ func show_results(title: String, order_lines: Array[String], slip: Timeslip, foo
 	_show_portrait()
 	_lines.clear()
 	_red = false
-	_lines.append(title.to_upper())
+	_lines.append(Lang.t(title).to_upper())  # translated first: the capitals are no line of the language file
 	_lines.append("")
 	_lines.append_array(order_lines)
 	if slip != null and slip.is_complete():

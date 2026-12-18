@@ -7,10 +7,13 @@ var dir := ""
 var long := false
 
 
-func run(preview: RefCounted, folder: String, p_long: bool) -> void:
+func run(preview: RefCounted, folder: String, how := "") -> void:
 	p = preview
 	dir = folder
-	long = p_long
+	long = how == "long"
+	if how == "pt":
+		Settings.language = "pt_PT"
+		Lang.apply()
 	var root: Window = p.root
 	var s: Node = root.get_node("Session")
 	DayEvents.enabled = false

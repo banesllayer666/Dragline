@@ -6,7 +6,7 @@ extends SceneTree
 ##   powershell -NoProfile -File tools/preview.ps1 all <folder> [pt]   (every garage screen of a rich career, the sandbox's, title, controls, settings, glossary)
 ##   powershell -NoProfile -File tools/preview.ps1 setup <folder> [pt]   (the Advanced page and the notebook, empty and full)
 ##   powershell -NoProfile -File tools/preview.ps1 book <folder> [pt]    (pictures for the glossary)
-##   powershell -NoProfile -File tools/preview.ps1 nights <folder> [long] (choosing a lane, and grudge night; long = as long as Portuguese)
+##   powershell -NoProfile -File tools/preview.ps1 nights <folder> [long|pt] (choosing a lane, and grudge night; long = as long as Portuguese)
 ##   powershell -NoProfile -File tools/preview.ps1 road <folder> [pt|long] (Road Week: signing, packing, the road, the track, the evening, home)
 ##   powershell -NoProfile -File tools/preview.ps1 mishaps <folder> [pt]  (every breakdown as the race shows it, the animals, Service)
 ##   powershell -NoProfile -File tools/preview.ps1 today <folder> [long] (today's run: the page, the race and its card, test drives with a ghost)
@@ -18,7 +18,7 @@ const USER_DIR := "redline_garage_preview"
 
 
 func _initialize() -> void:
-	if not OS.get_user_data_dir().ends_with(USER_DIR):
+	if not OS.get_user_data_dir().get_file().begins_with(USER_DIR):
 		printerr("preview: run tools/preview.ps1 - this would touch the real saves in " + OS.get_user_data_dir())
 		quit(2)
 		return
