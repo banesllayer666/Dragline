@@ -501,11 +501,11 @@ func set_driver(id: String) -> String:
 
 ## Strongest drivers first: the top seeds, so you (seed 1) open against the weakest.
 ## A career races its region's drivers (the finals: the best of every region).
-## The driver as they turn up tonight: with their own car, or in New Game+ with one matched to yours.
+## The driver as they turn up tonight: with their own car (and what they did since you last met), or in New Game+ with one matched to yours.
 func _rival(p: AiProfile) -> Dictionary:
 	var v := current_venue()
 	if not Legend.on() or v == null:
-		return RaceEvent.ai_entrant(p)
+		return RivalMemory.entrant(Session.career, RaceEvent.ai_entrant(p), v, _sent_driver() == "")  # what they remember of you, and the catch-up when you drive
 	return Legend.entrant(p, v.region, Session.career.round_no, Session.build, _night_at(v), v.finish_m)
 
 
@@ -1948,16 +1948,17 @@ var _odds := 1.0
 ## What a bet pays against `p` tonight, from what both cars should run.
 func odds_against(p: AiProfile) -> float:
 	var v := current_venue()
-	var key := hash([p.id, v.id if v != null else "", _sent_driver(), CarSave.to_dict(Session.build, Session.livery), Session.tonight().to_dict()])
+	var them := _rival(p) if not Legend.on() else {}
+	var key := hash([p.id, v.id if v != null else "", _sent_driver(), CarSave.to_dict(Session.build, Session.livery), Session.tonight().to_dict(), RivalMemory.of(Session.career, p.id), Session.career.adapt if Session.career != null else {}])
 	if key == _odds_key:
 		return _odds
 	if Legend.on():
 		return 1.0  # their car is matched to yours: it's up to the two of you
-	var theirs := _night_for(v).apply(p.build().to_spec())
+	var theirs := _night_for(v).apply(them.build.to_spec())
 	_odds_key = key
 	var sent := AiProfile.get_profile(_sent_driver())
-	_odds = Career.bet_odds(my_best_et() + (sent.reaction_mean_s if sent != null else Career.YOUR_REACTION),
-		AiDriver.typical_et(p, theirs, v.finish_m if v != null else Timeslip.QUARTER_M) + p.reaction_mean_s)
+	_odds = Career.bet_odds(my_best_et() + (sent.reaction_mean_s if sent != null else RivalMemory.your_reaction(Session.career)),
+		AiDriver.typical_et(them.profile, theirs, v.finish_m if v != null else Timeslip.QUARTER_M) + them.profile.reaction_mean_s)
 	return _odds
 
 
@@ -3209,6 +3210,9 @@ func _refresh_rival() -> void:
 	_rival_face.texture = ArtLibrary.portrait(p.id) if p != null else null
 	_rival_car.texture = CarThumb.texture(p.car_id(), p.look(), p.tyres(), p.wheels()) if p != null else null
 	_rival_text.text = "" if p == null else CarCatalog.get_model(p.car_id()).display_name + (", " + p.personality if p.personality != "" else "")
+	var memory := RivalMemory.card_line(Session.career, p.id) if p != null else ""
+	if memory != "":
+		_rival_text.text += "\n" + memory
 
 
 # --- style screen ----------------------------------------------------------------------------

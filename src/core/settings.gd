@@ -27,6 +27,8 @@ static var breakdowns := 2
 
 ## The transbrake: hold it down (false), or one press to hold and one to let go.
 static var brake_once := false
+## Rivals are a little later off the line for a player who is slow at the lights or losing (RivalMemory). Never on Hardcore.
+static var rival_help := true
 
 const VOLUMES: PackedStringArray = ["volume", "volume_engines", "volume_effects", "volume_ambience"]
 
@@ -34,7 +36,7 @@ const VOLUMES: PackedStringArray = ["volume", "volume_engines", "volume_effects"
 static func save(path := PATH) -> Error:
 	return SafeFile.write(path, JSON.stringify({"keys": KeyBinds.to_dict(), "shake": shake, "calm": calm, "fullscreen": fullscreen, "driver_view": driver_view,
 		"volume": volume, "volume_engines": volume_engines, "volume_effects": volume_effects, "volume_ambience": volume_ambience, "language": language,
-		"hints": hints, "hints_seen": hints_seen, "breakdowns": breakdowns, "brake_once": brake_once}, "  "))
+		"hints": hints, "hints_seen": hints_seen, "breakdowns": breakdowns, "brake_once": brake_once, "rival_help": rival_help}, "  "))
 
 
 ## Missing or damaged = defaults.
@@ -43,6 +45,7 @@ static func load_from(path := PATH) -> void:
 	calm = false
 	fullscreen = true
 	brake_once = false
+	rival_help = true
 	if not SafeFile.exists(path):
 		return
 	var json := JSON.new()
@@ -61,6 +64,7 @@ static func load_from(path := PATH) -> void:
 	var b = json.data.get("breakdowns")
 	breakdowns = clampi(int(b), 0, 2) if b is float or b is int else 2
 	brake_once = json.data.get("brake_once") is bool and json.data.brake_once
+	rival_help = not (json.data.get("rival_help") is bool) or json.data.rival_help
 	hints_seen.clear()
 	if json.data.get("hints_seen") is Array:
 		for h in json.data.hints_seen:

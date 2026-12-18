@@ -91,6 +91,13 @@ func show_page(id: String) -> void:
 				if int(Settings.brake_once) == i:
 					b.add_theme_stylebox_override("normal", PixelSkin.button_box("pressed"))
 			_body.add_child(Kit.wrapped(BRAKES[int(Settings.brake_once)][1], PixelSkin.C_DIM, PixelSkin.SMALL))
+			var help := CheckBox.new()
+			help.text = "Rivals ease off when I struggle"
+			help.button_pressed = Settings.rival_help
+			help.toggled.connect(set_rival_help)
+			_body.add_child(help)
+			boxes[help.text] = help
+			_body.add_child(Kit.wrapped(_help_text(), PixelSkin.C_DIM, PixelSkin.SMALL))
 		"language":
 			var r := Kit.row(_body)
 			r.add_child(Kit.fill(Kit.text("Language")))
@@ -126,6 +133,22 @@ func set_brake(once: bool) -> void:
 	Settings.brake_once = once
 	Settings.save()
 	_show_again("races", BRAKES[int(once)][0])
+
+
+func set_rival_help(on: bool) -> void:
+	Settings.rival_help = on
+	Settings.save()
+	_show_again("races", "Rivals ease off when I struggle")
+
+
+## What the catch-up does (RivalMemory): in general, or for the career being played.
+func _help_text() -> String:
+	var c := Session.career
+	if c != null and c.difficulty != "normal":
+		return "Normal careers only: this one has no help."
+	if c != null and Settings.rival_help:
+		return RivalMemory.help_line(c)
+	return "Slow at the lights or losing? Rivals start up to 0.08 s later. Normal careers only."
 
 
 ## The page is built anew, and with it the button that was pressed: the keyboard goes on standing there.

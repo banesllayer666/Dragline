@@ -6,7 +6,7 @@
 script = ExtResource("1_y63a7")
 id = "cal_ortega"
 display_name = "Cal Ortega"
-reaction_mean_s = 0.1
+reaction_mean_s = 0.12
 reaction_spread_s = 0.05
 shift_error_rpm = 220.0
 nos_from_gear = 0

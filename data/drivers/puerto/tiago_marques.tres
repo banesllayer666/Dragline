@@ -6,7 +6,7 @@
 script = ExtResource("1_lw2ov")
 id = "tiago_marques"
 display_name = "Tiago Marques"
-reaction_mean_s = 0.03
+reaction_mean_s = 0.066
 reaction_spread_s = 0.013
 shift_error_rpm = 70.0
 nos_from_gear = 0

@@ -6,7 +6,7 @@
 script = ExtResource("1_decxe")
 id = "sho_hayama"
 display_name = "Sho Hayama"
-reaction_mean_s = 0.03
+reaction_mean_s = 0.061
 reaction_spread_s = 0.012
 shift_error_rpm = 70.0
 nos_from_gear = 3

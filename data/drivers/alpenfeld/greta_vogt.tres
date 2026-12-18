@@ -6,7 +6,7 @@
 script = ExtResource("1_plexe")
 id = "greta_vogt"
 display_name = "Greta Vogt"
-reaction_mean_s = 0.035
+reaction_mean_s = 0.08
 reaction_spread_s = 0.015
 shift_error_rpm = 90.0
 nos_from_gear = 0

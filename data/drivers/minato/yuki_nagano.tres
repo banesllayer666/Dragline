@@ -6,7 +6,7 @@
 script = ExtResource("1_lfu08")
 id = "yuki_nagano"
 display_name = "Yuki Nagano"
-reaction_mean_s = 0.04
+reaction_mean_s = 0.081
 reaction_spread_s = 0.02
 shift_error_rpm = 100.0
 nos_from_gear = 0

@@ -306,6 +306,8 @@ func record_race(run: DragRun, info: Dictionary) -> Array[String]:
 		"place": int(info.get("place", 0)), "of": int(info.get("of", 1)), "et": et, "rt": slip.reaction_time_s() if slip != null and slip.has_left() and timed else -1.0,
 		"mph": slip.mph() if finished and timed else -1.0, "finish": float(info.get("finish", run.finish_m)), "car": build.model.id, "pay": 0})
 	career.night["raced"] = true
+	if slip != null and slip.has_left() and not slip.red_light() and run.tree != null and run.tree.type != ChristmasTree.TreeType.FLAG and not info.get("hired", false):
+		RivalMemory.note_start(career, run.launch_time_s() - run.tree.green_time_s() - AiDriver.LIGHT_REACTION_S)  # how quick you are at the lights
 	var ups := run.car.shift_log.filter(func(s): return s.quality != "down")
 	var rival := AiProfile.get_profile(info.get("rival", "")) if info.get("rival", "") != "" else null
 	var done := Challenges.race(career, {"hired": info.get("hired", false), "won": info.get("won", false), "street": v != null and not v.legal, "rival_skill": rival.skill if rival != null else 0,

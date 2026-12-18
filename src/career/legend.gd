@@ -13,6 +13,9 @@ const HARDEST := 0.035
 const LEAST := 0.02
 ## Less of it in every further New Game+.
 const PER_ROUND := 0.8
+## And what nobody can take away from a human: they let go this much later after green than a legend does (AiDriver.LIGHT_REACTION_S
+## + the legend's own reaction), so a sharp player in a browser (about 0.23-0.26 s after green) can still win.
+const HUMAN_FLOOR_S := 0.06
 
 ## The best your car can do, by what the car and the night are: {"build", "et", "nos_from"}.
 static var _best := {}
@@ -36,7 +39,7 @@ static func margin(p: AiProfile, region: String, round_no := 1) -> float:
 static func driver(p: AiProfile, nos_from: int) -> AiProfile:
 	var d: AiProfile = p.duplicate()
 	var t := clampf(p.rank / 7.0, 0.0, 1.0)
-	d.reaction_mean_s = lerpf(0.045, 0.03, t)  # nearer than this they'd jump it now and then
+	d.reaction_mean_s = lerpf(0.045, 0.03, t)  # 0.215-0.20 s after green: a sharp human, and hardly ever a jumped light
 	d.reaction_spread_s = lerpf(0.011, 0.005, t)
 	d.shift_error_rpm = lerpf(40.0, 15.0, t)
 	d.nos_from_gear = nos_from
@@ -90,7 +93,7 @@ static func best(b: CarBuild, cond: Conditions, finish_m: float) -> Dictionary:
 static func entrant(p: AiProfile, region: String, round_no: int, b: CarBuild, cond: Conditions, finish_m: float) -> Dictionary:
 	var mine := best(b, cond, finish_m)
 	var who := driver(p, mine.nos_from)
-	var want: float = float(mine.et) + margin(p, region, round_no) - who.reaction_mean_s
+	var want: float = float(mine.et) + margin(p, region, round_no) + HUMAN_FLOOR_S - who.reaction_mean_s
 	var car := CarSave.twin(mine.build)
 	var lo := 0.55
 	var hi := 1.0  # more power than the best tune asks for only spins the tyres

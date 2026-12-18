@@ -6,7 +6,7 @@
 script = ExtResource("1_2lrtx")
 id = "eddy_duarte"
 display_name = "Big Eddy Duarte"
-reaction_mean_s = 0.027
+reaction_mean_s = 0.058
 reaction_spread_s = 0.012
 shift_error_rpm = 65.0
 nos_from_gear = 2
