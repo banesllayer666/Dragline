@@ -45,6 +45,8 @@ var model_id := "vortek_stinger_gt"
 var using_sprites := false
 ## The last sprite draw put the livery number on the car.
 var drew_number := false
+## How many pieces of win marks the last draw put on it.
+var drew_marks := 0
 ## Which STYLE options the last sprite draw put over the art ("wheels", "wing:gt", ...).
 var drew_parts := PackedStringArray()
 var _smoke_t := 0.0
@@ -195,6 +197,8 @@ func _draw() -> void:
 		draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, l.colour("number_color"))
 	if livery != null and not l.sponsors.is_empty():
 		draw_string(font, Vector2(-104, body.end.y - 4), " ".join(l.sponsors).left(18), HORIZONTAL_ALIGNMENT_LEFT, 40, 4, C_OUTLINE)
+	if livery != null:
+		_draw_marks(l, Rect2(-108, -36, 108, 36), [Vector3(REAR_WHEEL_X, -WHEEL_R, WHEEL_R), Vector3(FRONT_WHEEL_X, -WHEEL_R, WHEEL_R)])
 	for wx in [FRONT_WHEEL_X, REAR_WHEEL_X]:
 		_draw_wheel(Vector2(wx, -WHEEL_R), l, WHEEL_R, wheel_looks()[0 if wx == REAR_WHEEL_X else 1])
 	_draw_exhaust(l, body)
@@ -353,15 +357,30 @@ func _draw_sprites(layers: Dictionary) -> void:
 		draw_string(PixelSkin.font("strong"), Vector2(at.x, at.y - 4), Lang.t(label), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
 
 
-## The number and the stickers.
+## The number, the stickers and the marks that count its wins.
 func _draw_side_writing(l: Livery, at: Vector2, rect: Rect2) -> void:
 	drew_number = false
+	if livery != null:
+		_draw_marks(l, rect, sprite_wheels())
 	var font := PixelSkin.font("strong")
 	if livery != null and l.number >= 0:
 		_write(font, at + Vector2(rect.size.x * 0.42, rect.size.y * 0.72), str(l.number), 10, l.colour("number_color"), true)
 		drew_number = true
 	if livery != null and not l.sponsors.is_empty():
 		_write(font, at + Vector2(rect.size.x * 0.34, rect.size.y * 0.84), " ".join(l.sponsors).left(18), 4, C_OUTLINE)
+
+
+## The win marks (WinMarks) over the art in `rect`.
+func _draw_marks(l: Livery, rect: Rect2, wheels: Array) -> void:
+	drew_marks = 0
+	for m in WinMarks.shapes(l, rect, wheels):
+		drew_marks += 1
+		if m.has("tex"):
+			draw_texture_rect(m.tex, m.rect, false)
+		elif m.has("text"):
+			_write(PixelSkin.font("strong"), m.at, m.text, m.size, m.color, m.color.get_luminance() > 0.5)
+		else:
+			draw_rect(m.rect, m.color)
 
 
 ## Writing on the body, the right way round also when the car stands mirrored.

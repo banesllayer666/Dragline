@@ -36,6 +36,9 @@ var honours: Array = []
 var notebook: Array = []
 ## Faults on the car: {"id", "diagnosed": bool, "at_m": where a cut-out / breakage happens}.
 var faults: Array[Dictionary] = []
+## Races it has won, and what they did for its name (CarWins: an easy win adds little, a pink slip a lot).
+var wins := 0
+var fame := 0.0
 
 
 ## A car straight from the dealer.

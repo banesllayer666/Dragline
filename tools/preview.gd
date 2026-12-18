@@ -10,6 +10,7 @@ extends SceneTree
 ##   powershell -NoProfile -File tools/preview.ps1 road <folder> [pt|long] (Road Week: signing, packing, the road, the track, the evening, home)
 ##   powershell -NoProfile -File tools/preview.ps1 mishaps <folder> [pt]  (every breakdown as the race shows it, the animals, Service)
 ##   powershell -NoProfile -File tools/preview.ps1 land <folder> [pt]    (the land next door: for sale, bought, the car stand, the parts shop)
+##   powershell -NoProfile -File tools/preview.ps1 wins <folder> [pt]    (win marks on cars, STYLE, the car's papers, back to the meet)
 ##   powershell -NoProfile -File tools/preview.ps1 title <out.png>
 ##   powershell -NoProfile -File tools/preview.ps1 wheels <folder> [model ...] | thumbs | audit | lists | screens <model> [rim]
 ##   powershell -NoProfile -File tools/preview.ps1 car3d <folder> <model> [...] [rim=<style>] [tyre=<part>] [wheel=<part>]  (the car in the round, no GPU)

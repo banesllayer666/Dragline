@@ -36,9 +36,9 @@ func _ready() -> void:
 	panel.add_child(title)
 	var grid := GridContainer.new()
 	grid.columns = 5
-	grid.position = Vector2(10, 22)
+	grid.position = Vector2(10, 19)  # room for every action over the note
 	grid.add_theme_constant_override("h_separation", 5)
-	grid.add_theme_constant_override("v_separation", 1)
+	grid.add_theme_constant_override("v_separation", 0)
 	panel.add_child(grid)
 	for head in ["", "Key", "Key 2", "Mouse", "Gamepad"]:
 		var l := _label(head)
@@ -56,7 +56,7 @@ func _ready() -> void:
 			grid.add_child(b)
 			boxes[a + "/" + s] = b
 	_note = _label("")
-	_note.position = Vector2(10, 224)
+	_note.position = Vector2(10, 226)
 	_note.size = Vector2(400, 12)
 	panel.add_child(_note)
 	var row := HBoxContainer.new()

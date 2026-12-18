@@ -19,6 +19,14 @@ const DAY_START := 8.0
 const DAY_SPAN := 14.0
 const PHASES: PackedStringArray = ["morning", "day", "evening", "night"]
 const PHASE_FROM := {"morning": 8.0, "day": 12.0, "evening": 18.0, "night": 24.0}
+## A night ends at 05:30. An event takes an hour and a half of it, and three are the most anyone races in one night.
+const NIGHT_END_MIN := 330
+const EVENT_MIN := 90
+const NIGHT_EVENTS := 3
+## Prize money of the first, second and third event of a night.
+const LATER_PAY: Array[float] = [1.0, 0.7, 0.5]
+## The events after which you can go back to the meet for another.
+const AGAIN_KINDS: PackedStringArray = ["test", "heads_up", "bracket", "wide", "dial_in", "friendly"]
 ## Races at any hour (the older tests don't wait for midnight).
 static var any_hour := false
 ## Driving from place to place takes no time (the older tests count every hour).
@@ -138,8 +146,10 @@ var day := 1
 var hours_left := HOURS_PER_DAY
 ## It is past midnight: no more work today, and everyone who races is out.
 var midnight := false
-## Minutes since then, spent on the road.
+## Minutes since then, spent on the road and racing.
 var night_min := 0
+## Events raced tonight (a night can go on after one: back to the meet for another).
+var races_tonight := 0
 ## What was bought in the Undermarket tonight (Under), by its key.
 var market_sold: Array[String] = []
 ## Work started today that runs into the next day(s): taken from tomorrow's hours.
@@ -318,7 +328,7 @@ func trip(minutes: int) -> int:
 	if over or free_trips or minutes <= 0 or on_road():
 		return 0
 	if midnight:
-		night_min = mini(night_min + minutes, 330)  # the night is as long as it has to be
+		night_min = mini(night_min + minutes, NIGHT_END_MIN)  # the night is as long as it has to be
 	else:
 		hours_left = maxf(0.0, hours_left - minutes / 60.0 * day_hours() / DAY_SPAN)
 	return minutes
@@ -427,6 +437,7 @@ func _end_day() -> void:
 		_log("Main event missed - your place is gone", 0)
 	midnight = false
 	night_min = 0
+	races_tonight = 0
 	market_sold.clear()
 	var busy := minf(carry_hours, day_hours())
 	carry_hours -= busy
@@ -530,7 +541,7 @@ func _log(text: String, amount: int) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"difficulty": difficulty, "round_no": round_no, "money": money, "day": day, "hours_left": hours_left, "midnight": midnight, "night_min": night_min, "market_sold": market_sold.duplicate(), "carry_hours": carry_hours, "loan": loan,
+	return {"difficulty": difficulty, "round_no": round_no, "money": money, "day": day, "hours_left": hours_left, "midnight": midnight, "night_min": night_min, "races_tonight": races_tonight, "market_sold": market_sold.duplicate(), "carry_hours": carry_hours, "loan": loan,
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
 		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "bet_wait": bet_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "staff_since": staff_since.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "road": road.duplicate(true), "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
 		"land": land.duplicate(true),
@@ -558,7 +569,8 @@ static func from_dict(d) -> Career:
 					c.staff_since[s] = int(d.staff_since[s])
 	c.hours_left = clampf(float(d.hours_left), 0.0, MAX_DAY_HOURS)
 	c.midnight = d.get("midnight") is bool and d.midnight
-	c.night_min = clampi(int(d.night_min), 0, 330) if d.get("night_min") is float or d.get("night_min") is int else 0
+	c.night_min = clampi(int(d.night_min), 0, NIGHT_END_MIN) if d.get("night_min") is float or d.get("night_min") is int else 0
+	c.races_tonight = clampi(int(d.races_tonight), 0, NIGHT_EVENTS) if _num(d.get("races_tonight")) else 0
 	for k in d.market_sold if d.get("market_sold") is Array else []:
 		if k is String:
 			c.market_sold.append(k)
@@ -981,6 +993,10 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 		return "You're already racing tonight"
 	if not can_race_now():
 		return "Nobody races before midnight"
+	if races_tonight >= NIGHT_EVENTS:
+		return "That's enough racing for one night. Go home and sleep"
+	if races_tonight > 0 and night_min_left() < EVENT_MIN:
+		return "The meet is breaking up: everyone is going home"
 	var ruined := Mishap.refusal(Session.build)
 	if ruined != "":
 		return ruined
@@ -1058,13 +1074,15 @@ func pays_well(venue_id: String, rival: String) -> bool:
 var last_loss := 0
 
 
-## Ends tonight's race night: prize money by the result, then the day ends. Returns what was paid.
+## Ends tonight's event: prize money by the result, then the day ends, or with `go_on` (when night_goes_on) the night
+## goes on and you can go back to the meet. Returns what was paid.
 ## `decals`: the sponsors on the car that raced.
-func finish_night(place: int, field: int, race_wins := 0, broke := false, driver_id := "", decals: Array = []) -> int:
+func finish_night(place: int, field: int, race_wins := 0, broke := false, driver_id := "", decals: Array = [], go_on := false) -> int:
 	if night.is_empty():
 		return 0
+	go_on = go_on and night_goes_on()
 	var against := str(night.get("opponent", ""))
-	var pay := roundi(payout(night.kind, place, field, pays_well(str(night.get("venue", "")), against)) * float(night.get("mult", 1.0)))
+	var pay := roundi(payout(night.kind, place, field, pays_well(str(night.get("venue", "")), against)) * float(night.get("mult", 1.0)) * later_pay())
 	var pot := int(night.get("pot", 0))
 	if place == 1:
 		pay += pot
@@ -1102,9 +1120,37 @@ func finish_night(place: int, field: int, race_wins := 0, broke := false, driver
 	if st.get("type") == "bet" and place == 1:
 		earn(roundi(int(st.amount) * (1.0 + float(st.odds))), "Won the bet")
 		bet_wait[str(night.get("opponent", ""))] = day + BET_WAIT_DAYS
+	if night.kind != "test":  # a test night is practice: it doesn't count, only its time does
+		races_tonight = mini(NIGHT_EVENTS, races_tonight + 1)
 	night = {}
-	end_day()
+	if go_on:  # the night goes on: an event takes this long
+		if midnight:
+			night_min = mini(night_min + EVENT_MIN, NIGHT_END_MIN)
+		else:
+			hours_left = maxf(0.0, hours_left - EVENT_MIN / 60.0 * day_hours() / DAY_SPAN)
+	else:
+		end_day()
 	return pay
+
+
+## Whether tonight can go on after the event being raced: back to the meet for another. Not after a stake, a main
+## event, a grudge or the Undermarket's special, and only while the night lasts.
+func night_goes_on() -> bool:
+	if over or night.is_empty() or not AGAIN_KINDS.has(str(night.get("kind", ""))) or not (night.get("stake", {}) as Dictionary).is_empty():
+		return false
+	return races_tonight + int(night.kind != "test") < NIGHT_EVENTS and night_min_left() >= EVENT_MIN * 2
+
+
+## Minutes left tonight before everyone goes home (by day, in tests that race at any hour: the hours left).
+func night_min_left() -> int:
+	if midnight:
+		return NIGHT_END_MIN - night_min
+	return floori(hours_left * DAY_SPAN / day_hours() * 60.0)
+
+
+## Prize money of tonight's next event: the crowd has seen you already.
+func later_pay() -> float:
+	return LATER_PAY[clampi(races_tonight, 0, LATER_PAY.size() - 1)]
 
 
 ## Moves to an unlocked region: $300 × its number, and the day is spent on the road.
@@ -1297,7 +1343,7 @@ func has_free_bay() -> bool:
 	return cars.size() + 1 < bays()
 
 
-## What a car is worth: its model's price by condition (wear and known faults), plus its upgrades.
+## What a car is worth: its model's price by condition (wear and known faults), plus its upgrades and its wins (CarWins).
 ## A missing factory part counts as worn out, so stripping a car never raises its value.
 static func car_value(b: CarBuild) -> int:
 	var wear := 0.0
@@ -1312,7 +1358,7 @@ static func car_value(b: CarBuild) -> int:
 			extras += sell_value(make_item(b.parts[slot].id, w, "", b.line_of(slot)))
 	var known := b.faults.filter(func(f): return f.diagnosed).size()
 	var condition := maxf(0.1, 0.35 + 0.65 * (1.0 - wear / 100.0) - 0.05 * known)
-	return roundi(b.model.price * condition * CarAge.value_factor(b.km)) + extras - mini(roundi(b.model.price * condition * 0.5), Chassis.mend_price(b) if b.shell >= 1.0 else 0)
+	return roundi(b.model.price * condition * CarAge.value_factor(b.km)) + extras - mini(roundi(b.model.price * condition * 0.5), Chassis.mend_price(b) if b.shell >= 1.0 else 0) + CarWins.bonus(b)
 
 
 ## What the dealer asks for a new one. (It is worth less the moment it leaves.)
