@@ -44,11 +44,11 @@ const FAULTY := 0.4
 
 ## Rebuilding a part on the shop's bench: × its new price in its line for every 100 % of wear, plus a look over it that
 ## finds and fixes its faults; it comes out like this; the hours × its fitting hours for every 100 % of wear.
-## TODO(repair): switch to the shared repair price (Repair.price) once it is merged, keeping the margins in test_land_economy.
-const REBUILD_SHARE := 0.4
+## The bench prices the wear like a repair in the workshop (Repair.price, Repair.hours); finding and fixing a fault
+## costs REBUILD_CHECK of the part on top, and an hour.
 const REBUILD_CHECK := 0.05
 const REBUILT_WEAR := 5.0
-const REBUILD_HOURS := 1.5
+const FAULT_HOURS := 1.0
 
 
 # --- the land and what is built on it -------------------------------------------------------
@@ -389,9 +389,11 @@ static func rebuild_cost(item: Dictionary) -> Array:
 	var p := PartCatalog.get_part(str(item.part))
 	if p == null or p.price <= 0:
 		return [0, 0.0]
-	var worn := clampf(float(item.wear), 0.0, 100.0) / 100.0
-	var money := maxi(10, ceili(PartLine.price(p, item.get("line")) * (REBUILD_SHARE * worn + REBUILD_CHECK) / 5.0) * 5)
-	return [money, snappedf(maxf(0.5, p.install_hours * REBUILD_HOURS * worn), 0.5)]
+	var wear := clampf(float(item.wear), 0.0, 100.0)
+	var faulty: bool = str(item.get("fault", "")) != "" or not (item.get("also", []) as Array).is_empty()
+	var money := float(Repair.price(p, item.get("line"), wear)) + (PartLine.price(p, item.get("line")) * REBUILD_CHECK if faulty else 0.0)
+	var hours := Repair.hours(p, wear) + (FAULT_HOURS if faulty else 0.0)
+	return [maxi(10, ceili(money / 5.0) * 5), maxf(0.5, hours)]
 
 
 ## Rebuilds storage item `i` on the shop's bench: like new (REBUILT_WEAR), its faults found and fixed. Today's hours.
