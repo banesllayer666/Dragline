@@ -5,8 +5,8 @@ extends Control
 const RACE_SCENE := "res://src/race/race.tscn"
 const TITLE_SCENE := "res://src/menu/title.tscn"
 ## Tabs that only exist in a career.
-const CAREER_TABS: PackedStringArray = ["career", "shop", "jobs", "drivers", "stats", "challenges", "travel", "offer", "market", "grudge", "roadweek"]
-const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "style", "log", "race", "friends", "computer", "stats", "challenges", "travel", "rival", "offer", "wait", "market", "testdrive", "grudge", "roadweek"]
+const CAREER_TABS: PackedStringArray = ["career", "shop", "jobs", "drivers", "stats", "challenges", "travel", "offer", "market", "grudge", "roadweek", "lot"]
+const TABS: PackedStringArray = ["career", "car", "parts", "tune", "dyno", "service", "shop", "jobs", "drivers", "style", "log", "race", "friends", "computer", "stats", "challenges", "travel", "rival", "offer", "wait", "market", "testdrive", "grudge", "roadweek", "lot"]
 ## Diagnosis tests: kind -> [cost $, hours, label].
 const SERVICE_TESTS := {"inspect": [0, 0.5, "Inspect"], "compression": [40, 1.0, "Compression test"],
 	"multimeter": [20, 0.5, "Multimeter"], "scan": [60, 0.5, "Scan tool"], "dyno": [80, 1.0, "Dyno pull"]}
@@ -125,6 +125,7 @@ var _advanced: AdvancedPage
 var _notebook: NotebookPage
 var grudge_page: GrudgePage
 var _road: RoadWeekPage
+var _land: LandPage
 var _spins := {}
 var _dyno_graph: GraphView
 var _dyno_peaks: Label
@@ -3361,7 +3362,7 @@ func _refresh_friends() -> void:
 
 const TAB_NAMES := {"career": "Bills and papers", "jobs": "Notice board", "drivers": "At the diner", "race": "Tonight's events", "friends": "Race with friends", "car": "Cars",
 	"shop": "Parts and tools", "style": "Paint and body", "parts": "Fit parts", "tune": "Tune", "dyno": "Dyno", "service": "Service", "log": "Run log", "computer": "Computer",
-	"stats": "Statistics", "challenges": "Challenges", "travel": "Highway", "rival": "Race them", "offer": "For sale", "wait": "Let time pass", "market": "Under the counter", "testdrive": "Test drive", "grudge": "Grudge night", "roadweek": "Road Week"}
+	"stats": "Statistics", "challenges": "Challenges", "travel": "Highway", "rival": "Race them", "offer": "For sale", "wait": "Let time pass", "market": "Under the counter", "testdrive": "Test drive", "grudge": "Grudge night", "roadweek": "Road Week", "lot": "Next door"}
 ## Windows with their own title for a page.
 const PAGE_NAMES := {"shop/storage": "Spare parts", "shop/junk": "Parts piles", "shop/new": "New parts", "shop/used": "Used parts", "shop/tools": "Tools and space", "shop/order": "Parts store",
 	"jobs/bay": "Customers' cars", "car/mine": "Your car", "car/garage": "Your cars", "car/new": "Price list", "car/used": "Used cars", "car/pick": "Choose a car", "drivers/sponsors": "Sponsors", "drivers/staff": "Looking for work",
@@ -3435,6 +3436,8 @@ func _ready() -> void:
 	_paged("stats", [["races", "Races"], ["money", "Money"], ["bests", "Bests"]])
 	_paged("roadweek", RoadWeekPage.pages())
 	_road = RoadWeekPage.new(self, _pages.roadweek)
+	_paged("lot", LandPage.pages())
+	_land = LandPage.new(self, _pages.lot)
 	tab = "career" if Session.career != null else "car"
 	if Session.career != null and Session.career.day == 1 and Session.career.records.races.is_empty() and Session.career.ledger.is_empty():
 		news.append({"text": "Your first day. The diner has paying jobs, the speed shop has tools, and everyone who races is at tonight's meet.", "good": true})
@@ -3622,7 +3625,11 @@ func _refresh_place() -> void:
 			thing.hint = "Your notebook. The dyno is sold in the speed shop"
 		if thing.has("go") and career and not Career.free_trips and _shut(thing.go) == "" and Places.minutes(Session.last_stop, thing.go) > 0:
 			thing.hint += ". %d minutes" % Places.minutes(Session.last_stop, thing.go)
-		place_view.add_thing(thing)
+		if thing.id == "lot" and career:
+			thing.hint = Land.hint(Session.career)
+		var spot := place_view.add_thing(thing)
+		if thing.id == "lot" and career:
+			LandPage.dress(spot, Session.career)
 	match place:
 		"garage":
 			var b := Session.build
@@ -4207,6 +4214,8 @@ func _refresh() -> void:
 				grudge_page.refresh()
 			"roadweek":
 				_road.refresh()
+			"lot":
+				_land.refresh()
 	_refreshing = false
 	_pop_money()
 	_show_event()
@@ -4224,7 +4233,7 @@ func _refresh_computer() -> void:
 	grid.columns = 2
 	box.add_child(grid)
 	for e in [["shop", "order", "Parts store", "New parts 10% cheaper than in town, delivered tomorrow", true], ["career", "", "Bills and papers", "What you owe, loans, money in and out", true],
-			["stats", "", "Statistics", "Every race, every dollar, your best times", true], ["challenges", "", "Challenges", "What people dare you to do", true],
+			["stats", "", "Statistics", "Every race, every dollar, your best times", true], ["challenges", "", "Challenges", "What people dare you to do", true], ["lot", "", "Your land", "The lot next door: a car stand and a parts shop", true],
 			["log", "", "Run log", "The data of your last pass", false], ["friends", "", "Race with friends", "Connect to the friends server" if Web.on() else "Connect, or host on this PC", false]]:
 		if e[4] and c == null:
 			continue
