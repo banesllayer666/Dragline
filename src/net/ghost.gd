@@ -2,8 +2,9 @@ class_name Ghost
 extends RefCounted
 ## A complete quarter-mile pass as data: its times, the car and look, and 20 samples a second of where the
 ## car was and how fast. Kept on the friends ladder and replayed by GhostRun.
-## {"name", "et", "rt" (leaving the beam, from green), "mph", "car" (spec), "look", "start" (launch, from
-## green), "front0" (car's front at launch), "d" (metres since launch), "v" (mph)}
+## {"name", "et", "rt" (leaving the beam, from green), "mph", "car" (spec), "look", "fit" (tyre and wheel parts, as
+## WheelArt.clean_fit), "start" (launch, from green), "front0" (car's front at launch), "d" (metres since launch),
+## "v" (mph)}
 
 const CLASSES: PackedStringArray = ["Street", "Sport", "Open"]
 ## Upper limits in hp per tonne; anything above is Open.
@@ -30,7 +31,7 @@ static func from_green_s(run: DragRun) -> float:
 
 
 ## The ghost of a finished quarter-mile, or {} (another distance, not finished, red light).
-static func from_run(run: DragRun, look: Livery) -> Dictionary:
+static func from_run(run: DragRun, look: Livery, fit: Array = ["", ""]) -> Dictionary:
 	if run == null or run.tree == null or run.timeslip == null or run.finish_m != Timeslip.QUARTER_M \
 			or not run.timeslip.is_complete() or from_green_s(run) < 0.0 or run.data_log.size() < 10:
 		return {}
@@ -41,7 +42,7 @@ static func from_run(run: DragRun, look: Livery) -> Dictionary:
 		v.append(snappedf(run.data_log.speed_mph[i], 0.1))
 	var green := run.tree.green_time_s()
 	return {"name": "", "et": run.timeslip.et_s(), "rt": from_green_s(run),
-		"mph": run.timeslip.mph(), "car": NetProtocol.spec_to_dict(Trouble.without(run.car.spec)), "look": look.to_dict(),
+		"mph": run.timeslip.mph(), "car": NetProtocol.spec_to_dict(Trouble.without(run.car.spec)), "look": look.to_dict(), "fit": WheelArt.clean_fit(fit),
 		"start": run.launch_time_s() - green, "front0": run.launch_front_m(), "d": d, "v": v}
 
 
@@ -69,4 +70,4 @@ static func clean(g) -> Dictionary:
 	var d: Array = g.d.map(func(x): return snappedf(float(x), 0.01))  # as from_run writes them: no digits that only take room
 	var v: Array = g.v.map(func(x): return snappedf(float(x), 0.1))
 	return {"name": str(g.get("name", "")).left(16), "et": float(g.et), "rt": float(g.rt), "mph": float(g.mph), "car": NetProtocol.spec_to_dict(spec),
-		"look": Livery.from_dict(g.get("look")).to_dict(), "start": float(g.start), "front0": float(g.front0), "d": d, "v": v}
+		"look": Livery.from_dict(g.get("look")).to_dict(), "fit": WheelArt.clean_fit(g.get("fit")), "start": float(g.start), "front0": float(g.front0), "d": d, "v": v}

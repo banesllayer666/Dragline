@@ -12,6 +12,7 @@ func run(p: RefCounted, dir: String, pt := false) -> void:
 		Settings.language = "pt_PT"
 		Lang.apply()
 	_cars(p, dir)
+	_cars(p, dir, true)
 	s.start_career("normal", 7)
 	var c: Career = s.career
 	c.money = 23456
@@ -74,8 +75,9 @@ func run(p: RefCounted, dir: String, pt := false) -> void:
 	t2.queue_free()
 
 
-## Cars side by side, with each kind of mark.
-func _cars(p: RefCounted, dir: String) -> void:
+## Cars side by side, with each kind of mark; `left`: standing mirrored, as the meet's left row has them. Facing right,
+## also the list pictures (CarThumb) of the same cars, in marks_thumbs.png.
+func _cars(p: RefCounted, dir: String, left := false) -> void:
 	var cv = load("res://tools/preview_draw.gd").Canvas.new()
 	cv.d_rect(Rect2(0, 0, 480, 270), Color("3a3f52"))
 	var rows := [["vortek_stinger_gt", "logo", "star", "door", 3], ["kanzai_shiro", "logo", "skull", "rear", 8], ["brennwald_blitz", "count", "star", "front", 12],
@@ -85,6 +87,8 @@ func _cars(p: RefCounted, dir: String) -> void:
 	img.fill(Color("30b8c0"))
 	img.fill_rect(Rect2i(16, 16, 32, 32), Color("e0b020"))
 	var custom: String = WinMarks.from_image(img).b64
+	var thumbs := Image.create(1120, 1000, false, Image.FORMAT_RGBA8)
+	thumbs.fill(Color("262b3a"))
 	for i in rows.size():
 		var r: Array = rows[i]
 		var l := Livery.random_for(i * 3 + 1)
@@ -99,9 +103,19 @@ func _cars(p: RefCounted, dir: String) -> void:
 		v.model_id = r[0]
 		v.livery = l
 		cv.scale = 1.6
-		cv.at = Vector2(10 + (i % 2) * 240 + 172, 8 + (i / 2) * 66 + 58)
+		cv.at = Vector2(10 + (i % 2) * 240 + (0 if left else 172), 8 + (i / 2) * 66 + 58)
+		v.mirrored = left
+		cv.mirror = -1.0 if left else 1.0
 		v._draw()
 		cv.scale = 1.0
+		cv.mirror = 1.0
 		cv.at = Vector2.ZERO
 		cv.d_string(PixelSkin.font("strong"), Vector2(10 + (i % 2) * 240, 12 + (i / 2) * 66), "%s %s %s %d" % [r[1], r[2], r[3], r[4]], HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color.WHITE)
-	cv.save(dir + "/cars.png")
+		if not left:
+			var pic := CarThumb.image(r[0], l)
+			pic.resize(pic.get_width() * 4, pic.get_height() * 4, Image.INTERPOLATE_NEAREST)
+			thumbs.blend_rect(pic, Rect2i(Vector2i.ZERO, pic.get_size()), Vector2i((i % 2) * 560 + 20, (i / 2) * 250 + 20))
+	cv.save(dir + ("/cars_left.png" if left else "/cars.png"))
+	if not left:
+		thumbs.save_png(dir + "/marks_thumbs.png")
+		print("preview: ", dir + "/marks_thumbs.png")

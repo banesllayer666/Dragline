@@ -615,6 +615,9 @@ func _set_lane_views(n: int) -> void:
 		v.model_id = CarCatalog.id_for_name(_lane_car_name(i))
 		if net_race != null and i < net_race.looks.size():
 			v.livery = Livery.from_dict(net_race.looks[i])
+			if i < net_race.fits.size():
+				v.tyre_part = net_race.fits[i][0]
+				v.wheel_part = net_race.fits[i][1]
 			if net_race.rival_cars[i] != "":
 				v.model_id = net_race.rival_cars[i]
 		if race != null and net_race == null and is_event_mode():
@@ -626,6 +629,9 @@ func _set_lane_views(n: int) -> void:
 				v.wheel_part = e.profile.wheels()
 		if _ghost_run != null and race == null and net_race == null and i == 1:
 			v.livery = Livery.from_dict(Session.ghost.look)
+			var fit := WheelArt.clean_fit(Session.ghost.get("fit"))
+			v.tyre_part = fit[0]
+			v.wheel_part = fit[1]
 			v.modulate.a = 0.6
 		v.z_index = n - _row(i)  # the front lane draws on top
 		add_child(v)

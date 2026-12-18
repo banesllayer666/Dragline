@@ -3326,7 +3326,7 @@ func _win_marks_card(card: Control) -> void:
 		Kit.button(own, "Remove your picture", clear_mark_image)
 	if own_pictures():
 		Kit.button(own, "Your own picture...", _pick_mark_file)
-	own.add_child(Kit.dim("PNG or JPG, made %d pixels small" % WinMarks.CUSTOM_SIDE if own_pictures() else "Your own picture: in the desktop game", PixelSkin.SMALL))
+	own.add_child(Kit.dim("PNG, JPG or WebP, made %d pixels small" % WinMarks.CUSTOM_SIDE if own_pictures() else "Your own picture: in the desktop game", PixelSkin.SMALL))
 
 
 ## A file chooser works here (not in a browser).
@@ -3411,7 +3411,7 @@ static func _option_name(field: String, o: String) -> String:
 	if field == "ride":
 		return {"-2": "Slammed", "-1": "Low", "0": "Factory", "1": "High", "2": "Raised"}.get(o, o)
 	if field == "mark":
-		return {"none": "None", "count": "The number", "tally": "Tally strokes", "logo": "A picture a win"}.get(o, o)
+		return {"none": "No marks", "count": "Win count (12 WINS)", "tally": "Tally strokes", "logo": "One picture per win"}.get(o, o)
 	if field == "mark_spot":
 		return {"door": "Door", "rear": "Rear quarter", "front": "Front wing", "window": "Side window"}.get(o, o)
 	if field == "mark_logo" and o == "custom":
@@ -3871,6 +3871,8 @@ func _park_offers(kind: String) -> void:
 		var b := CarSave.parse(o.car)
 		var v := place_view.add_car(b.model.id, Livery.from_dict(o.car.get("livery")), spots[n][0], spots[n][1],
 			{"id": "offer%d" % i, "name": b.model.display_name, "hint": "%s, %s" % [CarAge.km_text(b.km), Career.fmt_money(o.price)], "offer": i})
+		v.tyre_part = CarThumb.fit_of(o.car)[0]  # on the wheels it comes with, as its list picture
+		v.wheel_part = CarThumb.fit_of(o.car)[1]
 		if kind == "junkyard":
 			v.modulate = Color(0.74, 0.62, 0.54)  # dust and rust
 		n += 1
@@ -3882,7 +3884,9 @@ func _hot_car() -> void:
 	for o in Under.cars(Session.career):
 		if not Session.career.market_sold.has(o.key):
 			var long := CarSize.width(o.car.model, 1.25)
-			place_view.add_car(o.car.model, Livery.from_dict(o.car.livery), Vector2(236.0 + long / 2.0, 226), 1.25, thing)
+			var v := place_view.add_car(o.car.model, Livery.from_dict(o.car.livery), Vector2(236.0 + long / 2.0, 226), 1.25, thing)
+			v.tyre_part = CarThumb.fit_of(o.car)[0]
+			v.wheel_part = CarThumb.fit_of(o.car)[1]
 			return
 
 

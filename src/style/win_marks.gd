@@ -43,7 +43,8 @@ static var _textures := {}
 
 ## The marks of `l` on a car whose art covers `rect`, with its wheels (Vector3 x, y, radius; rear first, as
 ## CarView.sprite_wheels) to keep them over the arches: [{"rect", "color"}] pixels, [{"tex", "rect"}] pictures and
-## [{"text", "at", "size", "color"}] writing, in the car's space. [] with no wins or no marks chosen.
+## [{"text", "at" (its baseline), "size", "color", "w" (its width)}] writing, in the car's space. [] with no wins or no marks
+## chosen.
 static func shapes(l: Livery, rect: Rect2, wheels: Array = []) -> Array:
 	var out: Array = []
 	if l == null or l.wins <= 0 or l.mark == "none" or rect.size.x <= 0.0:
@@ -74,7 +75,7 @@ static func shapes(l: Livery, rect: Rect2, wheels: Array = []) -> Array:
 	var pixels: Array = []
 	match l.mark:
 		"count":
-			out.append({"text": text, "at": at + Vector2(0, 5), "size": 5, "color": fill})
+			out.append({"text": text, "at": at + Vector2(0, 5), "size": 5, "color": fill, "w": size.x})
 			return out
 		"tally":
 			_tally(pixels, tallies, at)
@@ -87,9 +88,96 @@ static func shapes(l: Livery, rect: Rect2, wheels: Array = []) -> Array:
 	for p in pixels:
 		out.append({"rect": Rect2(p[0], Vector2.ONE), "color": fill if p[1] == "#" else (C_EDGE if p[1] == "o" else C_LIGHT)})
 	if text != "":
-		out.append({"text": text, "at": at + Vector2(size.x - text.length() * 4, 5), "size": 5, "color": fill})
+		out.append({"text": text, "at": at + Vector2(size.x - text.length() * 4, 5), "size": 5, "color": fill, "w": text.length() * 4})
 	return out
 
+
+## `shapes` laid out the other way round inside the space they take, for a car that stands mirrored: once the car is
+## turned they read as on a car facing right (the pictures get "flip": drawn mirrored about their own middle; writing
+## is turned back where it is drawn, see CarView._write).
+static func mirrored(shapes: Array) -> Array:
+	var lo := INF
+	var hi := -INF
+	for m in shapes:
+		var x0: float = m.rect.position.x if m.has("rect") else m.at.x
+		var x1: float = m.rect.end.x if m.has("rect") else m.at.x + float(m.get("w", 0))
+		lo = minf(lo, x0)
+		hi = maxf(hi, x1)
+	var out: Array = []
+	for m in shapes:
+		var n: Dictionary = m.duplicate()
+		if m.has("rect"):
+			n.rect = Rect2(Vector2(lo + hi - m.rect.end.x, m.rect.position.y), m.rect.size)
+		else:
+			n.at = Vector2(lo + hi - m.at.x - float(m.get("w", 0)), m.at.y)
+		if m.has("tex"):
+			n.flip = true
+		out.append(n)
+	return out
+
+
+## Small capitals and figures, 3 by 5 pixels, for the marks in list pictures (where there is no font).
+const GLYPHS := {
+	"0": ["###", "#.#", "#.#", "#.#", "###"], "1": [".#.", "##.", ".#.", ".#.", "###"], "2": ["##.", "..#", ".#.", "#..", "###"],
+	"3": ["##.", "..#", ".#.", "..#", "##."], "4": ["#.#", "#.#", "###", "..#", "..#"], "5": ["###", "#..", "##.", "..#", "##."],
+	"6": [".##", "#..", "###", "#.#", "###"], "7": ["###", "..#", ".#.", ".#.", ".#."], "8": ["###", "#.#", "###", "#.#", "###"],
+	"9": ["###", "#.#", "###", "..#", "##."], "A": [".#.", "#.#", "###", "#.#", "#.#"], "B": ["##.", "#.#", "##.", "#.#", "##."],
+	"C": [".##", "#..", "#..", "#..", ".##"], "D": ["##.", "#.#", "#.#", "#.#", "##."], "E": ["###", "#..", "##.", "#..", "###"],
+	"F": ["###", "#..", "##.", "#..", "#.."], "G": [".##", "#..", "#.#", "#.#", ".##"], "H": ["#.#", "#.#", "###", "#.#", "#.#"],
+	"I": ["###", ".#.", ".#.", ".#.", "###"], "J": ["..#", "..#", "..#", "#.#", ".#."], "K": ["#.#", "#.#", "##.", "#.#", "#.#"],
+	"L": ["#..", "#..", "#..", "#..", "###"], "M": ["#.#", "###", "###", "#.#", "#.#"], "N": ["##.", "#.#", "#.#", "#.#", "#.#"],
+	"O": [".#.", "#.#", "#.#", "#.#", ".#."], "P": ["##.", "#.#", "##.", "#..", "#.."], "Q": [".#.", "#.#", "#.#", "##.", ".##"],
+	"R": ["##.", "#.#", "##.", "#.#", "#.#"], "S": [".##", "#..", ".#.", "..#", "##."], "T": ["###", ".#.", ".#.", ".#.", ".#."],
+	"U": ["#.#", "#.#", "#.#", "#.#", "###"], "V": ["#.#", "#.#", "#.#", "#.#", ".#."], "W": ["#.#", "#.#", "###", "###", "#.#"],
+	"X": ["#.#", "#.#", ".#.", "#.#", "#.#"], "Y": ["#.#", "#.#", ".#.", ".#.", ".#."], "Z": ["###", "..#", ".#.", "#..", "###"],
+}
+## Letters with an accent are written without it.
+const PLAIN := {"Á": "A", "À": "A", "Â": "A", "Ã": "A", "É": "E", "Ê": "E", "Í": "I", "Ó": "O", "Ô": "O", "Õ": "O", "Ú": "U", "Ç": "C"}
+
+
+## `shapes` put on a picture whose pixel (0, 0) is `origin` in the car's space (list pictures: CarThumb), writing
+## in GLYPHS with a dark edge under light letters.
+static func paint(img: Image, shapes: Array, origin := Vector2.ZERO) -> void:
+	for m in shapes:
+		if m.has("tex"):
+			var pic: Image = m.tex.get_image()
+			if pic.is_compressed():
+				pic.decompress()
+			pic.convert(Image.FORMAT_RGBA8)
+			pic.resize(int(m.rect.size.x), int(m.rect.size.y), Image.INTERPOLATE_NEAREST)
+			var at := Vector2i((m.rect.position - origin).round())
+			img.blend_rect(pic, Rect2i(Vector2i.ZERO, pic.get_size()), at)
+		elif m.has("text"):
+			var dots := text_pixels(m.text, m.at - origin - Vector2(0, 5))
+			if m.color.get_luminance() > 0.5:
+				for p in dots:
+					_dot(img, p + Vector2i.ONE, C_EDGE)
+			for p in dots:
+				_dot(img, p, m.color)
+		else:
+			var r: Rect2 = m.rect
+			for y in range(int(r.position.y - origin.y), int(r.end.y - origin.y)):
+				for x in range(int(r.position.x - origin.x), int(r.end.x - origin.x)):
+					_dot(img, Vector2i(x, y), m.color)
+
+
+## The pixels of `text` in GLYPHS from its top left `at`, 4 pixels a letter.
+static func text_pixels(text: String, at: Vector2) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var x := 0
+	for ch in text.to_upper():
+		var rows: Array = GLYPHS.get(PLAIN.get(ch, ch), [])
+		for y in rows.size():
+			for k in 3:
+				if rows[y][k] == "#":
+					out.append(Vector2i(at.round()) + Vector2i(x + k, y))
+		x += 4
+	return out
+
+
+static func _dot(img: Image, p: Vector2i, c: Color) -> void:
+	if p.x >= 0 and p.y >= 0 and p.x < img.get_width() and p.y < img.get_height():
+		img.set_pixelv(p, img.get_pixelv(p).blend(c) if img.get_pixelv(p).a > 0.0 else c)
 
 ## Where a block of marks may go at the chosen spot: over the rear or front arch (one row, as wide as the wheel), on
 ## the door between the wheels (behind the number when there is one), or on the side window.
@@ -150,17 +238,22 @@ static func _logo(pixels: Array, out: Array, l: Livery, at: Vector2) -> void:
 
 
 ## The player's own picture from the save or the network as a texture, or null if there is none or it isn't usable.
+## Drawn every frame: a picture seen before comes straight from the cache.
 static func texture(b64: String) -> Texture2D:
+	if _textures.has(b64):
+		return _textures[b64]
 	if b64 == "" or clean_image(b64) == "":
 		return null
-	if not _textures.has(b64):
-		if _textures.size() > 64:
-			_textures.clear()
-		var img := Image.new()
-		if img.load_png_from_buffer(Marshalls.base64_to_raw(b64)) != OK:
-			return null
-		_textures[b64] = ImageTexture.create_from_image(img)
+	if _textures.size() > 64:
+		_textures.clear()
+	var img := Image.new()
+	if img.load_png_from_buffer(Marshalls.base64_to_raw(b64)) != OK:
+		return null
+	_textures[b64] = ImageTexture.create_from_image(img)
 	return _textures[b64]
+
+
+static var _base64: RegEx = null
 
 
 ## `b64` if it is a small PNG picture as the game makes them, else "". Checked before anything decodes it: it can come
@@ -168,8 +261,9 @@ static func texture(b64: String) -> Texture2D:
 static func clean_image(b64) -> String:
 	if not (b64 is String) or b64 == "" or b64.length() > MAX_B64 or b64.length() % 4 != 0:
 		return ""
-	var re := RegEx.create_from_string("^[A-Za-z0-9+/]+={0,2}$")
-	if re.search(b64) == null:
+	if _base64 == null:
+		_base64 = RegEx.create_from_string("^[A-Za-z0-9+/]+={0,2}$")
+	if _base64.search(b64) == null:
 		return ""
 	var raw := Marshalls.base64_to_raw(b64)
 	if raw.size() < 33:
@@ -190,7 +284,7 @@ static func clean_image(b64) -> String:
 static func from_file(path: String) -> Dictionary:
 	var ext := path.get_extension().to_lower()
 	if not ext in ["png", "jpg", "jpeg", "webp"]:
-		return {"error": "Choose a PNG or JPG picture"}
+		return {"error": "Choose a PNG, JPG or WebP picture"}
 	var f := FileAccess.open(path, FileAccess.READ)
 	if f == null:
 		return {"error": "That file can't be read"}
@@ -211,7 +305,7 @@ static func from_file(path: String) -> Dictionary:
 ## Any picture made small for the side of a car: {"b64"} or {"error"}.
 static func from_image(img: Image) -> Dictionary:
 	if img == null or img.is_empty() or img.get_width() > MAX_FILE_SIDE or img.get_height() > MAX_FILE_SIDE:
-		return {"error": "That picture is too big: 4 MB at most"}
+		return {"error": "That picture is too big: 4096 pixels a side at most"}
 	var small := img.duplicate() as Image
 	if small.is_compressed():
 		small.decompress()

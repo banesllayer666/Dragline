@@ -22,6 +22,9 @@ func run(p: Object, folder: String, models: PackedStringArray) -> void:
 	if models.size() > 3 and models[0] == "fit":
 		await fit(p, folder, models[1], models[2], models.slice(3))
 		return
+	if models.size() > 3 and models[0] == "close":
+		close(p, folder, models[1], models[2], models.slice(3))
+		return
 	if models.size() > 1 and models[0] == "screens":
 		await screens(p, folder, models[1], models[2] if models.size() > 2 else "")
 		return
@@ -57,6 +60,7 @@ func _sheet(p: Object, path: String, ids: Array, k: float) -> void:
 			v.livery = Livery.factory(r + 3, id)
 			if c == 0:
 				v.bare = true
+				v.set("keep_art_wheels", true)  # the art's own wheels, to check the rings against
 			elif c == 2:
 				v.livery.wheel_style = ASIDE[r % 2]
 				v.livery.rim_color = "e0b020"
@@ -83,6 +87,63 @@ func _ring(cv, c: Vector2, r: float) -> void:
 		cv.put(int(q.x), int(q.y), Color.MAGENTA)
 	var m: Vector2 = cv.to_px(c)
 	cv.put(int(m.x), int(m.y), Color.MAGENTA)
+
+
+## Close-ups of the wheels, one row per model: the bare art round each wheel, the car as it came, then with the tyre
+## and wheel parts on (strip drawing), then its list picture with them, ten screen pixels to an art pixel.
+##   powershell -NoProfile -File tools/preview.ps1 wheels <folder> close <tyre part|-> <wheel part|-> <model ...>
+## (writes <folder>/close_<tyre>.png)
+func close(p: Object, folder: String, tyre: String, wheel: String, models: PackedStringArray) -> void:
+	DirAccess.make_dir_recursive_absolute(folder)
+	tyre = "" if tyre == "-" else tyre
+	wheel = "" if wheel == "-" else wheel
+	const K := 9
+	var crops: Array = []
+	var cell := Vector2i(0, 0)
+	for id in models:
+		var row: Array = []
+		var a := ArtLibrary.car_anchors(id)
+		var found: Array = a.get("wheels", [])
+		for kind in 4:
+			var full: Image
+			var z := 1
+			if kind == 3:
+				full = CarThumb.image(id, Livery.factory(3, id), true, tyre, wheel)
+			elif kind == 0:
+				full = CarThumb.image(id, Livery.factory(3, id), false)
+			else:
+				var size := Vector2i(ArtLibrary.car_layers(id).detail.get_size())
+				var cv = p.Canvas.new()
+				cv.img = Image.create(size.x * p.Canvas.Z, size.y * p.Canvas.Z, false, Image.FORMAT_RGBA8)
+				cv.img.fill(Color(0, 0, 0, 0))
+				cv.clip = Rect2i(Vector2i.ZERO, cv.img.get_size())
+				var v = p._on_canvas("res://src/race/car_view.gd", cv)
+				v.model_id = id
+				v.livery = Livery.factory(3, id)
+				if kind == 2:
+					v.tyre_part = tyre
+					v.set("wheel_part", wheel)
+				cv.at = Vector2(size)
+				v._draw()
+				full = cv.img
+				z = p.Canvas.Z
+			for wh in found:
+				var r := int(ceil(wh.z)) + 5
+				var box := Rect2i(Vector2i(int(wh.x) - r, int(wh.y) - r) * z, Vector2i(r * 2, r * 2) * z).intersection(Rect2i(Vector2i.ZERO, full.get_size()))
+				var crop := full.get_region(box)
+				crop.resize(crop.get_width() * K / z, crop.get_height() * K / z, Image.INTERPOLATE_NEAREST)
+				row.append(crop)
+				cell = cell.max(crop.get_size())
+		crops.append(row)
+	var out := Image.create((cell.x + 6) * 8, (cell.y + 6) * crops.size(), false, Image.FORMAT_RGBA8)
+	out.fill(Color("6a7a6a"))
+	for j in crops.size():
+		for i in crops[j].size():
+			var c: Image = crops[j][i]
+			out.blend_rect(c, Rect2i(Vector2i.ZERO, c.get_size()), Vector2i(i * (cell.x + 6), j * (cell.y + 6)))
+	var path := folder.path_join("close_%s.png" % (tyre if tyre != "" else "stock"))
+	out.save_png(path)
+	print("preview: ", path)
 
 
 ## The places and pages where a car's wheels show, with `id` as the car you drive (and an aftermarket rim fitted).

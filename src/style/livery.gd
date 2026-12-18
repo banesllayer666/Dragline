@@ -58,7 +58,8 @@ var cab_cage := "own"
 var cab_dash := ""
 var cab_trim := ""
 var cab_glow := ""
-var mark := "none"
+## Win marks show from the first win ("3 WINS" on the door); "none" takes them off.
+var mark := "count"
 var mark_logo := "star"
 var mark_spot := "door"
 ## The player's own picture for the marks: a small PNG in base64 (WinMarks.clean_image), "" = none.

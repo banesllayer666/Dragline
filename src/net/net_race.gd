@@ -17,6 +17,8 @@ var names: Array[String] = []
 var looks: Array[Dictionary] = []
 ## The model each computer driver turns up in ("" for a person: their car's name says it).
 var rival_cars: Array[String] = []
+## Each lane's tyres and wheels as they show: [tyre part, wheel part] ("" = its own; WheelArt.clean_fit).
+var fits: Array = []
 ## Lane of this player, or -1 when watching.
 var my_lane := -1
 var tree: ChristmasTree = null
@@ -70,6 +72,7 @@ func _init(def: Dictionary, my_peer: int) -> void:
 		names.append(str(l.get("name", "?")))
 		rival_cars.append(rival_car)
 		looks.append(Livery.from_dict(l.get("look")).to_dict())
+		fits.append(WheelArt.clean_fit(l.get("fit")))
 
 
 func is_racing() -> bool:

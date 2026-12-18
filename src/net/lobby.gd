@@ -157,7 +157,7 @@ func _hello(peer: int, msg: Dictionary) -> void:
 	if players.size() >= MAX_PLAYERS:
 		_refuse(peer, "Server full")
 		return
-	players[peer] = {"name": name, "room": 0, "car": null, "look": Livery.new().to_dict()}
+	players[peer] = {"name": name, "room": 0, "car": null, "look": Livery.new().to_dict(), "fit": ["", ""]}
 	send(peer, {"t": "welcome", "id": peer, "server": hall.server_id})
 	send(peer, {"t": "ladder", "classes": hall.ladder()})
 	for id in hall.unheard(name):  # missed while away, or given up
@@ -180,6 +180,7 @@ func _set_car(peer: int, msg: Dictionary) -> void:
 	players[peer].car = spec
 	players[peer].risk = Mishap.clean_risk(msg.get("risk"))
 	players[peer].look = Livery.from_dict(msg.get("look")).to_dict()
+	players[peer].fit = WheelArt.clean_fit(msg.get("fit"))  # the tyres and wheels it shows on, as paint and stickers
 
 
 ## A player's run for the ladder, checked only if it would be their best.

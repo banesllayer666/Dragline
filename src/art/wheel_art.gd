@@ -95,6 +95,24 @@ static func factory(model_id: String) -> Array:
 	return FACTORY.get(model_id, ["five_spoke", "street", "b8b8c0"])
 
 
+## The parts in a car's tyre and wheel slots as they travel with it (online, on a ghost): [tyre, wheel], "" where none.
+static func fit_of(b: CarBuild) -> Array:
+	if b == null:
+		return ["", ""]
+	return [b.parts.tyres.id if b.parts.has("tyres") else "", b.parts.wheels.id if b.parts.has("wheels") else ""]
+
+
+## [tyre, wheel] from the network or a file, kept only where it names a part that is drawn (TYRE_PARTS, WHEEL_PARTS).
+static func clean_fit(v) -> Array:
+	var out := ["", ""]
+	if v is Array and v.size() == 2:
+		if v[0] is String and TYRE_PARTS.has(v[0]):
+			out[0] = v[0]
+		if v[1] is String and WHEEL_PARTS.has(v[1]):
+			out[1] = v[1]
+	return out
+
+
 ## How the rear (0) and front (1) wheels look with these parts on (drag tyres and beadlocks on the driven ones): [{tyre, scale, width, style, colour, bolts, driven}].
 ## "scale" is the radius against the picture's own wheel (which is the model's own tyre), "width" the tyre's
 ## width in the round against the model's own. With the model's own tyres and no wheel part: as it left the factory,

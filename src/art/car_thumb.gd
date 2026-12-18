@@ -1,8 +1,9 @@
 class_name CarThumb
 extends RefCounted
 ## A still picture of a car in its paint, for buttons and lists: the model's art layers flattened with a
-## livery's body, stripe and roof colours, standing on the same painted wheels as everywhere else (WheelArt: its tyre,
-## the livery's rim in its colour), one picture pixel to an art pixel. (Wings and the other STYLE options aren't on it.)
+## livery's body, stripe and roof colours, its own wheels cut out (ArtLibrary.car_layers_open) and standing on the same
+## painted wheels as everywhere else (WheelArt: its tyre, the livery's rim in its colour), with its win marks (WinMarks), one
+## picture pixel to an art pixel. (The number, wings and the other STYLE options aren't on it.)
 
 ## Samples a side per picture pixel when a wheel is made small: the spokes stay, nothing shimmers.
 const WHEEL_SAMPLES := 4
@@ -18,7 +19,7 @@ static func clear_cache() -> void:
 ## the parts fitted in those slots ("" = its own), which show as they do on the strip (WheelArt.look).
 static func texture(model_id: String, livery: Livery = null, tyre := "", wheel := "") -> Texture2D:
 	var l := livery if livery != null else factory_paint(model_id)
-	var key := "%s|%s|%s|%s|%s|%s|%s|%s" % [model_id, l.body, l.stripe_color, l.roof, l.wheel_style, l.rim_color, tyre, wheel]
+	var key := "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [model_id, l.body, l.stripe_color, l.roof, l.wheel_style, l.rim_color, tyre, wheel, _marks_key(l)]
 	if not _cache.has(key):
 		var img := image(model_id, l, true, tyre, wheel)
 		_cache[key] = ImageTexture.create_from_image(img) if img != null else null
@@ -32,7 +33,7 @@ static func factory_paint(model_id: String) -> Livery:
 
 ## `wheels` false: the picture as drawn, on its own wheels (CarShape measures the body from it).
 static func image(model_id: String, l: Livery, wheels := true, tyre := "", wheel := "") -> Image:
-	var layers := ArtLibrary.car_layers(model_id)
+	var layers := ArtLibrary.car_layers_open(model_id) if wheels else ArtLibrary.car_layers(model_id)
 	if not layers.has("detail"):
 		return null
 	var detail := _pixels(layers.detail)
@@ -54,6 +55,7 @@ static func image(model_id: String, l: Livery, wheels := true, tyre := "", wheel
 		var at := WheelArt.fitted(ArtLibrary.car_anchors(model_id).get("wheels", []), looks)
 		for i in at.size():
 			draw_wheel(out, Vector2(at[i].x, at[i].y), at[i].z, looks[i].style, looks[i].tyre, looks[i].colour, looks[i].bolts)
+		WinMarks.paint(out, WinMarks.shapes(l, Rect2(Vector2.ZERO, Vector2(out.get_size())), at))
 	return out
 
 
@@ -101,3 +103,10 @@ static func _pixels(tex: Texture2D) -> Image:
 		img.decompress()
 	img.convert(Image.FORMAT_RGBA8)
 	return img
+
+
+## What of the win marks shows in the picture: a car with wins and marks chosen, else nothing.
+static func _marks_key(l: Livery) -> String:
+	if l.wins <= 0 or l.mark == "none":
+		return ""
+	return "%s %s %s %d %d %s %s %s" % [l.mark, l.mark_logo, l.mark_spot, l.wins, l.number, l.number_color, l.body, l.mark_image.md5_text()]

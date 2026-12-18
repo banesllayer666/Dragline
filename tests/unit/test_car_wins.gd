@@ -154,7 +154,7 @@ func test_marks_round_trip_and_bad_choices_keep_defaults():
 	var back := Livery.from_dict(JSON.parse_string(JSON.stringify(l.to_dict())))
 	assert_eq([back.mark, back.mark_logo, back.mark_spot, back.mark_image, back.wins], ["tally", "crown", "front", l.mark_image, 7])
 	var bad := Livery.from_dict({"mark": "huge", "mark_logo": 5, "mark_spot": "roof", "mark_image": 12, "wins": -3})
-	assert_eq([bad.mark, bad.mark_logo, bad.mark_spot, bad.mark_image, bad.wins], ["none", "star", "door", "", 0])
+	assert_eq([bad.mark, bad.mark_logo, bad.mark_spot, bad.mark_image, bad.wins], ["count", "star", "door", "", 0])
 	assert_false(Livery.new().to_dict().has("mark_image"), "no picture, nothing to send")
 
 

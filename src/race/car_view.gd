@@ -36,6 +36,9 @@ var wheel_part := ""
 var mirrored := false
 ## Only the painted side, for the skin of the car in the round (Car3D): no wheels, nothing bolted on, no effects.
 var bare := false
+## The art as drawn, with its own wheels in it (tools that check where they are); else they are cut out
+## (ArtLibrary.car_layers_open) and only the wheels fitted show.
+var keep_art_wheels := false
 var spinning := false
 var nos_on := false
 ## Times _draw ran (tests check drawing works headless).
@@ -56,6 +59,8 @@ var heave := 0.0
 ## Tyre smoke drawn here; the race screen has its own (RaceFx).
 var own_smoke := true
 var _pitch_v := 0.0
+## The springs' transform now: [offset, turn] (see _on_springs).
+var _springs: Array = [Vector2.ZERO, 0.0]
 
 const SQUAT_PER_MPS2 := 0.0055
 const SQUAT_MAX := 0.05
@@ -90,7 +95,18 @@ func animate(wheel_speed_mps: float, accel_mps2: float, s: Dictionary, dt: float
 ## Puts what is drawn next on the body's springs (the wheels stay on the road): it turns about the rear wheel.
 func _on_springs(wheels: Array) -> void:
 	var pivot := Vector2(wheels[0].x, wheels[0].y) if wheels.size() == 2 else Vector2(REAR_WHEEL_X, -WHEEL_R)
-	draw_set_transform(pivot - pivot.rotated(-pitch) + Vector2(0, heave), -pitch, Vector2.ONE)
+	_springs = [pivot - pivot.rotated(-pitch) + Vector2(0, heave), -pitch]
+	draw_set_transform(_springs[0], _springs[1], Vector2.ONE)
+
+
+## What is drawn next is mirrored about the line x = `x` (in the car's space, on its springs if they are on).
+func _mirror_about(x: float) -> void:
+	draw_set_transform(_springs[0] + Vector2(2.0 * x, 0.0).rotated(_springs[1]), _springs[1], Vector2(-1, 1))
+
+
+## Back to the car's space as it was before _mirror_about.
+func _unmirror() -> void:
+	draw_set_transform(_springs[0], _springs[1], Vector2.ONE)
 
 
 ## Where wheel `i` (0 = rear) is now: the front one lifts with a wheelie.
@@ -160,7 +176,8 @@ func silhouette() -> Array[Rect2]:
 
 func _draw() -> void:
 	draw_count += 1
-	var layers := ArtLibrary.car_layers(model_id)
+	_springs = [Vector2.ZERO, 0.0]
+	var layers := ArtLibrary.car_layers(model_id) if keep_art_wheels else ArtLibrary.car_layers_open(model_id)
 	using_sprites = not layers.is_empty()
 	if using_sprites:
 		_draw_sprites(layers)
@@ -193,14 +210,14 @@ func _draw() -> void:
 	if livery != null and l.number >= 0:
 		var txt := str(l.number)
 		var at := Vector2(-66, body.end.y - 3)
-		draw_string_outline(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, 2, C_OUTLINE)
-		draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, l.colour("number_color"))
+		_write(font, at, txt, 10, l.colour("number_color"), true)
 	if livery != null and not l.sponsors.is_empty():
 		draw_string(font, Vector2(-104, body.end.y - 4), " ".join(l.sponsors).left(18), HORIZONTAL_ALIGNMENT_LEFT, 40, 4, C_OUTLINE)
 	if livery != null:
 		_draw_marks(l, Rect2(-108, -36, 108, 36), [Vector3(REAR_WHEEL_X, -WHEEL_R, WHEEL_R), Vector3(FRONT_WHEEL_X, -WHEEL_R, WHEEL_R)])
+	var looks := wheel_looks()
 	for wx in [FRONT_WHEEL_X, REAR_WHEEL_X]:
-		_draw_wheel(Vector2(wx, -WHEEL_R), l, WHEEL_R, wheel_looks()[0 if wx == REAR_WHEEL_X else 1])
+		_draw_wheel(Vector2(wx, -WHEEL_R), l, WHEEL_R, looks[0 if wx == REAR_WHEEL_X else 1])
 	_draw_exhaust(l, body)
 	if spinning:
 		for i in 3:
@@ -282,14 +299,14 @@ func sprite_rect() -> Rect2:
 
 ## The wheels over the art in car space (Vector3: x, y, radius), rear first: where the art has
 ## them, else where the placeholder car has them, scaled to the art. [] without art.
-func sprite_wheels() -> Array:
+func sprite_wheels(looks: Array = []) -> Array:
 	var rect := sprite_rect()
 	if rect.size == Vector2.ZERO:
 		return []
 	var found: Array = ArtLibrary.car_anchors(model_id).get("wheels", [])
 	var out: Array = []
 	if found.size() == 2:
-		for wh in WheelArt.fitted(found, wheel_looks()):
+		for wh in WheelArt.fitted(found, looks if not looks.is_empty() else wheel_looks()):
 			out.append(Vector3(rect.position.x + wh.x, rect.position.y + wh.y, wh.z))
 		return out
 	var r := rect.size.y * 0.25
@@ -311,7 +328,8 @@ func _draw_sprites(layers: Dictionary) -> void:
 	var zones := {"body": base, "stripe": l.colour("stripe_color") if livery != null else base,
 		"roof": l.colour("roof") if livery != null else base}
 	var a := ArtLibrary.car_anchors(model_id)
-	var wheels := sprite_wheels()
+	var looks := wheel_looks()
+	var wheels := sprite_wheels(looks)
 	if not bare:
 		_on_springs(wheels)
 	for z in zones:
@@ -323,7 +341,7 @@ func _draw_sprites(layers: Dictionary) -> void:
 		draw_texture(a.glass_tex, at, TINTS.get(l.tint, TINTS.clear))
 		drew_parts.append("tint:" + l.tint)
 	if bare:
-		_draw_side_writing(l, at, rect)
+		_draw_side_writing(l, at, rect, wheels)
 		return
 	_draw_sprite_kit(l, at, wheels, a, base)
 	if a.has("deck") and l.wing != "none":
@@ -337,13 +355,12 @@ func _draw_sprites(layers: Dictionary) -> void:
 		drew_parts.append("scoop:" + l.scoop)
 	_draw_sprite_exhaust(l, at, wheels, a)
 	draw_set_transform(Vector2.ZERO)
-	var looks := wheel_looks()
 	for i in wheels.size():
 		_draw_wheel(wheel_at(i, wheels), l, wheels[i].z, looks[i])
 	if not wheels.is_empty():
 		drew_parts.append("wheels")
 	_on_springs(wheels)
-	_draw_side_writing(l, at, rect)
+	_draw_side_writing(l, at, rect, wheels)
 	draw_set_transform(Vector2.ZERO)
 	if spinning and own_smoke:
 		var rear := Vector2(wheels[0].x, wheels[0].y + wheels[0].z) if wheels.size() == 2 else Vector2(at.x + 20, 0)
@@ -358,10 +375,10 @@ func _draw_sprites(layers: Dictionary) -> void:
 
 
 ## The number, the stickers and the marks that count its wins.
-func _draw_side_writing(l: Livery, at: Vector2, rect: Rect2) -> void:
+func _draw_side_writing(l: Livery, at: Vector2, rect: Rect2, wheels: Array) -> void:
 	drew_number = false
 	if livery != null:
-		_draw_marks(l, rect, sprite_wheels())
+		_draw_marks(l, rect, wheels)
 	var font := PixelSkin.font("strong")
 	if livery != null and l.number >= 0:
 		_write(font, at + Vector2(rect.size.x * 0.42, rect.size.y * 0.72), str(l.number), 10, l.colour("number_color"), true)
@@ -370,13 +387,22 @@ func _draw_side_writing(l: Livery, at: Vector2, rect: Rect2) -> void:
 		_write(font, at + Vector2(rect.size.x * 0.34, rect.size.y * 0.84), " ".join(l.sponsors).left(18), 4, C_OUTLINE)
 
 
-## The win marks (WinMarks) over the art in `rect`.
+## The win marks (WinMarks) over the art in `rect`. On a car standing mirrored they are laid out the other way round
+## first, so that what the screen shows reads as on a car facing right: pictures and strokes not mirrored, the
+## number after them.
 func _draw_marks(l: Livery, rect: Rect2, wheels: Array) -> void:
 	drew_marks = 0
-	for m in WinMarks.shapes(l, rect, wheels):
+	var shapes := WinMarks.shapes(l, rect, wheels)
+	if mirrored:
+		shapes = WinMarks.mirrored(shapes)
+	for m in shapes:
 		drew_marks += 1
 		if m.has("tex"):
+			if m.get("flip", false):
+				_mirror_about(m.rect.get_center().x)
 			draw_texture_rect(m.tex, m.rect, false)
+			if m.get("flip", false):
+				_unmirror()
 		elif m.has("text"):
 			_write(PixelSkin.font("strong"), m.at, m.text, m.size, m.color, m.color.get_luminance() > 0.5)
 		else:
@@ -386,13 +412,12 @@ func _draw_marks(l: Livery, rect: Rect2, wheels: Array) -> void:
 ## Writing on the body, the right way round also when the car stands mirrored.
 func _write(font: Font, at: Vector2, text: String, fs: int, colour: Color, edge := false) -> void:
 	if mirrored:
-		draw_set_transform(at + Vector2(font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x, 0.0), 0.0, Vector2(-1, 1))
-		at = Vector2.ZERO
+		_mirror_about(at.x + font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x / 2.0)
 	if edge:
 		draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 2, C_OUTLINE)
 	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, colour)
 	if mirrored:
-		draw_set_transform(Vector2.ZERO)
+		_unmirror()
 
 
 ## Widebody: flares over both wheel arches. Drag-lite: a low skirt between the wheels.
