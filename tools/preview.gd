@@ -10,6 +10,8 @@ extends SceneTree
 ##   powershell -NoProfile -File tools/preview.ps1 road <folder> [pt|long] (Road Week: signing, packing, the road, the track, the evening, home)
 ##   powershell -NoProfile -File tools/preview.ps1 mishaps <folder> [pt]  (every breakdown as the race shows it, the animals, Service)
 ##   powershell -NoProfile -File tools/preview.ps1 title <out.png>
+##   powershell -NoProfile -File tools/preview.ps1 wheels <folder> [model ...] | thumbs | audit | lists | screens <model> [rim]
+##   powershell -NoProfile -File tools/preview.ps1 car3d <folder> <model> [...] [rim=<style>] [tyre=<part>]  (the car in the round, no GPU)
 
 ## It starts careers and sandboxes, so it only runs in a save folder of its own (preview.ps1 sets one).
 const USER_DIR := "redline_garage_preview"

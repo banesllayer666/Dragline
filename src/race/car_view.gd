@@ -23,7 +23,10 @@ var body_color := Color("c8282d")
 var livery: Livery = null
 ## Driver name drawn above the car (empty = none).
 var label := ""
+## How far it has rolled, as the angle a wheel of WHEEL_R would have turned: each wheel turns by its own radius.
 var wheel_angle := 0.0
+## wheel_angle starts again here, kilometres down the road (a wheel of another size may jump once then).
+const ROLL_WRAP := TAU * 2520.0
 ## How fast the wheels turn, radians a second, and the tyres fitted (a part id; "" = the model's own).
 var turn_rate := 0.0
 var tyre_part := ""
@@ -63,7 +66,7 @@ const WHEELS_UP_PITCH := 0.055
 func animate(wheel_speed_mps: float, accel_mps2: float, s: Dictionary, dt: float, px_per_m: float) -> void:
 	dt = minf(dt, 1.0 / 30.0)
 	turn_rate = absf(wheel_speed_mps) * px_per_m / WHEEL_R
-	wheel_angle = fmod(wheel_angle + wheel_speed_mps * px_per_m / WHEEL_R * dt, TAU)
+	wheel_angle = fmod(wheel_angle + wheel_speed_mps * px_per_m / WHEEL_R * dt, ROLL_WRAP)
 	var want := clampf(accel_mps2 * SQUAT_PER_MPS2, DIVE_MAX, SQUAT_MAX)
 	if s.get("shifting", false):
 		want = DIVE_MAX * 0.5
@@ -102,7 +105,7 @@ func tail_x() -> float:
 
 
 func update_state(wheel_speed_mps: float, p_spinning: bool, p_nos: bool, dt: float, px_per_m: float) -> void:
-	wheel_angle = fmod(wheel_angle + wheel_speed_mps * px_per_m / WHEEL_R * dt, TAU)
+	wheel_angle = fmod(wheel_angle + wheel_speed_mps * px_per_m / WHEEL_R * dt, ROLL_WRAP)
 	spinning = p_spinning
 	nos_on = p_nos
 	_smoke_t += dt
@@ -220,6 +223,11 @@ func _draw_stripe(l: Livery, body: Rect2, cabin: Rect2) -> void:
 					Vector2(x, body.position.y + 10)]), c)
 
 
+## How far a wheel of radius `r` has turned: the road rolled over its own size, so a small wheel turns faster.
+func wheel_turn(r: float) -> float:
+	return wheel_angle * WHEEL_R / maxf(r, 1.0)
+
+
 ## A wheel of radius "r": the tyre, the rim turned by wheel_angle, and the shadow of the arch on both.
 func _draw_wheel(c: Vector2, l: Livery, r := WHEEL_R) -> void:
 	var tyre := WheelArt.tyre_for(model_id, tyre_part)
@@ -227,8 +235,8 @@ func _draw_wheel(c: Vector2, l: Livery, r := WHEEL_R) -> void:
 	var box := Rect2(-Vector2.ONE * r, Vector2.ONE * r * 2.0)
 	draw_circle(c, r + 0.8, C_OUTLINE)
 	draw_texture_rect(WheelArt.back(tyre), Rect2(c + box.position, box.size), false)
-	draw_set_transform(c, wheel_angle, Vector2.ONE)
-	draw_texture_rect(WheelArt.front(l.wheel_style, tyre, rim, turn_rate > WheelArt.BLUR_FROM), box, false)
+	draw_set_transform(c, wheel_turn(r), Vector2.ONE)
+	draw_texture_rect(WheelArt.front(l.wheel_style, tyre, rim, turn_rate * WHEEL_R / maxf(r, 1.0) > WheelArt.BLUR_FROM), box, false)
 	draw_set_transform(Vector2.ZERO)
 	draw_texture_rect(WheelArt.shade(), Rect2(c + box.position, box.size), false)
 

@@ -95,7 +95,7 @@ func bottom_at(along: float) -> float:
 
 
 func _build() -> void:
-	var img := CarThumb.image(model_id, Livery.new())
+	var img := CarThumb.image(model_id, Livery.new(), false)
 	size_px = img.get_size()
 	length = size_px.x / PX
 	height = size_px.y / PX
