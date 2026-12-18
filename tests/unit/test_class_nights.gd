@@ -59,9 +59,12 @@ func _class_day(id: String) -> int:
 func test_a_car_that_does_not_fit_is_told_what_would():
 	c.day = _class_day("front")
 	var v := WorldData.venue("harlan_dragway")
+	var offers := c.car_offers.duplicate()
+	c.car_offers.clear()  # which used cars are on offer depends on the cars in the game: none, so the dealership is named
 	var no := c.start_night("bracket", v.id)
 	assert_string_contains(no, "front-wheel drive")
 	assert_string_contains(no, "dealership")
+	c.car_offers = offers
 	c.cars.append(CarSave.to_dict(CarBuild.stock(CarCatalog.get_model("brennwald_kurz")), Livery.new()))
 	assert_string_contains(ClassNights.refusal(c, Session.build, v), "Your Brennwald Kurz fits")
 	c.day = _class_day("street")

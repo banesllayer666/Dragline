@@ -294,6 +294,8 @@ func test_a_part_that_is_finished_keeps_the_car_in_the_pits():
 	c.inventory.append(Career.make_item("stock_diff", 5.0, ""))
 	_sign(["toolbox", "jack"], [0])
 	_stuck("differential", true)
+	c.hours_left = RoadWeek.BED - 8.0  # early: a factory diff takes hours to fit (Career.FACTORY_HOURS), and there is to be time for a pass after
+	assert_lte(RoadWeek.BED - c.hours_left + 1.5 + Career.FACTORY_HOURS.differential * RoadWeek.work_factor(c), RoadWeek.CLOSES - RoadWeek.PASS_H)
 	var money := c.money
 	assert_ne(RoadWeek.answer(c, _b(), "lorry"), "")
 	assert_eq(c.money, money - RoadWeek.lorry_price(c))
