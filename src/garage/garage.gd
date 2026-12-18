@@ -2208,7 +2208,7 @@ func _wear_row(parent: Control, what: String, wear: float) -> HBoxContainer:
 ## One car in a list: its picture, its name and what is known of it. Returns the row, for its buttons.
 func _car_row(parent: Control, d: Dictionary, title := "") -> HBoxContainer:
 	var r := Kit.row(Kit.card(parent), 8)
-	r.add_child(Kit.picture(CarThumb.texture(str(d.get("model", "")), Livery.from_dict(d.get("livery"))), Vector2(100, 36)))
+	r.add_child(Kit.picture(CarThumb.texture(str(d.get("model", "")), Livery.from_dict(d.get("livery")), CarThumb.fit_of(d)[0], CarThumb.fit_of(d)[1]), Vector2(100, 36)))
 	var b := CarSave.parse(d)
 	var col := Kit.column(r, 0)
 	if b == null:
@@ -3113,7 +3113,7 @@ static func _venue_strip(venue_id: String) -> Texture2D:
 func _refresh_rival() -> void:
 	var p := AiProfile.get_profile(_opponent.get_item_metadata(_opponent.selected)) if _opponent.selected >= 0 else null
 	_rival_face.texture = ArtLibrary.portrait(p.id) if p != null else null
-	_rival_car.texture = CarThumb.texture(p.car_id(), p.look()) if p != null else null
+	_rival_car.texture = CarThumb.texture(p.car_id(), p.look(), p.tyres(), p.wheels()) if p != null else null
 	_rival_text.text = "" if p == null else CarCatalog.get_model(p.car_id()).display_name + (", " + p.personality if p.personality != "" else "")
 
 
@@ -3145,7 +3145,8 @@ func _build_style_panel() -> void:
 
 func _refresh_style() -> void:
 	_style_stand.inside = _pages.style.now == "cabin"
-	_style_stand.show_car(Session.build.model.id, Session.livery, Session.build.parts.tyres.id, Session.driver_look)
+	_style_stand.show_car(Session.build.model.id, Session.livery, Session.build.parts.tyres.id, Session.driver_look,
+		Session.build.parts.wheels.id if Session.build.parts.has("wheels") else "")
 	_style_driver.look = Session.driver_look
 	_style_driver.queue_redraw()
 	var boxes: Dictionary = _pages.style.boxes
@@ -3232,6 +3233,10 @@ func _pick_row(field: String, options: Array, current: String) -> HBoxContainer:
 		var v = pick.get_item_metadata(i)
 		style_pick(field, int(v) if field in ["number", "ride"] else v))
 	row.add_child(pick)
+	if field == "wheel_style" and Session.build != null and Session.build.parts.has("wheels"):
+		# Bought wheels are rims you can hold: they bring their own spokes (WheelArt.WHEEL_PARTS); the colour still goes on.
+		pick.disabled = true
+		pick.tooltip_text = Lang.t("%s: these wheels bring their own rims. Take them off to choose a style.") % Lang.t(Session.build.parts.wheels.display_name)
 	if Session.career != null:
 		var cost: Array = LOOK_COSTS.get(field, [0, 0.0])
 		var price := Kit.dim("free" if cost[0] == 0 and cost[1] == 0.0 else "$%d, %s" % [cost[0], _hours(cost[1])], PixelSkin.SMALL)
@@ -3628,6 +3633,7 @@ func _refresh_place() -> void:
 			var b := Session.build
 			place_view.add_car(b.model.id, Session.livery, Vector2(240.0 + CarSize.width(b.model.id, GARAGE_SCALE) / 2.0, 236), GARAGE_SCALE, {"id": "mine", "name": "Your %s" % b.model.display_name, "hint": "Look it over", "open": "car", "page": "mine"})
 			place_view.cars[-1].tyre_part = b.parts.tyres.id
+			place_view.cars[-1].wheel_part = b.parts.wheels.id if b.parts.has("wheels") else ""
 			folk.append([place_view.add_person(People.you(Session.driver_look), Vector2(minf(238.0 + CarSize.width(b.model.id, GARAGE_SCALE) / 2.0 + 24.0, 440.0), 242), GARAGE_SCALE * 1.18, true), "you"])
 			if career:
 				RoadCups.put_up(place_view, Session.career.records.cups)
@@ -3798,6 +3804,7 @@ func _park_rivals() -> void:
 		if i < ids.size() and ids[i] == "":
 			view = place_view.add_car(Session.build.model.id, Session.livery, nose, s, {"id": "mine", "name": "You", "hint": "Your car's sheet", "open": "car", "page": "mine"}, mirrored)
 			view.tyre_part = Session.build.parts.tyres.id
+			view.wheel_part = Session.build.parts.wheels.id if Session.build.parts.has("wheels") else ""
 			who = People.you(Session.driver_look)
 		elif i < ids.size():
 			var p := AiProfile.get_profile(ids[i])
@@ -3810,6 +3817,7 @@ func _park_rivals() -> void:
 			view = place_view.add_car(p.car_id(), p.look(), nose, s, {"id": "rival_" + p.id, "name": p.display_name, "hint": "%s, %s%s" % [skill_word(p), power, "" if c == null else (". Still to beat" if todo else ". Beaten")],
 				"rival": p.id, "mark": todo}, mirrored)
 			view.tyre_part = p.tyres()
+			view.wheel_part = p.wheels()
 			who = People.body(p.id)
 		else:
 			var m: CarModel = others[dice.randi_range(0, others.size() - 1)]
@@ -4485,7 +4493,7 @@ func _refresh_market() -> void:
 	for i in hot.size():
 		var b := CarSave.parse(hot[i].car)
 		var r := Kit.row(Kit.card(boxes.cars), 8)
-		r.add_child(Kit.picture(CarThumb.texture(b.model.id, Livery.from_dict(hot[i].car.livery)), Vector2(104, 40)))
+		r.add_child(Kit.picture(CarThumb.texture(b.model.id, Livery.from_dict(hot[i].car.livery), CarThumb.fit_of(hot[i].car)[0], CarThumb.fit_of(hot[i].car)[1]), Vector2(104, 40)))
 		var col := Kit.column(r, 0)
 		col.add_child(Kit.heading(b.model.display_name))
 		col.add_child(Kit.wrapped("%s, %s, %d hp. New it costs %s." % [b.model.category, CarAge.km_text(b.km), roundi(Dyno.run(b.to_spec()).peak_hp), Career.fmt_money(Career.new_car_price(b.model))], PixelSkin.C_DIM))
@@ -4566,7 +4574,7 @@ func _refresh_rival_card() -> void:
 		col.add_child(Kit.text("You haven't raced each other yet." if wl[0] + wl[1] == 0 else "Against them you won %d and lost %d." % wl))
 		if v != null and v.region != "finals":
 			col.add_child(Kit.text("Beaten" if c.world.has_beaten(p.id) else "Still to beat: the first win pays best", PixelSkin.C_GO if c.world.has_beaten(p.id) else PixelSkin.C_ACCENT))
-	head.add_child(Kit.picture(CarThumb.texture(p.car_id(), p.look())))
+	head.add_child(Kit.picture(CarThumb.texture(p.car_id(), p.look(), p.tyres(), p.wheels())))
 	var cols := Kit.row(box)
 	var them := Kit.card(cols, "", 1, tight)
 	them.add_child(Kit.strong("What people say"))
@@ -4679,7 +4687,7 @@ func _refresh_offer() -> void:
 	var o: Dictionary = c.car_offers[_offer_index]
 	var b := CarSave.parse(o.car)
 	var top := Kit.row(Kit.card(box), 12)
-	top.add_child(Kit.picture(CarThumb.texture(b.model.id, Livery.from_dict(o.car.get("livery"))), Vector2(150, 56)))
+	top.add_child(Kit.picture(CarThumb.texture(b.model.id, Livery.from_dict(o.car.get("livery")), CarThumb.fit_of(o.car)[0], CarThumb.fit_of(o.car)[1]), Vector2(150, 56)))
 	var col := Kit.column(top, 2)
 	col.add_child(Kit.text(b.model.display_name, PixelSkin.C_TEXT, PixelSkin.TITLE, "head"))
 	col.add_child(Kit.text("%s, %s" % [b.model.category, EngineVoice.title(b.model.id)], PixelSkin.C_DIM))

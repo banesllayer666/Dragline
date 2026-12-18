@@ -2,7 +2,7 @@ extends RefCounted
 ## The car in the round (Car3D) without a GPU (see tools/preview.gd): a small software rasteriser that walks the car's
 ## meshes and draws them as Solid3D's shader would (unshaded, the shade in steps from which way a face looks), from
 ## several angles, as the STYLE page's turntable sees it.
-##   powershell -NoProfile -File tools/preview.ps1 car3d <folder> <model> [model ...] [rim=<style>] [tyre=<part>]
+##   powershell -NoProfile -File tools/preview.ps1 car3d <folder> <model> [model ...] [rim=<style>] [tyre=<part>] [wheel=<part>]
 ## One picture a model (<model>_3d.png): four angles round the car, a low look at the wheels, and the front and rear.
 
 const VIEW := Vector2i(250, 92)  ## the STYLE page's turntable
@@ -17,12 +17,15 @@ func run(p: Object, folder: String, args: PackedStringArray) -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	var rim := ""
 	var tyre := ""
+	var wheel := ""
 	var models: Array = []
 	for a in args:
 		if a.begins_with("rim="):
 			rim = a.substr(4)
 		elif a.begins_with("tyre="):
 			tyre = a.substr(5)
+		elif a.begins_with("wheel="):
+			wheel = a.substr(6)
 		else:
 			models.append(a)
 	for id in models:
@@ -30,7 +33,8 @@ func run(p: Object, folder: String, args: PackedStringArray) -> void:
 		if rim != "":
 			l.wheel_style = rim
 			l.rim_color = "e0b020"
-		var car := Car3D.make(id, l, tyre)
+		var make: Callable = Car3D.make  # called by hand, so the tool runs against older copies too
+		var car: Car3D = make.callv([id, l, tyre, false, wheel] if make.get_argument_count() > 4 else [id, l, tyre])
 		car.set_light(1.05, Color.WHITE, 0.8)
 		p.root.add_child(car)
 		_tex.clear()
@@ -41,7 +45,7 @@ func run(p: Object, folder: String, args: PackedStringArray) -> void:
 			var a: Array = ANGLES[i]
 			var img := _render(car, a[0], a[1], a[2])
 			out.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(i % cols, i / cols) * VIEW * K)
-		var name: String = id + ("_" + rim if rim != "" else "") + ("_" + tyre if tyre != "" else "") + "_3d.png"
+		var name: String = id + ("_" + rim if rim != "" else "") + ("_" + tyre if tyre != "" else "") + ("_" + wheel if wheel != "" else "") + "_3d.png"
 		out.save_png(folder.path_join(name))
 		print("preview: ", folder.path_join(name))
 		car.queue_free()

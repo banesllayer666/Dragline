@@ -2,6 +2,8 @@ extends RefCounted
 ## Wheels on every car (see tools/preview.gd): per car the bare picture with the wheel anchors ringed in magenta,
 ## then the car as the garage and the race draw it (stock wheels, an aftermarket rim, turning fast).
 ##   powershell -NoProfile -File tools/preview.ps1 wheels <folder> [model ...]
+##   powershell -NoProfile -File tools/preview.ps1 wheels <folder> fit <tyre part|-> <wheel part|-> <model ...>
+##     (per model <model>_fit.png: as it came, with the parts on, turning, and its list picture with them)
 ## Without models: every car on contact sheets (sheet_1.png ...); with models: one close-up each (<model>.png).
 
 const ASIDE := ["deep_dish", "drag_star"]
@@ -16,6 +18,9 @@ func run(p: Object, folder: String, models: PackedStringArray) -> void:
 		return
 	if models.size() == 1 and models[0] == "lists":
 		await lists(p, folder)
+		return
+	if models.size() > 3 and models[0] == "fit":
+		await fit(p, folder, models[1], models[2], models.slice(3))
 		return
 	if models.size() > 1 and models[0] == "screens":
 		await screens(p, folder, models[1], models[2] if models.size() > 2 else "")
@@ -188,3 +193,41 @@ func thumbs(folder: String) -> void:
 		out.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), at)
 	out.save_png(folder.path_join("thumbs.png"))
 	print("preview: ", folder.path_join("thumbs.png"))
+
+
+## A car as it came, then with tyre and wheel parts fitted ("-" = none): standing, turning, and as lists show it.
+func fit(p: Object, folder: String, tyre: String, wheel: String, models: PackedStringArray) -> void:
+	DirAccess.make_dir_recursive_absolute(folder)
+	tyre = "" if tyre == "-" else tyre
+	wheel = "" if wheel == "-" else wheel
+	var k := 1.9
+	for id in models:
+		var cv = p.Canvas.new()
+		var cell := Vector2(150, 62) * k
+		var size: Vector2i = Vector2i(int(cell.x) + 4, int(cell.y * 4) + 4) * p.Canvas.Z
+		cv.img = Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
+		cv.img.fill(Color("6a7a6a"))
+		cv.clip = Rect2i(Vector2i.ZERO, size)
+		for row in 3:
+			var v = p._on_canvas("res://src/race/car_view.gd", cv)
+			v.model_id = id
+			v.livery = Livery.factory(3, id)
+			if row > 0:
+				v.tyre_part = tyre
+				v.set("wheel_part", wheel)
+			if row == 2:
+				v.turn_rate = 80.0
+				v.wheel_angle = 0.7
+			cv.scale = k
+			cv.at = Vector2(0, row) * cell + Vector2(cell.x - 6 * k, cell.y - 6 * k)
+			v._draw()
+			if row == 0:
+				cv.d_string(PixelSkin.font("strong"), v.sprite_rect().position + Vector2(0, -2), "%s: as it came / %s + %s" % [id, tyre, wheel], HORIZONTAL_ALIGNMENT_LEFT, -1, 5, Color.WHITE)
+		cv.scale = 1.0
+		cv.at = Vector2.ZERO
+		var make: Callable = CarThumb.image  # called by hand, so the tool runs against older copies too
+		var img: Image = make.callv([id, Livery.factory(3, id), true, tyre, wheel] if make.get_argument_count() > 3 else [id, Livery.factory(3, id)])
+		var z := int(k * p.Canvas.Z)
+		img.resize(img.get_width() * z, img.get_height() * z, Image.INTERPOLATE_NEAREST)
+		cv.img.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(int((cell.x - 6 * k) * p.Canvas.Z) - img.get_width(), int((cell.y * 4 - 6 * k) * p.Canvas.Z) - img.get_height()))
+		cv.save(folder.path_join(id + "_fit.png"))

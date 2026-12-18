@@ -48,9 +48,9 @@ func _init(p_size := Vector2(240, 120)) -> void:
 
 
 ## Puts a car on it. The same one in the same look stays as it is.
-func show_car(model_id: String, livery: Livery, tyre := "", look: DriverLook = null) -> void:
+func show_car(model_id: String, livery: Livery, tyre := "", look: DriverLook = null, wheel := "") -> void:
 	var l := livery if livery != null else CarThumb.factory_paint(model_id)
-	var key := str([model_id, l.to_dict(), tyre, inside, look.to_dict() if look != null else {}])
+	var key := str([model_id, l.to_dict(), tyre, wheel, inside, look.to_dict() if look != null else {}])
 	if key == _key:
 		return
 	_key = key
@@ -58,7 +58,7 @@ func show_car(model_id: String, livery: Livery, tyre := "", look: DriverLook = n
 		if n != null:
 			n.queue_free()
 	cabin = null
-	car = Car3D.make(model_id, l, tyre, inside)
+	car = Car3D.make(model_id, l, tyre, inside, wheel)
 	car.set_light(1.05, Color.WHITE, 0.8)
 	_view.add_child(car)
 	if inside:

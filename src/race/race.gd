@@ -581,6 +581,7 @@ func _set_lane_views(n: int) -> void:
 				v.livery = e.profile.look()
 				v.model_id = e.profile.car_id()
 				v.tyre_part = e.profile.tyres()
+				v.wheel_part = e.profile.wheels()
 		if _ghost_run != null and race == null and net_race == null and i == 1:
 			v.livery = Livery.from_dict(Session.ghost.look)
 			v.modulate.a = 0.6
@@ -593,6 +594,7 @@ func _set_lane_views(n: int) -> void:
 	if human_lane >= 0 and (net_race == null or net_race.my_lane >= 0):
 		car_view.livery = Session.livery
 		car_view.tyre_part = Session.build.parts.tyres.id if Session.build.parts.has("tyres") else ""
+		car_view.wheel_part = Session.build.parts.wheels.id if Session.build.parts.has("wheels") else ""
 
 
 ## The display name of the car in lane `i` (it travels with the car, online too).
@@ -1073,6 +1075,7 @@ func _seat(lane: DragRun, lit: Array[String]) -> void:
 	cockpit.model_id = lane_views[h].model_id
 	cockpit.livery = lane_views[h].livery
 	cockpit.tyre_part = lane_views[h].tyre_part
+	cockpit.wheel_part = lane_views[h].wheel_part
 	cockpit.frame_part = Session.build.parts.frame.id if Session.build != null and Session.build.parts.has("frame") else ""
 	cockpit.driver_look = Session.driver_look
 	cockpit.venue_id = backdrop.venue_id
@@ -1102,7 +1105,7 @@ func _seat(lane: DragRun, lit: Array[String]) -> void:
 		var side := float((n + 1) / 2) * (1.0 if n % 2 == 1 else -1.0)
 		if _sides[h] >= 0 and _sides[i] >= 0:
 			side = float(_sides[i] - _sides[h])
-		cockpit.others.append({"run": runs[i], "model": v.model_id, "livery": v.livery, "tyre": v.tyre_part, "pitch": v.pitch, "front": _view_front[i], "side": side})
+		cockpit.others.append({"run": runs[i], "model": v.model_id, "livery": v.livery, "tyre": v.tyre_part, "wheel": v.wheel_part, "pitch": v.pitch, "front": _view_front[i], "side": side})
 	cockpit.advance(DT)
 
 

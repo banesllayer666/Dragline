@@ -16,6 +16,8 @@ var wheel_nodes: Array[Node3D] = []
 ## The STYLE pieces it wears ("wing:gt", ...).
 var pieces := PackedStringArray()
 var tyre_part := ""
+## The wheels fitted ("" = its own): see WheelArt.look.
+var wheel_part := ""
 ## Only what its driver sees of it: the bonnet, the front wheels and what is bolted on there.
 var nose_only := false
 var nos_on := false
@@ -24,10 +26,11 @@ var _flame: MeshInstance3D
 var _side_mat: ShaderMaterial
 
 
-static func make(id: String, l: Livery, tyre := "", p_nose_only := false) -> Car3D:
+static func make(id: String, l: Livery, tyre := "", p_nose_only := false, wheel := "") -> Car3D:
 	var c := Car3D.new()
 	c.nose_only = p_nose_only
 	c.tyre_part = tyre
+	c.wheel_part = wheel
 	c.dress(id, l)
 	return c
 
@@ -207,30 +210,33 @@ static func _under() -> Texture2D:
 # --- wheels ------------------------------------------------------------------------------
 
 func _wheels() -> void:
-	var tyre := WheelArt.tyre_for(shape.model_id, tyre_part)
+	var looks := WheelArt.look(shape.model_id, tyre_part, wheel_part, livery.wheel_style, livery.colour("rim_color"))
 	var open := CarShape.OPEN.has(shape.model_id)
 	var proud := 0.1 if livery.kit == "widebody" else 0.03
 	for i in 2:
 		if nose_only and i == 0:
 			continue
 		var w := shape.wheels[i]
+		var r: float = w.z * float(looks[i].scale)  # a bigger tyre stands on the same ground
+		var wide: float = shape.tyre_w * float(looks[i].width)
 		var out := shape.width / 2.0 if open else shape.half_at(w.x, w.y + w.z * 0.6)
 		for side in [-1.0, 1.0]:
 			var hub := Node3D.new()
-			hub.position = Vector3(w.x, w.z, (out + proud - shape.tyre_w / 2.0) * side)
+			hub.position = Vector3(w.x, r, (out + proud - wide / 2.0) * side)  # its outer face where the car's own was
 			add_child(hub)
 			var spin := Node3D.new()
-			spin.set_meta("r", w.z)
+			spin.set_meta("r", r)
 			spin.set_meta("front", i == 1)
 			hub.add_child(spin)
 			wheel_nodes.append(spin)
-			_wheel(spin, w.z, side, tyre)
+			_wheel(spin, r, side, looks[i], wide)
 		if open:  # the axles show
-			box(self, Vector3(0.07, 0.07, shape.width - 0.2), Vector3(w.x, w.z, 0), Color("6a6e78"))
+			box(self, Vector3(0.07, 0.07, shape.width - 0.2), Vector3(w.x, w.z * float(looks[i].scale), 0), Color("6a6e78"))
 
 
-func _wheel(spin: Node3D, r: float, side: float, tyre: String) -> void:
-	var half := shape.tyre_w / 2.0
+func _wheel(spin: Node3D, r: float, side: float, look: Dictionary, wide: float) -> void:
+	var tyre: String = look.tyre
+	var half := wide / 2.0
 	var n := 20
 	var tread := CarShape.Faces.new()
 	var disc := CarShape.Faces.new()
@@ -257,7 +263,7 @@ func _wheel(spin: Node3D, r: float, side: float, tyre: String) -> void:
 	face.position.z = side * (half + 0.006)
 	if side < 0.0:
 		face.rotation.y = PI
-	face.material_override = material(WheelArt.front(livery.wheel_style, tyre, livery.colour("rim_color")), Color.WHITE, true)
+	face.material_override = material(WheelArt.front(look.style, tyre, look.colour, false, look.bolts), Color.WHITE, true)
 	spin.add_child(face)
 
 

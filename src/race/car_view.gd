@@ -30,6 +30,8 @@ const ROLL_WRAP := TAU * 2520.0
 ## How fast the wheels turn, radians a second, and the tyres fitted (a part id; "" = the model's own).
 var turn_rate := 0.0
 var tyre_part := ""
+## The wheels fitted (a part id; "" = the ones it came with): rims you can hold, and drag sets with skinny fronts.
+var wheel_part := ""
 ## It stands with its nose to the left: what is written on it must not come out mirrored.
 var mirrored := false
 ## Only the painted side, for the skin of the car in the round (Car3D): no wheels, nothing bolted on, no effects.
@@ -194,7 +196,7 @@ func _draw() -> void:
 	if livery != null and not l.sponsors.is_empty():
 		draw_string(font, Vector2(-104, body.end.y - 4), " ".join(l.sponsors).left(18), HORIZONTAL_ALIGNMENT_LEFT, 40, 4, C_OUTLINE)
 	for wx in [FRONT_WHEEL_X, REAR_WHEEL_X]:
-		_draw_wheel(Vector2(wx, -WHEEL_R), l)
+		_draw_wheel(Vector2(wx, -WHEEL_R), l, WHEEL_R, wheel_looks()[0 if wx == REAR_WHEEL_X else 1])
 	_draw_exhaust(l, body)
 	if spinning:
 		for i in 3:
@@ -228,15 +230,21 @@ func wheel_turn(r: float) -> float:
 	return wheel_angle * WHEEL_R / maxf(r, 1.0)
 
 
-## A wheel of radius "r": the tyre, the rim turned by wheel_angle, and the shadow of the arch on both.
-func _draw_wheel(c: Vector2, l: Livery, r := WHEEL_R) -> void:
-	var tyre := WheelArt.tyre_for(model_id, tyre_part)
-	var rim := l.colour("rim_color") if livery != null else Color("b8b8c0")
+## How the rear and front wheels look with the tyres and wheels fitted, in the livery's rim (WheelArt.look).
+func wheel_looks() -> Array:
+	var l := _look()
+	return WheelArt.look(model_id, tyre_part, wheel_part, l.wheel_style, l.colour("rim_color") if livery != null else Color("b8b8c0"))
+
+
+## A wheel of radius "r" looking as `w` says (WheelArt.look): the tyre, the rim turned by wheel_angle, and the shadow
+## of the arch on both.
+func _draw_wheel(c: Vector2, _l: Livery, r: float, w: Dictionary) -> void:
+	var tyre: String = w.tyre
 	var box := Rect2(-Vector2.ONE * r, Vector2.ONE * r * 2.0)
 	draw_circle(c, r + 0.8, C_OUTLINE)
 	draw_texture_rect(WheelArt.back(tyre), Rect2(c + box.position, box.size), false)
 	draw_set_transform(c, wheel_turn(r), Vector2.ONE)
-	draw_texture_rect(WheelArt.front(l.wheel_style, tyre, rim, turn_rate * WHEEL_R / maxf(r, 1.0) > WheelArt.BLUR_FROM), box, false)
+	draw_texture_rect(WheelArt.front(w.style, tyre, w.colour, turn_rate * WHEEL_R / maxf(r, 1.0) > WheelArt.BLUR_FROM, w.bolts), box, false)
 	draw_set_transform(Vector2.ZERO)
 	draw_texture_rect(WheelArt.shade(), Rect2(c + box.position, box.size), false)
 
@@ -277,7 +285,7 @@ func sprite_wheels() -> Array:
 	var found: Array = ArtLibrary.car_anchors(model_id).get("wheels", [])
 	var out: Array = []
 	if found.size() == 2:
-		for wh in found:
+		for wh in WheelArt.fitted(found, wheel_looks()):
 			out.append(Vector3(rect.position.x + wh.x, rect.position.y + wh.y, wh.z))
 		return out
 	var r := rect.size.y * 0.25
@@ -325,8 +333,9 @@ func _draw_sprites(layers: Dictionary) -> void:
 		drew_parts.append("scoop:" + l.scoop)
 	_draw_sprite_exhaust(l, at, wheels, a)
 	draw_set_transform(Vector2.ZERO)
+	var looks := wheel_looks()
 	for i in wheels.size():
-		_draw_wheel(wheel_at(i, wheels), l, wheels[i].z)
+		_draw_wheel(wheel_at(i, wheels), l, wheels[i].z, looks[i])
 	if not wheels.is_empty():
 		drew_parts.append("wheels")
 	_on_springs(wheels)

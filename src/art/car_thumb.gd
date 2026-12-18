@@ -14,12 +14,13 @@ static func clear_cache() -> void:
 	_cache.clear()
 
 
-## The picture, or null for a model without art. `livery` null = factory paint for that model.
-static func texture(model_id: String, livery: Livery = null) -> Texture2D:
+## The picture, or null for a model without art. `livery` null = factory paint for that model; `tyre` and `wheel`
+## the parts fitted in those slots ("" = its own), which show as they do on the strip (WheelArt.look).
+static func texture(model_id: String, livery: Livery = null, tyre := "", wheel := "") -> Texture2D:
 	var l := livery if livery != null else factory_paint(model_id)
-	var key := "%s|%s|%s|%s|%s|%s" % [model_id, l.body, l.stripe_color, l.roof, l.wheel_style, l.rim_color]
+	var key := "%s|%s|%s|%s|%s|%s|%s|%s" % [model_id, l.body, l.stripe_color, l.roof, l.wheel_style, l.rim_color, tyre, wheel]
 	if not _cache.has(key):
-		var img := image(model_id, l)
+		var img := image(model_id, l, true, tyre, wheel)
 		_cache[key] = ImageTexture.create_from_image(img) if img != null else null
 	return _cache[key]
 
@@ -30,7 +31,7 @@ static func factory_paint(model_id: String) -> Livery:
 
 
 ## `wheels` false: the picture as drawn, on its own wheels (CarShape measures the body from it).
-static func image(model_id: String, l: Livery, wheels := true) -> Image:
+static func image(model_id: String, l: Livery, wheels := true, tyre := "", wheel := "") -> Image:
 	var layers := ArtLibrary.car_layers(model_id)
 	if not layers.has("detail"):
 		return null
@@ -49,17 +50,24 @@ static func image(model_id: String, l: Livery, wheels := true) -> Image:
 					out.set_pixel(x, y, Color(c.r * paint.r, c.g * paint.g, c.b * paint.b))
 	out.blend_rect(detail, Rect2i(Vector2i.ZERO, detail.get_size()), Vector2i.ZERO)
 	if wheels:
-		var tyre := WheelArt.tyre_for(model_id)
-		for w in ArtLibrary.car_anchors(model_id).get("wheels", []):
-			draw_wheel(out, Vector2(w.x, w.y), w.z, l.wheel_style, tyre, l.colour("rim_color"))
+		var looks := WheelArt.look(model_id, tyre, wheel, l.wheel_style, l.colour("rim_color"))
+		var at := WheelArt.fitted(ArtLibrary.car_anchors(model_id).get("wheels", []), looks)
+		for i in at.size():
+			draw_wheel(out, Vector2(at[i].x, at[i].y), at[i].z, looks[i].style, looks[i].tyre, looks[i].colour, looks[i].bolts)
 	return out
+
+
+## The parts in the tyre and wheel slots of a saved car (CarSave dictionary): [tyre, wheel], "" where none.
+static func fit_of(d: Dictionary) -> Array:
+	var parts: Dictionary = d.get("parts", {}) if d.get("parts") is Dictionary else {}
+	return [str(parts.get("tyres", "")), str(parts.get("wheels", ""))]
 
 
 ## A painted wheel (as CarView draws it: outline, tyre and brake, rim, the arch's shadow) put on `img` round `c` with
 ## radius `r` in picture pixels, each pixel the average of what the wheel shows over it.
-static func draw_wheel(img: Image, c: Vector2, r: float, style: String, tyre: String, rim: Color) -> void:
+static func draw_wheel(img: Image, c: Vector2, r: float, style: String, tyre: String, rim: Color, bolts := false) -> void:
 	var layers: Array[Image] = []
-	for t in [WheelArt.back(tyre), WheelArt.front(style, tyre, rim), WheelArt.shade()]:
+	for t in [WheelArt.back(tyre), WheelArt.front(style, tyre, rim, false, bolts), WheelArt.shade()]:
 		layers.append(_pixels(t))
 	var size := layers[0].get_width()
 	var edge := r + 0.8
