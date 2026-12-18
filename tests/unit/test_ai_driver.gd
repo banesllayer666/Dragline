@@ -80,7 +80,11 @@ func test_pro_rarely_red_lights_and_cuts_good_lights():
 		else:
 			rt_sum += r.timeslip.reaction_time_s()
 	assert_lte(reds, 1)
-	assert_lt(rt_sum / (20 - reds), 0.55)
+	# Green can't be timed any more: a .400 plus a sharp reaction plus the car's rollout.
+	var ai := AiDriver.new(_profile("pro"), 1)
+	var best := ChristmasTree.PRO_DELAY_S + AiDriver.LIGHT_REACTION_S + ai.rollout_time(_stock_spec())
+	assert_lt(rt_sum / (20 - reds), best + 0.07)
+	assert_gt(rt_sum / (20 - reds), best - 0.02)
 
 
 func test_ai_never_soft_locks():

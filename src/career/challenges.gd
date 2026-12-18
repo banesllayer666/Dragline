@@ -10,7 +10,7 @@ static var enabled := true
 
 ## id -> what to do, how often, how many days, reward. {"money"}, {"rep"}.
 const ALL := {
-	"quick_hands": {"text": "React in under 0.450 s in a race, without a red light (0.400 is perfect)", "n": 1, "days": 4, "money": 200, "rep": 1},
+	"quick_hands": {"text": "React in under 0.880 s in a race, without a red light (0.400 would be leaving exactly on green)", "n": 1, "days": 4, "money": 200, "rep": 1},
 	"old_iron": {"text": "Win a race in a car with over 100,000 km on it", "n": 1, "days": 7, "money": 400, "rep": 2},
 	"clean_win": {"text": "Win a race without touching the nitrous", "n": 1, "days": 5, "money": 250, "rep": 1},
 	"giant_killer": {"text": "Beat a driver with four stars or more", "n": 1, "days": 7, "money": 600, "rep": 4},
@@ -61,7 +61,7 @@ static func _fits(id: String, f: Dictionary) -> bool:
 	var night: bool = f.get("event_won", false)
 	match id:
 		"quick_hands":
-			return f.get("finished", false) and not f.get("red_light", true) and float(f.get("reaction", 9.0)) < 0.45
+			return f.get("finished", false) and not f.get("red_light", true) and float(f.get("reaction", 9.0)) < 0.88
 		"smooth":
 			return f.get("finished", false) and int(f.get("shifts", 0)) >= 3 and f.get("perfect", false)
 		"new_best":

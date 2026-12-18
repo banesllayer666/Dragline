@@ -99,7 +99,7 @@ func _deliver(peer: int, c: Dictionary, msg: Dictionary) -> void:
 			c.races += 1
 		"tree":
 			if c.race != null and c.race.race_id == msg.race_id:
-				c.race.on_tree(msg.delay_s, msg.out)
+				c.race.on_tree(msg.delay_s, msg.out, float(msg.get("wait_s", 0.0)))
 		"state":
 			if c.race != null and c.race.race_id == msg.race_id:
 				c.race.on_state(msg.lane, msg.s)

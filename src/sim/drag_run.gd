@@ -133,7 +133,7 @@ func _step_staging(input: RunInput, dt: float) -> void:
 	if stage_lit():
 		phase = Phase.STAGED
 	if auto_arm and phase == Phase.STAGED and input.transbrake and time_s >= Trouble.start_waits_s(car.spec):
-		tree = ChristmasTree.new(tree_type, time_s + ChristmasTree.roll_delay(tree_type, _rng))
+		tree = ChristmasTree.new(tree_type, time_s + ChristmasTree.roll_delay(tree_type, _rng), ChristmasTree.roll_wait(tree_type, _rng))
 		timeslip = Timeslip.new(tree.reference_time_s(), tree.green_time_s(), finish_m)
 		phase = Phase.TREE
 

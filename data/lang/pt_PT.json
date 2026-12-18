@@ -1888,7 +1888,6 @@
 	"Old Man Hutch": "Velho Hutch",
 	"Old Runway": "Old Runway",
 	"Old and open cars take the least, modern and super cars by far the most. Sometimes the answer isn't another part, it is another car.": "Os carros antigos e os descapotáveis são os que aguentam menos, os modernos e os superdesportivos, de longe, os que aguentam mais. Às vezes a resposta não é outra peça, é outro carro.",
-	"On a full tree three amber lamps light one by one, half a second apart. On a pro tree all three light together and green comes 0.4 seconds later. On the street somebody drops a flag, and you never know when.": "No semáforo normal, três luzes amarelas acendem uma a uma, com meio segundo entre elas. No semáforo pro acendem as três juntas e o verde vem 0,4 segundos depois. Na rua alguém baixa uma bandeira, e nunca sabes quando.",
 	"On its way: ": "A caminho: ",
 	"On the car now: ": "Agora no carro: ",
 	"On the mirror": "No espelho",
@@ -2144,7 +2143,6 @@
 	"Rally cams": "Cames de rali",
 	"Rally champion, bored of corners": "Campeã de ralis, farta de curvas",
 	"Rare": "Raro",
-	"React in under 0.450 s in a race, without a red light (0.400 is perfect)": "Reage em menos de 0.450 s numa corrida, sem luz vermelha (0.400 é perfeito)",
 	"Reading the plugs": "Ler as velas",
 	"Ready: %s": "Pronto: %s",
 	"Realistic": "Realista",
@@ -3539,5 +3537,7 @@
 	"your car": "o teu carro",
 	"your class, by power and weight": "a tua classe, por potência e peso",
 	"your name": "o teu nome",
-	"yours, by power and weight": "a tua, por potência e peso"
+	"yours, by power and weight": "a tua, por potência e peso",
+	"React in under 0.880 s in a race, without a red light (0.400 would be leaving exactly on green)": "Reage em menos de 0.880 s numa corrida, sem luz vermelha (0.400 seria arrancar mesmo no verde)",
+	"On a full tree three amber lamps light one by one, half a second apart. On a pro tree all three light together. Then green comes after a wait that changes every time, so you can't count it: watch for it. On the street somebody drops a flag, and you never know when.": "No semáforo normal, três luzes amarelas acendem uma a uma, com meio segundo entre elas. No semáforo pro acendem as três juntas. Depois o verde vem ao fim de uma espera que muda sempre, por isso não dá para contar: tens de estar atento. Na rua alguém baixa uma bandeira, e nunca sabes quando."
 }

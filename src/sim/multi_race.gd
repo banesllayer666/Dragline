@@ -92,11 +92,11 @@ func _maybe_arm() -> void:
 	var timed_out := _first_ready_s >= 0.0 and time_s - _first_ready_s >= arm_timeout_s
 	if not ((all_ready and any_ready) or timed_out):
 		return
-	tree = ChristmasTree.new(_tree_type, time_s + ChristmasTree.roll_delay(_tree_type, _rng))
+	tree = ChristmasTree.new(_tree_type, time_s + ChristmasTree.roll_delay(_tree_type, _rng), ChristmasTree.roll_wait(_tree_type, _rng))
 	for k in lanes.size():
 		var l := lanes[k]
 		if l.phase == DragRun.Phase.STAGED:
 			var d := float(delays[k]) if k < delays.size() else 0.0
-			l.arm(tree if d == 0.0 else ChristmasTree.new(_tree_type, tree.start_time_s + d))
+			l.arm(tree if d == 0.0 else ChristmasTree.new(_tree_type, tree.start_time_s + d, tree.wait_s))
 		elif l.phase == DragRun.Phase.STAGING:
 			l.disqualify("Didn't stage")
