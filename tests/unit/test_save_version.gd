@@ -107,8 +107,8 @@ func test_the_title_says_why():
 	assert_true(t.buttons.continue.disabled)
 
 
-func test_the_friends_protocol_is_020():
-	assert_eq(NetProtocol.VERSION, "rg-0.20")
+func test_the_friends_protocol_is_021():
+	assert_eq(NetProtocol.VERSION, "rg-0.21")
 
 
 func test_a_night_saved_between_two_events_is_still_open():

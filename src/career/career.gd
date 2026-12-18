@@ -436,15 +436,14 @@ func fit_hours(p: Part) -> float:
 	return h if tool == "" or has_tool(tool) else maxf(NO_TOOL_MIN, h * NO_TOOL_FACTOR)
 
 
-## A new factory engine or gearbox goes in like any other: the engine comes out for a block. [hours with the tool, tool]
-const FACTORY_HOURS := {"short_block": 10.0, "heads": 6.0, "cams": 4.0, "gearbox": 6.0, "differential": 5.0}
+## A new factory engine or gearbox goes in like any other: the engine comes out for a block. Hours with the tool are
+## the same as a repair counts (Repair.SLOT_HOURS); the tool it needs is below.
+const FACTORY_HOURS := Repair.SLOT_HOURS
 const FACTORY_TOOLS := {"short_block": "engine_hoist", "gearbox": "lift", "differential": "lift"}
 
 
-## Hours to fit it with its tool: a factory engine or gearbox as above, anything else as Repair counts the work in it.
+## Hours to fit it with its tool, as Repair counts the work in it (a factory part by its slot).
 static func base_hours(p: Part) -> float:
-	if p.price <= 0 and FACTORY_HOURS.has(p.slot):
-		return float(FACTORY_HOURS[p.slot])
 	return maxf(0.5, Repair.labour_hours(p))
 
 

@@ -158,6 +158,8 @@ func test_no_tool_is_slower():
 
 func test_a_new_factory_block_takes_a_day_of_work():
 	Session.start_career("normal", 3)
+	assert_eq(Session.career.fit_hours(_stock("short_block")), Repair.SLOT_HOURS.short_block * Career.NO_TOOL_FACTOR, "no engine hoist yet: three times as long")
+	Session.career.tools.append("engine_hoist")
 	assert_eq(Session.career.fit_hours(_stock("short_block")), Repair.SLOT_HOURS.short_block)
 	assert_eq(Session.career.fit_hours(_stock("tyres")), 0.5)
 

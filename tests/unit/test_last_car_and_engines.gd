@@ -66,4 +66,4 @@ func test_a_new_factory_engine_takes_a_day():
 	c.tools.append("engine_hoist")
 	assert_eq(c.fit_hours(block), Career.FACTORY_HOURS.short_block)
 	assert_eq(c.fit_hours(Session.build.parts.tyres), 0.5, "tyres are as quick as ever")
-	assert_string_contains(g._fit_text(block), "10.0 h")
+	assert_string_contains(g._fit_text(block), "%.1f h" % Career.FACTORY_HOURS.short_block)
