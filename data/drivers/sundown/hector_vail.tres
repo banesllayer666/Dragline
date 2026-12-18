@@ -6,7 +6,7 @@
 script = ExtResource("1_a63il")
 id = "hector_vail"
 display_name = "Hector Vail"
-reaction_mean_s = 0.05
+reaction_mean_s = 0.089
 reaction_spread_s = 0.03
 shift_error_rpm = 140.0
 nos_from_gear = 3

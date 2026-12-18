@@ -6,7 +6,7 @@
 script = ExtResource("1_5tlbj")
 id = "moth"
 display_name = "Moth"
-reaction_mean_s = 0.03
+reaction_mean_s = 0.065
 reaction_spread_s = 0.015
 shift_error_rpm = 80.0
 nos_from_gear = 0

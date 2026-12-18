@@ -6,7 +6,7 @@
 script = ExtResource("1_ltwat")
 id = "deacon"
 display_name = "Deacon"
-reaction_mean_s = 0.025
+reaction_mean_s = 0.05
 reaction_spread_s = 0.01
 shift_error_rpm = 60.0
 nos_from_gear = 2

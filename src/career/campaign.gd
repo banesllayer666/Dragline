@@ -5,11 +5,12 @@ extends RefCounted
 ## tools/campaign.gd; the game never runs it.
 
 ## How good the player is: reaction (mean, spread), shift error, share of the best tune they find, jobs they get right.
+## Reaction is seconds after green over AiDriver.LIGHT_REACTION_S, as real people in a browser let go: 0.40, 0.30, 0.25 and 0.21 s.
 const PLAYERS := {
-	"new": {"react": 0.14, "spread": 0.06, "shift": 260.0, "tune": 0.0, "jobs": 0.6},
-	"decent": {"react": 0.07, "spread": 0.035, "shift": 130.0, "tune": 0.6, "jobs": 0.85},
-	"good": {"react": 0.035, "spread": 0.015, "shift": 50.0, "tune": 1.0, "jobs": 0.95},
-	"perfect": {"react": 0.022, "spread": 0.006, "shift": 12.0, "tune": 1.0, "jobs": 1.0},
+	"new": {"react": 0.23, "spread": 0.08, "shift": 260.0, "tune": 0.0, "jobs": 0.6},
+	"decent": {"react": 0.13, "spread": 0.05, "shift": 130.0, "tune": 0.6, "jobs": 0.85},
+	"good": {"react": 0.08, "spread": 0.03, "shift": 50.0, "tune": 1.0, "jobs": 0.95},
+	"perfect": {"react": 0.04, "spread": 0.01, "shift": 12.0, "tune": 1.0, "jobs": 1.0},
 }
 ## What to buy, in order; each is fitted where it goes. [part, only worth it once another is there]
 const SHOPPING: PackedStringArray = ["perf_ignition", "drag_radial", "street_cam", "drag_shocks", "long_runner", "front_coilovers", "ported_heads", "short_throw_5", "high_flow_fuel",
@@ -41,6 +42,8 @@ var events := 1
 ## Events raced, and nights raced (more events than nights: it went back to the meet).
 var events_raced := 0
 var nights_raced := 0
+## One-against-one nights won and lost, and the catch-up (RivalMemory.assist_s) summed over them.
+var series := {"won": 0, "lost": 0, "help": 0.0}
 
 
 func _init(kind := "decent", difficulty := "normal", seed := 1) -> void:
@@ -304,12 +307,22 @@ func _drivers(region: String) -> Array:
 	return (AiProfile.finals_field() if region == "finals" else AiProfile.for_region(region)) as Array
 
 
-## The share of races won against a driver, from both cars' times and both drivers' hands.
+## The share of races won against a driver, from both cars' times and both drivers' hands, as the driver turns up tonight
+## (RivalMemory: what they remember of you, and the catch-up). A rival who jumps the light loses.
 func _chance(id: String, finish: float, late := 0.0) -> float:
-	var p := AiProfile.get_profile(id)
-	var gap: float = rival_et(p, finish) + p.reaction_mean_s - best_et(finish) - who.react - float(who.shift) * 0.0001 - late
+	var a := RivalMemory.adjust(c, AiProfile.get_profile(id))
+	var p: AiProfile = a.profile
+	var gap: float = rival_et(p, finish, float(a.power)) + p.reaction_mean_s - best_et(finish) - who.react - float(who.shift) * 0.0001 - late
 	var spread: float = sqrt(pow(p.reaction_spread_s, 2.0) + pow(who.spread, 2.0) + 0.0016)
-	return clampf(0.5 + 0.5 * tanh(gap / spread / 1.25), 0.01, 0.99)
+	var red := 0.5 + 0.5 * erf_approx(-p.reaction_mean_s / maxf(0.001, p.reaction_spread_s) / sqrt(2.0))
+	return clampf(red + (1.0 - red) * (0.5 + 0.5 * tanh(gap / spread / 1.25)), 0.01, 0.99)
+
+
+## The error function, near enough (Abramowitz and Stegun 7.1.26).
+static func erf_approx(x: float) -> float:
+	var t := 1.0 / (1.0 + 0.3275911 * absf(x))
+	var y := 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * exp(-x * x)
+	return y if x >= 0.0 else -y
 
 
 ## What each breakdown costs on a quarter mile, in seconds; the others end the run.
@@ -319,6 +332,9 @@ const COSTS_S := {Trouble.TYRE: 0.6, Trouble.STUCK: 2.5, Trouble.TURBO: 1.3, Tro
 ## One run against somebody: by the odds, unless something breaks on either car.
 func _wins(id: String, finish: float) -> bool:
 	runs_raced += 1
+	var start := _dice.randfn(who.react, who.spread)
+	if start > 0.0:  # the game measures your starts (Session.record_race)
+		RivalMemory.note_start(c, start)
 	if Mishap.share() <= 0.0 or runs_raced <= Mishap.QUIET_RACES:
 		return _dice.randf() < _chance(id, finish)
 	var kind := _breakdown(finish)
@@ -344,10 +360,13 @@ func _breakdown(finish: float) -> int:
 static var _rivals := {}
 
 
-static func rival_et(p: AiProfile, finish: float) -> float:
-	var key := "%s %.0f" % [p.id, finish]
+## What a driver runs, with `power` on their car (RivalMemory's dyno).
+static func rival_et(p: AiProfile, finish: float, power := 1.0) -> float:
+	var key := "%s %.0f %.4f" % [p.id, finish, power]
 	if not _rivals.has(key):
-		_rivals[key] = AiDriver.typical_et(p, p.build().to_spec(), finish)
+		var b := p.build()
+		b.power_tweak *= power
+		_rivals[key] = AiDriver.typical_et(p, b.to_spec(), finish)
 	return _rivals[key]
 
 
@@ -398,6 +417,9 @@ func _race(kind: String, v: Venue, id: String) -> void:
 	var bills := c.bills_due() if c.day % 7 == 0 else 0
 	var today := c.day
 	var rank := c.world.left_in(v.region).size() if v.region != "finals" else 0
+	if kind != "bracket":
+		series["won" if won else "lost"] += 1
+		series.help += RivalMemory.assist_s(c)
 	c.finish_night(place, field, runs if won else 0, false, "", c.deals.map(func(d): return d.name), c.races_tonight + 1 < events)
 	if c.day == today:  # the night goes on: the bills come when it ends (_end)
 		bills = 0
@@ -417,3 +439,16 @@ func longest_wait() -> int:
 		most = maxi(most, int(e.day) - last)
 		last = int(e.day)
 	return most
+
+
+## How the one-against-one nights went: {"nights", "won" (share), "help" (mean catch-up, s), "rt" (measured reaction),
+## "dyno" (rivals who went to the dyno), "practice" (the most practice of anybody, s)}.
+func report() -> Dictionary:
+	var n: int = series.won + series.lost
+	var dynos := 0
+	var most := 0.0
+	for id in c.rivals:
+		dynos += int(int(c.rivals[id].dyno) > 0)
+		most = maxf(most, float(c.rivals[id].practice))
+	return {"nights": n, "won": snappedf(series.won / maxf(1.0, n), 0.01), "help": snappedf(series.help / maxf(1.0, n), 0.001),
+		"rt": snappedf(RivalMemory.your_reaction(c), 0.001), "dyno": dynos, "practice": snappedf(most, 0.001)}

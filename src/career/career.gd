@@ -81,8 +81,8 @@ const FAULTY_SHARE := 0.1
 const MULT_MAX := 15.0
 ## A driver who lost a bet to you keeps their money in their pocket this long.
 const BET_WAIT_DAYS := 4
-## What the odds take for your reaction at the lights, seconds.
-const YOUR_REACTION := 0.07
+## What the odds take for your reaction at the lights before it is measured, seconds over AiDriver.LIGHT_REACTION_S (RivalMemory.your_reaction).
+const YOUR_REACTION := 0.13
 const BET_MIN := 100
 const BET_MAX := 2000
 ## A rival risks their car only against one worth at least this share of it, and never when the odds say you're this much quicker.
@@ -242,6 +242,9 @@ var reputation := 0
 var road := {}
 ## The plot next door with its car stand and parts shop (Land); {} = not yours.
 var land := {}
+## What each rival remembers of you, and how you start and win (RivalMemory).
+var rivals := {}
+var adapt := {}
 
 
 static func create(p_difficulty: String, seed: int) -> Career:
@@ -566,6 +569,7 @@ func to_dict() -> Dictionary:
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
 		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "bet_wait": bet_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "staff_since": staff_since.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "road": road.duplicate(true), "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
 		"land": land.duplicate(true),
+		"rivals": rivals.duplicate(true), "adapt": adapt.duplicate(),
 		"challenges_done": challenges_done, "orders": orders.duplicate(true), "records": records.to_dict(), "grudge": grudge.duplicate(true), "event": event.duplicate(), "last_event": last_event, "sale": sale, "purse_mult": purse_mult, "owed": owed.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
@@ -705,6 +709,8 @@ static func from_dict(d) -> Career:
 	c.purse_mult = clampf(float(d.purse_mult), 1.0, 2.0) if _num(d.get("purse_mult")) else 1.0
 	c.road = RoadWeek.clean(d.get("road"), c)
 	c.land = Land.clean(d.get("land"))
+	c.rivals = RivalMemory.clean_rivals(d.get("rivals"))
+	c.adapt = RivalMemory.clean_adapt(d.get("adapt"))
 	var ow = d.get("owed")
 	if ow is Dictionary and _num(ow.get("day")) and _num(ow.get("amount")):
 		c.owed = {"day": int(ow.day), "amount": clampi(int(ow.amount), 0, 5000)}
@@ -1143,6 +1149,7 @@ func finish_night(place: int, field: int, race_wins := 0, broke := false, driver
 	if night.kind == "speed_run":
 		pay = Under.speed_prize(float(night.get("best_mph", 0.0)))
 	_night_results(place)
+	RivalMemory.after_night(self, place == 1, driver_id == "")
 	if night.kind == "qualifying":
 		_finish_qualifying()
 	elif night.kind == "friendly":

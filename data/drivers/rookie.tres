@@ -6,8 +6,8 @@
 script = ExtResource("1_2cx0i")
 id = "rookie"
 display_name = "Rusty Dekker"
-reaction_mean_s = 0.25
-reaction_spread_s = 0.08
+reaction_mean_s = 0.22
+reaction_spread_s = 0.07
 shift_error_rpm = 400.0
 nos_from_gear = 0
 parts = PackedStringArray()

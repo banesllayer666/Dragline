@@ -6,7 +6,7 @@
 script = ExtResource("1_21qa2")
 id = "taro_ishida"
 display_name = "Taro Ishida"
-reaction_mean_s = 0.045
+reaction_mean_s = 0.087
 reaction_spread_s = 0.03
 shift_error_rpm = 110.0
 nos_from_gear = 0

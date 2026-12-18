@@ -6,7 +6,7 @@
 script = ExtResource("1_bkc5b")
 id = "rafa_montoya"
 display_name = "Rafa Montoya"
-reaction_mean_s = 0.023
+reaction_mean_s = 0.049
 reaction_spread_s = 0.01
 shift_error_rpm = 55.0
 nos_from_gear = 1
