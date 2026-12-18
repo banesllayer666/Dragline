@@ -65,7 +65,7 @@ const ALL := {
 		{"id": "staff", "name": "Looking for work", "hint": "Hands for your garage", "at": Rect2(296, 120, 92, 110), "open": "drivers", "page": "staff"},
 		{"id": "dares", "name": "Challenges", "hint": "Things people dare you to do", "at": Rect2(414, 108, 64, 130), "open": "challenges"},
 	], "exits": [{"name": "Road Week", "open": "roadweek", "career": true}, {"name": "Back to town", "go": "town"}]},
-	"meet": {"title": "The meet", "art": "", "things": [], "exits": [{"name": "Tonight's events", "open": "race"}, {"name": "Back to town", "go": "town"}, {"name": "Back to the market", "go": "under"}, {"name": "Grudge night", "open": "grudge", "career": true}]},
+	"meet": {"title": "The meet", "art": "", "things": [], "exits": [{"name": "Tonight's events", "open": "race"}, {"name": "Back to town", "go": "town"}, {"name": "Back to the market", "go": "under"}, {"name": "Grudge night", "open": "grudge", "career": true}, {"name": "Home to bed", "do": "home", "career": true}]},
 }
 
 

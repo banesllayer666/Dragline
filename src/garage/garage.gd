@@ -1459,7 +1459,7 @@ func _settle_career_night() -> void:
 	if Session.last_night_message != "":
 		race_message = Session.last_night_message
 		Session.last_night_message = ""
-	if ended:
+	if ended and not Session.night_open:  # back at the meet the night goes on: nothing came overnight yet
 		_tell_the_night()
 
 
@@ -1490,7 +1490,7 @@ func _clear_news() -> void:
 
 ## Good news is green.
 static func _is_good(s: String) -> bool:
-	return s.begins_with("Road Week: ") or (s.begins_with("Night over") and (s.contains(": won ") or s.contains("car is yours") or s.contains("Qualified #"))) or s.begins_with("It's in your garage") or s.begins_with("Bought") or s.begins_with("You got away")
+	return s.begins_with("Road Week: ") or ((s.begins_with("Night over") or s.begins_with("Race over")) and (s.contains(": won ") or s.contains("car is yours") or s.contains("Qualified #"))) or s.begins_with("It's in your garage") or s.begins_with("Bought") or s.begins_with("You got away")
 
 
 # --- career tab -----------------------------------------------------------------
@@ -1534,11 +1534,25 @@ func rest() -> void:
 		_refresh()
 		return
 	c.night = {}
+	Session.night_open = false
 	c.end_day()
 	_clear_news()
 	race_message = ""
 	_tell_the_night()
 	Session.save_build()
+	_refresh()
+
+
+## From the meet after a race of a night that could have gone on: home, and the day ends (Session.close_night).
+func go_home() -> void:
+	if not Session.night_open:
+		return
+	Session.close_night()
+	_clear_news()
+	race_message = ""
+	_told = false  # no drive to watch: you wake up there
+	go_to("garage")
+	_tell_the_night()
 	_refresh()
 
 
@@ -1956,8 +1970,8 @@ func car_line(d: Dictionary) -> String:
 		wear += float(b.wear.get(slot, 0.0)) / b.parts.size()
 		extras += int(b.model.stock_parts.get(slot) != b.parts[slot].id)
 	var known := b.faults.filter(func(f): return f.diagnosed).size()
-	return "%s  %s  %d%% worn%s%s%s" % [b.model.display_name, CarAge.km_text(b.km), roundi(wear), "  %d upgrade%s" % [extras, "" if extras == 1 else "s"] if extras > 0 else "",
-		"  %d known faults" % known if known > 0 else "", "  body %d%% tired" % roundi(b.shell) if b.shell >= 1.0 else ""]
+	return "%s  %s  %d%% worn%s%s%s%s" % [b.model.display_name, CarAge.km_text(b.km), roundi(wear), "  %d upgrade%s" % [extras, "" if extras == 1 else "s"] if extras > 0 else "",
+		"  %d known faults" % known if known > 0 else "", "  body %d%% tired" % roundi(b.shell) if b.shell >= 1.0 else "", ("  1 win" if b.wins == 1 else "  %d wins" % b.wins) if b.wins > 0 else ""]
 
 
 
@@ -2176,6 +2190,8 @@ func _refresh_my_car() -> void:
 	var known := b.faults.filter(func(f): return f.diagnosed)
 	if not known.is_empty():
 		state.add_child(Kit.wrapped("Fault: %s. Fix it at the toolbox (Service)." % ", ".join(known.map(func(f): return FaultCatalog.get_fault(f.id).display_name)), PixelSkin.C_BAD))
+	if b.wins > 0:
+		Kit.fact(state, "Wins", "%d" % b.wins + ("  (+%s on its worth)" % Career.fmt_money(CarWins.bonus(b)) if Session.career != null and CarWins.bonus(b) > 0 else ""), PixelSkin.C_GO)
 	if Session.career != null:
 		Kit.fact(state, "Worth", Career.fmt_money(Career.car_value(b)))
 		if b.warranty_day >= Session.career.day:
@@ -3125,7 +3141,7 @@ const COLOUR_NAMES := {"c8282d": "Red", "e0702a": "Orange", "e0b020": "Gold", "f
 const LOOK_NAMES := {"body": "Body", "stripe_color": "Stripe colour", "roof": "Roof", "number_color": "Number colour", "rim_color": "Rim colour", "stripe": "Stripe",
 	"wheel_style": "Wheels", "wing": "Wing", "scoop": "Hood scoop", "kit": "Body kit", "tint": "Window tint", "exhaust": "Exhaust", "number": "Number", "ride": "Ride height",
 	"cab_wheel": "Steering wheel", "cab_gauges": "Instruments", "cab_knob": "Gear knob", "cab_charm": "On the mirror", "cab_cage": "Cage bars (for looks)", "cab_dash": "Dashboard", "cab_trim": "Trim and doors", "cab_glow": "Light strip",
-	"driver_face": "You are", "driver_helmet": "Helmet", "driver_suit": "Suit"}
+	"driver_face": "You are", "driver_helmet": "Helmet", "driver_suit": "Suit", "mark": "Win marks", "mark_logo": "Picture", "mark_spot": "Where"}
 
 
 func _build_style_panel() -> void:
@@ -3187,6 +3203,7 @@ func _refresh_style() -> void:
 		c.button_pressed = Session.livery.sponsors.has(s)
 		c.toggled.connect(func(_on): style_pick("sponsor", s))
 		spons.add_child(c)
+	_win_marks_card(cards.decals)
 	var nick_row := Kit.row(cards.driver)
 	cards.driver.move_child(nick_row, 0)
 	nick_row.add_child(Kit.dim("Nickname"))
@@ -3209,6 +3226,69 @@ func _refresh_style() -> void:
 		b.set_meta("focus_key", "face %d" % i)
 		if i == Session.driver_look.face:
 			b.add_theme_stylebox_override("normal", PixelSkin.button_box("pressed"))
+
+
+## The marks that count the car's wins (WinMarks): what, which picture and where; your own picture from a file.
+func _win_marks_card(card: Control) -> void:
+	var l := Session.livery
+	card.add_child(Kit.heading("Marks for its wins"))
+	card.add_child(Kit.wrapped(CarWins.text(Session.build) if Session.build.wins > 0 else "No wins yet: the marks appear with the first one.", PixelSkin.C_DIM, PixelSkin.SMALL))
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 14)
+	card.add_child(g)
+	g.add_child(_pick_row("mark", Array(WinMarks.KINDS), l.mark))
+	g.add_child(_pick_row("mark_spot", Array(WinMarks.SPOTS), l.mark_spot))
+	var logos := Array(WinMarks.LOGO_CHOICES).filter(func(o): return o != "custom" or l.mark_image != "")
+	g.add_child(_pick_row("mark_logo", logos, l.mark_logo))
+	var own := Kit.row(card)
+	if l.mark_image != "":
+		own.add_child(Kit.picture(WinMarks.texture(l.mark_image), Vector2(16, 16)))
+		Kit.button(own, "Remove your picture", clear_mark_image)
+	if own_pictures():
+		Kit.button(own, "Your own picture...", _pick_mark_file)
+	own.add_child(Kit.dim("PNG or JPG, made %d pixels small" % WinMarks.CUSTOM_SIDE if own_pictures() else "Your own picture: in the desktop game", PixelSkin.SMALL))
+
+
+## A file chooser works here (not in a browser).
+static func own_pictures() -> bool:
+	return not Web.on() and OS.has_feature("pc")
+
+
+## Your own picture for the win marks, from a file (WinMarks.from_file): it becomes the picture. "" or why not.
+func set_mark_image(path: String) -> String:
+	var r := WinMarks.from_file(path)
+	if r.has("error"):
+		style_message = r.error
+		_refresh()
+		return r.error
+	Session.livery.mark_image = r.b64
+	Session.livery.mark_logo = "custom"
+	Session.livery.mark = "logo"
+	style_message = ""
+	return _look_done()
+
+
+func clear_mark_image() -> void:
+	Session.livery.mark_image = ""
+	if Session.livery.mark_logo == "custom":
+		Session.livery.mark_logo = "star"
+	_look_done()
+
+
+func _pick_mark_file() -> void:
+	var fd := FileDialog.new()
+	fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	fd.access = FileDialog.ACCESS_FILESYSTEM
+	fd.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; " + Lang.t("Pictures")])
+	fd.use_native_dialog = true
+	fd.title = Lang.t("Your own picture for the win marks")
+	fd.file_selected.connect(func(p: String):
+		set_mark_image(p)
+		fd.queue_free())
+	fd.canceled.connect(fd.queue_free)
+	add_child(fd)
+	fd.popup_centered(Vector2i(440, 250))
 
 
 ## A look field with its choices; in a career also what the body shop asks for it.
@@ -3247,6 +3327,12 @@ static func _option_name(field: String, o: String) -> String:
 		return {"own": "As it came", "none": "None", "eight": "Eight ball", "ball": "Body colour", "cage": "Fitted", "tree": "Air freshener", "four": "Four spokes", "thin": "Thin", "display": "Display"}.get(o, o.capitalize())
 	if field == "ride":
 		return {"-2": "Slammed", "-1": "Low", "0": "Factory", "1": "High", "2": "Raised"}.get(o, o)
+	if field == "mark":
+		return {"none": "None", "count": "The number", "tally": "Tally strokes", "logo": "A picture a win"}.get(o, o)
+	if field == "mark_spot":
+		return {"door": "Door", "rear": "Rear quarter", "front": "Front wing", "window": "Side window"}.get(o, o)
+	if field == "mark_logo" and o == "custom":
+		return "Your own"
 	return {"gt": "GT", "drag_lite": "Drag skirt"}.get(o, o.replace("_", " ").capitalize()) if field != "number" else o
 
 
@@ -3558,6 +3644,8 @@ func _use_thing(t: Dictionary) -> void:
 		open_window("rival")
 	elif t.get("do", "") == "rest":
 		rest()
+	elif t.get("do", "") == "home":
+		go_home()
 	elif t.get("do", "") == "next_phase":  # the sandbox has no clock
 		Session.sandbox_phase = Career.PHASES[(Career.PHASES.find(Session.sandbox_phase) + 1) % Career.PHASES.size()]
 		_refresh()
@@ -3652,6 +3740,8 @@ func _refresh_place() -> void:
 		if e.get("page", "") == "bay" and not _has_customers() or (e.get("open", "") == "wait" and Session.phase() == "night"):
 			continue
 		if place == "meet" and (e.get("go", "") == ("town" if Session.underground else "under") or Session.underground and e.get("open", "") == "grudge"):
+			continue
+		if e.get("do", "") == "home" and not (Session.night_open and Session.career != null and Session.night_open_day == Session.career.day):
 			continue
 		if Places.there(e, career):
 			var sign := place_view.add_sign(e.name, _use_thing.bind(e))
@@ -4640,7 +4730,7 @@ func _refresh_rival_card() -> void:
 	var go := Kit.button(_rival_foot, "Challenge %s" % p.display_name, challenge.bind(p.id), true)
 	go.disabled = v != null and v.legal and Session.tonight().wet
 	if c != null:
-		_rival_foot.add_child(Kit.wrapped("Racing takes the evening: the day ends after it.", PixelSkin.C_DIM, PixelSkin.SMALL))
+		_rival_foot.add_child(Kit.wrapped("A race takes an hour and a half of the night. After it, back to the meet or home to bed.", PixelSkin.C_DIM, PixelSkin.SMALL))
 
 
 ## Races a driver at the meet, whatever kind of race it is between you two here.

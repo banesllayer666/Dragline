@@ -49,6 +49,11 @@ var sandbox_phase := "night"
 var place := "garage"
 ## Challenges finished since the garage last told.
 var challenge_news: Array[String] = []
+## Tonight's event is paid but the night goes on (Career.night_goes_on): back to the meet for another, or home and
+## the day ends (close_night). Not saved: a game closed now wakes up in the garage, at night.
+var night_open := false
+## The day that night belongs to: once the day has ended some other way (travel, sleep), it is over.
+var night_open_day := 0
 
 
 func _init() -> void:
@@ -198,9 +203,11 @@ func night_at(v: Venue) -> Conditions:
 ## Ends a career race night once: prize money by the human's real result (an eliminated player
 ## still gets their place: the AI-only rest of the event is run now), then the day ends and it saves.
 ## Returns {"kind", "pay"}, or {} when no night is pending.
-func settle_career_night() -> Dictionary:
+## `keep`: the night goes on if it can (Career.night_goes_on), for the player to choose: the meet, or home.
+func settle_career_night(keep := false) -> Dictionary:
 	if career == null or career.night.is_empty() or not career.pending_raid.is_empty():
 		return {}
+	keep = keep and career.night_goes_on()
 	if career.night.kind == "road_week":  # passes on Road Week end no day
 		RoadWeek.back(career)
 		save_build()
@@ -227,10 +234,13 @@ func settle_career_night() -> Dictionary:
 	var open := career.world.unlocked.size()
 	var champion := career.world.won
 	var stake: Dictionary = career.night.get("stake", {})
-	var pay := career.finish_night(place, field, wins, broke, drv, livery.sponsors)
+	var pay := career.finish_night(place, field, wins, broke, drv, livery.sponsors, keep)
+	night_open = keep
+	night_open_day = career.day
 	if kind == GrudgeNight.KIND and place == 1:
 		pay = int(stake.get("amount", 0))  # (the bet paid it)
-	place_after_night()
+	if not keep:
+		place_after_night()
 	var climbed := ""
 	if ladder != "" and career.world.rank_of_player(ladder) < rank:
 		climbed = ". You are now number %d of %d in %s" % [career.world.rank_of_player(ladder), career.world.ladders[ladder].size(), WorldData.region(ladder).display_name]
@@ -245,7 +255,7 @@ func settle_career_night() -> Dictionary:
 	elif not raced and (event != null or not kind in ["test", "qualifying", "speed_run", "road_week"]):  # left before the line, or closed the game: it counts as lost
 		career.records.add_race({"round": career.round_no, "day": on_day, "venue": at, "kind": kind, "rival": rival.id if rival != null else "", "won": false, "place": field, "of": field, "et": -1.0,
 			"rt": -1.0, "mph": -1.0, "finish": event.finish_m if event != null else (v.finish_m if v != null else Timeslip.QUARTER_M), "car": build.model.id, "pay": 0})
-	last_night_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else ("lost, and paid " + Career.fmt_money(career.last_loss) if career.last_loss > 0 else "no prize money")]
+	last_night_message = ("Race over (%s): %s" if keep else "Night over (%s): %s") % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else ("lost, and paid " + Career.fmt_money(career.last_loss) if career.last_loss > 0 else "no prize money")]
 	if kind == GrudgeNight.KIND:
 		last_night_message = GrudgeNight.message(place == 1, stake, rival)
 	last_night_message += climbed
@@ -254,7 +264,24 @@ func settle_career_night() -> Dictionary:
 	if pink:
 		last_night_message += _settle_pink(place == 1, rival)
 	save_build()
-	return {"kind": kind, "pay": pay}
+	return {"kind": kind, "pay": pay, "night_on": keep}
+
+
+## Home after a night that could have gone on: the day ends.
+func close_night() -> void:
+	if not night_open:
+		return
+	night_open = false
+	if career != null and career.night.is_empty() and not career.over and career.day == night_open_day:
+		career.end_day()
+		place_after_night()
+		save_build()
+
+
+## The car you drive won a race: one more for its record and the marks on its side. `fame`: CarWins.fame_for.
+func count_win(fame: float) -> void:
+	CarWins.add(build, fame)
+	livery.wins = build.wins
 
 
 ## A race ends the day: you wake up at home.
@@ -309,6 +336,7 @@ func _settle_pink(won: bool, rival: AiProfile) -> String:
 func _drive(car: Dictionary) -> void:
 	build = CarSave.parse(car)
 	livery = Livery.from_dict(car.get("livery"))
+	livery.wins = build.wins
 
 
 # --- stakes against friends -------------------------------------------------------
@@ -525,6 +553,7 @@ func start_career(difficulty: String, seed := -1, starter := "") -> void:
 	underground = false
 	challenge_news.clear()
 	last_night_message = ""
+	night_open = false
 	place = "garage"
 	last_stop = "garage"
 	save_path = CAREER_SAVE
@@ -590,6 +619,7 @@ func load_career() -> bool:
 	career = c
 	event = null
 	underground = false
+	night_open = false
 	save_path = CAREER_SAVE
 	loaded_from_disk = true
 	return true
@@ -602,6 +632,7 @@ func enter_sandbox() -> void:
 	career = null
 	event = null
 	underground = false
+	night_open = false
 	save_path = DEFAULT_SAVE
 	loaded_from_disk = false
 	livery = Livery.new()  # a first visit doesn't take the career's paint and driver along
@@ -662,6 +693,7 @@ func build_from_dict(d) -> bool:
 		return false
 	build = loaded
 	livery = Livery.from_dict(d.get("livery"))
+	livery.wins = build.wins
 	driver_look = DriverLook.from_dict(d.get("driver"))
 	var c := Conditions.from_dict(d.get("conditions"))
 	conditions = c if c != null else Conditions.standard()

@@ -30,6 +30,8 @@ const CABIN := {
 const CABIN_COLOURS: PackedStringArray = ["cab_dash", "cab_trim", "cab_glow"]
 const COLOUR_FIELDS: PackedStringArray = ["body", "stripe_color", "roof", "number_color", "rim_color"]
 const MAX_SPONSORS := 3
+## The marks that count the car's wins (WinMarks): what they are, which picture, and where on the car. Free, like decals.
+const MARKS := {"mark": WinMarks.KINDS, "mark_logo": WinMarks.LOGO_CHOICES, "mark_spot": WinMarks.SPOTS}
 
 var body := "c8282d"
 var stripe_color := "f0f0f0"
@@ -56,6 +58,13 @@ var cab_cage := "own"
 var cab_dash := ""
 var cab_trim := ""
 var cab_glow := ""
+var mark := "none"
+var mark_logo := "star"
+var mark_spot := "door"
+## The player's own picture for the marks: a small PNG in base64 (WinMarks.clean_image), "" = none.
+var mark_image := ""
+## How many races the car has won, as its marks show it (a copy of CarBuild.wins, which CarSave keeps in step).
+var wins := 0
 
 
 func colour(field: String) -> Color:
@@ -72,6 +81,12 @@ func to_dict() -> Dictionary:
 		d[f] = get(f)
 	for f in CABIN_COLOURS:
 		d[f] = get(f)
+	for f in MARKS:
+		d[f] = get(f)
+	if mark_image != "":
+		d["mark_image"] = mark_image
+	if wins > 0:
+		d["wins"] = wins
 	return d
 
 
@@ -92,6 +107,13 @@ static func from_dict(d) -> Livery:
 	for f in CABIN_COLOURS:
 		if d.get(f) is String and (d[f] == "" or PALETTE.has(d[f])):
 			l.set(f, d[f])
+	for f in MARKS:
+		if d.get(f) is String and MARKS[f].has(d[f]):
+			l.set(f, d[f])
+	l.mark_image = WinMarks.clean_image(d.get("mark_image"))
+	var w = d.get("wins")
+	if (w is float or w is int) and is_finite(float(w)):
+		l.wins = clampi(int(w), 0, CarWins.MAX_WINS)
 	var n = d.get("number")
 	if n is float or n is int:
 		l.number = int(n) if int(n) >= 0 and int(n) <= 99 else -1
