@@ -109,8 +109,35 @@ func _cells(sheet: String) -> Array[Image]:
 	if not _sheets.has(sheet):
 		var img := Image.load_from_file(("res://art_src/sheets/%s.png" if FileAccess.file_exists("res://art_src/sheets/%s.png" % sheet) else "res://art_src/sheets/%s.jpeg") % sheet)
 		img.convert(Image.FORMAT_RGBA8)
+		if sheet == "parts9":
+			_no_grid(img)
 		var p := PixelPipeline.estimate_pitch(img)
 		# Finely shaded sheets can hide the grid: 256 art pixels across is how these come out.
 		_sheets[sheet] = PixelPipeline.import_sheet(img, 4, 4 if sheet == "parts9" else 2, p if p >= 10.0 else img.get_width() / 256.0, sheet.begins_with("parts") or sheet == "tools")
 		print("  %s: pitch %.2f, cells %s" % [sheet, p, _sheets[sheet].map(func(c): return c.get_size())])
 	return _sheets[sheet]
+
+
+## Gemini drew lines between the cells of parts9 (4 x 4): near where a cell ends, rows and columns that are dark almost all the way
+## across become paper, a few pixels to each side.
+func _no_grid(img: Image) -> void:
+	var size := img.get_size()
+	for axis in 2:
+		var n_along: int = size[axis]
+		var across: int = size[1 - axis]
+		for k in 5:
+			var at := roundi(n_along * k / 4.0)
+			for i in range(maxi(0, at - 24), mini(n_along, at + 25)):
+				var dark := 0
+				for j in across:
+					var c := img.get_pixel(i, j) if axis == 0 else img.get_pixel(j, i)
+					dark += int(c.get_luminance() < 0.5)
+				if dark < across * 0.85:
+					continue
+				for d in range(-3, 4):
+					var ii := clampi(i + d, 0, n_along - 1)
+					for j in across:
+						if axis == 0:
+							img.set_pixel(ii, j, Color.WHITE)
+						else:
+							img.set_pixel(j, ii, Color.WHITE)
