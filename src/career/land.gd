@@ -44,9 +44,12 @@ const FAULTY := 0.4
 
 ## Rebuilding a part on the shop's bench: × its new price in its line for every 100 % of wear, plus a look over it that
 ## finds and fixes its faults; it comes out like this; the hours × its fitting hours for every 100 % of wear.
-## The bench prices the wear like a repair in the workshop (Repair.price, Repair.hours); finding and fixing a fault
-## costs REBUILD_CHECK of the part on top, and an hour.
+## A rebuild on the bench brings a part back to nearly new and finds its faults: never cheaper or quicker than the
+## same wear repaired in the workshop (Repair.price, Repair.hours), and at least REBUILD_SHARE of the part by its wear
+## + REBUILD_CHECK, REBUILD_HOURS of its fitting by its wear. Keeps junk rebuilt and sold at about a wage (test_land_economy).
+const REBUILD_SHARE := 0.4
 const REBUILD_CHECK := 0.05
+const REBUILD_HOURS := 1.5
 const REBUILT_WEAR := 5.0
 const FAULT_HOURS := 1.0
 
@@ -391,9 +394,11 @@ static func rebuild_cost(item: Dictionary) -> Array:
 		return [0, 0.0]
 	var wear := clampf(float(item.wear), 0.0, 100.0)
 	var faulty: bool = str(item.get("fault", "")) != "" or not (item.get("also", []) as Array).is_empty()
-	var money := float(Repair.price(p, item.get("line"), wear)) + (PartLine.price(p, item.get("line")) * REBUILD_CHECK if faulty else 0.0)
-	var hours := Repair.hours(p, wear) + (FAULT_HOURS if faulty else 0.0)
-	return [maxi(10, ceili(money / 5.0) * 5), maxf(0.5, hours)]
+	var line_price := float(PartLine.price(p, item.get("line")))
+	var bench := line_price * (REBUILD_SHARE * wear / 100.0 + REBUILD_CHECK)
+	var shop := float(Repair.price(p, item.get("line"), wear)) + (line_price * REBUILD_CHECK if faulty else 0.0)
+	var hours := maxf(p.install_hours * REBUILD_HOURS * wear / 100.0, Repair.hours(p, wear) + (FAULT_HOURS if faulty else 0.0))
+	return [maxi(10, ceili(maxf(bench, shop) / 5.0) * 5), maxf(0.5, snappedf(hours, 0.5))]
 
 
 ## Rebuilds storage item `i` on the shop's bench: like new (REBUILT_WEAR), its faults found and fixed. Today's hours.

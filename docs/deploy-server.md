@@ -14,7 +14,7 @@ On your PC, in the project folder. The pack is made by `tools/build.ps1`, togeth
 ssh YOUR_USER@YOUR_SERVER "mkdir -p redline-garage/lib .config/systemd/user"
 scp server/arm64/run.sh server/arm64/65_redline.nft YOUR_USER@YOUR_SERVER:redline-garage/
 scp server/arm64/redline-garage.service YOUR_USER@YOUR_SERVER:.config/systemd/user/
-scp export/RedlineGarage-0.18.1-server.pck YOUR_USER@YOUR_SERVER:redline-garage/game.pck
+scp export/RedlineGarage-0.20.0-server.pck YOUR_USER@YOUR_SERVER:redline-garage/game.pck
 ssh YOUR_USER@YOUR_SERVER
 ```
 
@@ -92,7 +92,7 @@ Garage → **FRIENDS** → type the address, your name and the group key → **C
 
 **For friends outside your home:** they install Tailscale, and you share the server with them from the Tailscale admin page (**Machines** → the server → **Share**). Sharing a machine can also let them reach its other open services, so limit shared users to port 7777 in **Access controls** if that matters to you.
 
-Send your friends three things: `export/RedlineGarage-0.18.1-windows.zip`, the address, and the group key. Send the key privately.
+Send your friends three things: `export/RedlineGarage-0.20.0-windows.zip`, the address, and the group key. Send the key privately.
 
 ## Looking after it
 

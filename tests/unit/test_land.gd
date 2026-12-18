@@ -346,12 +346,13 @@ func test_rebuilding_a_part_on_the_bench():
 	c.inventory.append(item)
 	assert_ne(Land.rebuild(c, 0), "", "the bench is in the shop")
 	_ready_land(c)
+	c.inventory[0].fault = "something hidden"
 	var cost: Array = Land.rebuild_cost(c.inventory[0])
 	var part := PartCatalog.get_part(str(c.inventory[0].part))
-	var faulty: bool = str(c.inventory[0].get("fault", "")) != ""
-	assert_eq(cost[0], maxi(10, ceili((Repair.price(part, c.inventory[0].get("line"), 70.0) + (PartLine.price(part, c.inventory[0].get("line")) * Land.REBUILD_CHECK if faulty else 0.0)) / 5.0) * 5), "the bench prices wear like the workshop")
-	assert_almost_eq(float(cost[1]), Repair.hours(part, 70.0) + (Land.FAULT_HOURS if faulty else 0.0), 0.01)
-	c.inventory[0].fault = "something hidden"
+	var line_price := float(PartLine.price(part, c.inventory[0].get("line")))
+	assert_gte(int(cost[0]), Repair.price(part, c.inventory[0].get("line"), 70.0) + int(line_price * Land.REBUILD_CHECK), "never cheaper than the workshop + the fault check")
+	assert_gte(int(cost[0]), int(line_price * (Land.REBUILD_SHARE * 0.7 + Land.REBUILD_CHECK)), "nor than the bench rate")
+	assert_gte(float(cost[1]), Repair.hours(part, 70.0) + Land.FAULT_HOURS - 0.25, "nor quicker")
 	var money := c.money
 	var hours := c.hours_left
 	assert_eq(Land.rebuild(c, 0), "")
