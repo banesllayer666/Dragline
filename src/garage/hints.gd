@@ -18,7 +18,7 @@ const ALL := {
 	"testdrive": ["Try it first", "The road by the old airfield is always free. Change one thing, drive, look at the slip: that is how you find what your car likes."],
 	"tune": ["Tuning", "Settings cost nothing. Start with the launch revs: high enough to pull, low enough not to spin. Then measure on the dyno."],
 	"dyno": ["The dyno", "The curve shows power at every engine speed. Shift a little after its highest point."],
-	"service": ["Service", "Worn parts lose power and break. Renew the worst one first, and repair faults before you race."],
+	"service": ["Service", "Worn parts lose power and break. Repair the worst one first (cheaper than a new one, but it takes hours), and fix faults with a new part before you race."],
 	"jobs": ["Customers", "Take a job, do it before its day, get paid. The hours come out of your day."],
 	"race": ["Tonight's events", "A test pass is cheap and costs you nothing if you lose. Heads-up is one opponent. Brackets pay best and last longest."],
 	"rival": ["Before you race them", "The odds say who people think will win. Friendly runs cost nothing; on the street you can put up money or your car."],

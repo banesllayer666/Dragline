@@ -2,7 +2,7 @@ extends SceneTree
 ## Pictures of the game's screens without a window: runs the views' own _draw code (and the Control tree) on an
 ## in-memory canvas. A close likeness for checking art and layout, not a pixel-exact screenshot.
 ##   powershell -NoProfile -File tools/preview.ps1 race <venue> <model> <rival model> <out.png> [lanes]
-##   powershell -NoProfile -File tools/preview.ps1 garage <tab> <out.png> [career]
+##   powershell -NoProfile -File tools/preview.ps1 garage <tab> <out.png> [career or a starter id]
 ##   powershell -NoProfile -File tools/preview.ps1 all <folder> [pt]   (every garage screen of a rich career, the sandbox's, title, controls, settings, glossary)
 ##   powershell -NoProfile -File tools/preview.ps1 setup <folder> [pt]   (the Advanced page and the notebook, empty and full)
 ##   powershell -NoProfile -File tools/preview.ps1 book <folder> [pt]    (pictures for the glossary)

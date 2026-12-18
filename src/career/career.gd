@@ -354,9 +354,9 @@ func use_hours_spanning(h: float) -> bool:
 	return true
 
 
-## Hours to put `p` on a car: as listed with its tool, much longer without.
+## Hours to put `p` on a car: as listed with its tool (a factory part by its kind), much longer without.
 func fit_hours(p: Part) -> float:
-	var h := maxf(0.5, p.install_hours) * (RoadWeek.work_factor(self) if on_road() else 1.0)
+	var h := maxf(0.5, Repair.labour_hours(p)) * (RoadWeek.work_factor(self) if on_road() else 1.0)
 	return h if p.required_tool == "" or has_tool(p.required_tool) else maxf(NO_TOOL_MIN, h * NO_TOOL_FACTOR)
 
 
@@ -696,12 +696,19 @@ static func clean_item(item) -> Dictionary:
 const REBUILD := 0.3
 
 
-static func renew_cost(p: Part, line: String, m: CarModel) -> int:
+static func renew_cost(p: Part, line, m: CarModel) -> int:
+	var stock := stock_slot_cost(m, p.slot)
 	if p.price <= 0:
-		return PartLine.scale_price(stock_part_cost(m), line)
+		return PartLine.scale_price(stock, line)
 	if p.slot == "tyres":
 		return PartLine.price(p, line)
-	return maxi(PartLine.scale_price(mini(stock_part_cost(m), p.price), line), ceili(PartLine.price(p, line) * REBUILD / 10.0) * 10)
+	return maxi(PartLine.scale_price(mini(stock, p.price), line), ceili(PartLine.price(p, line) * REBUILD / 10.0) * 10)
+
+
+## A factory part of this kind for the car: a block costs more than shocks (Repair.SLOT_WEIGHT). No car: the cheapest.
+static func stock_slot_cost(m: CarModel, slot: String) -> int:
+	var base := stock_part_cost(m) if m != null else JOB_PART_COST
+	return maxi(5, roundi(base * Repair.weight(slot) / 5.0) * 5)
 
 
 ## What a factory part costs for a car: dear cars have dear parts.

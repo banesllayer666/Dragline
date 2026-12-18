@@ -17,6 +17,9 @@ const SHOPPING: PackedStringArray = ["perf_ignition", "drag_radial", "street_cam
 	"coil_on_plug", "twin_disc", "t76_turbo", "race_fuel", "single_plane", "ladder_bar", "drag_struts", "drag_4spd", "spool_diff", "roller_cam", "nos_triple", "stroker_58", "carbon_panels", "magneto", "cnc_heads", "tunnel_ram",
 	"prog_ignition", "four_link", "pro_slick", "alloy_58", "twin_t58", "methanol_fuel", "triple_disc", "sequential", "slippery"]
 
+## Parts are repaired from this much wear: past CarAge.FRESH_WEAR they cost time, and the dearer the later.
+const REPAIR_FROM := 50.0
+
 var c: Career
 var build: CarBuild
 var who: Dictionary
@@ -112,7 +115,7 @@ func _work() -> void:
 	_book("other work", before)
 
 
-## Faults on the own car are found and mended, worn parts changed when they cost time.
+## Faults on the own car are found and mended (a new part), worn parts repaired once they cost time, worn tyres bought.
 func _repair() -> void:
 	var before := c.money
 	for f in build.faults.duplicate():
@@ -128,14 +131,27 @@ func _repair() -> void:
 			Mishap.patch(build, slot)
 			c.use_hours_spanning(Mishap.PATCH_HOURS)
 			build.apart = build.apart or c.carry_hours > 0.0
-	for slot in build.parts.keys():
-		if float(build.wear.get(slot, 0.0)) > (55.0 if slot in ["tyres", "clutch"] else 75.0):
-			_replace(slot)
+	for slot in Repair.slots_to_repair(build):  # worst first, while there is time and money for it
+		if float(build.wear.get(slot, 0.0)) > REPAIR_FROM:
+			_mend(slot)
+	if float(build.wear.get("tyres", 0.0)) > 55.0 and build.parts.has("tyres"):
+		_replace("tyres")
 	if build.shell > 25.0 and c.hours_left > 0.0 and c.money > Chassis.mend_price(build) + 300 and c.spend(Chassis.mend_price(build), "Weld up"):
 		build.shell = 0.0
 		c.use_hours_spanning(Chassis.MEND_HOURS * (1.0 if c.has_tool("welder") else Career.NO_TOOL_FACTOR))
 		build.apart = build.apart or c.carry_hours > 0.0
 	_book("repairs", before)
+
+
+## A worn part is repaired: cheaper than a new one, but it takes its hours (and may run into tomorrow).
+func _mend(slot: String) -> void:
+	var p: Part = build.parts[slot]
+	var wear := float(build.wear.get(slot, 0.0))
+	var cost := Repair.price(p, build.line_of(slot), wear, build.model)
+	if c.money >= cost + 100 and c.hours_left > 0.0 and c.spend(cost, "Repair"):
+		Repair.apply(build, slot)
+		c.use_hours_spanning(Repair.hours(p, wear, c))
+		build.apart = build.apart or c.carry_hours > 0.0
 
 
 func _replace(slot: String) -> void:
