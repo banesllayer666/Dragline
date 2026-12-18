@@ -1,7 +1,7 @@
 extends SceneTree
 ## The rear views (art_src/cockpits/rears<n>.png, six cars each: magenta background, green paint) as
 ## art/rears/<model>/shell.png and paint.png (the paint in grey, for the car's own colour).
-##   godot --headless --path . -s tools/import_rears.gd
+##   godot --headless --path . -s tools/import_rears.gd [-- 13 14 15]   (only those sheets)
 
 const REAR_W := 120
 const REARS := [
@@ -18,12 +18,21 @@ const REARS := [
 	["vortek_ox", "nordvik_lyn", "kanzai_shogun", "ashdown_bluebird", "vortek_rail", "vortek_outlaw"],
 	["nocturne", "", "", "", "", ""],
 ]
+## The later sheets, by their number: [columns, rows, the cars in reading order ("" = an empty cell)]. Their lines
+## between cells go through the widest stretch of magenta near where an even grid would put them.
+const GRIDS := {
+	13: [3, 4, ["kanzai_bongo", "nordvik_kloss", "vortek_caravan", "vortek_vandal", "nordvik_mus", "vortek_drifter",
+		"brennwald_winter", "kanzai_suzume", "brennwald_konsul", "kanzai_tombo", "delorme_mistral", "vortek_shade"]],
+	14: [3, 3, ["ashdown_rogue", "brennwald_baron", "vortek_behemoth", "kanzai_kamakiri", "vortek_longnose", "delorme_tonnerre", "nordvik_storm", "", ""]],
+	15: [3, 1, ["brennwald_droschke", "vortek_bellaire", "brennwald_duene"]],
+}
 
 
 func _initialize() -> void:
+	var only := OS.get_cmdline_user_args()
 	for k in REARS.size():
 		var path := "res://art_src/cockpits/rears%d.png" % (k + 1 if k < 8 else k)
-		if REARS[k].is_empty() or not FileAccess.file_exists(path):
+		if REARS[k].is_empty() or not FileAccess.file_exists(path) or not (only.is_empty() or only.has(str(k + 1 if k < 8 else k))):
 			continue
 		var img := Image.load_from_file(path)
 		img.convert(Image.FORMAT_RGBA8)
@@ -35,6 +44,26 @@ func _initialize() -> void:
 			var box := _car_box(part)
 			part = part.get_region(box)
 			_save(_keyed(_small(part, Vector2i(REAR_W, roundi(float(REAR_W) * box.size.y / box.size.x)))), "res://art/rears/" + REARS[k][i])
+	for n in GRIDS:
+		var path := "res://art_src/cockpits/rears%d.png" % n
+		if not FileAccess.file_exists(path) or not (only.is_empty() or only.has(str(n))):
+			continue
+		var img := Image.load_from_file(path)
+		img.convert(Image.FORMAT_RGBA8)
+		var cols: int = GRIDS[n][0]
+		var rows: int = GRIDS[n][1]
+		var ids: Array = GRIDS[n][2]
+		var xs := _lines(img, cols, true)
+		var ys := _lines(img, rows, false)
+		for i in ids.size():
+			if ids[i] == "":
+				continue
+			var c := i % cols
+			var r := i / cols
+			var part := img.get_region(Rect2i(xs[c], ys[r], xs[c + 1] - xs[c], ys[r + 1] - ys[r]))
+			var box := _car_box(part)
+			part = part.get_region(box)
+			_save(_keyed(_small(part, Vector2i(REAR_W, roundi(float(REAR_W) * box.size.y / box.size.x)))), "res://art/rears/" + ids[i])
 	print("import_rears: done")
 	quit()
 
@@ -107,6 +136,35 @@ func _save(layers: Array, dir: String) -> void:
 	DirAccess.make_dir_recursive_absolute(dir)
 	layers[0].save_png(dir + "/shell.png")
 	layers[1].save_png(dir + "/paint.png")
+
+
+## Where the cells of a sheet part, across (columns) or down (rows): 0, the lines between, the far edge. Each line
+## sits in the middle of the longest run of pure background within a quarter cell of the even split.
+func _lines(img: Image, n: int, across: bool) -> PackedInt32Array:
+	var size := img.get_width() if across else img.get_height()
+	var other := img.get_height() if across else img.get_width()
+	var out := PackedInt32Array([0])
+	for k in range(1, n):
+		var even := size * k / n
+		var best := Vector2i(even, even)
+		var from := -1
+		for t in range(even - size / n / 4, even + size / n / 4 + 1):
+			var empty := true
+			for u in range(0, other, 2):
+				if not _glass(img.get_pixel(t, u) if across else img.get_pixel(u, t)):
+					empty = false
+					break
+			if empty and from < 0:
+				from = t
+			elif not empty and from >= 0:
+				if t - from > best.y - best.x:
+					best = Vector2i(from, t)
+				from = -1
+		if from >= 0 and even + size / n / 4 + 1 - from > best.y - best.x:
+			best = Vector2i(from, even + size / n / 4 + 1)
+		out.append((best.x + best.y) / 2)
+	out.append(size)
+	return out
 
 
 ## Where the car stands in its cell: the biggest thing that isn't background.

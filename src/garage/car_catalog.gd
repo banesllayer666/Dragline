@@ -9,9 +9,7 @@ const CATEGORIES: PackedStringArray = ["Classic", "Muscle", "Truck", "Hot hatch"
 
 ## Cars whose data is ready but whose pictures (side, front and rear) aren't drawn yet: not in the game until they are.
 ## Remove an id when tools/import_* have brought its pictures in (tests/unit/test_car_roster.gd checks every car that is in).
-const WAITING_FOR_ART: PackedStringArray = ["brennwald_droschke", "kanzai_bongo", "nordvik_kloss", "vortek_caravan", "vortek_vandal", "nordvik_mus",
-	"vortek_drifter", "brennwald_winter", "kanzai_suzume", "brennwald_konsul", "kanzai_tombo", "delorme_mistral", "vortek_shade", "ashdown_rogue",
-	"brennwald_baron", "vortek_behemoth", "kanzai_kamakiri", "vortek_longnose", "delorme_tonnerre", "nordvik_storm", "vortek_bellaire", "brennwald_duene"]
+const WAITING_FOR_ART: PackedStringArray = []
 
 static var _models: Array[CarModel] = []
 static var _secret: Array[CarModel] = []
