@@ -1012,7 +1012,7 @@ func replace_part(slot: String) -> String:
 	var free := Session.under_warranty(slot)
 	var cost := 0 if free else Career.renew_cost(part, line, Session.build.model)
 	var title := PartLine.part_name(part, line)
-	var hours := Session.career.fit_hours(part) if Session.career != null else maxf(0.5, part.install_hours)
+	var hours := Session.career.fit_hours(part) if Session.career != null else maxf(0.5, Repair.labour_hours(part))
 	var why := Session.can_work(hours, cost, true)
 	if why != "":
 		return why
@@ -1023,6 +1023,67 @@ func replace_part(slot: String) -> String:
 	var msg := "Replaced %s: %s, %.1f h" % [title, "free (warranty)" if free else "$%d" % cost, hours]
 	_set_service_result([msg] as Array[String])
 	return msg
+
+
+## Repairs a worn part (Repair): most of its wear goes, for a share of a new one's price and some hours. Faults stay:
+## those need a new part. Long work runs into tomorrow, with the car in pieces until it is done.
+func repair_part(slot: String) -> String:
+	var b := Session.build
+	var part: Part = b.parts.get(slot)
+	if part == null:
+		return "Nothing fitted there"
+	if not Repair.can_repair(part):
+		return "Tyres can't be repaired, only replaced"
+	var wear := float(b.wear.get(slot, 0.0))
+	if not Repair.worn(part, wear):
+		return "Nothing to repair: it is as good as new"
+	var cost := Repair.price(part, b.line_of(slot), wear, b.model)
+	var hours := Repair.hours(part, wear, Session.career)
+	var why := Session.can_work(hours, cost, true)
+	if why != "":
+		return why
+	var title := PartLine.part_name(part, b.line_of(slot))
+	Repair.apply(b, slot)
+	return _repair_done("Repaired %s: %s, %s" % [title, Career.fmt_money(cost), _hours(hours)], cost, hours, "Repair " + title)
+
+
+## Every worn part repaired in one go (tyres are bought): what it costs and takes, [money, hours, parts].
+func repair_all_cost() -> Array:
+	var b := Session.build
+	var money := 0
+	var hours := 0.0
+	var slots := Repair.slots_to_repair(b)
+	for slot in slots:
+		var wear := float(b.wear.get(slot, 0.0))
+		money += Repair.price(b.parts[slot], b.line_of(slot), wear, b.model)
+		hours += Repair.hours(b.parts[slot], wear, Session.career)
+	return [money, hours, slots.size()]
+
+
+## Repairs every worn part at once: one long job that may take days, the car in pieces until it is done.
+func repair_all() -> String:
+	var b := Session.build
+	var slots := Repair.slots_to_repair(b)
+	if slots.is_empty():
+		return "Nothing worn to repair"
+	var all := repair_all_cost()
+	var why := Session.can_work(float(all[1]), int(all[0]), true)
+	if why != "":
+		return why
+	for slot in slots:
+		Repair.apply(b, slot)
+	return _repair_done("Repaired %d parts: %s, %s" % [slots.size(), Career.fmt_money(int(all[0])), _hours(float(all[1]))], int(all[0]), float(all[1]), "Repaired %d parts" % slots.size())
+
+
+func _repair_done(said: String, cost: int, hours: float, what: String) -> String:
+	Session.charge(cost, hours, what, true)
+	var c := Session.career
+	if c != null and c.carry_hours > 0.0:
+		said += ". %.1f h of it goes on tomorrow: the car stays in pieces until then" % c.carry_hours
+	if Net.state == Net.State.ONLINE:
+		Net.send_car()
+	_set_service_result([said] as Array[String])
+	return said
 
 
 ## The way out when a new block or axle is too dear: used pieces from the junkyard. Who has no money still gets it going.
@@ -1297,7 +1358,7 @@ static func _bought_text(what: String) -> String:
 
 ## A new part's price today (25 % off on a sale day).
 func _shop_price(p: Part, line: String) -> int:
-	var price := PartLine.scale_price(p.price if p.price > 0 else Career.stock_part_cost(Session.build.model), line)
+	var price := PartLine.scale_price(p.price if p.price > 0 else Career.stock_slot_cost(Session.build.model, p.slot), line)
 	return roundi(price * Career.SALE_RATE) if Session.career != null and Session.career.sale else price
 
 
@@ -2633,18 +2694,26 @@ func _refresh_service() -> void:
 	var list := Kit.card(_service_box, "", 2)
 	var head := Kit.row(list)
 	head.add_child(Kit.fill(Kit.heading("Wear")))
-	head.add_child(Kit.dim("As new for:" if not away else ""))
+	if not away:
+		var all := repair_all_cost()
+		if int(all[2]) > 0:
+			var every := Kit.button(list, "Repair all %d worn parts, %s, %s" % [all[2], Career.fmt_money(int(all[0])), _hours(float(all[1]))], func(): _say_service(repair_all()))
+			every.tooltip_text = "One long job: when it takes more than today, the car stays in pieces until it is done"
+		list.add_child(Kit.wrapped("Repairing costs less than a new part and takes longer the more worn it is. A repaired part keeps a little wear.", PixelSkin.C_DIM, PixelSkin.SMALL))
 	for slot in Part.SLOTS:
 		if not b.parts.has(slot):
 			continue
 		var wear := float(b.wear.get(slot, 0.0))
-		var r := _wear_row(list, PartText.slot(slot), wear)
-		if away:
+		_wear_row(list, PartText.slot(slot), wear)
+		if away or wear < 1.0:
 			continue
-		var re := Kit.button(r, _replace_price(slot), func(): _say_service(replace_part(slot)))
-		re.custom_minimum_size.x = 62
+		var two := Kit.row(list)
+		two.add_child(Kit.fill(Kit.dim("")))
+		if Repair.worn(b.parts[slot], wear):
+			var fix := Kit.button(two, "Repair " + _repair_price(slot), func(): _say_service(repair_part(slot)))
+			fix.tooltip_text = "Repair the %s: most of the wear goes, faults stay" % _fitted_name(slot)
+		var re := Kit.button(two, "Replace " + _replace_price(slot), func(): _say_service(replace_part(slot)))
 		re.tooltip_text = "A new %s" % _fitted_name(slot)
-		re.disabled = wear < 1.0
 	if b.shell >= 1.0:
 		var body := Kit.card(_service_box, "", 2)
 		var br := _wear_row(body, "Tired body shell", b.shell)
@@ -2674,8 +2743,16 @@ func _show_risks(b: CarBuild) -> void:
 ## What a new part in a slot costs: "$150, 1 h".
 func _replace_price(slot: String) -> String:
 	var p: Part = Session.build.parts[slot]
-	var hours := Session.career.fit_hours(p) if Session.career != null else maxf(0.5, p.install_hours)
+	var hours := Session.career.fit_hours(p) if Session.career != null else maxf(0.5, Repair.labour_hours(p))
 	return "%s, %s" % ["free" if Session.under_warranty(slot) else Career.fmt_money(Career.renew_cost(p, Session.build.line_of(slot), Session.build.model)), _hours(hours)]
+
+
+## What repairing a slot costs: "$22, 2.5 h".
+func _repair_price(slot: String) -> String:
+	var b := Session.build
+	var p: Part = b.parts[slot]
+	var wear := float(b.wear.get(slot, 0.0))
+	return "%s, %s" % [Career.fmt_money(Repair.price(p, b.line_of(slot), wear, b.model)), _hours(Repair.hours(p, wear, Session.career))]
 
 
 static func _hours(h: float) -> String:
@@ -2684,7 +2761,7 @@ static func _hours(h: float) -> String:
 
 ## A refusal is said where the results go (what worked has already been said there).
 func _say_service(answer: String) -> void:
-	if not ["Replaced", "Welded", "Patched", "Cleaned"].any(func(w): return answer.begins_with(w)):
+	if not ["Replaced", "Repaired", "Welded", "Patched", "Cleaned"].any(func(w): return answer.begins_with(w)):
 		_set_service_result([answer] as Array[String])
 
 

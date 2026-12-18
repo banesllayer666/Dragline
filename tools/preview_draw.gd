@@ -18,7 +18,7 @@ func run(p_tree: SceneTree, a: PackedStringArray) -> void:
 			cv.save(a[4])
 		"garage":
 			if a.size() > 3:
-				root.get_node("Session").start_career("normal", 5)
+				root.get_node("Session").start_career("normal", 5, a[3] if a[3] != "career" else "")  # or one of the starters
 				root.get_node("Session").career.money = 60000
 			else:
 				root.get_node("Session").enter_sandbox()
