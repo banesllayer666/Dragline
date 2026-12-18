@@ -20,6 +20,7 @@ A side-scrolling pixel-art drag racing game (Godot 4.8, GDScript): build and tun
 - The engine room: automatics with a converter, boost and ignition for each gear, traction control, four fuels, knocking, engine heat between rounds, spark plugs that show the mixture, rebound and wheelie bar on an Advanced tune page, and a notebook that keeps every run with its tune (`src/garage/fuel.gd`, `knock.gd`, `engine_heat.gd`, `plugs.gd`, `notebook.gd`).
 - Breakdowns: burst tyres, engines, gearboxes, turbos, plugs, clutches, axles, a car that will not start and animals on the road. Worn and badly set up cars earn them, rivals have them too, and Settings, Races turns them down or off (`src/race/mishap.gd`, `src/sim/trouble.gd`).
 - Nights to remember: no two lanes are alike (rubber, bumps), and who chooses depends on how you got there; grudge nights on Thursdays, without clocks, where you bargain over money and the start; Road Week, five strips in five days with one car, a packed boot and a trophy shelf (`src/sim/lanes.gd`, `src/career/grudge_night.gd`, `src/career/road_week.gd`).
+- Starts: green comes on at a different moment every time, a while after the ambers, so a start can only be reacted to, never counted (`src/sim/christmas_tree.gd`).
 - Easier to play: focus and selection look different, every key can be changed (also the pit stop and the menu), the transbrake can be pressed once instead of held, banners name the key to press, and nothing is told by colour alone.
 - Learning: "Learn to race" is a guided first run, short hints come once at every place, and the glossary explains everything with pictures.
 - Languages: English and European Portuguese (`data/lang`, `src/core/lang.gd`); Settings > Language.
@@ -33,5 +34,5 @@ A side-scrolling pixel-art drag racing game (Godot 4.8, GDScript): build and tun
 - Tests (all headless): `powershell -NoProfile -File tools/run_tests.ps1`
 - Build: `powershell -NoProfile -File tools/build.ps1` makes `export/RedlineGarage-<version>-windows.zip` for friends, the Linux friends server and a server pack for ARM (needs Godot's export templates).
 - Design: [docs/superpowers/specs](docs/superpowers/specs).
-- Art: all 81 cars, 31 venues and 8 places have Gemini art — see [docs/art/gemini-briefs.md](docs/art/gemini-briefs.md) (`tools/import_art.gd` cleans a picture into pixel layers).
+- Art: all 81 cars, 31 venues and 8 places have generated art (Gemini; the last 22 cars drawn with ChatGPT through Codex) — see [docs/art/gemini-briefs.md](docs/art/gemini-briefs.md) (`tools/import_art.gd` cleans a picture into pixel layers).
 - Customisation: STYLE tab — paint zones, stripes, number, sponsor decals, wheels, wing, hood scoop, body kit, ride height, tint, exhaust; your driver's nickname and look. Friends see your car online; AI drivers have signature looks.
