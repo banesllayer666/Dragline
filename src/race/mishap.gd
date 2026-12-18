@@ -274,6 +274,10 @@ static func _animal(s: CarSpec, finish_m: float, road: bool, dice: RandomNumberG
 static func before_race(ev: RaceEvent, who: Array, specs: Array[CarSpec], launches := 0) -> void:
 	if ev.mishaps > 0.0 and (ev.online or not is_quiet()):  # friends who may not be troubled yet send no risk
 		var times := ev.mishaps
+		if ev.animal.get("run", -1) == ev.races_run() and who.any(func(i): return ev.entrants[i].is_human):  # set up again (the lanes were chosen)
+			for s in specs:
+				put(s, Trouble.ANIMAL, ev.animal.at_m, ev.animal.strength)
+			return
 		if who.any(func(i): return ev.entrants[i].is_human) and not ev.animal_rolled:
 			ev.animal_rolled = true
 			var dice := _dice([ev.seed, "animal"])
@@ -281,6 +285,7 @@ static func before_race(ev: RaceEvent, who: Array, specs: Array[CarSpec], launch
 				_animal(specs[0], ev.finish_m, ev.on_road, dice)
 				for s in specs:
 					put(s, Trouble.ANIMAL, specs[0].mishap_at_m, specs[0].mishap_strength)
+				ev.animal = {"run": ev.races_run(), "at_m": specs[0].mishap_at_m, "strength": specs[0].mishap_strength}
 				return
 		for k in who.size():
 			var e: Dictionary = ev.entrants[who[k]]
@@ -317,10 +322,13 @@ static func rival_risk(b: CarBuild, s: CarSpec) -> Dictionary:
 
 ## What your game tells the friends' server about the car you bring.
 static func mine() -> Dictionary:
-	if is_quiet():
-		return {}
-	var out := risk(Session.build)
-	out["cylinders"] = maxi(1, EngineVoice.cylinders(EngineVoice.layout(Session.build.model.id)))
+	return {} if is_quiet() else risk_of(Session.build)
+
+
+## The same for any car: for a race for a stake the server works it out itself, from the car that is put up.
+static func risk_of(b: CarBuild) -> Dictionary:
+	var out := risk(b)
+	out["cylinders"] = maxi(1, EngineVoice.cylinders(EngineVoice.layout(b.model.id)))
 	return out
 
 
@@ -463,8 +471,8 @@ const SOOT_SIGN := "The plugs are black with soot"
 ## The same for who looks under Service.
 const MAY := {"tyre": "A tyre bursts", "engine": "The engine lets go", "stuck": "The gearbox sticks", "turbo": "The turbo fails", "plug": "A plug fouls",
 	"no_start": "It won't start", "clutch": "The clutch slips", "axle": "An axle snaps"}
-const BANNERS := {Trouble.TYRE: "A TYRE BURST! Foot off", Trouble.ENGINE: "The engine let go!", Trouble.STUCK: "Stuck in gear! Keep going", Trouble.TURBO: "The turbo failed! No more boost",
-	Trouble.PLUG: "One cylinder is missing: a fouled plug", Trouble.NO_START: "It won't start!", Trouble.CLUTCH: "The clutch slips! Shift up", Trouble.AXLE: "An axle snapped!"}
+const BANNERS := {Trouble.TYRE: "A TYRE BURST! Let go of THROTTLE (%s)", Trouble.ENGINE: "The engine let go!", Trouble.STUCK: "Stuck in gear! Keep going", Trouble.TURBO: "The turbo failed! No more boost",
+	Trouble.PLUG: "One cylinder is missing: a fouled plug", Trouble.NO_START: "It won't start!", Trouble.CLUTCH: "The clutch slips! Shift up (%s)", Trouble.AXLE: "An axle snapped!"}
 const RIVALS := {Trouble.TYRE: "%s burst a tyre!", Trouble.ENGINE: "%s's engine let go!", Trouble.STUCK: "%s is stuck in gear!", Trouble.TURBO: "%s's turbo failed!",
 	Trouble.PLUG: "%s is missing a cylinder", Trouble.NO_START: "%s's car won't start. Wait for it", Trouble.CLUTCH: "%s's clutch slips!", Trouble.AXLE: "%s snapped an axle!"}
 const LAMPS := {Trouble.TYRE: "TYRE", Trouble.ENGINE: "ENGINE", Trouble.STUCK: "GEARBOX", Trouble.TURBO: "BOOST", Trouble.PLUG: "IGNITION", Trouble.NO_START: "STARTER",
@@ -500,6 +508,12 @@ static func odds_text(c: float) -> String:
 	return "about 1 run in %d" % maxi(2, roundi(1.0 / maxf(c, 0.0001)))
 
 
+## The banner of your own car's breakdown, with the key that helps.
+static func banner(kind: int, s: CarSpec) -> String:
+	var text := named(BANNERS[kind], s)
+	return text % KeyBinds.hint("shift_up" if kind == Trouble.CLUTCH else "throttle") if "%s" in text else text
+
+
 static func animal_banner(at_m: float) -> String:
 	var who := Trouble.animal(at_m)
-	return "A %s on the road! Foot off" % who if at_m >= 0.0 else "A %s on the track. The crew is chasing it" % who
+	return "A %s! Let go of THROTTLE (%s)" % [who, KeyBinds.hint("throttle")] if at_m >= 0.0 else "A %s on the track. The crew is chasing it" % who

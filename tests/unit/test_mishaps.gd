@@ -288,7 +288,7 @@ func test_the_rates():
 		sum += c
 		gut.p("fresh %s: 1 in %.0f" % [b.model.id, 1.0 / c])
 		assert_between(1.0 / c, 100.0, 230.0, b.model.id)
-	assert_between(fresh.size() / sum, 130.0, 175.0, "about one in 150")
+	assert_between(fresh.size() / sum, 130.0, 200.0, "about one in 150, a little less for a car straight from the factory")
 	var old := _worn(QUICK)
 	gut.p("worn and pushed: 1 in %.1f  %s" % [1.0 / Mishap.chance(old), Mishap.chances(old)])
 	assert_between(1.0 / Mishap.chance(old), 6.5, 10.0, "about one in 8")
@@ -351,6 +351,7 @@ func _many(b: CarBuild, n: int, change := Callable()) -> Array:
 	for i in n:
 		ev.seed = i
 		ev.animal_rolled = false
+		ev.animal = {}
 		if change.is_valid():
 			change.call(ev)
 		mine.mishap = 0.0
@@ -654,7 +655,7 @@ func test_every_kind_on_a_test_drive():
 			_play(r)
 			var name: String = Mishap.KEYS.get(kind, "animal")
 			assert_eq(Mishap.of(r.run), kind, name)
-			assert_has(r.mishaps.told, Mishap.BANNERS.get(kind, "A dog on the road! Foot off"), name)
+			assert_has(r.mishaps.told, Mishap.banner(kind, r.run.car.spec) if Mishap.BANNERS.has(kind) else "A dog! Let go of THROTTLE (W)", name)
 			var slip: Array = r.timeslip_panel.lines()
 			assert_true(slip.any(func(l): return l.strip_edges() == r.run.data_log.events[0].text), name)
 			if kind != Trouble.ANIMAL:

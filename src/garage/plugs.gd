@@ -62,7 +62,7 @@ static func words(p: Dictionary) -> String:
 	var out: Array[String] = [MIX_WORDS[p.mix], SPARK_WORDS[p.spark]]
 	if p.specks > 0:
 		out.append(SPECK_WORDS[p.specks])
-	return " ".join(out)
+	return " ".join(out.map(func(x): return Lang.t(x)))
 
 
 # --- the picture ------------------------------------------------------------------------

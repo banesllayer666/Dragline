@@ -96,6 +96,24 @@ static func went_wrong(run: DragRun) -> Array:
 	return out.slice(0, MAX_WRONG)
 
 
+## What goes along when the car is at stake: the best pass over every distance and the newest ones. (The whole book would be too
+## big to send, and a server would have to keep it.)
+const BRIEF := 10
+
+
+static func in_brief(book: Array) -> Array:
+	var best := {}
+	for i in book.size():
+		var d: float = book[i].finish
+		if not best.has(d) or book[i].et < book[best[d]].et:
+			best[d] = i
+	var out := []
+	for i in book.size():
+		if i >= book.size() - BRIEF or best.values().has(i):
+			out.append(book[i])
+	return out
+
+
 # --- settings -------------------------------------------------------------------
 
 ## A tune as it is kept: only what isn't the default, rounded.
@@ -193,7 +211,7 @@ static func changes(book: Array, i: int) -> Array[String]:
 
 static func _change(out: Array[String], f: String, what: String, now: float, was: float) -> void:
 	if absf(now - was) > 0.0005:
-		out.append("%s: %s (was %s)" % [what, value_text(f, now), value_text(f, was)])
+		out.append("%s: %s" % [Lang.t(what), Lang.t("%s (was %s)" % [value_text(f, now), value_text(f, was)])])
 
 
 ## The settings that matter most, each "name value".
@@ -208,7 +226,7 @@ static func in_short(e: Dictionary) -> Array[String]:
 			continue
 		if f in ["front_shock", "rear_shock", "front_rebound", "rear_rebound", "wheelie_bar"] and v == 5:
 			continue
-		out.append("%s %s" % [WORDS[f][0], value_text(f, float(v))])
+		out.append("%s %s" % [Lang.t(WORDS[f][0]), Lang.t(value_text(f, float(v)))])
 	return out
 
 

@@ -28,8 +28,8 @@ const SLIP_FOOT := 0.3
 const SLIP_LIFT_S := 0.25
 ## An animal: how long it is on the road, the time nobody can be blamed for, how long the foot may be down after it, and what
 ## swerving costs. Below SWERVE_FROM it gets out of the way by itself.
-const CROSS_S := 1.25
-const SEE_S := 0.6
+const CROSS_S := 1.6
+const SEE_S := 1.0
 const FOOT_DOWN := 0.25
 const FOOT_S := 0.3
 const SWERVE_FROM := 0.35

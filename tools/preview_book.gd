@@ -62,9 +62,6 @@ func run(p: RefCounted, dir: String, pt := false) -> void:
 	await p._shot(g, dir + "/plugs.png")
 	g.queue_free()
 	# between two rounds: the engine is hot
-	var night: RefCounted = load("res://tools/preview_nights.gd").new()
-	night.p = p
-	night.dir = dir
 	var ev := RaceEvent.best_of_3(RaceEvent.human_entrant("You", s.build), RaceEvent.ai_entrant(AiProfile.get_profile("regular")), 5)
 	s.venue_id = "harlan_dragway"
 	s.event = ev
@@ -73,8 +70,8 @@ func run(p: RefCounted, dir: String, pt := false) -> void:
 	root.add_child(r)
 	r.set_physics_process(false)
 	await p.tree.process_frame
-	if r.lane_card != null:
-		r.take_lane(Lanes.LEFT, 5)
+	if r.get("lane_card") != null:  # (0.18's lanes: the left one)
+		r.call("take_lane", 0, 5)
 	r.human_input_override = AiDriver.new(AiProfile.get_profile("regular"), 5).input_for
 	var n := 0
 	while not r._results_shown and n < 120 * 60:
@@ -84,14 +81,14 @@ func run(p: RefCounted, dir: String, pt := false) -> void:
 	r.pit_open()
 	for i in 4:
 		await p.tree.process_frame
-	night._draw_race(r, "heat")
+	_draw_race(p, r, dir + "/heat.png")
 	r.queue_free()
 
 
 func _part(p: RefCounted, g: Control, slot: String, id: String, path: String) -> void:
 	g.close_window()
 	g.open_window("parts")
-	g._slot_select.select(Part.SLOTS.find(slot))
+	g.show_slot(slot)
 	g._refresh_parts()
 	for i in g._part_list.item_count:
 		if id != "" and str(g._part_list.get_item_metadata(i).id) == id:
@@ -99,3 +96,37 @@ func _part(p: RefCounted, g: Control, slot: String, id: String, path: String) ->
 			g._refresh_parts()
 			break
 	await p._shot(g, path)
+
+
+## The race as it stands, with the pit stop over it.
+func _draw_race(p: RefCounted, r: Node, path: String) -> void:
+	var cv = p.Canvas.new()
+	var cam: Vector2 = r.camera.position
+	var bd: Object = p._on_canvas("res://src/race/backdrop_view.gd", cv)
+	for k in ["venue_id", "scroll_x", "ground_y"]:
+		bd.set(k, r.backdrop.get(k))
+	bd._draw_backdrop()
+	var tv: Object = p._on_canvas("res://src/race/track_view.gd", cv)
+	for k in ["venue_id", "finish_m", "flag_start", "lane_count", "lane_spacing", "inks", "bumps", "stands"]:
+		if k in r.track_view and k in tv:
+			tv.set(k, r.track_view.get(k))
+	cv.at = Vector2(240, 135) - cam
+	tv._draw()
+	for from in r.lane_views:
+		var v: Object = p._on_canvas("res://src/race/car_view.gd", cv)
+		for k in ["model_id", "livery", "label", "tyre_part"]:
+			v.set(k, from.get(k))
+		cv.at = Vector2(240, 135) - cam + from.position
+		v._draw()
+	cv.at = Vector2.ZERO
+	var hud: Object = p._on_canvas("res://src/race/hud.gd", cv)
+	for k in ["run", "lanes", "human_lane", "watch_text", "lane_text", "start_hint", "ahead", "slip_out", "revs", "display_speed_mps"]:
+		if k in r.hud and k in hud:
+			hud.set(k, r.hud.get(k))
+	hud._draw()
+	if r.timeslip_panel.visible:
+		var slip: Object = p._on_canvas("res://src/race/timeslip_panel.gd", cv)
+		slip._lines = r.timeslip_panel.lines()
+		slip._draw()
+	p._controls(cv, r._ui)
+	cv.save(path)

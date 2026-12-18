@@ -13,6 +13,7 @@ const PAGES: Array = [
 	["start", "The start", ["Most races are won in the first two seconds.",
 		"* Burnout: hold THROTTLE and TRANSBRAKE together before you line up, until the tyres are in the green. See Tyre temperature.", "* Roll up with THROTTLE until both white lamps are lit. Now you are staged.",
 		"* Hold TRANSBRAKE and give full THROTTLE: the engine pulls, the car stays.", "* Let go of TRANSBRAKE on green. Before green is a red light, and a red light loses.",
+			"* Two keys at once are hard to hold? Under Settings, Races, the transbrake can take one press to hold and the next to let go.",
 		"On a full tree three amber lamps light one by one, half a second apart. On a pro tree all three light together and green comes 0.4 seconds later. On the street somebody drops a flag, and you never know when."]],
 	["tyres", "Tyre temperature", ["Rubber has a temperature it likes. The thermometer beside the starting lights shows it in green.", "* Too cold: up to 6% of the grip is missing.", "* In the green: the best they can do.", "* Too hot: they turn greasy, and every degree makes it worse. Badly overheated tyres are far worse than cold ones.",
 		"* Street tyres are ready after a second. Drag radials need more, slicks the most, and their green zone is narrower.", "* The hotter the track, the shorter the burnout. On a cold night it takes much longer.", "They cool down while you wait, so a little over is fine if your rival takes their time. Roll up, stage and go."]],
@@ -99,6 +100,8 @@ const PAGES: Array = [
 var _list: ItemList
 var _page: VBoxContainer
 var _scroll: ScrollContainer
+## Less than a pixel that the stick still owes.
+var _turned := 0.0
 
 
 func _init() -> void:
@@ -118,7 +121,7 @@ func _ready() -> void:
 	add_child(head)
 	_list = ItemList.new()
 	_list.position = Vector2(8, 26)
-	_list.size = Vector2(134, 212)
+	_list.size = Vector2(134, 216)
 	for p in PAGES:
 		_list.add_item(p[1])
 	_list.add_item("Thanks")
@@ -134,7 +137,10 @@ func _ready() -> void:
 	_page.add_theme_constant_override("separation", 4)
 	_scroll.add_child(_page)
 	var b := Kit.button(self, "Back", close)
-	b.position = Vector2(8, 244)
+	b.position = Vector2(8, 246)
+	var how := Kit.dim("Left and right turn the page", PixelSkin.SMALL)
+	how.position = Vector2(46, 249)
+	add_child(how)
 	_list.select(0)
 	show_page(0)
 	_list.grab_focus.call_deferred()
@@ -187,7 +193,24 @@ func close() -> void:
 	queue_free()
 
 
+## The list keeps up and down; left and right (or the page keys, or the right stick) move what is beside it.
 func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
 		close()
+		return
+	for a in [["ui_right", 60.0], ["ui_left", -60.0], ["ui_page_down", 200.0], ["ui_page_up", -200.0]]:
+		if event.is_action_pressed(a[0], true):
+			_scroll.scroll_vertical += roundi(a[1])
+			get_viewport().set_input_as_handled()
+			return
+
+
+func _process(delta: float) -> void:
+	var y := 0.0
+	for pad in Input.get_connected_joypads():
+		y += Input.get_joy_axis(pad, JOY_AXIS_RIGHT_Y)
+	if absf(y) > 0.2:
+		_turned += y * 260.0 * delta
+		_scroll.scroll_vertical += int(_turned)
+		_turned -= int(_turned)

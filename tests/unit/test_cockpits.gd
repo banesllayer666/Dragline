@@ -17,7 +17,8 @@ func test_every_car_has_its_own():
 		looks[JSON.stringify(CockpitData.of(m.id))] = m.id
 	assert_eq(looks.size(), CarCatalog.all().size(), "no two cars share an interior")
 	for id in CockpitData.CARS:
-		assert_not_null(CarCatalog.get_model(id), id)
+		if not CarCatalog.WAITING_FOR_ART.has(id):  # (their interiors are ready, the cars come with their pictures)
+			assert_not_null(CarCatalog.get_model(id), id)
 
 
 func test_the_interior_fits_the_car():

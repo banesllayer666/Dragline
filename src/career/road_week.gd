@@ -142,6 +142,8 @@ static func refusal(c: Career, b: CarBuild) -> String:
 		return "Your car is impounded until the end of day %d" % c.world.impound_until
 	if c.carry_hours > 0.0:
 		return "There is work to finish in the garage first: %.1f h. End the day for a fresh start" % c.carry_hours
+	if Mishap.refusal(b) != "":
+		return Mishap.refusal(b)
 	var no := Under.strip_refusal(b, false)
 	if no != "":
 		return no
@@ -539,6 +541,8 @@ static func arrival(c: Career, b: CarBuild, how: String) -> float:
 static func drive(c: Career, b: CarBuild, how: String) -> String:
 	if not is_on(c) or c.road.stage != "morning" or not PACES.has(how):
 		return "You are there already"
+	if laid_up(c, b) != "":
+		return "The car doesn't run without another %s" % noun(laid_up(c, b))
 	var r := c.road
 	r.said = []
 	var km := leg_km(c)
@@ -797,7 +801,13 @@ static func _leave_fault(c: Career, b: CarBuild, slot: String) -> void:
 
 ## The place on the car that keeps it from running, or "": the part there is finished, and none has been fitted since.
 static func laid_up(c: Career, b: CarBuild) -> String:
-	if not is_on(c) or c.road.laid == "":
+	if not is_on(c):
+		return ""
+	if b.has_fault(Mishap.ENGINE_FAULT):  # broken on a pass
+		return "short_block"
+	if b.has_fault(Mishap.AXLE_FAULT):
+		return "differential"
+	if c.road.laid == "":
 		return ""
 	if float(b.wear.get(c.road.laid, 0.0)) < 99.5:
 		c.road.laid = ""
@@ -932,12 +942,17 @@ static func patch_hours(c: Career) -> float:
 	return PATCH_H * work_factor(c)
 
 
+## Small enough for hoses and fuses: not what a run broke for good, but plugs can be cleaned.
+static func mendable(f: Fault) -> bool:
+	return f.slot in PATCHABLE and (not f.earned or f.id == Mishap.PLUG_FAULT)
+
+
 ## Mends one known fault in something small with the hoses and fuses. "" or why not.
 static func patch(c: Career, b: CarBuild, fault: String) -> String:
 	var f := FaultCatalog.get_fault(fault)
 	if not is_on(c) or f == null or not b.has_fault(fault):
 		return "Nothing to mend"
-	if not f.slot in PATCHABLE:
+	if not mendable(f):
 		return "That takes another %s" % noun(f.slot)
 	if int(c.road.patches) < 1:
 		return "No hoses and fuses left"
@@ -957,7 +972,7 @@ static func favour_part(c: Career, b: CarBuild) -> Dictionary:
 	var worst := ""
 	var most := 25.0
 	for slot in b.parts:
-		var w := float(b.wear.get(slot, 0.0)) + (40.0 if b.faults.any(func(f): return f.diagnosed and FaultCatalog.get_fault(f.id).slot == slot) else 0.0) + (200.0 if slot == c.road.laid else 0.0)
+		var w := float(b.wear.get(slot, 0.0)) + (40.0 if b.faults.any(func(f): return f.diagnosed and FaultCatalog.get_fault(f.id).slot == slot) else 0.0) + (200.0 if slot == laid_up(c, b) else 0.0)
 		if b.uses(slot) and PART_KG.has(slot) and not slot in ["short_block", "heads"] and w > most:
 			most = w
 			worst = slot
@@ -1145,8 +1160,8 @@ static func clean_cups(list) -> Array[Dictionary]:
 	for d in list if list is Array else []:
 		if not (d is Dictionary) or d.get("what") != "road_week" or not ["day", "place", "avg"].all(func(k): return Career._num(d.get(k))) or not (d.get("class") is String) or not Ghost.CLASSES.has(d["class"]):
 			continue
-		out.append({"what": "road_week", "day": int(d.day), "region": d.region if d.get("region") is String else "", "class": d["class"], "place": clampi(int(d.place), 1, FIELD + 1), "avg": float(d.avg),
-			"car": d.car if d.get("car") is String else ""})
+		out.append({"what": "road_week", "day": int(d.day), "region": d.region.left(40) if d.get("region") is String else "", "class": d["class"], "place": clampi(int(d.place), 1, FIELD + 1), "avg": float(d.avg),
+			"car": d.car.left(40) if d.get("car") is String else ""})
 	return out
 
 
@@ -1165,7 +1180,7 @@ static func _clean_last(d) -> Dictionary:
 	for x in d.rows if d.get("rows") is Array else []:
 		if x is Dictionary and x.get("id") is String and x.get("name") is String and Career._num(x.get("avg")) and Career._num(x.get("out")):
 			rows.append({"id": x.id, "name": x.name, "times": _times(x.get("times")), "avg": float(x.avg), "out": int(x.out), "why": str(x.get("why", "")), "style": str(x.get("style", ""))})
-	return {"day": int(d.day), "region": d.region if d.get("region") is String else "", "class": d["class"], "days": clampi(int(d.days), 0, DAYS), "place": clampi(int(d.place), 0, FIELD + 1), "avg": float(d.avg), "pay": int(d.pay),
+	return {"day": int(d.day), "region": d.region.left(40) if d.get("region") is String else "", "class": d["class"], "days": clampi(int(d.days), 0, DAYS), "place": clampi(int(d.place), 0, FIELD + 1), "avg": float(d.avg), "pay": int(d.pay),
 		"why": str(d.get("why", "")), "rows": rows}
 
 

@@ -3,7 +3,7 @@ extends Node
 ##   --selftest                          checks the game's content is all there, then quits
 ##   --server --key <key> [--port 7777]  runs the friends server (key also from RG_KEY)
 
-const CARS := 81
+const CARS := 59  ## and 22 more when their pictures are drawn (CarCatalog.WAITING_FOR_ART)
 const PARTS := 200
 const DRIVERS := 48
 const VENUES := 29
@@ -41,7 +41,7 @@ func _ready() -> void:
 			printerr("Can't listen on port %d" % o.port)
 			get_tree().quit(1)
 			return
-		print("Redline Garage friends server %s listening on port %d" % [NetProtocol.VERSION, o.port])
+		print("Redline Garage friends server %s listening on port %d" % [NetProtocol.version(), o.port])
 
 
 ## Only a game with a window follows the monitor (not servers, tests or the self-test).

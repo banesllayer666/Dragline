@@ -90,5 +90,7 @@ static func clean(g) -> Dictionary:
 			return {}
 		last = float(g.d[i])
 	spec.mishap = 0.0  # what the car can do, not what happened to it
+	var d: Array = g.d.map(func(x): return snappedf(float(x), 0.01))  # as from_run writes them: no digits that only take room
+	var v: Array = g.v.map(func(x): return snappedf(float(x), 0.1))
 	return {"name": str(g.get("name", "")).left(16), "et": float(g.et), "rt": float(g.rt), "mph": float(g.mph), "car": NetProtocol.spec_to_dict(spec),
-		"look": Livery.from_dict(g.get("look")).to_dict(), "start": float(g.start), "front0": float(g.front0), "d": g.d, "v": g.v}
+		"look": Livery.from_dict(g.get("look")).to_dict(), "start": float(g.start), "front0": float(g.front0), "d": d, "v": v}

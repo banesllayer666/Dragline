@@ -19,7 +19,7 @@ func _init(seed := 1) -> void:
 func join(peer: int, name: String, spec: CarSpec = null) -> void:
 	clients[peer] = {"bot": NetBot.new(), "race": null, "races": 0, "results": [], "connected": true,
 		"auto_next": true, "rewrite": Callable(), "inbox": []}
-	lobby.handle(peer, {"t": "hello", "name": name, "key": "key", "version": NetProtocol.VERSION})
+	lobby.handle(peer, {"t": "hello", "name": name, "key": "key", "version": NetProtocol.version()})
 	if spec != null:
 		lobby.handle(peer, {"t": "set_car", "car": NetProtocol.spec_to_dict(spec)})
 

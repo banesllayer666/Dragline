@@ -26,6 +26,14 @@ static func to_dict(build: CarBuild, livery: Livery) -> Dictionary:
 	return d
 
 
+## The car of `d` (to_dict) as it is put up against a friend's: with its notebook in brief.
+static func for_stake(d: Dictionary) -> Dictionary:
+	var out := d.duplicate()
+	if out.get("notebook") is Array:
+		out["notebook"] = Notebook.in_brief(out.notebook)
+	return out
+
+
 ## The car in `d`, or null if its model, parts or tune can't be used.
 static func parse(d) -> CarBuild:
 	if not (d is Dictionary):
@@ -70,7 +78,7 @@ static func parse(d) -> CarBuild:
 	_parse_wear_and_faults(b, d)
 	b.apply_clamp()
 	b.notebook = Notebook.clean(d.get("notebook"))
-	b.honours = RoadWeek.clean_cups(d.get("honours"))
+	b.honours = RoadWeek.clean_cups(d.get("honours")).slice(-20)  # a car can come from a friend, so it has a size
 	return b
 
 

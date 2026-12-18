@@ -10,6 +10,9 @@ const PAGES := [["sound", "Sound"], ["picture", "Picture"], ["races", "Races"], 
 const BREAKDOWNS := [["Off", "Nothing breaks on a run. Parts still wear, and faults still come."],
 	["Rare", "About a third as often as in real life."],
 	["Realistic", "As often as you earn it: a fresh car about once in 150 runs, a worn-out one that is pushed hard once in 8."]]
+## Settings.brake_once: what each way is called, and what it means.
+const BRAKES := [["Hold", "It brakes as long as you hold it down, and you leave when you let go."],
+	["Press once", "One press and it holds, the next one lets go: never two things to hold at once. The same on a gamepad."]]
 const VOLUME_NAMES := {"volume": "Everything", "volume_engines": "Engines", "volume_effects": "Tools, tyres, buttons", "volume_ambience": "Surroundings"}
 
 ## What can be pressed, by name ("sound", "Full screen", "volume", ...).
@@ -80,6 +83,14 @@ func show_page(id: String) -> void:
 			_body.add_child(Kit.wrapped("Tyres, engine, gearbox, turbo, plugs, starter, clutch, axle, and animals on the road. Never in your first two races. Rivals have them too.", PixelSkin.C_DIM, PixelSkin.SMALL))
 			if Mishap.setting() != Settings.breakdowns:
 				_body.add_child(Kit.wrapped("A Hardcore career is always realistic.", PixelSkin.C_ACCENT, PixelSkin.SMALL))
+			var brake := Kit.row(_body)
+			brake.add_child(Kit.fill(Kit.text("Transbrake")))
+			for i in BRAKES.size():
+				var b := Kit.button(brake, BRAKES[i][0], set_brake.bind(i == 1))
+				boxes[BRAKES[i][0]] = b
+				if int(Settings.brake_once) == i:
+					b.add_theme_stylebox_override("normal", PixelSkin.button_box("pressed"))
+			_body.add_child(Kit.wrapped(BRAKES[int(Settings.brake_once)][1], PixelSkin.C_DIM, PixelSkin.SMALL))
 		"language":
 			var r := Kit.row(_body)
 			r.add_child(Kit.fill(Kit.text("Language")))
@@ -95,7 +106,7 @@ func show_page(id: String) -> void:
 				Settings.hints_seen.clear()
 				Settings.hints = true
 				Settings.save()
-				show_page("language"))
+				_show_again("language", "again"))
 			_body.add_child(Kit.wrapped("The glossary in the menu explains everything, with pictures.", PixelSkin.C_DIM, PixelSkin.SMALL))
 
 
@@ -103,13 +114,25 @@ func set_language(id: String) -> void:
 	Settings.language = id
 	Settings.save()
 	Lang.apply()
-	show_page("language")
+	_show_again("language", id)
 
 
 func set_breakdowns(to: int) -> void:
 	Settings.breakdowns = clampi(to, 0, 2)
 	Settings.save()
-	show_page("races")
+	_show_again("races", BREAKDOWNS[Settings.breakdowns][0])
+
+
+func set_brake(once: bool) -> void:
+	Settings.brake_once = once
+	Settings.save()
+	_show_again("races", BRAKES[int(once)][0])
+
+
+## The page is built anew, and with it the button that was pressed: the keyboard goes on standing there.
+func _show_again(id: String, on: String) -> void:
+	show_page(id)
+	boxes[on].grab_focus()
 
 
 func _volume_row(id: String) -> void:

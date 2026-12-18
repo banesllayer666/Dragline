@@ -80,6 +80,8 @@ static func _air(ev: RaceEvent) -> float:
 
 ## Your car comes back from a run of `ev`: hotter, less what the way back and lining up again take away.
 static func ran(ev: RaceEvent, b: CarBuild) -> void:
+	if b.model.is_electric():
+		return  # no engine to keep warm
 	ev.engine_c = cooled(b, after_run(b, ev.engine_c, _air(ev)), TURNAROUND_MIN, _air(ev))
 	ev.iced = false
 

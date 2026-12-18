@@ -53,6 +53,8 @@ var mishaps := 0.0
 var animals := true
 var on_road := false
 var animal_rolled := false
+## The animal of this event: {"run" (races_run), "at_m", "strength"}. It stays if the same race is set up again.
+var animal := {}
 var online := false
 
 ## Standard bracket placement by bracket size: seed 1 meets the last seed, and the top two seeds
@@ -184,6 +186,11 @@ func report(order: Array) -> void:
 
 ## Simulates a race between AI entrants and returns the finishing order.
 func simulate_ai_only_race(race_def: Dictionary) -> Array[int]:
+	return ai_race_order(race_def, run_ai_race(ai_race(race_def)))
+
+
+## The same in three steps, so a server can do the middle one, which takes long, on another thread: everything the race needs...
+func ai_race(race_def: Dictionary) -> Dictionary:
 	var idx: Array = race_def.entrants
 	var specs: Array[CarSpec] = []
 	var profiles: Array[AiProfile] = []
@@ -193,12 +200,20 @@ func simulate_ai_only_race(race_def: Dictionary) -> Array[int]:
 		specs.append(race_spec(idx[k]))
 		profiles.append(e.profile if e.profile != null else AiProfile.get_profile("regular"))
 	Mishap.before_race(self, idx, specs)
-	var dl := race_dials(idx)
-	var race := AiDriver.simulate(specs, profiles, race_seed(), tree_type, [], finish_m, race_delays(idx), dl)
+	return {"specs": specs, "profiles": profiles, "seed": race_seed(), "tree": tree_type, "finish_m": finish_m, "delays": race_delays(idx), "dials": race_dials(idx)}
+
+
+## ...the race itself, which touches nothing else...
+static func run_ai_race(r: Dictionary) -> MultiRace:
+	return AiDriver.simulate(r.specs, r.profiles, r.seed, r.tree, [], r.finish_m, r.delays, r.dials)
+
+
+## ...and who came in where, for report().
+func ai_race_order(race_def: Dictionary, race: MultiRace) -> Array[int]:
 	lanes.note(self, race_def, race)
 	var order: Array[int] = []
 	for r in race.results():
-		order.append(int(idx[r.lane]))
+		order.append(int(race_def.entrants[r.lane]))
 	return order
 
 

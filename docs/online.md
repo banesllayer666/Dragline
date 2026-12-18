@@ -43,7 +43,7 @@ One TCP port; it speaks WebSocket, so it works on a LAN, over Tailscale, or behi
 
 ## Ladder and ghosts
 
-Every complete quarter-mile you drive while connected counts for the **friends ladder** (your best per class: Street, Sport, Open by power to weight). Press a row in the FRIENDS tab to race that run as a ghost. Your own best runs are kept on your PC: RACE tab, **Race your best run**, also offline. The server keeps the ladder in its user folder (`hall_server.json`, or `hall.json` when someone hosts from their game).
+Every complete quarter-mile you drive while connected counts for the **friends ladder** (your best per class: Street, Sport, Open by power to weight). Press a row in the FRIENDS tab to race that run as a ghost. Your own best runs are kept on your PC: RACE tab, **Race your best run**, also offline. The server keeps the ladder in its user folder (`hall_server.json`, or `hall.json` when someone hosts from their game), and the results of stakes beside it in `hall_server_stakes`.
 
 ## Today's run
 
@@ -53,4 +53,4 @@ In test drives **Race against** puts a ghost beside you too: your best run, or t
 
 ## Bets and pink slips between friends
 
-Pick a stake next to **Create room** (heads-up only, both players in a career). Each of you sees the other's car and its value and presses **Accept**; then the host can start. Real career money and cars change hands. Leaving or losing the connection during the race loses; if you missed the result, connect to the same server again and it tells you. If the server crashed, the stake is called off. Until it is settled your car can't be changed, sold or raced.
+Pick a stake next to **Create room** (heads-up only, both players in a career). Each of you sees the other's car and its value and presses **Accept**; then the host can start. The room also says how often cars break down there: that is the host's setting, and it counts for both. The car goes with the best and the newest ten passes of its notebook. Real career money and cars change hands. Leaving or losing the connection during the race loses; if you missed the result, connect to the same server again and it tells you. If the server crashed, or stood still and cut one of you off, the stake is called off. Until it is settled your car can't be changed, sold or raced.

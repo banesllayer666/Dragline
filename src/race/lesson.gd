@@ -19,6 +19,14 @@ const STEPS: Array = [
 	["read", "In a real race somebody stands beside you, and whoever is first over the line wins. {view} puts you in the driver's seat. Esc opens the menu, also to give up a race."],
 ]
 
+## The same steps when one press holds the transbrake (Settings.brake_once).
+const ONCE := {
+	"warm": "First warm the tyres. Press TRANSBRAKE ({transbrake}) once, then hold THROTTLE ({throttle}) until the thermometer beside the lights is in the green. Cold tyres slip, and too hot ones are greasy.",
+	"staged": "Press TRANSBRAKE ({transbrake}) again to let go of the car. Now roll to the line: hold THROTTLE ({throttle}) until both white lamps on the lights are lit.",
+	"tree": "You are staged. Let go of THROTTLE, then press TRANSBRAKE ({transbrake}) once. It keeps the car where it is.",
+	"running": "Full THROTTLE ({throttle}) now. Press TRANSBRAKE ({transbrake}) again when the lamps turn green, not before!",
+}
+
 var step := 0
 var _box := PanelContainer.new()
 var _text := Kit.wrapped("")
@@ -90,7 +98,7 @@ func _show() -> void:
 	for a in ["throttle", "transbrake", "shift_up", "view"]:
 		keys[a] = KeyBinds.hint(a)
 	_count.text = "Step %d of %d" % [step + 1, STEPS.size()]
-	_text.text = Lang.t(STEPS[step][1]).format(keys)
+	_text.text = Lang.t(ONCE.get(STEPS[step][0], STEPS[step][1]) if Settings.brake_once else STEPS[step][1]).format(keys)
 	Kit.clear(_row)
 	if STEPS[step][0] == "read":
 		var last := step == STEPS.size() - 1

@@ -27,13 +27,16 @@ static var show_all := false
 ## What can go wrong on a run (Mishap): 0 = nothing, 1 = rare, 2 = realistic. Hardcore careers are always realistic.
 static var breakdowns := 2
 
+## The transbrake: hold it down (false), or one press to hold and one to let go.
+static var brake_once := false
+
 const VOLUMES: PackedStringArray = ["volume", "volume_engines", "volume_effects", "volume_ambience"]
 
 
 static func save(path := PATH) -> Error:
 	return SafeFile.write(path, JSON.stringify({"keys": KeyBinds.to_dict(), "shake": shake, "calm": calm, "fullscreen": fullscreen, "driver_view": driver_view,
 		"volume": volume, "volume_engines": volume_engines, "volume_effects": volume_effects, "volume_ambience": volume_ambience, "language": language,
-		"hints": hints, "hints_seen": hints_seen, "show_all": show_all, "breakdowns": breakdowns}, "  "))
+		"hints": hints, "hints_seen": hints_seen, "show_all": show_all, "breakdowns": breakdowns, "brake_once": brake_once}, "  "))
 
 
 ## Missing or damaged = defaults.
@@ -41,6 +44,7 @@ static func load_from(path := PATH) -> void:
 	shake = true
 	calm = false
 	fullscreen = true
+	brake_once = false
 	if not SafeFile.exists(path):
 		return
 	var json := JSON.new()
@@ -59,6 +63,7 @@ static func load_from(path := PATH) -> void:
 	show_all = json.data.get("show_all") is bool and json.data.show_all
 	var b = json.data.get("breakdowns")
 	breakdowns = clampi(int(b), 0, 2) if b is float or b is int else 2
+	brake_once = json.data.get("brake_once") is bool and json.data.brake_once
 	hints_seen.clear()
 	if json.data.get("hints_seen") is Array:
 		for h in json.data.hints_seen:

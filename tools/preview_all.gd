@@ -3,10 +3,14 @@ extends RefCounted
 ## sandbox and the title.
 
 
-func run(p: RefCounted, dir: String) -> void:
+func run(p: RefCounted, dir: String, pt := false) -> void:
 	var root: Window = p.root
 	var s: Node = root.get_node("Session")
 	DayEvents.enabled = false
+	Settings.hints = false
+	if pt:
+		Settings.language = "pt_PT"
+		Lang.apply()
 	s.start_career("normal", 7)
 	var c: Career = s.career
 	c.money = 23456
@@ -83,5 +87,18 @@ func run(p: RefCounted, dir: String) -> void:
 	var t2: Control = load("res://src/menu/title.tscn").instantiate()
 	root.add_child(t2)
 	await p._shot(t2, dir + "/title.png")
-	t2.show_controls()
+	var set: SettingsScreen = t2.show_controls()
 	await p._shot(t2, dir + "/controls.png")
+	for page in ["sound", "picture", "races", "language"]:
+		set.show_page(page)
+		await p._shot(t2, dir + "/settings_%s.png" % page)
+	set.show_page("keys")
+	await p._shot(t2, dir + "/keys.png")
+	t2.queue_free()
+	var book := Glossary.new()
+	root.add_child(book)
+	for i in [1, 22]:
+		book.show_page(i)
+		await p._shot(book, dir + "/glossary_%d.png" % i)
+	book._scroll.scroll_vertical = 400
+	await p._shot(book, dir + "/glossary_22_end.png")

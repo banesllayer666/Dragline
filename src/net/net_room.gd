@@ -4,7 +4,8 @@ extends RefCounted
 ## or 8-wide), run one race at a time. Racers simulate their own cars and report results; the
 ## server simulates the AI lanes (official), starts the shared tree, ranks, reports to the event.
 
-enum Phase { IDLE, STAGING, RUNNING, RESULTS, HOLDING }
+## WORKING: races between computer drivers only are being run (Lobby.work).
+enum Phase { IDLE, STAGING, RUNNING, RESULTS, HOLDING, WORKING }
 
 ## AI lanes count as staged this long after the race was sent.
 const AI_READY_S := 3.0
@@ -40,6 +41,9 @@ var stake_id := ""
 ## peer -> the other's car as it was shown when they agreed (see offers_shown).
 var seen := {}
 var _held := {}  ## peer -> true
+## What the others are shown of a staked car, and its chances of breaking down: worked out once, when it is put up.
+var _shown := {}
+var _risks := {}
 
 ## Lanes of the current race: {"entrant", "peer" (0 = AI), "name", "spec", "profile"}.
 var _lanes: Array[Dictionary] = []
@@ -200,7 +204,29 @@ func tick(dt: float) -> void:
 
 
 func _next_race() -> void:
-	var r := event.pending_human_race()
+	_skip_computer_races(_send_race)
+
+
+## Runs what is to be raced before somebody's turn comes, then calls `then` with that race ({} = the event is over).
+func _skip_computer_races(then: Callable) -> void:
+	phase = Phase.WORKING
+	var r := event.next_race()
+	if r.is_empty() or r.entrants.any(func(i): return event.entrants[i].is_human):
+		then.call(r)
+		return
+	var race := event.ai_race(r)
+	lobby.work(func(): return RaceEvent.run_ai_race(race), func(run):
+		if not is_gone():
+			event.report(event.ai_race_order(r, run))
+			_skip_computer_races(then))
+
+
+## Everybody left while something was being worked out.
+func is_gone() -> bool:
+	return members.is_empty()
+
+
+func _send_race(r: Dictionary) -> void:
 	if r.is_empty():
 		_finish_event("Final standings", [])
 		return
@@ -216,8 +242,9 @@ func _next_race() -> void:
 	var has_ai := false
 	var specs: Array[CarSpec] = []
 	for i in r.entrants:
-		var risk_of: Dictionary = lobby.players.get(event.entrants[i].get("peer", 0), {}).get("risk", {})
-		event.entrants[i]["risk"] = risk_of  # as their car is now
+		var of: int = event.entrants[i].get("peer", 0)
+		var risk_of: Dictionary = lobby.players.get(of, {}).get("risk", {})
+		event.entrants[i]["risk"] = _risks.get(of, risk_of)  # as their car is now; at stake nobody has to be believed
 		specs.append(event.entrant_spec(i).duplicate() if event.mishaps > 0.0 else event.entrant_spec(i))
 	Mishap.before_race(event, r.entrants, specs)
 	_animal_until = MultiRace.waits_for_animal(specs)
@@ -263,9 +290,9 @@ func _start_tree() -> void:
 	var delay := lobby.rng.randf_range(DragRun.TREE_DELAY_MIN_S, DragRun.TREE_DELAY_MAX_S)
 	for m in members:
 		lobby.send(m, {"t": "tree", "race_id": race_id, "delay_s": delay, "out": out})
-	_simulate_ai_lanes()
 	phase = Phase.RUNNING
 	_tree_at = _clock
+	_simulate_ai_lanes()
 	_check_done()
 
 
@@ -280,7 +307,14 @@ func _simulate_ai_lanes() -> void:
 			lanes.append(k)
 	if lanes.is_empty():
 		return
-	var race := AiDriver.simulate(specs, profiles, _seed, ChristmasTree.TreeType.PRO, lanes)
+	var race_seed := _seed
+	var of := race_id
+	lobby.work(func(): return AiDriver.simulate(specs, profiles, race_seed, ChristmasTree.TreeType.PRO, lanes), func(race):
+		if not is_gone() and race_id == of:
+			_take_ai_lanes(race, lanes))
+
+
+func _take_ai_lanes(race: MultiRace, lanes: Array) -> void:
 	for j in lanes.size():
 		var e := RaceRules.entry_for(race.lanes[j], lanes[j])
 		var slip := race.lanes[j].timeslip
@@ -290,6 +324,7 @@ func _simulate_ai_lanes() -> void:
 		if e.total_s == INF or e.red_light:
 			e.total_s = INF
 		_entries[lanes[j]] = e
+	_check_done()
 
 
 func _check_done() -> void:
@@ -309,8 +344,13 @@ func _finish_race() -> void:
 		order.append(int(_lanes[e.lane].entrant))
 		rows.append({"place": e.place, "name": _lanes[e.lane].name, "text": _row_text(e)})
 	event.report(order)
-	if not event.is_done() and not _any_human_alive():
-		event.pending_human_race()  # the rest are AI-only races: run them now
+	if event.is_done() or _any_human_alive():
+		_show_results(rows)
+	else:
+		_skip_computer_races(func(_r): _show_results(rows))  # the rest are races between computer drivers
+
+
+func _show_results(rows: Array) -> void:
 	if event.is_done():
 		_finish_event(_label, rows)
 		return
@@ -368,7 +408,10 @@ func _lane_of(peer: int) -> int:
 
 
 func _dnf(lane: int, reason: String) -> Dictionary:
-	return {"lane": lane, "total_s": INF, "red_light": false, "foul_s": 0.0, "dnf": true, "reason": reason}
+	var e := {"lane": lane, "total_s": INF, "red_light": false, "foul_s": 0.0, "dnf": true, "reason": reason}
+	if lobby.is_shaky() and reason in ["Disconnected", "Didn't stage", "No result"]:
+		e["cut_off"] = true  # by us, most likely
+	return e
 
 
 ## A racer's reported result as a ranking entry; implausible numbers are a "Bad result".
@@ -419,9 +462,16 @@ static func _row_text(e: Dictionary) -> String:
 func offers_shown() -> Dictionary:
 	var out := {}
 	for peer in offers:
-		var b := CarSave.parse(offers[peer])
-		out[str(peer)] = {"model": b.model.display_name, "value": Career.car_value(b), "class": Ghost.car_class(b.to_spec())}
+		out[str(peer)] = _shown[peer]
 	return out
+
+
+## `peer` puts up this car (CarSave data, cleaned).
+func offer(peer: int, car: Dictionary) -> void:
+	var b := CarSave.parse(car)
+	offers[peer] = car
+	_shown[peer] = {"model": b.model.display_name, "value": Career.car_value(b), "class": Ghost.car_class(b.to_spec())}
+	_risks[peer] = Mishap.risk_of(b)
 
 
 func _open_stake() -> void:
@@ -429,7 +479,7 @@ func _open_stake() -> void:
 	_clock = 0.0
 	_held.clear()
 	stake_id = "%d-%d" % [int(Time.get_unix_time_from_system()), lobby.rng.randi()]
-	lobby.hall.open_stake(stake_id, stake)
+	lobby.hall.open_stake(stake_id, stake, members.map(func(m): return lobby.players[m].name))
 	for m in members:
 		var other: int = members[1] if m == members[0] else members[0]
 		lobby.send(m, {"t": "stake_on", "id": stake_id, "type": stake.type, "amount": stake.get("amount", 0),
@@ -459,13 +509,15 @@ func _call_off() -> void:
 	lobby.broadcast_lobby()
 
 
-## Entrant who won the stake, or -1 when nobody did: both quit, or both broke down.
+## Entrant who won the stake, or -1 when nobody did: both quit, both broke down, or the server itself cut one of them off.
 func _stake_winner() -> int:
 	if not event.is_done():
 		return -1
 	var by_entrant := {}
 	for lane in _entries:
 		by_entrant[int(_lanes[lane].entrant)] = _entries[lane]
+		if _entries[lane].get("cut_off", false):
+			return -1
 	var first := event.champion()
 	if not by_entrant[first].dnf:
 		return first

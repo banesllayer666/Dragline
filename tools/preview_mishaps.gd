@@ -6,8 +6,11 @@ const CASES := [[Trouble.TYRE, 150.0, 0.4], [Trouble.TYRE, 150.0, 2.0], [Trouble
 	[Trouble.NO_START, 0.0, 1.5], [Trouble.CLUTCH, 8.0, 0.7], [Trouble.AXLE, 1.0, 0.5], [Trouble.ANIMAL, 60.0, 0.5], [Trouble.ANIMAL, 60.1, 1.15], [Trouble.ANIMAL, -1.0, 2.0], [Trouble.ANIMAL, -1.2, 3.1]]
 
 
-func run(p: RefCounted, dir: String) -> void:
+func run(p: RefCounted, dir: String, pt := false) -> void:
 	var s: Node = p.root.get_node("Session")
+	if pt:
+		Settings.language = "pt_PT"
+		Lang.apply()
 	Mishap.enabled = true
 	Settings.hints = false
 	_animals(p, dir + "/animals.png")
@@ -91,9 +94,9 @@ func _shot(p: RefCounted, r: Node, path: String) -> void:
 	cv.at = Vector2(240, 135) - cam
 	_copy(p, cv, r.fx, "res://src/race/race_fx.gd", ["_puffs", "lights_at", "lit"])._draw()
 	cv.at = Vector2.ZERO
-	var over := _copy(p, cv, r.overlay, "res://src/race/race_overlay.gd", ["_banner", "_banner_colour", "_banner_s", "_banner_y", "_banner_t", "_streaks", "speed_mps"])
+	var over := _copy(p, cv, r.overlay, "res://src/race/race_overlay.gd", ["_banner", "_banner_colour", "_banner_s", "_banner_y", "_banner_t", "_streaks", "speed_mps", "left"])
 	over._draw()
-	_copy(p, cv, r.hud, "res://src/race/hud.gd", ["run", "revs", "display_speed_mps", "lanes", "watch_text", "slip_out", "coach"])._draw()
+	_copy(p, cv, r.hud, "res://src/race/hud.gd", ["run", "revs", "display_speed_mps", "lanes", "watch_text", "slip_out", "coach", "quiet", "brake_on"])._draw()
 	_copy(p, cv, r.mishaps.signs, "res://src/race/mishap_signs.gd", ["what", "animal", "from_seat", "seat_left"])._draw()
 	if r.timeslip_panel.visible:
 		var slip: Object = p._on_canvas("res://src/race/timeslip_panel.gd", cv)
