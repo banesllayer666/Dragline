@@ -92,7 +92,7 @@ func _ring(cv, c: Vector2, r: float) -> void:
 ## Close-ups of the wheels, one row per model: the bare art round each wheel, the car as it came, then with the tyre
 ## and wheel parts on (strip drawing), then its list picture with them, ten screen pixels to an art pixel.
 ##   powershell -NoProfile -File tools/preview.ps1 wheels <folder> close <tyre part|-> <wheel part|-> <model ...>
-## (writes <folder>/close_<tyre>.png)
+## (writes <folder>/close_<tyre>.png, and lists_<tyre>.png: the list pictures whole, as it came and with the parts)
 func close(p: Object, folder: String, tyre: String, wheel: String, models: PackedStringArray) -> void:
 	DirAccess.make_dir_recursive_absolute(folder)
 	tyre = "" if tyre == "-" else tyre
@@ -144,6 +144,20 @@ func close(p: Object, folder: String, tyre: String, wheel: String, models: Packe
 	var path := folder.path_join("close_%s.png" % (tyre if tyre != "" else "stock"))
 	out.save_png(path)
 	print("preview: ", path)
+	# The list pictures whole, as lists show them (three screen pixels to a picture pixel): as it came, with the parts.
+	var pics: Array = []
+	for id in models:
+		for fitted in [false, true]:
+			var img := CarThumb.image(id, Livery.factory(3, id), true, tyre if fitted else "", wheel if fitted else "")
+			img.resize(img.get_width() * 3, img.get_height() * 3, Image.INTERPOLATE_NEAREST)
+			pics.append(img)
+	var sheet := Image.create(2 * 150 * 3, ceili(pics.size() / 2.0) * 70 * 3, false, Image.FORMAT_RGBA8)
+	sheet.fill(Color("262b3a"))
+	for i in pics.size():
+		sheet.blend_rect(pics[i], Rect2i(Vector2i.ZERO, pics[i].get_size()), Vector2i(i % 2 * 450 + 6, i / 2 * 210 + 6))
+	var lists := folder.path_join("lists_%s.png" % (tyre if tyre != "" else "stock"))
+	sheet.save_png(lists)
+	print("preview: ", lists)
 
 
 ## The places and pages where a car's wheels show, with `id` as the car you drive (and an aftermarket rim fitted).

@@ -5,8 +5,19 @@ extends RefCounted
 ## painted wheels as everywhere else (WheelArt: its tyre, the livery's rim in its colour), with its win marks (WinMarks), one
 ## picture pixel to an art pixel. (The number, wings and the other STYLE options aren't on it.)
 
-## Samples a side per picture pixel when a wheel is made small: the spokes stay, nothing shimmers.
-const WHEEL_SAMPLES := 4
+## The wheels at list size, pixel by pixel (draw_wheel): tyre, its outline, the caliper, and each rim style as
+## [spokes, pattern]: "spokes" and "twin" (pairs), "slots" cut in a face, "mesh", "wire", "steel", "dish", "aero".
+const C_TYRE := Color("1d1d22")
+const C_TYRE_EDGE := Color("0b0b0e")
+const C_CALIPER := Color("c8302a")
+## Half a spoke's width, in pixels round the wheel, at the hub; it widens towards the rim as cast spokes do.
+const SPOKE_HALF := 0.65
+const RIMS := {
+	"five_spoke": [5, "spokes"], "six_spoke": [6, "spokes"], "ten_spoke": [10, "spokes"], "twin_five": [5, "twin"],
+	"y_spoke": [5, "spokes"], "drag_star": [5, "spokes"], "blade": [5, "spokes"], "turbine": [8, "spokes"],
+	"slot_mag": [5, "slots"], "off_road": [6, "slots"], "mesh": [0, "mesh"], "wire": [0, "wire"], "steel": [0, "steel"],
+	"dish": [0, "dish"], "deep_dish": [0, "dish"], "aero": [0, "aero"],
+}
 
 static var _cache := {}
 
@@ -65,36 +76,81 @@ static func fit_of(d: Dictionary) -> Array:
 	return [str(parts.get("tyres", "")), str(parts.get("wheels", ""))]
 
 
-## A painted wheel (as CarView draws it: outline, tyre and brake, rim, the arch's shadow) put on `img` round `c` with
-## radius `r` in picture pixels, each pixel the average of what the wheel shows over it.
+## A wheel (as CarView draws it: tyre, rim of `style` in its colour, brake) put on `img` round `c` with radius `r` in
+## picture pixels, drawn the way pixel art is at that size: a black tyre with a darker outline, a light rim lip, the
+## rim's pattern in clear single pixels (RIMS), a dark hub and the red caliper. Nothing blurred or blended.
 static func draw_wheel(img: Image, c: Vector2, r: float, style: String, tyre: String, rim: Color, bolts := false) -> void:
-	var layers: Array[Image] = []
-	for t in [WheelArt.back(tyre), WheelArt.front(style, tyre, rim, false, bolts), WheelArt.shade()]:
-		layers.append(_pixels(t))
-	var size := layers[0].get_width()
-	var edge := r + 0.8
-	var n := WHEEL_SAMPLES
-	for y in range(maxi(0, floori(c.y - edge)), mini(img.get_height(), ceili(c.y + edge))):
-		for x in range(maxi(0, floori(c.x - edge)), mini(img.get_width(), ceili(c.x + edge))):
-			var sum := Color(0, 0, 0, 0)
-			for j in n:
-				for i in n:
-					var p := Vector2(x + (i + 0.5) / n, y + (j + 0.5) / n) - c
-					var d := p.length()
-					if d > edge:
-						continue
-					var col := Color("141018")  # CarView.C_OUTLINE
-					if d < r:
-						var at := Vector2i(((p / r + Vector2.ONE) / 2.0 * size).floor().clamp(Vector2.ZERO, Vector2.ONE * (size - 1)))
-						for layer in layers:
-							col = col.blend(layer.get_pixelv(at))
-					sum += Color(col.r, col.g, col.b, 1.0)
-			if sum.a <= 0.0:
+	var t: Dictionary = WheelArt.TYRES.get(tyre, WheelArt.TYRES.street)
+	var rim_r: float = maxf(2.0, r * float(t.rim))
+	var look: Array = RIMS.get(style, RIMS.five_spoke)
+	for y in range(maxi(0, floori(c.y - r - 1.0)), mini(img.get_height(), ceili(c.y + r + 1.0))):
+		for x in range(maxi(0, floori(c.x - r - 1.0)), mini(img.get_width(), ceili(c.x + r + 1.0))):
+			var p := Vector2(x + 0.5, y + 0.5) - c
+			var d := p.length()
+			if d > r + 0.3:
 				continue
-			var cover := sum.a / (n * n)
-			var under := img.get_pixel(x, y)
-			var wheel := Color(sum.r / sum.a, sum.g / sum.a, sum.b / sum.a)
-			img.set_pixel(x, y, Color(lerpf(under.r, wheel.r, cover), lerpf(under.g, wheel.g, cover), lerpf(under.b, wheel.b, cover), maxf(under.a, cover)) if under.a > 0.0 else Color(wheel, cover))
+			var col: Color
+			if d > r - 1.0:
+				col = C_TYRE_EDGE
+			elif d > rim_r:
+				col = _tyre_pixel(t.mark, p, (d - rim_r) / maxf(r - 1.0 - rim_r, 0.5), x + y)
+			else:
+				col = _rim_pixel(look, p, d, rim_r, rim, bolts, x + y)
+			img.set_pixel(x, y, col)
+	# The caliper behind the spokes, at the back of the disc.
+	var cal := Vector2i((c + Vector2(rim_r * 0.6, 0.0)).floor())
+	for k in (2 if rim_r >= 4.0 else 1):
+		var q := cal + Vector2i(0, k - 1 if rim_r >= 4.0 else 0)
+		if q.x >= 0 and q.y >= 0 and q.x < img.get_width() and q.y < img.get_height():
+			img.set_pixelv(q, C_CALIPER)
+
+
+## What is on the side wall `t` of the way from rim to tread: a white wall band, or the letters as a dotted arc twice round.
+static func _tyre_pixel(mark: String, p: Vector2, t: float, parity: int) -> Color:
+	if mark == "band" and t > 0.15 and t < 0.6:
+		return Color("ece8dc")
+	if mark in ["letters", "yellow", "ghost"] and t > 0.25 and t < 0.75 and parity % 2 == 0:
+		var a := fposmod(p.angle(), PI)  # the word, twice round
+		if a > 0.5 and a < 1.3:
+			return {"letters": Color("d8d6d0"), "yellow": Color("f0c030"), "ghost": Color("b070ff")}[mark]
+	return C_TYRE
+
+
+## A pixel of the rim's face at `p` (distance `d` from the middle): the lip, the hub, and between them the pattern.
+static func _rim_pixel(look: Array, p: Vector2, d: float, rim_r: float, rim: Color, bolts: bool, parity: int) -> Color:
+	var face := rim
+	var dark := Color("17181d")
+	if d > rim_r - 1.0:
+		if bolts:
+			return Color("f0f2f6") if parity % 2 == 0 else Color("3a3c44")
+		return rim.lightened(0.3)
+	if d < 1.1:
+		return rim.darkened(0.45)
+	var n: int = look[0]
+	var q := d / rim_r
+	var gap := 0.0  # how far round, in pixels, from the middle of the nearest spoke
+	if n > 0:
+		var step := TAU / n
+		var rel := fposmod(p.angle() + PI / 2.0, step)
+		gap = minf(rel, step - rel) * d
+	match look[1]:
+		"spokes":
+			return face if gap < SPOKE_HALF + d * 0.12 else dark
+		"twin":
+			return face if absf(gap - 0.9) < 0.6 else dark
+		"slots":
+			return dark if gap < 0.7 and q > 0.35 and q < 0.85 else face
+		"mesh":
+			return face if (int(floor(p.x + 64.0)) + int(floor(p.y + 64.0))) % 2 == 0 else face.darkened(0.45)
+		"wire":
+			return face.lightened(0.15) if parity % 2 == 0 else Color("4a4c54")
+		"steel":
+			return face.darkened(0.3) if q > 0.45 and q < 0.65 else face.darkened(0.1)
+		"dish":
+			return face.darkened(0.25) if q < 0.5 else face
+		"aero":
+			return face.darkened(0.35) if q > 0.55 and q < 0.7 else face.darkened(0.05)
+	return face
 
 
 static func _pixels(tex: Texture2D) -> Image:
