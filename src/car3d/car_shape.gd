@@ -10,9 +10,10 @@ const STEP := 2  ## art pixels between two ribs
 const ROWS := 12
 const ACROSS := 8
 ## Cars whose wheels stand outside the body: how wide the body is of the whole.
-const OPEN := {"ashdown_wisp": 0.56, "ashdown_bluebird": 0.5, "vortek_rail": 0.4, "vortek_deuce": 0.6, "vortek_rattler": 0.62}
+const OPEN := {"ashdown_wisp": 0.56, "ashdown_bluebird": 0.5, "vortek_rail": 0.4, "vortek_deuce": 0.6, "vortek_rattler": 0.62, "brennwald_duene": 0.7}
 ## No roof over the seats.
-const ROOFLESS: PackedStringArray = ["ashdown_wisp", "ashdown_bluebird", "vortek_deuce", "kanzai_mame", "vortek_starliner"]
+const ROOFLESS: PackedStringArray = ["ashdown_wisp", "ashdown_bluebird", "vortek_deuce", "kanzai_mame", "vortek_starliner", "ashdown_rogue",
+	"vortek_bellaire", "brennwald_duene"]
 
 static var _cache := {}
 

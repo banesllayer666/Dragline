@@ -1,7 +1,7 @@
 extends "res://tools/import_rears.gd"
 ## The front views (art_src/sheets/fronts/fronts<n>.png, magenta background, green paint) as art/fronts/<model>/shell.png
 ## and paint.png, 120 wide like the rear views.
-##   godot --headless --path . -s tools/import_fronts.gd
+##   godot --headless --path . -s tools/import_fronts.gd [-- 8 9 10]   (only those sheets)
 
 ## Little badges painted over with what is beside them: model -> rects in the sheet's pixels.
 const BADGES := {
@@ -13,7 +13,10 @@ const BADGES := {
 
 func _initialize() -> void:
 	var n := 0
+	var only := OS.get_cmdline_user_args()
 	for s in _sheets():
+		if not only.is_empty() and not only.has(str(s)):
+			continue
 		var img := Image.load_from_file("res://art_src/sheets/fronts/fronts%d.png" % s)
 		img.convert(Image.FORMAT_RGBA8)
 		var cells: Dictionary = _sheets()[s]
@@ -43,6 +46,15 @@ func _sheets() -> Dictionary:
 	out[6] = {"nordvik_skoll": [4, 4, 356, 250], "corvara_zenit": [364, 4, 732, 250], "corvara_pulce": [742, 4, 1020, 250], "corvara_gelato": [4, 262, 336, 680], "ashdown_requiem": [346, 262, 694, 508],
 		"vortek_interceptor": [706, 262, 1020, 508], "nordvik_elk": [4, 690, 336, 1020], "kanzai_rotor": [346, 772, 680, 1020], "vortek_ox": [688, 690, 1020, 1022]}
 	_grid(out, 7, [5, 302, 345, 678, 686, 1022], ["nordvik_lyn", "kanzai_shogun", "ashdown_bluebird", "vortek_rail", "vortek_outlaw", "nocturne"])
+	# 1254 pixels square, every car measured where it stands on the magenta (a few pixels of it around).
+	out[8] = {"kanzai_bongo": [45, 18, 373, 343], "nordvik_kloss": [439, 18, 814, 343], "vortek_caravan": [852, 18, 1234, 343],
+		"vortek_vandal": [19, 363, 399, 653], "nordvik_mus": [447, 363, 805, 653], "vortek_drifter": [842, 363, 1248, 653],
+		"brennwald_winter": [18, 682, 401, 959], "kanzai_suzume": [435, 682, 815, 959], "brennwald_konsul": [842, 682, 1248, 959],
+		"kanzai_tombo": [22, 994, 394, 1246], "delorme_mistral": [439, 994, 809, 1246], "vortek_shade": [846, 994, 1242, 1246]}
+	out[9] = {"ashdown_rogue": [21, 38, 400, 382], "brennwald_baron": [430, 38, 824, 382], "vortek_behemoth": [846, 38, 1244, 382],
+		"kanzai_kamakiri": [14, 461, 403, 808], "vortek_longnose": [428, 461, 824, 808], "delorme_tonnerre": [846, 461, 1245, 808],
+		"nordvik_storm": [11, 943, 408, 1199]}
+	out[10] = {"brennwald_droschke": [11, 446, 401, 822], "vortek_bellaire": [409, 446, 846, 822], "brennwald_duene": [857, 446, 1243, 822]}
 	return out
 
 
