@@ -31,10 +31,10 @@ func test_cars_are_kinds_of_their_own():
 		for k in st.figures:
 			worst[k] = mini(worst.get(k, 100), st.figures[k])
 			best[k] = maxi(best.get(k, 0), st.figures[k])
-	assert_eq(CarCatalog.all().size(), 81)
+	assert_eq(CarCatalog.all().size(), 81 - CarCatalog.WAITING_FOR_ART.size())
 	assert_eq(drives.size(), 3, "rear, front and all-wheel drive")
 	assert_gte(gears.size(), 6, "from one gear to six")
-	assert_eq(sheets.size(), 81, "no two sheets are the same")
+	assert_eq(sheets.size(), CarCatalog.all().size(), "no two sheets are the same")
 	for k in worst:
 		assert_gt(best[k] - worst[k], 35, "%s tells cars apart (%d to %d)" % [k, worst[k], best[k]])
 

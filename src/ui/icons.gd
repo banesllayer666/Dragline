@@ -8,7 +8,7 @@ const PAINTED := {
 	"career": "scroll", "car": "car", "parts": "piston", "tune": "wrench", "dyno": "dial", "service": "toolbox", "shop": "box", "jobs": "clipboard", "drivers": "helmet",
 	"style": "spray", "log": "dial", "race": "flag", "friends": "hands", "stats": "chart", "challenges": "trophy", "travel": "sign", "computer": "monitor", "rival": "helmet",
 	"offer": "tag", "menu": "coffee", "sun": "sun", "rain": "rain", "morning": "sunrise", "day": "sun", "evening": "sunset", "night": "moon", "wait": "alarm", "market": "bottle",
-	"trophy": "trophy", "key": "key", "envelope": "envelope", "police": "police", "money": "money", "power": "bolt", "lock": "lock", "tyres": "tyre", "testdrive": "key", "roadweek": "sign",
+	"trophy": "trophy", "key": "key", "envelope": "envelope", "police": "police", "money": "money", "power": "bolt", "lock": "lock", "tyres": "tyre", "testdrive": "key", "roadweek": "sign", "grudge": "money",
 }
 
 const ART := {
