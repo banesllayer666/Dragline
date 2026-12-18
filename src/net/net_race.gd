@@ -107,10 +107,10 @@ func take_outgoing() -> Array[Dictionary]:
 
 ## The server started the tree: it goes green on this client `delay_s` from now. Lanes in `out`
 ## didn't stage in time.
-func on_tree(delay_s: float, out: Array) -> void:
+func on_tree(delay_s: float, out: Array, wait_s := 0.0) -> void:
 	if tree != null:
 		return
-	tree = ChristmasTree.new(ChristmasTree.TreeType.PRO, time_s + delay_s)
+	tree = ChristmasTree.new(ChristmasTree.TreeType.PRO, time_s + delay_s, wait_s)
 	var dq := {}
 	for o in out:
 		if o is float or o is int:

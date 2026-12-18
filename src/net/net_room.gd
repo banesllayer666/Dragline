@@ -288,8 +288,9 @@ func _start_tree() -> void:
 		if not _ready.has(lane) and not _entries.has(lane):
 			_entries[lane] = _dnf(lane, "Didn't stage" if members.has(_lanes[lane].peer) else "Disconnected")
 	var delay := lobby.rng.randf_range(DragRun.TREE_DELAY_MIN_S, DragRun.TREE_DELAY_MAX_S)
+	var wait := ChristmasTree.roll_wait(ChristmasTree.TreeType.PRO, lobby.rng)
 	for m in members:
-		lobby.send(m, {"t": "tree", "race_id": race_id, "delay_s": delay, "out": out})
+		lobby.send(m, {"t": "tree", "race_id": race_id, "delay_s": delay, "wait_s": wait, "out": out})
 	phase = Phase.RUNNING
 	_tree_at = _clock
 	_simulate_ai_lanes()

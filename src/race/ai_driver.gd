@@ -6,6 +6,8 @@ extends RefCounted
 
 ## From seeing the flag fall to letting go, for somebody quick.
 const FLAG_REACTION_S := 0.21
+## Green comes at a random moment after the ambers, so nobody can time it: from seeing green to letting go.
+const LIGHT_REACTION_S := 0.17
 ## From something going wrong to the foot coming off, and the foot they keep on with a burst tyre.
 const FRIGHT_S := 0.35
 const LAME_FOOT := 0.35
@@ -38,8 +40,10 @@ func input_for(run: DragRun) -> RunInput:
 			if run.tree != null and run.tree != _armed_tree:
 				_armed_tree = run.tree
 				var reaction := _rng.randfn(profile.reaction_mean_s, profile.reaction_spread_s)
-				# Release early by this car's rollout time so `reaction` is measured from a perfect light.
-				_release_at = run.tree.green_time_s() - rollout_time(run.car.spec) + reaction
+				# Green can't be timed (ChristmasTree.wait_s), so they let go after seeing it, like the player.
+				_release_at = run.tree.green_time_s() + LIGHT_REACTION_S + reaction
+				if reaction < 0.0:  # a guess: gone before green, and that is a red light
+					_release_at = run.tree.green_time_s() - rollout_time(run.car.spec) + reaction
 				if run.tree.type == ChristmasTree.TreeType.FLAG:  # nobody can see it coming: eyes first, then the foot
 					_release_at = run.tree.green_time_s() + FLAG_REACTION_S + maxf(0.0, reaction)
 			var hold := run.tree == null or run.time_s < _release_at

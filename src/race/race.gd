@@ -1154,7 +1154,8 @@ func _read_net_messages() -> void:
 		match m.t:
 			"tree":
 				if (m.get("delay_s") is float or m.get("delay_s") is int) and m.get("out") is Array:
-					net_race.on_tree(float(m.delay_s), m.out)
+					var wait = m.get("wait_s")
+					net_race.on_tree(float(m.delay_s), m.out, float(wait) if (wait is float or wait is int) else 0.0)
 			"state":
 				if (m.get("lane") is float or m.get("lane") is int) and m.get("s") is Dictionary:
 					net_race.on_state(int(m.lane), m.s)
