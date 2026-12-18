@@ -3081,7 +3081,7 @@ func _refresh_race() -> void:
 			row.title.text = Under.SPECIAL_TEXT[Under.special(c)][0]
 		if kind == "bracket":
 			var cls := ClassNights.tonight(c, v)
-			row.title.text = "Class night: " + ClassNights.title(cls) if cls != "" else "Bracket"
+			row.title.text = "Class night: %s" % ClassNights.title(cls) if cls != "" else "Bracket"
 		var why := _race_why(kind)
 		row.go.disabled = why != ""
 		row.what.text = why if why != "" else _race_what(kind)

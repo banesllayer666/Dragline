@@ -162,10 +162,10 @@ static func coming(c: Career, region := "") -> Array:
 	return out
 
 
-## One line for the calendar: "Class nights at the strip, full purse: Tomorrow: Street class, Day 6: Classics."
+## One line for the calendar: "Class nights at the strip pay the full purse. Tomorrow: Street class, Day 6: Classics."
 static func line(c: Career) -> String:
 	var parts := []
 	for n in coming(c).slice(0, 3):
 		var d := int(n.day)
 		parts.append("Tonight: %s" % title(n.class) if d == c.day else ("Tomorrow: %s" % title(n.class) if d == c.day + 1 else "Day %d: %s" % [d, title(n.class)]))
-	return "Class nights at the strip, full purse: %s." % ", ".join(parts) if not parts.is_empty() else ""
+	return "Class nights at the strip pay the full purse. %s." % ", ".join(parts) if not parts.is_empty() else ""
