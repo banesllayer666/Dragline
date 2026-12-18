@@ -397,8 +397,24 @@ func use_hours_spanning(h: float) -> bool:
 
 ## Hours to put `p` on a car: as listed with its tool, much longer without.
 func fit_hours(p: Part) -> float:
-	var h := maxf(0.5, p.install_hours) * (RoadWeek.work_factor(self) if on_road() else 1.0)
-	return h if p.required_tool == "" or has_tool(p.required_tool) else maxf(NO_TOOL_MIN, h * NO_TOOL_FACTOR)
+	var h := base_hours(p) * (RoadWeek.work_factor(self) if on_road() else 1.0)
+	var tool := tool_for(p)
+	return h if tool == "" or has_tool(tool) else maxf(NO_TOOL_MIN, h * NO_TOOL_FACTOR)
+
+
+## A new factory engine or gearbox goes in like any other: the engine comes out for a block. [hours with the tool, tool]
+const FACTORY_HOURS := {"short_block": 10.0, "heads": 6.0, "cams": 4.0, "gearbox": 6.0, "differential": 5.0}
+const FACTORY_TOOLS := {"short_block": "engine_hoist", "gearbox": "lift", "differential": "lift"}
+
+
+## Hours to fit it with its tool.
+static func base_hours(p: Part) -> float:
+	return maxf(0.5, p.install_hours if p.price > 0 else float(FACTORY_HOURS.get(p.slot, 0.0)))
+
+
+## The tool a part needs, factory parts too.
+static func tool_for(p: Part) -> String:
+	return p.required_tool if p.price > 0 else str(FACTORY_TOOLS.get(p.slot, ""))
 
 
 ## Orders a new part on the computer: cheaper than over the counter, here tomorrow morning.

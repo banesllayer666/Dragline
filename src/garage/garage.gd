@@ -249,6 +249,9 @@ func start_heads_up(profile_id: String) -> String:
 	var p := AiProfile.get_profile(profile_id)
 	if p == null:
 		return _race_refused("Unknown driver")
+	var last := _last_car_question(p)
+	if last != "":
+		return _race_refused(last)
 	if Session.career != null and not Session.career.contract(p.id).is_empty():
 		return _race_refused("%s drives for you" % p.display_name)
 	var v := current_venue()
@@ -4663,11 +4666,29 @@ func challenge(id: String) -> String:
 	return start_friendly(id) if RaceTerms.kind_against(c, v, id) == "friendly" else start_heads_up(id)
 
 
+## Hardcore, pink slips and no other car: the first press only asks. "" = go on.
+var _last_car_asked := ""
+
+
+func _last_car_question(p: AiProfile) -> String:
+	var c := Session.career
+	if c == null or c.difficulty != "hardcore" or not c.cars.is_empty() or stake_pick != "pink":
+		return ""
+	var key := "%s %d" % [p.id, c.day]
+	if _last_car_asked == key:
+		return ""
+	_last_car_asked = key
+	return "It is your last car. Lose it and the career is over. Press again to race for it"
+
+
 ## A run at the strip with someone you can't call out: no entry, a small prize, no place on the ladder.
 func start_friendly(profile_id: String) -> String:
 	var p := AiProfile.get_profile(profile_id)
 	if p == null:
 		return _race_refused("Unknown driver")
+	var last := _last_car_question(p)
+	if last != "":
+		return _race_refused(last)
 	var v := current_venue()
 	var stake := _stake_against(p) if Session.career != null else {}
 	var no := _stake_no(stake, p, v)
@@ -5008,23 +5029,23 @@ func _part_gains(parent: Control, p: Part) -> void:
 ## How long fitting takes with its tool and without, and which of the two is you: [[line, colour], ...].
 func fit_lines(p: Part) -> Array:
 	var c := Session.career
-	var h := maxf(0.5, p.install_hours)
+	var h := Career.base_hours(p)
 	if c == null:
 		return [["To fit: %s of work" % _hours(h), PixelSkin.C_DIM]]
 	var ready := "Ready: %s" % c.done_at(c.fit_hours(p))
-	if p.required_tool == "":
+	if Career.tool_for(p) == "":
 		return [["To fit: %s, no special tool" % _hours(h), PixelSkin.C_TEXT], [ready, PixelSkin.C_DIM]]
 	var slow := maxf(Career.NO_TOOL_MIN, h * Career.NO_TOOL_FACTOR)
-	var own := c.has_tool(p.required_tool)
-	var tool := PartText.a_tool(p.required_tool)
+	var own := c.has_tool(Career.tool_for(p))
+	var tool := PartText.a_tool(Career.tool_for(p))
 	return [["With %s: %s%s" % [tool, _hours(h), " (you have one)" if own else ""], PixelSkin.C_GO if own else PixelSkin.C_DIM],
 		["By hand: %s%s" % [_hours(slow), "" if own else " (that's you)"], PixelSkin.C_DIM if own else PixelSkin.C_BAD], [ready, PixelSkin.C_DIM]]
 
 
 func _fit_text(p: Part) -> String:
-	var h := maxf(0.5, p.install_hours)
+	var h := Career.base_hours(p)
 	var real := Session.career.fit_hours(p) if Session.career != null else h
-	return "%.1f h" % h if real <= h else "%d h, or %.1f h with %s" % [roundi(real), h, PartText.a_tool(p.required_tool)]
+	return "%.1f h" % h if real <= h else "%d h, or %.1f h with %s" % [roundi(real), h, PartText.a_tool(Career.tool_for(p))]
 
 
 func part_rows(slot: String) -> Array[Dictionary]:
