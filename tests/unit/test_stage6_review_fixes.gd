@@ -53,7 +53,7 @@ func test_semi_finalist_who_leaves_is_paid():
 	assert_false(Session.event.is_alive(0))
 	assert_false(Session.event.is_done(), "the final hasn't been run")
 	var g := _garage()
-	assert_eq(Session.career.money, 3850 + 300)
+	assert_eq(Session.career.money, 4000 - Career.ENTRY.bracket + 300)
 	assert_true(g.race_message.contains("$300"), g.race_message)
 
 
@@ -65,10 +65,10 @@ func test_prize_settled_on_the_race_screen():
 	var scene = add_child_autofree(load(RACE).instantiate())
 	scene.scene_changer = func(path: String): changed_to.append(path)
 	assert_true(Session.career.night.is_empty(), "settled without opening the garage")
-	assert_eq(Session.career.money, 3850 + 1500)
-	assert_eq(Session.peek_career().money, 5350, "saved")
+	assert_eq(Session.career.money, 4000 - Career.ENTRY.bracket + 1500)
+	assert_eq(Session.peek_career().money, 4000 - Career.ENTRY.bracket + 1500, "saved")
 	_garage()
-	assert_eq(Session.career.money, 5350, "not paid twice")
+	assert_eq(Session.career.money, 4000 - Career.ENTRY.bracket + 1500, "not paid twice")
 
 
 # 3: a new career over a live one needs a second click

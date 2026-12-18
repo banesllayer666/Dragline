@@ -48,7 +48,7 @@ func test_race_tab_prices_scale_with_region():
 	Session.career.money = 50000
 	Session.career.travel("alpenfeld")
 	var text := "\n".join(_garage().race_lines())
-	assert_true(text.contains("Bracket entry $450 (win $4,500)"), text)
+	assert_true(text.contains("Bracket entry %s (win $4,500)" % Career.fmt_money(roundi(Career.ENTRY.bracket * 3.0))), text)
 
 
 # 3: ladders and finals by real strength

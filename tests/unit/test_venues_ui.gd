@@ -97,13 +97,13 @@ func test_region_bracket_field_and_purse_scaling():
 	var g := _garage()
 	assert_eq(g.current_venue().id, "sundown_speedway")
 	g.start_bracket()
-	assert_eq(Session.career.money, 20000 - 600 - 225, "entry x1.5 in region 2")
+	assert_eq(Session.career.money, 20000 - 600 - roundi(Career.ENTRY.bracket * 1.5), "entry x1.5 in region 2")
 	var ids := Session.event.entrants.slice(1).map(func(e): return e.profile.region)
 	for r in ids:
 		assert_eq(r, "sundown")
 	_human_wins(Session.event)
 	_garage()
-	assert_eq(Session.career.money, 20000 - 600 - 225 + 2250)
+	assert_eq(Session.career.money, 20000 - 600 - roundi(Career.ENTRY.bracket * 1.5) + 2250)
 
 
 func test_finals_win_makes_you_number_one():
