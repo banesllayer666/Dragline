@@ -6,7 +6,7 @@
 script = ExtResource("1_e16pg")
 id = "sal_crane"
 display_name = "Sal Crane"
-reaction_mean_s = 0.028
+reaction_mean_s = 0.058
 reaction_spread_s = 0.013
 shift_error_rpm = 70.0
 nos_from_gear = 2

@@ -120,6 +120,7 @@ func _begin() -> void:
 		var spec: CarSpec = p.car if p.car != null else load(STOCK_SPEC)
 		var ne := RaceEvent.net_entrant(p.name, peer, spec)
 		ne["look"] = p.get("look", Livery.new().to_dict())
+		ne["fit"] = p.get("fit", ["", ""])
 		list.append(ne)
 	var drivers := AiProfile.all()
 	drivers.reverse()
@@ -258,7 +259,7 @@ func _send_race(r: Dictionary) -> void:
 		_lanes.append({"entrant": i, "peer": peer, "name": e.name, "spec": spec, "profile": prof})
 		var look: Dictionary = prof.look().to_dict() if prof != null else e.get("look", Livery.new().to_dict())
 		lane_msgs.append({"name": e.name, "peer": peer, "profile": prof.id if prof != null else "",
-			"car": NetProtocol.spec_to_dict(spec), "look": look})
+			"car": NetProtocol.spec_to_dict(spec), "look": look, "fit": [prof.tyres(), prof.wheels()] if prof != null else e.get("fit", ["", ""])})
 	_first_ready = AI_READY_S if has_ai else -1.0
 	phase = Phase.STAGING
 	for m in members:

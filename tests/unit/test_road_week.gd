@@ -302,7 +302,8 @@ func test_a_part_that_is_finished_keeps_the_car_in_the_pits():
 	assert_string_contains(RoadWeek.pass_refusal(c, _b()), "differential")
 	var g := _open()
 	assert_eq(g.fit_item(0) if g.has_method("fit_item") else "", "")
-	assert_eq(RoadWeek.pass_refusal(c, _b()), "", "with the spare in it runs")
+	# A differential takes its hours to change now (Repair.SLOT_HOURS): it may be too late for a pass today, but not for the part.
+	assert_false(RoadWeek.pass_refusal(c, _b()).contains("differential"), "with the spare in it runs")
 
 
 func test_hoses_water_and_kind_people():

@@ -6,7 +6,7 @@
 script = ExtResource("1_i5dud")
 id = "rex_calder"
 display_name = "Rex Calder"
-reaction_mean_s = 0.04
+reaction_mean_s = 0.073
 reaction_spread_s = 0.02
 shift_error_rpm = 100.0
 nos_from_gear = 0

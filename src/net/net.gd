@@ -159,12 +159,14 @@ func send(msg: Dictionary) -> void:
 func send_car() -> void:
 	if Session.is_today():
 		return  # that car isn't yours
-	send({"t": "set_car", "car": NetProtocol.spec_to_dict(Session.race_spec()), "look": Session.livery.to_dict(), "risk": Mishap.mine()})
+	if Session.build != null and Session.build.apart:
+		return  # in pieces: friends keep racing the car as it was until the work is done
+	send({"t": "set_car", "car": NetProtocol.spec_to_dict(Session.race_spec()), "look": Session.livery.to_dict(), "fit": WheelArt.fit_of(Session.build), "risk": Mishap.mine()})
 
 
 ## A quarter-mile you just drove: kept if it's your best, and offered to the friends ladder when online.
 func post_run(run: DragRun) -> void:
-	var g := Ghost.from_run(run, Session.livery)
+	var g := Ghost.from_run(run, Session.livery, WheelArt.fit_of(Session.build))
 	if g.is_empty():
 		return
 	own_best.submit("You", g)

@@ -5,7 +5,9 @@ extends RefCounted
 const RACES_KEEP := 400
 const DAYS_KEEP := 500
 ## What money is for, by how its line in the ledger begins or what it contains. The first that fits counts.
-const GROUPS := [["Fuel: ", "Fuel and ice"], ["Ice for", "Fuel and ice"], ["Challenge", "Challenges"], ["Prize money", "Prize money"], ["Won the bet", "Bets"], ["Bet ", "Bets"], ["entry", "Race entries"], ["Rent", "Rent and utilities"],
+const GROUPS := [["at your stand", "Your car stand"], ["at your shop", "Your parts shop"], ["Shop rebuild", "Your parts shop"], ["Land next", "Your land"],
+	["on your land", "Your land"], ["Upkeep of your land", "Your land"],
+	["Fuel: ", "Fuel and ice"], ["Ice for", "Fuel and ice"], ["Challenge", "Challenges"], ["Prize money", "Prize money"], ["Won the bet", "Bets"], ["Bet ", "Bets"], ["entry", "Race entries"], ["Rent", "Rent and utilities"],
 	["Utilities", "Rent and utilities"], ["Wages", "Team"], ["Salary", "Team"], ["share", "Team"], ["Let the", "Team"], ["Sponsor", "Sponsors"], ["Loan", "Loan"], ["loan", "Loan"],
 	["Bank", "Loan"], ["paid for the", "Customers"], ["Part for", "Customers"], ["happy customer", "Customers"], ["Travel", "Travel"], ["Road Week", "Travel"], ["olice", "Police"], ["Sold the", "Cars"],
 	["Bought a new", "Cars"], ["without papers", "Cars"], ["Papers for", "Cars"], ["(classified)", "Cars"], ["(junkyard)", "Cars"], ["Inspected", "Cars"], ["Multimeter", "Repairs"], ["the dyno", "Parts and tools"], ["Scan tool", "Repairs"], ["Compression", "Repairs"], ["Dyno pull", "Repairs"], ["Break-in", "Bad luck"], ["Insurance", "Bad luck"],

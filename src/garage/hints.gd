@@ -18,7 +18,7 @@ const ALL := {
 	"testdrive": ["Try it first", "The road by the old airfield is always free. Change one thing, drive, look at the slip: that is how you find what your car likes."],
 	"tune": ["Tuning", "Settings cost nothing. Start with the launch revs: high enough to pull, low enough not to spin. Then measure on the dyno."],
 	"dyno": ["The dyno", "The curve shows power at every engine speed. Shift a little after its highest point."],
-	"service": ["Service", "Worn parts lose power and break. Renew the worst one first, and repair faults before you race."],
+	"service": ["Service", "Worn parts lose power and break. Repair the worst one first (cheaper than a new one, but it takes hours), and fix faults with a new part before you race."],
 	"jobs": ["Customers", "Take a job, do it before its day, get paid. The hours come out of your day."],
 	"race": ["Tonight's events", "A test pass is cheap and costs you nothing if you lose. Heads-up is one opponent. Brackets pay best and last longest."],
 	"rival": ["Before you race them", "The odds say who people think will win. Friendly runs cost nothing; on the street you can put up money or your car."],
@@ -27,6 +27,7 @@ const ALL := {
 	"grudge": ["Grudge night", "No clocks here. Listen to what people say, then talk about money and the start. If they think you are slow, they give you more. If your car keeps winning, they want something for it."],
 	"roadweek": ["Road Week", "The car has to get there, run a good time, and get to the next one. Read what stays behind, pack the boot, and leave it some strength for the last day."],
 	"list": ["The List", "Everybody who races in this region, the strongest on top. The lamp shows who is next and what they ask. Press a photo to see more of them. After midnight you can race them from here too."],
+	"lot": ["Next door", "Buy the lot, then build. A car stand sells your cars for what they are worth, not what a dealer pays. A parts shop sells spare parts, and its bench rebuilds worn ones. Buyers come in the mornings; ask less and they come sooner."],
 	"career": ["Money", "Rent, light, wages and the bank are paid every Sunday night. If you can't pay, you lose things."],
 }
 

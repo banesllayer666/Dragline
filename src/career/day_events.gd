@@ -189,7 +189,7 @@ static func answer(c: Career, choice: int, mine: CarBuild) -> String:
 			b.origin = "junkyard"
 			for slot in b.parts:
 				b.wear[slot] = float(dice.randi_range(45, 85))
-			var price := roundi(Career.car_value(b) * 0.65)
+			var price := barn_price(b)
 			c.car_offers.append({"kind": "junkyard", "price": price, "car": CarSave.to_dict(b, Livery.factory(dice.randi(), b.model.id)), "inspected": true})
 			return "It's real, it's complete, and he only wants %s. It stands in the junkyard until tonight." % Career.fmt_money(price)
 		"supplier_sale/0":
@@ -277,6 +277,17 @@ static func answer(c: Career, choice: int, mine: CarBuild) -> String:
 				c.world.decay_heat()
 			return "Nobody is watching the back roads tonight."
 	return "%s: you leave it at that." % title
+
+
+## What the farmer wants for the car in his barn: a bargain (BARN_SHARE of its worth) to anyone who wants to race it,
+## but never so little that repairing it and selling it on at the stand pays more than the same hours of work
+## (Repair.restore, Career.HOUR_PAY).
+const BARN_SHARE := 0.65
+
+
+static func barn_price(b: CarBuild) -> int:
+	var r := Repair.restore(b)
+	return maxi(roundi(Career.car_value(b) * BARN_SHARE), int(r.sell) - int(r.money) - roundi(float(r.hours) * Career.HOUR_PAY) + 1)
 
 
 ## Half the trouble with a gamble is not knowing: a fault goes in undiagnosed, and the card only says it runs.

@@ -58,7 +58,7 @@ var timeslip_panel: TimeslipPanel
 var scene_changer: Callable = func(path: String): Fade.go(path)
 ## Test seam: when valid, called with the human's DragRun instead of reading the input map.
 var human_input_override: Callable
-## Clickable race buttons: "restart", "tree", "garage".
+## Clickable race buttons: "restart", "tree", "meet", "garage".
 var buttons := {}
 ## The online race being shown (online mode), or null.
 var net_race: NetRace = null
@@ -173,7 +173,8 @@ func start_new_run(seed: int) -> void:
 			_results_shown = true
 			run = null
 			timeslip_panel.show_results("Qualifying" if Session.career.night.get("kind") == "qualifying" else ("Speed run" if _speed_run() else "Test night"),
-					["Best: %.0f km/h, worth %s" % [Units.kmh(float(Session.career.night.get("best_mph", 0.0))), Career.fmt_money(Under.speed_prize(float(Session.career.night.get("best_mph", 0.0))))] if _speed_run() else "The strip is closed - 3 passes a night"] as Array[String], null, _key("garage") + " - garage")
+					["Best: %.0f km/h, worth %s" % [Units.kmh(float(Session.career.night.get("best_mph", 0.0))), Career.fmt_money(Under.speed_prize(float(Session.career.night.get("best_mph", 0.0))))] if _speed_run() else "The strip is closed - 3 passes a night"] as Array[String], null, _key("garage") + " - garage" + _meet_hint())
+			_update_buttons()
 			return
 	_human_done = false
 	_shift_point = null
@@ -475,6 +476,47 @@ func _give_up() -> void:
 		if mine.phase != DragRun.Phase.FINISHED:
 			net_race.forfeit()
 			Net.send(net_race.result_payload())
+	if not _online and not Session.lesson and Session.place in ["meet", "under"] and (Session.career == null or Session.career.night.is_empty()):
+		Session.place = "garage"  # home: the meet has its own button
+	Session.close_night()
+	scene_changer.call(GARAGE_SCENE)
+
+
+## Where "back to the meet" goes after this race ("meet" or "under"), or "" when it can't: only from a meet, and in a
+## career only while the night goes on (Career.night_goes_on).
+func meet_place() -> String:
+	if Session.lesson or _online or _testing or _road_week() or not Session.place in ["meet", "under"]:
+		return ""
+	var c := Session.career
+	if c == null:
+		return Session.place
+	if c.over:
+		return ""
+	if c.night.is_empty():
+		return Session.place if Session.night_open and Session.night_open_day == c.day else ""
+	return Session.place if c.night_goes_on() else ""
+
+
+## Back to the meet the race came from, for another (the M key). In a career the event is settled first and the
+## night goes on; leaving a race you are still in gives it up, so that takes two presses.
+func back_to_meet() -> void:
+	var to := meet_place()
+	if to == "" or is_racing():
+		return
+	var still_in: bool = is_event_mode() and _results_shown and Session.event != null and not Session.event.is_done() and Session.event.human_alive()
+	if still_in and not _sure("You're through to the next round. Leaving gives up the prize. Press again to leave"):
+		return
+	_finish_if_you_have()
+	_wear_if_abandoned()
+	var under := Session.underground
+	if Session.career != null and not Session.career.night.is_empty():
+		Session.settle_career_night(true)
+		if not Session.night_open:  # the night couldn't go on after all
+			_give_up()
+			return
+	Session.place = to
+	Session.underground = under and to == "meet"
+	FlightLog.mark("back to the " + to)
 	scene_changer.call(GARAGE_SCENE)
 
 
@@ -527,7 +569,7 @@ func _build_buttons(ui: CanvasLayer) -> void:
 	ui.add_child(box)
 	box.resized.connect(func(): box.position.x = minf(300.0, 476.0 - box.size.x))  # long key names stay on the screen
 	for b_spec in [["menu", _key("menu") + " menu", open_menu], ["restart", _key("restart") + " restart", ask_restart], ["tree", _key("toggle_tree") + " tree", toggle_tree], ["view", _key("view") + " view", toggle_view], ["pit", _key("pit") + " pit stop", pit_open],
-			["garage", _key("garage") + " leave", go_to_garage]]:
+			["meet", _key("meet") + " meet", back_to_meet], ["garage", _key("garage") + " leave", go_to_garage]]:
 		var b := Button.new()
 		b.text = b_spec[1]
 		b.focus_mode = Control.FOCUS_NONE  # Space is the transbrake; never let it click a button
@@ -622,6 +664,9 @@ func _set_lane_views(n: int) -> void:
 		v.model_id = CarCatalog.id_for_name(_lane_car_name(i))
 		if net_race != null and i < net_race.looks.size():
 			v.livery = Livery.from_dict(net_race.looks[i])
+			if i < net_race.fits.size():
+				v.tyre_part = net_race.fits[i][0]
+				v.wheel_part = net_race.fits[i][1]
 			if net_race.rival_cars[i] != "":
 				v.model_id = net_race.rival_cars[i]
 		if race != null and net_race == null and is_event_mode():
@@ -630,8 +675,12 @@ func _set_lane_views(n: int) -> void:
 				v.livery = e.profile.look()
 				v.model_id = e.profile.car_id()
 				v.tyre_part = e.profile.tyres()
+				v.wheel_part = e.profile.wheels()
 		if _ghost_run != null and race == null and net_race == null and i == 1:
 			v.livery = Livery.from_dict(Session.ghost.look)
+			var fit := WheelArt.clean_fit(Session.ghost.get("fit"))
+			v.tyre_part = fit[0]
+			v.wheel_part = fit[1]
 			v.modulate.a = 0.6
 		v.z_index = n - _row(i)  # the front lane draws on top
 		add_child(v)
@@ -642,6 +691,7 @@ func _set_lane_views(n: int) -> void:
 	if human_lane >= 0 and (net_race == null or net_race.my_lane >= 0):
 		car_view.livery = Session.livery
 		car_view.tyre_part = Session.build.parts.tyres.id if Session.build.parts.has("tyres") else ""
+		car_view.wheel_part = Session.build.parts.wheels.id if Session.build.parts.has("wheels") else ""
 
 
 ## The display name of the car in lane `i` (it travels with the car, online too).
@@ -727,6 +777,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	if Input.is_action_just_pressed("garage"):
 		go_to_garage()
+		return
+	if Input.is_action_just_pressed("meet"):
+		back_to_meet()
 		return
 	if Input.is_action_just_pressed("view"):
 		toggle_view()
@@ -881,7 +934,7 @@ func _show_race_results() -> void:
 		run.data_log.events.append({"t": run.car.time_s, "text": "The engine is hot: see the pits"})
 	var footer: String
 	if ev.is_done():
-		footer = "Champion: %s   %s - garage" % [ev.entrants[ev.champion()].name, _key("garage")]
+		footer = "Champion: %s   %s - garage" % [ev.entrants[ev.champion()].name, _key("garage")] + _meet_hint()
 	elif _human_still_in(ev):
 		footer = _key("restart") + " - next race"
 	else:
@@ -892,8 +945,65 @@ func _show_race_results() -> void:
 	Session.last_slip_lines = timeslip_panel.lines().duplicate()
 
 
+## "   M - back to the meet" on the results, when that is a way to go.
+func _meet_hint() -> String:
+	var to := meet_place()
+	if to == "" and _end_why != "":
+		return "   " + _end_why
+	return "" if to == "" else "   %s - %s" % [_key("meet"), "back to the meet" if to == "meet" else "back to the market"]
+
+
+## Why the night ended with this race, when it came from the meet (Career.night_end_why), for the results.
+var _end_why := ""
+
+
+## A career race from the meet: leaving goes home to bed and the day ends.
+func _night_from_meet() -> bool:
+	var c := Session.career
+	if c == null or c.over or Session.lesson or _online or _testing or _road_week() or not Session.place in ["meet", "under"]:
+		return false
+	return not c.night.is_empty() or (Session.night_open and Session.night_open_day == c.day)
+
+
+## A race the car won goes on its record (CarWins): against a much slower car it counts, but does nothing for its name.
+func _count_win(won: bool) -> void:
+	if not won or human_lane < 0 or race == null:
+		return
+	var mine := Ghost.power_index(race.lanes[human_lane].car.spec)
+	var theirs := 0.0
+	for i in race.lanes.size():
+		if i != human_lane:
+			theirs = maxf(theirs, Ghost.power_index(race.lanes[i].car.spec))
+	var pink: bool = Session.career != null and Session.career.night.get("stake", {}).get("type") == "pink"
+	var fame := CarWins.fame_for(mine, theirs, pink)
+	if _handicapped():
+		fame = minf(fame, CarWins.HANDICAP_FAME)  # the handicap made it even, so it was no great feat
+	Session.count_win(fame)
+	if Session.career == null:
+		Session.save_build()
+
+
+## A race with a handicap: a dial-in (the tree starts the cars apart), a head start or the break on a grudge night.
+func _handicapped() -> bool:
+	if race == null:
+		return false
+	if not race.delays.is_empty():
+		return true
+	var gr := race as GrudgeRace
+	if gr != null and gr.break_lane >= 0:
+		return true
+	for lane in race.lanes:
+		if not is_equal_approx(lane.finish_m, race.lanes[0].finish_m):
+			return true
+	return false
+
+
 ## Into the career's statistics; a challenge it finished is told on the banner.
 func _record_event_race(ev: RaceEvent) -> void:
+	if human_lane >= 0 and race != null:
+		for r in race.results():
+			if r.lane == human_lane:
+				_count_win(int(r.get("place", 0)) == 1 and race.lanes.size() > 1)
 	if Session.career == null or human_lane < 0:
 		return
 	var rows := race.results()
@@ -942,8 +1052,9 @@ func _update_buttons() -> void:
 	if buttons.is_empty():
 		return
 	_named_for_pad = KeyBinds.on_pad
-	for n in [["menu", "menu", " menu"], ["tree", "toggle_tree", " tree"], ["view", "view", " view"], ["pit", "pit", " pit stop"], ["garage", "garage", " leave"]]:
+	for n in [["menu", "menu", " menu"], ["tree", "toggle_tree", " tree"], ["view", "view", " view"], ["pit", "pit", " pit stop"], ["meet", "meet", " meet" if meet_place() != "under" else " market"], ["garage", "garage", " home to bed" if _night_from_meet() else " leave"]]:
 		buttons[n[0]].text = _key(n[1]) + n[2]
+	buttons.meet.visible = meet_place() != "" and not is_racing()
 	var b: Button = buttons.restart
 	var r := _key("restart")
 	if _online:
@@ -970,6 +1081,7 @@ func _show_event_over() -> void:
 	var footer := _key("garage") + " - garage"
 	if ev.is_done():
 		footer = "Champion: %s   %s - garage" % [ev.entrants[ev.champion()].name, _key("garage")]
+	footer += _meet_hint()
 	timeslip_panel.show_results("Final standings", ev.standings(), null, footer)
 	_update_buttons()
 
@@ -1169,6 +1281,7 @@ func _seat(lane: DragRun, lit: Array[String]) -> void:
 	cockpit.model_id = lane_views[h].model_id
 	cockpit.livery = lane_views[h].livery
 	cockpit.tyre_part = lane_views[h].tyre_part
+	cockpit.wheel_part = lane_views[h].wheel_part
 	cockpit.frame_part = Session.build.parts.frame.id if Session.build != null and Session.build.parts.has("frame") else ""
 	cockpit.driver_look = Session.driver_look
 	cockpit.venue_id = backdrop.venue_id
@@ -1198,7 +1311,7 @@ func _seat(lane: DragRun, lit: Array[String]) -> void:
 		var side := float((n + 1) / 2) * (1.0 if n % 2 == 1 else -1.0)
 		if _sides[h] >= 0 and _sides[i] >= 0:
 			side = float(_sides[i] - _sides[h])
-		cockpit.others.append({"run": runs[i], "model": v.model_id, "livery": v.livery, "tyre": v.tyre_part, "pitch": v.pitch, "front": _view_front[i], "side": side})
+		cockpit.others.append({"run": runs[i], "model": v.model_id, "livery": v.livery, "tyre": v.tyre_part, "wheel": v.wheel_part, "pitch": v.pitch, "front": _view_front[i], "side": side})
 	cockpit.advance(DT)
 
 
@@ -1334,7 +1447,9 @@ func _wear_if_abandoned() -> void:
 ## the game on this screen can't lose it.
 func _settle_if_career(ev: RaceEvent) -> void:
 	if Session.career != null and (ev.is_done() or not ev.human_alive()):
-		Session.settle_career_night()
+		if not Session.career.night.is_empty():
+			_end_why = Session.career.night_end_why() if _night_from_meet() else ""
+		Session.settle_career_night(meet_place() != "")  # the night may go on: the player chooses, the meet or home
 		if Net.state == Net.State.ONLINE:
 			Net.send_car()  # a lost pink slip changes the car you bring
 

@@ -6,7 +6,7 @@
 script = ExtResource("1_kh2ak")
 id = "elise_moreau"
 display_name = "Elise Moreau"
-reaction_mean_s = 0.028
+reaction_mean_s = 0.065
 reaction_spread_s = 0.012
 shift_error_rpm = 70.0
 nos_from_gear = 0

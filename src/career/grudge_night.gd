@@ -202,8 +202,8 @@ static func gap(c: Career, p: AiProfile, b: CarBuild, usual: Dictionary) -> Dict
 	var steady := AiProfile.get_profile("veteran")
 	var who := entrant(c, p, usual)
 	var theirs: float = et_of(who.build, who.profile, v, cond) + who.profile.reaction_mean_s
-	var mine := et_of(b, steady, v, cond) + Career.YOUR_REACTION
-	var plain := et_of(CarBuild.stock(b.model), steady, v, cond) + Career.YOUR_REACTION
+	var mine := et_of(b, steady, v, cond) + RivalMemory.your_reaction(c)
+	var plain := et_of(CarBuild.stock(b.model), steady, v, cond) + RivalMemory.your_reaction(c)
 	var hidden := clampf(plain - mine, 0.0, HIDDEN_S) * (1.0 - credit(c, b))  # against the car as it left the factory
 	return {"true": mine - theirs, "seen": mine + hidden - theirs, "speed": 1.5 * v.finish_m / maxf(1.0, theirs)}
 

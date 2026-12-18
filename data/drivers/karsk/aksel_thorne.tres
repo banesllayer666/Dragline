@@ -6,7 +6,7 @@
 script = ExtResource("1_bp2ia")
 id = "aksel_thorne"
 display_name = "Aksel Thorne"
-reaction_mean_s = 0.02
+reaction_mean_s = 0.044
 reaction_spread_s = 0.008
 shift_error_rpm = 45.0
 nos_from_gear = 1

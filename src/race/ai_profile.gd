@@ -51,9 +51,18 @@ func car_id() -> String:
 
 ## The tyres they run (a part id, "" = what their car came on).
 func tyres() -> String:
+	return part_in("tyres")
+
+
+## The wheels on its car (a part id), or "" for the ones it came with.
+func wheels() -> String:
+	return part_in("wheels")
+
+
+func part_in(slot: String) -> String:
 	for id in parts:
 		var p := PartCatalog.get_part(id)
-		if p != null and p.slot == "tyres":
+		if p != null and p.slot == slot:
 			return id
 	return ""
 

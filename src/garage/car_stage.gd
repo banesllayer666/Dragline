@@ -24,6 +24,8 @@ func _init() -> void:
 func show_car(build: CarBuild, livery: Livery) -> void:
 	view.model_id = build.model.id
 	view.livery = livery
+	view.tyre_part = build.parts.tyres.id if build.parts.has("tyres") else ""
+	view.wheel_part = build.parts.wheels.id if build.parts.has("wheels") else ""
 	var key := "%s %d" % [build.model.id, build.km]
 	if _shown != "" and key != _shown:
 		_t = 0.0

@@ -626,6 +626,7 @@ func fill_place(view: PlaceView) -> void:
 	var bay := MeetGround.bay(0)
 	var mine := view.add_car(Session.build.model.id, Session.livery, bay.nose, bay.scale, {"id": "mine", "name": "Your %s" % Session.build.model.display_name, "hint": "Its sheet", "open": "car", "page": "mine"})
 	mine.tyre_part = Session.build.parts.tyres.id
+	mine.wheel_part = Session.build.parts.wheels.id if Session.build.parts.has("wheels") else ""
 	view.add_person(People.you(Session.driver_look), bay.nose + Vector2(9, 1), bay.scale, true)
 	if on_the_way:
 		if c.road.event.kind == "stranded":
@@ -656,6 +657,7 @@ func _park(view: PlaceView, p: AiProfile, at: int, thing: Dictionary) -> void:
 	var left: bool = bay.side > 0.0
 	var car := view.add_car(p.car_id(), p.look(), bay.nose, bay.scale, thing, left)
 	car.tyre_part = p.tyres()
+	car.wheel_part = p.wheels()
 	var feet: Vector2 = bay.nose + Vector2(-float(bay.side) * 8.0 * bay.scale, 1.0)
 	view.add_person(People.body(p.id), feet, bay.scale, left)
 	if not thing.is_empty():

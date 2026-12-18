@@ -6,7 +6,7 @@
 script = ExtResource("1_wiy05")
 id = "kenji_mori"
 display_name = "Kenji Mori"
-reaction_mean_s = 0.06
+reaction_mean_s = 0.10
 reaction_spread_s = 0.04
 shift_error_rpm = 150.0
 nos_from_gear = 3

@@ -23,6 +23,11 @@ static func to_dict(build: CarBuild, livery: Livery) -> Dictionary:
 		d["honours"] = build.honours.duplicate(true)
 	if not build.notebook.is_empty():
 		d["notebook"] = build.notebook.duplicate()
+	d.livery.erase("wins")
+	if build.wins > 0:
+		d["wins"] = build.wins
+		d["fame"] = build.fame
+		d.livery["wins"] = build.wins  # the marks on its side count them
 	return d
 
 
@@ -79,6 +84,7 @@ static func parse(d) -> CarBuild:
 	b.apply_clamp()
 	b.notebook = Notebook.clean(d.get("notebook"))
 	b.honours = RoadWeek.clean_cups(d.get("honours")).slice(-20)  # a car can come from a friend, so it has a size
+	CarWins.parse(b, d)
 	return b
 
 
@@ -101,7 +107,7 @@ static func _parse_wear_and_faults(b: CarBuild, d: Dictionary) -> void:
 		var v = d.get(k)
 		if (v is float or v is int) and is_finite(float(v)):
 			b.set(k, clampi(int(v), 0, CarAge.MAX_KM))
-	if d.get("origin") in ["new", "classified", "junkyard", "hot"]:
+	if d.get("origin") in ["new", "classified", "junkyard", "hot", "papered"]:
 		b.origin = d.origin
 	b.apart = d.get("apart") is bool and d.apart
 	b.plugs = Plugs.clean(d.get("plugs"))

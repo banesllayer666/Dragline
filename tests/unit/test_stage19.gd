@@ -59,7 +59,7 @@ func test_a_wheel_shows_rim_tyre_and_gaps_between_the_spokes():
 
 
 func test_slicks_look_like_slicks():
-	assert_eq(WheelArt.tyre_for("brennwald_kurz", "pro_slick"), "slick")
+	assert_eq(WheelArt.tyre_for("brennwald_kurz", "pro_slick"), "pro")
 	assert_eq(WheelArt.tyre_for("brennwald_kurz", "street_radial"), "street")
 	assert_eq(WheelArt.tyre_for("vortek_regent"), "whitewall")
 

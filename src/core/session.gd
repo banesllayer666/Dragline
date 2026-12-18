@@ -2,7 +2,7 @@ extends Node
 ## Autoload "Session": the player's car build and last run, shared by the garage and race scenes.
 ## The build is saved as versioned JSON; anything invalid on load falls back to the stock build.
 
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 const CAREER_SAVE := "user://career.json"
 const DEFAULT_SAVE := "user://build.json"
 const MODEL_PATH := "res://data/cars/models/vortek_stinger_gt.tres"
@@ -49,6 +49,11 @@ var sandbox_phase := "night"
 var place := "garage"
 ## Challenges finished since the garage last told.
 var challenge_news: Array[String] = []
+## Tonight's event is paid but the night goes on (Career.night_goes_on): back to the meet for another, or home and
+## the day ends (close_night). Not saved: a game closed now wakes up in the garage, at night.
+var night_open := false
+## The day that night belongs to: once the day has ended some other way (travel, sleep), it is over.
+var night_open_day := 0
 
 
 func _init() -> void:
@@ -264,9 +269,11 @@ func night_at(v: Venue) -> Conditions:
 ## Ends a career race night once: prize money by the human's real result (an eliminated player
 ## still gets their place: the AI-only rest of the event is run now), then the day ends and it saves.
 ## Returns {"kind", "pay"}, or {} when no night is pending.
-func settle_career_night() -> Dictionary:
-	if career == null or career.night.is_empty() or not career.pending_raid.is_empty():
+## `keep`: the night goes on if it can (Career.night_goes_on), for the player to choose: the meet, or home.
+func settle_career_night(keep := false) -> Dictionary:
+	if career == null or career.night.is_empty() or not career.night.has("kind") or not career.pending_raid.is_empty():
 		return {}
+	keep = keep and career.night_goes_on()
 	if career.night.kind == "road_week":  # passes on Road Week end no day
 		RoadWeek.back(career)
 		save_build()
@@ -293,13 +300,21 @@ func settle_career_night() -> Dictionary:
 	var open := career.world.unlocked.size()
 	var champion := career.world.won
 	var stake: Dictionary = career.night.get("stake", {})
-	var pay := career.finish_night(place, field, wins, broke, drv, livery.sponsors)
+	var share := career.later_pay()
+	var had_climbed := career.climbed_tonight
+	var nth := career.races_tonight + 1
+	var pay := career.finish_night(place, field, wins, broke, drv, livery.sponsors, keep)
+	night_open = keep
+	night_open_day = career.day
 	if kind == GrudgeNight.KIND and place == 1:
 		pay = int(stake.get("amount", 0))  # (the bet paid it)
-	place_after_night()
+	if not keep:
+		place_after_night()
 	var climbed := ""
 	if ladder != "" and career.world.rank_of_player(ladder) < rank:
 		climbed = ". You are now number %d of %d in %s" % [career.world.rank_of_player(ladder), career.world.ladders[ladder].size(), WorldData.region(ladder).display_name]
+	elif had_climbed and place == 1 and Career.is_ladder(at) and kind in ["bracket", "heads_up"]:
+		climbed = ". No new place on the ladder: one a night"
 	if career.event.get("id") == "black_card" and (career.world.unlocked.size() > open or career.world.won and not champion):
 		career.world.found_under = false  # one thing at a time: it comes tomorrow
 	if not career.over and career.world.unlocked.size() > open:
@@ -311,7 +326,9 @@ func settle_career_night() -> Dictionary:
 	elif not raced and (event != null or not kind in ["test", "qualifying", "speed_run", "road_week"]):  # left before the line, or closed the game: it counts as lost
 		career.records.add_race({"round": career.round_no, "day": on_day, "venue": at, "kind": kind, "rival": rival.id if rival != null else "", "won": false, "place": field, "of": field, "et": -1.0,
 			"rt": -1.0, "mph": -1.0, "finish": event.finish_m if event != null else (v.finish_m if v != null else Timeslip.QUARTER_M), "car": build.model.id, "pay": 0})
-	last_night_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else ("lost, and paid " + Career.fmt_money(career.last_loss) if career.last_loss > 0 else "no prize money")]
+	last_night_message = ("Race over (%s): %s" if keep else "Night over (%s): %s") % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else ("lost, and paid " + Career.fmt_money(career.last_loss) if career.last_loss > 0 else "no prize money")]
+	if pay > 0 and share < 1.0 and kind != "speed_run":
+		last_night_message += (" (%d %%: second race tonight)" if nth == 2 else " (%d %%: third race tonight)") % roundi(share * 100.0)
 	if kind == GrudgeNight.KIND:
 		last_night_message = GrudgeNight.message(place == 1, stake, rival)
 	if career.last_bank > 0:
@@ -322,7 +339,24 @@ func settle_career_night() -> Dictionary:
 	if pink:
 		last_night_message += _settle_pink(place == 1, rival)
 	save_build()
-	return {"kind": kind, "pay": pay}
+	return {"kind": kind, "pay": pay, "night_on": keep}
+
+
+## Home after a night that could have gone on: the day ends.
+func close_night() -> void:
+	if not night_open:
+		return
+	night_open = false
+	if career != null and career.night.is_empty() and not career.over and career.day == night_open_day:
+		career.end_day()
+		place_after_night()
+		save_build()
+
+
+## The car you drive won a race: one more for its record and the marks on its side. `fame`: CarWins.fame_for.
+func count_win(fame: float) -> void:
+	CarWins.add(build, fame)
+	livery.wins = build.wins
 
 
 ## A race ends the day: you wake up at home.
@@ -346,7 +380,10 @@ func record_race(run: DragRun, info: Dictionary) -> Array[String]:
 	career.records.add_race({"round": career.round_no, "day": career.day, "venue": venue, "kind": info.kind, "rival": info.get("rival", ""), "won": info.get("won", false),
 		"place": int(info.get("place", 0)), "of": int(info.get("of", 1)), "et": et, "rt": slip.reaction_time_s() if slip != null and slip.has_left() and timed else -1.0,
 		"mph": slip.mph() if finished and timed else -1.0, "finish": float(info.get("finish", run.finish_m)), "car": build.model.id, "pay": 0})
-	career.night["raced"] = true
+	if not career.night.is_empty():  # a test drive or a lesson has no night to mark
+		career.night["raced"] = true
+	if slip != null and slip.has_left() and not slip.red_light() and run.tree != null and run.tree.type != ChristmasTree.TreeType.FLAG and not info.get("hired", false):
+		RivalMemory.note_start(career, run.launch_time_s() - run.tree.green_time_s() - AiDriver.LIGHT_REACTION_S)  # how quick you are at the lights
 	var ups := run.car.shift_log.filter(func(s): return s.quality != "down")
 	var rival := AiProfile.get_profile(info.get("rival", "")) if info.get("rival", "") != "" else null
 	var done := Challenges.race(career, {"hired": info.get("hired", false), "won": info.get("won", false), "street": v != null and not v.legal, "rival_skill": rival.skill if rival != null else 0,
@@ -377,6 +414,7 @@ func _settle_pink(won: bool, rival: AiProfile) -> String:
 func _drive(car: Dictionary) -> void:
 	build = CarSave.parse(car)
 	livery = Livery.from_dict(car.get("livery"))
+	livery.wins = build.wins
 
 
 # --- stakes against friends -------------------------------------------------------
@@ -452,6 +490,7 @@ func settle_friend_stake(msg: Dictionary) -> String:
 		else:
 			var car := Career.clean_car(msg.get("car"))
 			if not car.is_empty():
+				car.erase("fame")  # its wins came with it, its name stays where it was made (CarWins)
 				career.cars.append(car)
 			note = "You won %s's car" % st.against
 	elif st.type == "bet":
@@ -507,6 +546,8 @@ func sell_car(i: int) -> String:
 	var why := _garage_closed()
 	if why == "" and (i < 0 or i >= career.cars.size()):
 		why = "No such car"
+	if why == "" and career.cars[i].get("apart", false):
+		why = "That car is still in pieces"
 	if why != "":
 		return why
 	var b := CarSave.parse(career.cars[i])
@@ -594,6 +635,7 @@ func start_career(difficulty: String, seed := -1, starter := "") -> void:
 	underground = false
 	challenge_news.clear()
 	last_night_message = ""
+	night_open = false
 	place = "garage"
 	last_stop = "garage"
 	save_path = CAREER_SAVE
@@ -637,9 +679,22 @@ func peek_career() -> Career:
 	if not career_exists():
 		return null
 	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(CAREER_SAVE)) != OK or not (json.data is Dictionary):
+	if json.parse(FileAccess.get_file_as_string(CAREER_SAVE)) != OK or not (json.data is Dictionary) or _too_new(json.data):
 		return null
 	return Career.from_dict(json.data.get("career"))
+
+
+## Whether the career save was written by a newer version of the game: it is never read, nor saved over (start_career
+## keeps it as .bad).
+func career_too_new() -> bool:
+	if not career_exists():
+		return false
+	var json := JSON.new()
+	return json.parse(FileAccess.get_file_as_string(CAREER_SAVE)) == OK and _too_new(json.data)
+
+
+static func _too_new(d) -> bool:
+	return d is Dictionary and (d.get("version") is float or d.get("version") is int) and int(d.version) > SAVE_VERSION
 
 
 ## Loads the career save; false (and no career) if it is missing or damaged.
@@ -659,6 +714,8 @@ func load_career() -> bool:
 	career = c
 	event = null
 	underground = false
+	night_open = c.races_tonight > 0 and c.night.is_empty() and c.pending_raid.is_empty() and not c.over  # saved between two events: the meet, or home
+	night_open_day = c.day
 	save_path = CAREER_SAVE
 	loaded_from_disk = true
 	return true
@@ -671,6 +728,7 @@ func enter_sandbox() -> void:
 	career = null
 	event = null
 	underground = false
+	night_open = false
 	save_path = DEFAULT_SAVE
 	loaded_from_disk = false
 	livery = Livery.new()  # a first visit doesn't take the career's paint and driver along
@@ -733,6 +791,7 @@ func build_from_dict(d) -> bool:
 		return false
 	build = loaded
 	livery = Livery.from_dict(d.get("livery"))
+	livery.wins = build.wins
 	driver_look = DriverLook.from_dict(d.get("driver"))
 	var c := Conditions.from_dict(d.get("conditions"))
 	conditions = c if c != null else Conditions.standard()
@@ -781,7 +840,8 @@ func _parse(d) -> CarBuild:
 	if not (d is Dictionary):
 		return null
 	var version = d.get("version")
-	# Version 1 had no wear, faults or workshop totals; version 3 no stored cars; they load with none.
+	# Version 1 had no wear, faults or workshop totals; version 3 no stored cars; version 4 (0.18) no land, wins or night
+	# events; they load with none. A newer version is refused (and kept as .bad by load_build).
 	if not (version is float or version is int) or int(version) < 1 or int(version) > SAVE_VERSION:
 		return null
 	return CarSave.parse(d)

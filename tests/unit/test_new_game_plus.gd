@@ -74,7 +74,7 @@ func test_their_cars_match_yours_whatever_you_drive():
 		var best := Legend.best(b, cond, Timeslip.EIGHTH_M)
 		var r := Legend.entrant(p, "harlan", 1, b, cond, Timeslip.EIGHTH_M)
 		var theirs := Tuner.steady_et(r.build.to_spec(), Timeslip.EIGHTH_M, best.nos_from)
-		assert_almost_eq(theirs + r.profile.reaction_mean_s, float(best.et) + Legend.margin(p, "harlan", 1), 0.012, id)
+		assert_almost_eq(theirs + r.profile.reaction_mean_s, float(best.et) + Legend.margin(p, "harlan", 1) + Legend.HUMAN_FLOOR_S, 0.012, id)
 		assert_lte(float(best.et), Tuner.steady_et(b.to_spec(), Timeslip.EIGHTH_M, 1) + 0.001, "the best tune is at least as good as the factory's")
 
 
@@ -109,10 +109,10 @@ func test_agreed_changes():
 
 func test_a_whole_career_from_day_one_to_number_one():
 	var p := Campaign.new("decent", "normal", 2)
-	p.run(130)
+	p.run(140)
 	gut.p("number one on day %d, longest wait %d days, %s" % [p.c.day, p.longest_wait(), p.books])
 	assert_true(p.c.world.won, "a decent player gets there")
-	assert_between(p.c.day, 45, 120)
+	assert_between(p.c.day, 45, 140)  # a decent player lets go 0.30 s after green since 0.20.1 (was 0.24): seeds 1-4 take 91-132 days
 	assert_lte(p.longest_wait(), 30, "and is never stuck for long")
 	var total := 0
 	for k in p.books:

@@ -13,8 +13,34 @@ const TYRES := {
 	"truck": {"rim": 0.58, "mark": "blocks"},
 	"slick": {"rim": 0.55, "mark": "yellow"},
 	"vintage": {"rim": 0.8, "mark": ""},
+	"semi": {"rim": 0.68, "mark": "line"},
+	"radial": {"rim": 0.6, "mark": "letters"},
+	"pro": {"rim": 0.5, "mark": "letters"},
+	"ghost": {"rim": 0.5, "mark": "ghost"},
+	"skinny": {"rim": 0.74, "mark": "line"},
 }
-const SLICKS: PackedStringArray = ["et_slick", "pro_slick", "bm_tyres"]
+## Grooves round the shoulder (0 = smooth).
+const GROOVES := {"truck": 22, "slick": 0, "vintage": 0, "pro": 0, "ghost": 0, "semi": 14, "skinny": 30}
+## Tyre parts as they look on the driven wheels: [tyre, radius against the model's own, width in the round].
+## Drag tyres stand taller and fatter; a car keeps its own tyres in front, as drag cars do.
+const TYRE_PARTS := {
+	"street_radial": ["street", 1.0, 1.0], "sport_radial": ["low", 1.0, 1.08], "semi_slick": ["semi", 1.02, 1.18],
+	"drag_radial": ["radial", 1.06, 1.3], "et_slick": ["slick", 1.15, 1.5], "pro_slick": ["pro", 1.17, 1.55],
+	"bm_tyres": ["ghost", 1.17, 1.55],
+}
+## The tyre parts only the driven wheels get; the others go on all four.
+const DRIVEN_ONLY: PackedStringArray = ["drag_radial", "et_slick", "pro_slick", "bm_tyres"]
+## Wheel parts are rims you can hold: they bring their own spokes (the STYLE page's rim style is for the wheels a car
+## came with), keep the STYLE page's rim colour unless they are carbon, and the drag sets change the tyres too.
+## "bolts": a ring of beadlock bolts on the driven rims; "front": the tyre on the wheels that aren't driven (skinny
+## front runners: none on a car driven by all four).
+const WHEEL_PARTS := {
+	"alloy_wheels": {"style": "six_spoke"},
+	"forged_wheels": {"style": "ten_spoke"},
+	"carbon_wheels": {"style": "aero", "colour": "2a2a30"},
+	"beadlock_wheels": {"style": "drag_star", "bolts": true},
+	"skinnies": {"style": "drag_star", "front": ["skinny", 1.06, 0.45]},
+}
 ## model -> [rim style, tyre, rim colour]
 const FACTORY := {
 	"vortek_stinger_gt": ["five_spoke", "muscle", "b8b8c0"], "vortek_hauler": ["slot_mag", "muscle", "b8b8c0"], "brennwald_kurz": ["mesh", "street", "b8b8c0"], "kanzai_shiro": ["six_spoke", "street", "b8b8c0"],
@@ -69,12 +95,74 @@ static func factory(model_id: String) -> Array:
 	return FACTORY.get(model_id, ["five_spoke", "street", "b8b8c0"])
 
 
-## The tyre a car stands on: slicks when some are fitted, else what suits it.
-static func tyre_for(model_id: String, part_id := "") -> String:
-	if SLICKS.has(part_id):
-		return "slick"
+## The parts in a car's tyre and wheel slots as they travel with it (online, on a ghost): [tyre, wheel], "" where none.
+static func fit_of(b: CarBuild) -> Array:
+	if b == null:
+		return ["", ""]
+	return [b.parts.tyres.id if b.parts.has("tyres") else "", b.parts.wheels.id if b.parts.has("wheels") else ""]
+
+
+## [tyre, wheel] from the network or a file, kept only where it names a part that is drawn (TYRE_PARTS, WHEEL_PARTS).
+static func clean_fit(v) -> Array:
+	var out := ["", ""]
+	if v is Array and v.size() == 2:
+		if v[0] is String and TYRE_PARTS.has(v[0]):
+			out[0] = v[0]
+		if v[1] is String and WHEEL_PARTS.has(v[1]):
+			out[1] = v[1]
+	return out
+
+
+## How the rear (0) and front (1) wheels look with these parts on (drag tyres and beadlocks on the driven ones): [{tyre, scale, width, style, colour, bolts, driven}].
+## "scale" is the radius against the picture's own wheel (which is the model's own tyre), "width" the tyre's
+## width in the round against the model's own. With the model's own tyres and no wheel part: as it left the factory,
+## in the STYLE page's rim.
+static func look(model_id: String, tyre_part: String, wheel_part: String, style: String, colour: Color) -> Array:
 	var own: String = factory(model_id)[1]
-	return "street" if own == "slick" and part_id != "" else own
+	var m := CarCatalog.get_model(model_id)
+	var stock: String = m.stock_parts.get("tyres", "") if m != null else ""
+	var drive := int(m.base_spec.drive) if m != null and m.base_spec != null else 0
+	var driven := [0] if drive == 0 else ([1] if drive == 1 else [0, 1])
+	var out: Array = []
+	for i in 2:
+		var w := {"tyre": own, "scale": 1.0, "width": 1.0, "style": style, "colour": colour, "bolts": false, "driven": driven.has(i)}
+		if tyre_part != "" and tyre_part != stock and TYRE_PARTS.has(tyre_part) and (driven.has(i) or not DRIVEN_ONLY.has(tyre_part)):
+			var t: Array = TYRE_PARTS[tyre_part]
+			var was: Array = TYRE_PARTS.get(stock, [own, 1.0, 1.0])
+			w.tyre = t[0]
+			w.scale = float(t[1]) / float(was[1]) if driven.has(i) or not DRIVEN_ONLY.has(stock) else float(t[1])
+			w.width = float(t[2]) / float(was[2]) if driven.has(i) or not DRIVEN_ONLY.has(stock) else float(t[2])
+		var p: Dictionary = WHEEL_PARTS.get(wheel_part, {})
+		if not p.is_empty():
+			w.style = p.style
+			if p.has("colour"):
+				w.colour = Color(p.colour)
+			w.bolts = p.get("bolts", false) and driven.has(i)
+			if not driven.has(i) and p.has("front"):
+				w.tyre = p.front[0]
+				w.scale = p.front[1]
+				w.width = p.front[2]
+		out.append(w)
+	return out
+
+
+## The picture's wheels (Vector3(x, y, r), rear first) with tyres of other sizes on: each still stands where its own
+## did on the ground, bigger or smaller round it.
+static func fitted(wheels: Array, looks: Array) -> Array:
+	var out: Array = []
+	for i in wheels.size():
+		var w: Vector3 = wheels[i]
+		var r: float = w.z * (float(looks[i].scale) if i < looks.size() else 1.0)
+		out.append(Vector3(w.x, w.y + w.z - r, r))
+	return out
+
+
+## The tyre on the driven wheels with tyre part `part_id` fitted ("" = its own).
+static func tyre_for(model_id: String, part_id := "") -> String:
+	for w in look(model_id, part_id, "", "", Color.WHITE):
+		if w.driven:
+			return w.tyre
+	return factory(model_id)[1]
 
 
 ## Tyre, brake disc and the dark behind the spokes.
@@ -86,10 +174,12 @@ static func back(tyre: String) -> Texture2D:
 
 
 ## The rim in its colour with the tyre's writing; "blur" when it turns too fast to see.
-static func front(style: String, tyre: String, colour: Color, blur := false) -> Texture2D:
-	var key := "%s %s %s %s" % [style, tyre, colour.to_html(false), blur]
+static func front(style: String, tyre: String, colour: Color, blur := false, bolts := false) -> Texture2D:
+	var key := "%s %s %s %s %s" % [style, tyre, colour.to_html(false), blur, bolts]
 	if not _cache.has(key):
 		var img := _front(style, tyre, colour)
+		if bolts:
+			_bolt_ring(img, TYRES[tyre].rim)
 		_cache[key] = ImageTexture.create_from_image(_blurred(img) if blur else img)
 	return _cache[key]
 
@@ -129,7 +219,8 @@ static func _back(tyre: String) -> Image:
 				if t < 0.1:
 					c = Color("0c0c0f")
 				elif t > 0.86:  # the shoulder, with grooves
-					var groove := fposmod(p.angle() / TAU * (22.0 if tyre == "truck" else 44.0), 1.0) < 0.35 and not tyre in ["slick", "vintage"]
+					var grooves: float = GROOVES.get(tyre, 44)
+					var groove := grooves > 0.0 and fposmod(p.angle() / TAU * grooves, 1.0) < 0.35
 					c = Color("0d0d10") if groove else Color("26262b").lerp(Color("3c3c44"), light)
 				if r > 0.97:
 					c = Color("0b0b0e")
@@ -181,6 +272,25 @@ static func _front(style: String, tyre: String, colour: Color) -> Image:
 	return img
 
 
+## A beadlock: a polished ring clamped over the rim's edge, held by a ring of bolts.
+static func _bolt_ring(img: Image, rim: float) -> void:
+	for y in SIZE:
+		for x in SIZE:
+			var p := _at(x, y)
+			var q := p.length() / rim
+			if q < 0.78 or q > 1.0:
+				continue
+			var light := clampf(0.5 - p.normalized().dot(Vector2(0.45, 0.75)) * 0.5, 0.0, 1.0)
+			var c := Color("5c6068").lerp(Color("c4c8d0"), light)
+			if q < 0.81 or q > 0.97:
+				c = Color("1c1d22")  # the ring's edges
+			var turn := absf(fposmod(p.angle() / TAU * 10.0, 1.0) - 0.5)
+			var mid := absf(q - 0.89)
+			if turn < 0.2 and mid < 0.06:
+				c = Color("f4f6fa") if turn < 0.1 and mid < 0.03 else Color("141518")  # a bolt head, dark round it
+			img.set_pixel(x, y, c)
+
+
 ## What is on the side wall "t" of the way from rim to tread.
 static func _mark(kind: String, p: Vector2, t: float) -> Color:
 	var turn := fposmod(p.angle() / TAU, 1.0)
@@ -189,8 +299,8 @@ static func _mark(kind: String, p: Vector2, t: float) -> Color:
 			return Color(1, 1, 1, 0.12) if t > 0.36 and t < 0.44 else Color(0, 0, 0, 0)
 		"band":
 			return Color("ece8dc") if t > 0.2 and t < 0.56 else Color(0, 0, 0, 0)
-		"letters", "yellow":
-			var ink := Color("e8e6e0") if kind == "letters" else Color("f0c030")
+		"letters", "yellow", "ghost":
+			var ink := Color("e8e6e0") if kind == "letters" else (Color("f0c030") if kind == "yellow" else Color("b070ff"))
 			var at := fposmod(turn * 2.0, 1.0)  # a word, twice round
 			if at < 0.42 and t > 0.34 and t < 0.66 and fposmod(at * 17.0, 1.0) < 0.68:
 				return ink

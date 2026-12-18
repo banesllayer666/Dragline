@@ -238,6 +238,8 @@ func _refresh() -> void:
 	buttons.plus.text = "New Game+" if c == null or c.round_no == 0 else "New Game+ %d" % (c.round_no + 1)
 	if not Session.career_exists():
 		_status.text = "No career yet"
+	elif c == null and Session.career_too_new():
+		_status.text = "Your career was saved by a newer version of the game: update it to go on"
 	elif c == null:
 		_status.text = "Career save damaged - start a new one"
 	elif c.over:

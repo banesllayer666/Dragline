@@ -6,7 +6,7 @@
 script = ExtResource("1_h0sg8")
 id = "mei_tanabe"
 display_name = "Mei Tanabe"
-reaction_mean_s = 0.025
+reaction_mean_s = 0.055
 reaction_spread_s = 0.01
 shift_error_rpm = 60.0
 nos_from_gear = 2

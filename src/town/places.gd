@@ -33,6 +33,7 @@ const ALL := {
 		{"id": "dyno", "name": "Dyno", "hint": "Measure the engine", "at": Rect2(364, 100, 45, 90), "open": "dyno"},
 		{"id": "service", "name": "Service", "hint": "Wear, faults and repairs", "at": Rect2(409, 90, 50, 100), "open": "service"},
 		{"id": "list", "name": "The List", "hint": "", "at": Rect2(239, 66, 40, 47), "open": "list", "career": true},
+		{"id": "lot", "name": "Next door", "hint": "The empty lot beside the garage", "at": Rect2(146, 76, 48, 58), "open": "lot", "career": true},
 	], "exits": [{"name": "Out to town", "go": "town"}, {"name": "Test drive", "open": "testdrive"}, {"name": "Your cars", "open": "car", "page": "garage", "career": true}, {"name": "Choose a car", "open": "car", "page": "pick", "sandbox": true},
 		{"name": "Customers' cars", "open": "jobs", "page": "bay", "career": true}, {"name": "Office", "go": "office"}, {"name": "End the day", "do": "rest", "career": true}]},
 	"office": {"title": "Office", "art": "places/office", "things": [
@@ -66,7 +67,7 @@ const ALL := {
 		{"id": "staff", "name": "Looking for work", "hint": "Hands for your garage", "at": Rect2(296, 120, 92, 110), "open": "drivers", "page": "staff"},
 		{"id": "dares", "name": "Challenges", "hint": "Things people dare you to do", "at": Rect2(414, 108, 64, 130), "open": "challenges"},
 	], "exits": [{"name": "Road Week", "open": "roadweek", "career": true}, {"name": "Back to town", "go": "town"}]},
-	"meet": {"title": "The meet", "art": "", "things": [], "exits": [{"name": "Tonight's events", "open": "race"}, {"name": "Back to town", "go": "town"}, {"name": "Back to the market", "go": "under"}, {"name": "Grudge night", "open": "grudge", "career": true}]},
+	"meet": {"title": "The meet", "art": "", "things": [], "exits": [{"name": "Tonight's events", "open": "race"}, {"name": "Back to town", "go": "town"}, {"name": "Back to the market", "go": "under"}, {"name": "Grudge night", "open": "grudge", "career": true}, {"name": "Home to bed", "do": "home", "career": true}]},
 }
 
 

@@ -82,7 +82,7 @@ func _show_rival(col: VBoxContainer, c: Career, v: Venue) -> void:
 	who.add_child(Kit.dim(CarCatalog.get_model(p.car_id()).display_name))
 	for r in GrudgeNight.rumours(c, p.id):
 		who.add_child(Kit.wrapped("\"%s\"" % r.text, PixelSkin.C_TEXT, PixelSkin.SMALL))
-	head.add_child(Kit.picture(CarThumb.texture(p.car_id(), p.look()), Vector2(78, 36)))
+	head.add_child(Kit.picture(CarThumb.texture(p.car_id(), p.look(), p.tyres(), p.wheels()), Vector2(78, 36)))
 	col.add_child(Kit.wrapped(GrudgeNight.your_name(c, Session.build), PixelSkin.C_DIM))
 	var terms := Kit.card(col, "", 2)
 	if t.state == "deal":

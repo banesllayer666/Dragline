@@ -6,7 +6,7 @@
 script = ExtResource("1_wutxr")
 id = "sharp"
 display_name = "Kit Navarro"
-reaction_mean_s = 0.05
+reaction_mean_s = 0.10
 reaction_spread_s = 0.03
 shift_error_rpm = 150.0
 nos_from_gear = 0

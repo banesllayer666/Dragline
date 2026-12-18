@@ -18,7 +18,7 @@ func run(p_tree: SceneTree, a: PackedStringArray) -> void:
 			cv.save(a[4])
 		"garage":
 			if a.size() > 3:
-				root.get_node("Session").start_career("normal", 5)
+				root.get_node("Session").start_career("normal", 5, a[3] if a[3] != "career" else "")  # or one of the starters
 				root.get_node("Session").career.money = 60000
 			else:
 				root.get_node("Session").enter_sandbox()
@@ -42,10 +42,18 @@ func run(p_tree: SceneTree, a: PackedStringArray) -> void:
 			await load("res://tools/preview_road.gd").new().run(self, a[1], a[2] if a.size() > 2 else "")
 		"today":
 			await load("res://tools/preview_today.gd").new().run(self, a[1], a.size() > 2)
-		"mishaps":
-			await load("res://tools/preview_mishaps.gd").new().run(self, a[1], a.size() > 2)
 		"list":
 			await load("res://tools/preview_list.gd").new().run(self, a[1], a[2] if a.size() > 2 else "")
+		"land":
+			await load("res://tools/preview_land.gd").new().run(self, a[1], a.size() > 2)
+		"mishaps":
+			await load("res://tools/preview_mishaps.gd").new().run(self, a[1], a.size() > 2)
+		"wheels":
+			await load("res://tools/preview_wheels.gd").new().run(self, a[1], a.slice(2))
+		"car3d":
+			await load("res://tools/preview_car3d.gd").new().run(self, a[1], a.slice(2))
+		"wins":
+			await load("res://tools/preview_wins.gd").new().run(self, a[1], a.size() > 2)
 		"title":
 			var t: Control = load("res://src/menu/title.tscn").instantiate()
 			root.add_child(t)

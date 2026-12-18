@@ -27,6 +27,16 @@ const DAY_START := 8.0
 const DAY_SPAN := 14.0
 const PHASES: PackedStringArray = ["morning", "day", "evening", "night"]
 const PHASE_FROM := {"morning": 8.0, "day": 12.0, "evening": 18.0, "night": 24.0}
+## A night ends at 05:30. An event takes an hour and a half of it, and three are the most anyone races in one night.
+const NIGHT_END_MIN := 330
+const EVENT_MIN := 90
+const NIGHT_EVENTS := 3
+## Prize money, pot, reputation and sponsor wins of the first, second and third event of a night: the crowd has seen you.
+const LATER_PAY: Array[float] = [1.0, 0.4, 0.2]
+## Events with a field of cars: one of them a night (the field won't line up for you twice).
+const ONCE_A_NIGHT: PackedStringArray = ["bracket", "wide", "dial_in"]
+## The events after which you can go back to the meet for another.
+const AGAIN_KINDS: PackedStringArray = ["test", "heads_up", "bracket", "wide", "dial_in", "friendly"]
 ## Races at any hour (the older tests don't wait for midnight).
 static var any_hour := false
 ## Driving from place to place takes no time (the older tests count every hour).
@@ -71,14 +81,19 @@ const WARRANTY_DAYS := 14
 const OFFER_KM := {"classified": [30000, 150000], "junkyard": [120000, 280000]}
 const INSPECT_COST := 50
 const INSPECT_HOURS := 0.5
-## Off the price for every fault an inspection finds.
-const FAULT_REBATE := 0.08
+## What an hour of work on a car is worth to anyone pricing it: about what customer work pays in the first region. A car is
+## worth less by its repairs and their hours at this rate (plain_value), and nothing done up for sale pays more an hour.
+const HOUR_PAY := 40
+## A car that is more work than it is worth still fetches this share of its model's price, for its parts; with known
+## faults less again, but never under FAULTY_SHARE.
+const WRECK_SHARE := 0.25
+const FAULTY_SHARE := 0.1
 ## Grand Finals × full grandstands × a doubled purse.
 const MULT_MAX := 15.0
 ## A driver who lost a bet to you keeps their money in their pocket this long.
 const BET_WAIT_DAYS := 4
-## What the odds take for your reaction at the lights, seconds.
-const YOUR_REACTION := 0.07
+## What the odds take for your reaction at the lights before it is measured, seconds over AiDriver.LIGHT_REACTION_S (RivalMemory.your_reaction).
+const YOUR_REACTION := 0.13
 const BET_MIN := 100
 const BET_MAX := 2000
 ## A rival risks their car only against one worth at least this share of it, and never when the odds say you're this much quicker.
@@ -162,8 +177,13 @@ var day := 1
 var hours_left := HOURS_PER_DAY
 ## It is past midnight: no more work today, and everyone who races is out.
 var midnight := false
-## Minutes since then, spent on the road.
+## Minutes since then, spent on the road and racing.
 var night_min := 0
+## Events raced tonight (a night can go on after one: back to the meet for another).
+var races_tonight := 0
+## Whether tonight had a bracket (Career.ONCE_A_NIGHT) and moved you up a ladder: once a night each.
+var bracket_tonight := false
+var climbed_tonight := false
 ## What was bought in the Undermarket tonight (Under), by its key.
 var market_sold: Array[String] = []
 ## Work started today that runs into the next day(s): taken from tomorrow's hours.
@@ -253,6 +273,11 @@ var steps := false
 var steps_told: Array[String] = []
 ## Road Week (RoadWeek): when the next one starts, and everything about the one you are on; {} = never signed up.
 var road := {}
+## The plot next door with its car stand and parts shop (Land); {} = not yours.
+var land := {}
+## What each rival remembers of you, and how you start and win (RivalMemory).
+var rivals := {}
+var adapt := {}
 
 
 static func create(p_difficulty: String, seed: int) -> Career:
@@ -293,7 +318,7 @@ func loan_interest(balance := -1) -> int:
 
 ## What this week's bills will be: rent, utilities and the loan payment.
 func bills_due() -> int:
-	return RENT + UTILITIES + salaries() + wages() + _loan_payment(loan + loan_interest())
+	return RENT + UTILITIES + salaries() + wages() + Land.upkeep(self) + _loan_payment(loan + loan_interest())
 
 
 func can_afford(amount: int) -> bool:
@@ -357,7 +382,7 @@ func trip(minutes: int) -> int:
 	if over or free_trips or minutes <= 0 or on_road():
 		return 0
 	if midnight:
-		night_min = mini(night_min + minutes, 330)  # the night is as long as it has to be
+		night_min = mini(night_min + minutes, NIGHT_END_MIN)  # the night is as long as it has to be
 	else:
 		hours_left = maxf(0.0, hours_left - minutes / 60.0 * day_hours() / DAY_SPAN)
 	return minutes
@@ -395,7 +420,16 @@ func use_hours_spanning(h: float) -> bool:
 	return true
 
 
-## Hours to put `p` on a car: as listed with its tool, much longer without.
+## The day a car is whole again once `more` hours of work start now (on top of what is carried over already): today when
+## today's hours are enough, else the morning the carried-over work is done (_end_day takes it from each day's hours).
+func ready_day(more := 0.0) -> int:
+	var carry := carry_hours + maxf(0.0, more - hours_left)
+	if carry <= 1e-6:
+		return day
+	return day + maxi(1, ceili(carry / day_hours() - 1e-6))
+
+
+## Hours to put `p` on a car: as listed with its tool (a factory part by its kind), much longer without.
 func fit_hours(p: Part) -> float:
 	var h := base_hours(p) * (RoadWeek.work_factor(self) if on_road() else 1.0)
 	var tool := tool_for(p)
@@ -407,9 +441,11 @@ const FACTORY_HOURS := {"short_block": 10.0, "heads": 6.0, "cams": 4.0, "gearbox
 const FACTORY_TOOLS := {"short_block": "engine_hoist", "gearbox": "lift", "differential": "lift"}
 
 
-## Hours to fit it with its tool.
+## Hours to fit it with its tool: a factory engine or gearbox as above, anything else as Repair counts the work in it.
 static func base_hours(p: Part) -> float:
-	return maxf(0.5, p.install_hours if p.price > 0 else float(FACTORY_HOURS.get(p.slot, 0.0)))
+	if p.price <= 0 and FACTORY_HOURS.has(p.slot):
+		return float(FACTORY_HOURS[p.slot])
+	return maxf(0.5, Repair.labour_hours(p))
 
 
 ## The tool a part needs, factory parts too.
@@ -485,6 +521,9 @@ func _end_day() -> void:
 		_log("Main event missed - your place is gone", 0)
 	midnight = false
 	night_min = 0
+	races_tonight = 0
+	bracket_tonight = false
+	climbed_tonight = false
 	market_sold.clear()
 	var busy := minf(carry_hours, day_hours())
 	carry_hours -= busy
@@ -520,6 +559,7 @@ func _start_day() -> void:
 			inventory.append(make_item(o.part, 0.0, "", o.line))
 			_log("Delivered: " + PartLine.part_name(PartCatalog.get_part(o.part), o.line), 0)
 	Under.morning(self)
+	Land.morning(self)
 	if event.is_empty() or not event.id in DayEvents.STORY:  # what Under just told stays
 		event = DayEvents.roll(self)
 	last_event = event.get("id", "")
@@ -534,6 +574,9 @@ func _pay_bills() -> void:
 		var wage := roundi(STAFF[s].wage * days_worked(int(staff_since.get(s, 0))) / 7.0)
 		money -= wage
 		_log("Wages: " + s, -wage)
+	if Land.upkeep(self) > 0:
+		money -= Land.upkeep(self)
+		_log("Upkeep of your land", -Land.upkeep(self))
 	if not on_road():
 		_sponsors_pay()
 	for ct in contracts.duplicate():
@@ -604,9 +647,11 @@ func _log(text: String, amount: int) -> void:
 
 
 func to_dict() -> Dictionary:
-	return {"difficulty": difficulty, "round_no": round_no, "money": money, "day": day, "hours_left": hours_left, "midnight": midnight, "night_min": night_min, "market_sold": market_sold.duplicate(), "carry_hours": carry_hours, "loan": loan, "old_loan": old_loan, "bracket_wins": bracket_wins.duplicate(), "steps": steps, "steps_told": steps_told.duplicate(),
+	return {"difficulty": difficulty, "round_no": round_no, "money": money, "day": day, "hours_left": hours_left, "midnight": midnight, "night_min": night_min, "races_tonight": races_tonight, "bracket_tonight": bracket_tonight, "climbed_tonight": climbed_tonight, "market_sold": market_sold.duplicate(), "carry_hours": carry_hours, "loan": loan, "old_loan": old_loan, "bracket_wins": bracket_wins.duplicate(), "steps": steps, "steps_told": steps_told.duplicate(),
 		"over": over, "over_why": over_why, "ledger": ledger.duplicate(true), "tools": tools.duplicate(),
 		"inventory": inventory.duplicate(true), "conditions": conditions.to_dict(), "used_offers": used_offers.duplicate(true), "junk_offers": junk_offers.duplicate(true), "cars": cars.duplicate(true), "car_offers": car_offers.duplicate(true), "pink_wait": pink_wait.duplicate(), "bet_wait": bet_wait.duplicate(), "deals": deals.duplicate(true), "sponsor_wait": sponsor_wait.duplicate(), "staff": staff.duplicate(), "staff_since": staff_since.duplicate(), "meet": meet.duplicate(true), "friend_stake": friend_stake.duplicate(), "jobs": jobs.duplicate(true), "next_job_id": next_job_id, "night": night.duplicate(true), "pending_raid": pending_raid.duplicate(), "contracts": contracts.duplicate(true), "reputation": reputation, "road": road.duplicate(true), "world": world.to_dict(), "work": work.duplicate(true), "next_work_id": next_work_id, "challenges": challenges.duplicate(true), "last_challenges": last_challenges.duplicate(),
+		"land": land.duplicate(true),
+		"rivals": rivals.duplicate(true), "adapt": adapt.duplicate(),
 		"challenges_done": challenges_done, "orders": orders.duplicate(true), "records": records.to_dict(), "grudge": grudge.duplicate(true), "event": event.duplicate(), "last_event": last_event, "sale": sale, "purse_mult": purse_mult, "owed": owed.duplicate(), "rng_seed": str(rng.seed), "rng_state": str(rng.state)}
 
 
@@ -631,7 +676,10 @@ static func from_dict(d) -> Career:
 					c.staff_since[s] = int(d.staff_since[s])
 	c.hours_left = clampf(float(d.hours_left), 0.0, MAX_DAY_HOURS)
 	c.midnight = d.get("midnight") is bool and d.midnight
-	c.night_min = clampi(int(d.night_min), 0, 330) if d.get("night_min") is float or d.get("night_min") is int else 0
+	c.night_min = clampi(int(d.night_min), 0, NIGHT_END_MIN) if d.get("night_min") is float or d.get("night_min") is int else 0
+	c.races_tonight = clampi(int(d.races_tonight), 0, NIGHT_EVENTS) if _num(d.get("races_tonight")) else 0
+	c.bracket_tonight = d.get("bracket_tonight") is bool and d.bracket_tonight
+	c.climbed_tonight = d.get("climbed_tonight") is bool and d.climbed_tonight
 	for k in d.market_sold if d.get("market_sold") is Array else []:
 		if k is String:
 			c.market_sold.append(k)
@@ -754,6 +802,9 @@ static func from_dict(d) -> Career:
 	c.sale = d.get("sale") is bool and d.sale
 	c.purse_mult = clampf(float(d.purse_mult), 1.0, 2.0) if _num(d.get("purse_mult")) else 1.0
 	c.road = RoadWeek.clean(d.get("road"), c)
+	c.land = Land.clean(d.get("land"))
+	c.rivals = RivalMemory.clean_rivals(d.get("rivals"))
+	c.adapt = RivalMemory.clean_adapt(d.get("adapt"))
 	var ow = d.get("owed")
 	if ow is Dictionary and _num(ow.get("day")) and _num(ow.get("amount")):
 		c.owed = {"day": int(ow.day), "amount": clampi(int(ow.amount), 0, 5000)}
@@ -788,12 +839,19 @@ static func clean_item(item) -> Dictionary:
 const REBUILD := 0.3
 
 
-static func renew_cost(p: Part, line: String, m: CarModel) -> int:
+static func renew_cost(p: Part, line, m: CarModel) -> int:
+	var stock := stock_slot_cost(m, p.slot)
 	if p.price <= 0:
-		return PartLine.scale_price(stock_part_cost(m), line)
+		return PartLine.scale_price(stock, line)
 	if p.slot == "tyres":
 		return PartLine.price(p, line)
-	return maxi(PartLine.scale_price(mini(stock_part_cost(m), p.price), line), ceili(PartLine.price(p, line) * REBUILD / 10.0) * 10)
+	return maxi(PartLine.scale_price(mini(stock, p.price), line), ceili(PartLine.price(p, line) * REBUILD / 10.0) * 10)
+
+
+## A factory part of this kind for the car: a block costs more than shocks (Repair.SLOT_WEIGHT). No car: the cheapest.
+static func stock_slot_cost(m: CarModel, slot: String) -> int:
+	var base := stock_part_cost(m) if m != null else JOB_PART_COST
+	return maxi(5, roundi(base * Repair.weight(slot) / 5.0) * 5)
 
 
 ## What a factory part costs for a car: dear cars have dear parts.
@@ -848,11 +906,11 @@ func roll_used_offers() -> void:
 		var price := roundi(p.price * rng.randf_range(USED_PRICE_MIN, USED_PRICE_MAX))
 		var wear := roundf(rng.randf_range(30.0, 70.0))
 		var fault := _maybe_fault(p.slot, USED_FAULT_CHANCE)
-		used_offers.append({"part": p.id, "wear": wear, "fault": fault, "price": price})
+		used_offers.append({"part": p.id, "wear": wear, "fault": fault, "price": maxi(price, part_floor(make_item(p.id, wear, fault)) + 1)})
 
 
 ## Four junkyard parts today: any line, 50–90 % worn, half with a hidden fault, 10–35 % of the new price
-## (but always more than a dealer would pay, so junk can't be flipped for a profit).
+## (but always more than a dealer would pay and than part_floor, so junk can't be flipped for a profit).
 func roll_junk_offers() -> void:
 	junk_offers.clear()
 	var pool := _market_parts()
@@ -863,8 +921,32 @@ func roll_junk_offers() -> void:
 		var line: String = PartLine.for_slot(p.slot, PartLine.ORDER[rng.randi_range(0, PartLine.ORDER.size() - 1)])
 		var item := make_item(p.id, roundf(rng.randf_range(50.0, 90.0)), _maybe_fault(p.slot, JUNK_FAULT_CHANCE), line)
 		var price := PartLine.price(p, line) * rng.randf_range(JUNK_PRICE_MIN, JUNK_PRICE_MAX)
-		item.price = ceili(maxf(price, sell_value(item) * JUNK_OVER_RESALE))
+		item.price = ceili(maxf(maxf(price, sell_value(item) * JUNK_OVER_RESALE), part_floor(item) + 1))
 		junk_offers.append(item)
+
+
+## The least a part on offer (junkyard, used) may cost: the most it could be sold for, at a parts shop a little over what
+## buyers pay (Land.BEST_ASK) or to the dealer, as it is or after the work it needs, less that work at HOUR_PAY an hour:
+## repaired in the workshop (fitted to a car, repaired, taken off again: 1.5 × its fitting at the least), or rebuilt on
+## the shop's bench. Repairs are cheap, so a worn part is worth nearly what a repaired one is: junk is cheap to race,
+## never free money.
+static func part_floor(item: Dictionary) -> int:
+	var p := PartCatalog.get_part(str(item.part))
+	if p == null or p.price <= 0:
+		return 0
+	var wear := clampf(float(item.wear), 0.0, 100.0)
+	var line = item.get("line")
+	var best := Land.part_fair(item) * Land.BEST_ASK
+	if Repair.worn(p, wear):
+		var fixed := item.duplicate(true)
+		fixed.wear = Repair.after(wear)
+		var work := Repair.price(p, line, wear) + (Repair.hours(p, wear) + 1.5 * Repair.labour_hours(p)) * HOUR_PAY
+		best = maxf(best, maxf(Land.part_fair(fixed) * Land.BEST_ASK, sell_value(fixed)) - work)
+	var bench: Array = Land.rebuild_cost(item)
+	if int(bench[0]) > 0:
+		var rebuilt := make_item(p.id, minf(wear, Land.REBUILT_WEAR), "", line)
+		best = maxf(best, Land.part_fair(rebuilt) * Land.BEST_ASK - float(bench[0]) - float(bench[1]) * HOUR_PAY)
+	return ceili(best)
 
 
 ## Parts with a price that go on one of the career's cars (the one being driven or a stored one).
@@ -1040,6 +1122,10 @@ static func _clean_job(j) -> Dictionary:
 
 # --- race nights ----------------------------------------------------------------
 
+## Why a second bracket tonight is refused.
+const ONE_BRACKET := "One bracket a night: the field won't line up for you twice. Race one against one, or come back tomorrow"
+
+
 ## Pays tonight's entry for `kind` ("test", "heads_up", "bracket", "wide"); "" or why not.
 ## `venue_id` (scales entry and prizes by its region) and `opponent` (a call-out) are remembered for
 ## the settlement. `stake`: {} or {"type": "bet", "amount", "odds"} or {"type": "pink"} (check stake_refusal first).
@@ -1060,6 +1146,12 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 		return "You're already racing tonight"
 	if not can_race_now():
 		return "Nobody races before midnight"
+	if races_tonight >= NIGHT_EVENTS:
+		return "That's enough racing for one night. Go home and sleep"
+	if races_tonight > 0 and night_min_left() < EVENT_MIN:
+		return "The meet is breaking up: everyone is going home"
+	if bracket_tonight and kind in ONCE_A_NIGHT:
+		return ONE_BRACKET
 	var ruined := Mishap.refusal(Session.build)
 	if ruined != "":
 		return ruined
@@ -1075,7 +1167,7 @@ func start_night(kind: String, venue_id := "", opponent := "", stake := {}) -> S
 	if impounded():
 		return "Your car is impounded until the end of day %d" % world.impound_until
 	if carry_hours > 0.0 and Session.build.apart:
-		return "Your car is still in pieces: %.1f h of work to go. End the day to finish it%s." % [carry_hours, ", or drive another car" if not cars.is_empty() else ""]
+		return "Your car is still in pieces: %.1f h of work to go, ready on day %d." % [carry_hours, ready_day()] + (" Or drive another car." if not cars.is_empty() else "")
 	var mult := venue_mult(venue_id)
 	var st := clean_stake(stake)
 	if st.get("type") == "bet" and not can_afford(roundi(ENTRY[kind] * mult) + int(st.amount)):
@@ -1144,30 +1236,34 @@ func pays_well(venue_id: String, rival: String, kind := "") -> bool:
 var last_loss := 0
 
 
-## Ends tonight's race night: prize money by the result, then the day ends. Returns what was paid.
+## Ends tonight's event: prize money by the result, then the day ends, or with `go_on` (when night_goes_on) the night
+## goes on and you can go back to the meet. Returns what was paid.
 ## `decals`: the sponsors on the car that raced.
-func finish_night(place: int, field: int, race_wins := 0, broke := false, driver_id := "", decals: Array = []) -> int:
+func finish_night(place: int, field: int, race_wins := 0, broke := false, driver_id := "", decals: Array = [], go_on := false) -> int:
 	if night.is_empty():
 		return 0
+	go_on = go_on and night_goes_on()
 	var against := str(night.get("opponent", ""))
-	var pay := roundi(payout(night.kind, place, field, pays_well(str(night.get("venue", "")), against, night.kind)) * float(night.get("mult", 1.0)))
+	var later := later_pay()
+	var pay := roundi(payout(night.kind, place, field, pays_well(str(night.get("venue", "")), against, night.kind)) * float(night.get("mult", 1.0)) * later)
 	var pot := int(night.get("pot", 0))
 	if place == 1:
 		pay += pot
 	if night.kind == "speed_run":
 		pay = Under.speed_prize(float(night.get("best_mph", 0.0)))
 	_night_results(place)
+	RivalMemory.after_night(self, place == 1, driver_id == "")
 	if night.kind == "qualifying":
 		_finish_qualifying()
 	elif night.kind == "friendly":
-		reputation = mini(100, reputation + int(place == 1))
+		reputation = mini(100, reputation + int(place == 1 and races_tonight == 0))
 	elif not night.kind in ["test", "speed_run"]:
-		team_result(race_wins, place == 1, broke, field > 2)
+		team_result(race_wins, place == 1, broke, field > 2, later)
 		if night.kind == GrudgeNight.KIND and place == 1:
 			reputation = mini(100, reputation + GrudgeNight.REPUTATION)
 		for dl in deals:
 			if decals.has(dl.name):
-				dl.wins += race_wins
+				dl.wins += roundi(race_wins * later)
 	if night.kind == "bracket" and place == 1 and is_ladder(str(night.get("venue", ""))) and str(night.get("cls", "")) == "":
 		bracket_wins = bracket_wins.filter(func(d): return d > day - BRACKET_DAYS)
 		bracket_wins.append(day)
@@ -1193,9 +1289,74 @@ func finish_night(place: int, field: int, race_wins := 0, broke := false, driver
 	if st.get("type") == "bet" and place == 1:
 		earn(roundi(int(st.amount) * (1.0 + float(st.odds))), "Won the bet")
 		bet_wait[str(night.get("opponent", ""))] = day + BET_WAIT_DAYS
+	if night.kind != "test":  # a test night is practice: it doesn't count, only its time does
+		races_tonight = mini(NIGHT_EVENTS, races_tonight + 1)
+		bracket_tonight = bracket_tonight or night.kind in ONCE_A_NIGHT
 	night = {}
-	end_day()
+	if go_on:  # the night goes on: an event takes this long
+		if midnight:
+			night_min = mini(night_min + EVENT_MIN, NIGHT_END_MIN)
+		else:
+			hours_left = maxf(0.0, hours_left - EVENT_MIN / 60.0 * day_hours() / DAY_SPAN)
+	else:
+		end_day()
 	return pay
+
+
+## Whether tonight can go on after the event being raced: back to the meet for another. Not after a stake, a main
+## event, a grudge or the Undermarket's special, and only while the night lasts.
+func night_goes_on() -> bool:
+	if over or night.is_empty() or not AGAIN_KINDS.has(str(night.get("kind", ""))) or not (night.get("stake", {}) as Dictionary).is_empty():
+		return false
+	return races_tonight + int(night.kind != "test") < NIGHT_EVENTS and night_min_left() >= EVENT_MIN * 2
+
+
+## Minutes left tonight before everyone goes home (by day, in tests that race at any hour: the hours left).
+func night_min_left() -> int:
+	if midnight:
+		return NIGHT_END_MIN - night_min
+	return floori(hours_left * DAY_SPAN / day_hours() * 60.0)
+
+
+## Prize money of tonight's next event: the crowd has seen you already.
+func later_pay() -> float:
+	return LATER_PAY[clampi(races_tonight, 0, LATER_PAY.size() - 1)]
+
+
+## When everyone goes home: "05:30".
+static func night_end_text() -> String:
+	return "%02d:%02d" % [NIGHT_END_MIN / 60, NIGHT_END_MIN % 60]
+
+
+## The meet tonight in a few sentences: which event is next and what it pays, how many are left, when the night ends.
+func night_note() -> String:
+	if races_tonight >= NIGHT_EVENTS:
+		return "That was %d events: that's the night. Home to bed." % NIGHT_EVENTS
+	if races_tonight > 0 and night_min_left() < EVENT_MIN:
+		return "It's %s: the meet is breaking up. Home to bed." % clock_text()
+	if races_tonight == 0:
+		return "Up to %d events tonight: the 2nd pays %d %%, the 3rd %d %%. One bracket a night. The meet breaks up at %s." % [NIGHT_EVENTS,
+			roundi(LATER_PAY[1] * 100.0), roundi(LATER_PAY[2] * 100.0), night_end_text()]
+	var out := "Event %d of %d tonight: prizes %d %% (the crowd has seen you). The meet breaks up at %s." % [races_tonight + 1, NIGHT_EVENTS,
+		roundi(later_pay() * 100.0), night_end_text()]
+	if bracket_tonight:
+		out += " No more brackets tonight."
+	if climbed_tonight:
+		out += " You moved up the ladder tonight: the next place waits till tomorrow."
+	return out
+
+
+## Why tonight's event, once raced, ends the night, or "" when it can go on (night_goes_on).
+func night_end_why() -> String:
+	if night.is_empty() or night_goes_on():
+		return ""
+	if not (night.get("stake", {}) as Dictionary).is_empty():
+		return "A race for a stake ends the night"
+	if not AGAIN_KINDS.has(str(night.get("kind", ""))):
+		return "This event ends the night"
+	if races_tonight + int(night.kind != "test") >= NIGHT_EVENTS:
+		return "That was %d events: the most in one night" % NIGHT_EVENTS
+	return "It's %s: the meet breaks up at %s" % [clock_text(), night_end_text()]
 
 
 ## Moves to an unlocked region: $300 × its number, and the day is spent on the road.
@@ -1246,10 +1407,16 @@ func _night_results(place: int) -> void:
 	if v.region == "finals" and night.kind == "bracket":
 		world.won = true
 		_log("Won the Grand Finals - Number 1!", 0)
-	elif night.kind == "bracket" or night.kind == "main_event":
+	elif night.kind == "main_event":  # invited: it always counts
 		world.apply_bracket_win(v.region)
+		climbed_tonight = true
+	elif climbed_tonight:
+		return  # one place a night: the rest of the ladder heard about it and won't race you for theirs till tomorrow
+	elif night.kind == "bracket":
+		world.apply_bracket_win(v.region)
+		climbed_tonight = true
 	elif night.kind == "heads_up" and str(night.get("opponent", "")) != "":
-		world.apply_callout_win(v.region, night.opponent, team_ids() + absent)
+		climbed_tonight = world.apply_callout_win(v.region, night.opponent, team_ids() + absent)
 
 
 ## × street heat: the louder the car, the sooner somebody calls the police. Factory pipes 1, open ones 1.5.
@@ -1368,8 +1535,9 @@ func driver_result(id: String, won: bool, broke: bool) -> void:
 
 
 ## Reputation from a night of any car you prepared: +1 a race won, +2 the night (+4 against a whole field), −2 a breakage.
-func team_result(race_wins: int, event_won: bool, broke: bool, field := false) -> void:
-	reputation = clampi(reputation + race_wins + ((4 if field else 2) if event_won else 0) - (2 if broke else 0), 0, 100)
+## `share`: the night's later events count less (later_pay), and only the first earns the night's bonus.
+func team_result(race_wins: int, event_won: bool, broke: bool, field := false, share := 1.0) -> void:
+	reputation = clampi(reputation + roundi(race_wins * share) + ((4 if field else 2) if event_won and share >= 1.0 else 0) - (2 if broke else 0), 0, 100)
 
 
 ## Ids of the drivers under contract (they race for you, not against you).
@@ -1388,22 +1556,76 @@ func has_free_bay() -> bool:
 	return cars.size() + 1 < bays()
 
 
-## What a car is worth: its model's price by condition (wear and known faults), plus its upgrades.
-## A missing factory part counts as worn out, so stripping a car never raises its value.
+## What a car is worth: what it is worth put right, less what putting it right costs (plain_value), plus its wins (CarWins).
 static func car_value(b: CarBuild) -> int:
+	var plain := plain_value(b)
+	return plain + CarWins.bonus_on(b, plain)
+
+
+## What a car is worth without its wins: its model's price (by its mileage) and what its upgrades fetch, less what it costs to
+## put right: every worn part repaired (tyres by their wear), every known fault and missing part a new part, the shell welded,
+## at the workshop's prices and HOUR_PAY for each hour of it (put_right). So a repair adds to a car's worth about what it
+## costs with its hours, on a cheap car as on a supercar, and no buyer (dealer, stand, market) turns it into money for
+## nothing. A wreck that is more work than it is worth is still worth WRECK_SHARE of its model (its parts), less its
+## known faults (never under FAULTY_SHARE). An upgrade adds what a dealer pays for it new less its own repair, never
+## less than nothing (so taking a worn-out one off never raises the worth).
+static func plain_value(b: CarBuild) -> int:
+	var base := b.model.price * CarAge.value_factor(b.km)
+	var fix := _fix(b)
+	return roundi(maxf(base * FAULTY_SHARE, maxf(base * WRECK_SHARE, base + fix[2] - fix[0]) - fix[1]))
+
+
+## What it costs to put a car right, $: the workshop's prices plus HOUR_PAY an hour (with the tools).
+static func put_right(b: CarBuild) -> float:
+	var fix := _fix(b)
+	return fix[0] + fix[1] + fix[3]
+
+
+## [the factory parts' wear, missing parts and shell put right, the known faults put right, what the upgrades add,
+## the upgrades' wear put right], $ (see plain_value).
+static func _fix(b: CarBuild) -> Array[float]:
 	var wear := 0.0
-	var extras := 0
-	var missing := b.model.stock_parts.keys().filter(func(s): return not b.parts.has(s)).size()
-	var count := b.parts.size() + missing
-	wear += 100.0 * missing / count
+	var faults := 0.0
+	var extras := 0.0
+	var upgrades := 0.0
+	var renewed := {}
+	for f in b.faults:
+		var fault := FaultCatalog.get_fault(f.id)
+		if not f.diagnosed or fault == null or renewed.has(fault.slot):
+			continue
+		if f.id == Mishap.PLUG_FAULT:
+			faults += Mishap.PLUGS_PRICE + Mishap.PLUGS_HOURS * HOUR_PAY
+			continue
+		var p: Part = b.parts.get(fault.slot)
+		if p != null:  # a new part cures it (and its wear)
+			faults += renew_cost(p, b.line_of(fault.slot), b.model) + Repair.labour_hours(p) * HOUR_PAY
+			renewed[fault.slot] = true
+	for slot in b.model.stock_parts:
+		if not b.parts.has(slot):
+			var stock := PartCatalog.get_part(str(b.model.stock_parts[slot]))
+			if stock == null:
+				wear += stock_slot_cost(b.model, slot) + float(Repair.SLOT_HOURS.get(slot, 0.5)) * HOUR_PAY
+			else:  # a new one fitted: never less than the worn-out one repaired, so taking parts off never pays
+				wear += maxi(stock_slot_cost(b.model, slot), renew_cost(stock, PartLine.STANDARD, b.model)) + Repair.labour_hours(stock) * HOUR_PAY
 	for slot in b.parts:
+		var p: Part = b.parts[slot]
 		var w := float(b.wear.get(slot, 0.0))
-		wear += w / count
-		if b.parts[slot].price > 0 and b.model.stock_parts.get(slot) != b.parts[slot].id:
-			extras += sell_value(make_item(b.parts[slot].id, w, "", b.line_of(slot)))
-	var known := b.faults.filter(func(f): return f.diagnosed).size()
-	var condition := maxf(0.1, 0.35 + 0.65 * (1.0 - wear / 100.0) - 0.05 * known)
-	return roundi(b.model.price * condition * CarAge.value_factor(b.km)) + extras - mini(roundi(b.model.price * condition * 0.5), Chassis.mend_price(b) if b.shell >= 1.0 else 0)
+		var cost := 0.0
+		if renewed.has(slot):
+			pass  # the new part for its fault is counted with the faults
+		elif Repair.can_repair(p):
+			cost = Repair.price(p, b.line_of(slot), w, b.model) + Repair.hours(p, w) * HOUR_PAY
+		else:  # tyres wear out and are bought again
+			cost = renew_cost(p, b.line_of(slot), b.model) * clampf(w, 0.0, 100.0) / 100.0
+		if p.price > 0 and b.model.stock_parts.get(slot) != p.id:
+			var worth := float(sell_value(make_item(p.id, 0.0, "", b.line_of(slot))))
+			extras += maxf(0.0, worth - cost)
+			upgrades += cost
+		else:
+			wear += cost
+	if b.shell >= 1.0:
+		wear += Chassis.mend_price(b) + Chassis.MEND_HOURS * HOUR_PAY
+	return [wear, faults, extras, upgrades]
 
 
 ## What the dealer asks for a new one. (It is worth less the moment it leaves.)
@@ -1459,14 +1681,16 @@ func inspect_offer(i: int) -> String:
 	if not spend(INSPECT_COST, "Inspected a %s" % CarCatalog.get_model(o.car.model).display_name):
 		return "Not enough money"
 	use_hours(INSPECT_HOURS)
+	var was := car_value(CarSave.parse(o.car))
 	var found := 0
 	for f in o.car.faults:
 		if not f.diagnosed:
 			f.diagnosed = true
 			found += 1
 	o["inspected"] = true
-	# Never below what a dealer pays, or it could be sold on at a profit.
-	o.price = maxi(car_sell_price(CarSave.parse(o.car)) + 1, roundi(int(o.price) * (1.0 - FAULT_REBATE * found)))
+	# As much off as the faults take off its worth (a new part and its hours), never below what a dealer pays.
+	var now := car_value(CarSave.parse(o.car))
+	o.price = maxi(car_sell_price(CarSave.parse(o.car)) + 1, roundi(int(o.price) * float(now) / maxf(1.0, was)))
 	return ""
 
 
@@ -1570,6 +1794,10 @@ func take_rival_car(rival: AiProfile) -> void:
 ## The next stored car after losing the one you drove, or {} (a hardcore career without one is over).
 func lose_car(to: AiProfile, model_name: String, friend := "a rival") -> Dictionary:
 	_log("Lost the %s to %s" % [model_name, to.display_name if to != null else friend], 0)
+	if cars.is_empty():  # a car on the stand comes home rather than the career ending
+		var back := Land.recall_first(self)
+		if not back.is_empty():
+			cars.append(back)
 	if not cars.is_empty():
 		return cars.pop_front()
 	if difficulty == "hardcore":

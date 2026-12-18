@@ -6,7 +6,7 @@
 script = ExtResource("1_8jjfn")
 id = "aya_fujita"
 display_name = "Aya Fujita"
-reaction_mean_s = 0.05
+reaction_mean_s = 0.094
 reaction_spread_s = 0.03
 shift_error_rpm = 120.0
 nos_from_gear = 0

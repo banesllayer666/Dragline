@@ -133,7 +133,7 @@ func test_taking_stock_parts_off_never_raises_the_value():
 	b.wear["nos"] = 100.0
 	var worn := Career.car_value(b)
 	b.remove("nos")
-	assert_eq(Career.car_value(b), worn, "a missing part counts as a worn-out one")
+	assert_lte(Career.car_value(b), worn, "a missing part counts at least as a worn-out one (a new one and its fitting)")
 	assert_lt(Career.car_value(b), whole)
 
 
