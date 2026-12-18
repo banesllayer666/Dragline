@@ -205,7 +205,7 @@ func night_at(v: Venue) -> Conditions:
 ## Returns {"kind", "pay"}, or {} when no night is pending.
 ## `keep`: the night goes on if it can (Career.night_goes_on), for the player to choose: the meet, or home.
 func settle_career_night(keep := false) -> Dictionary:
-	if career == null or career.night.is_empty() or not career.pending_raid.is_empty():
+	if career == null or career.night.is_empty() or not career.night.has("kind") or not career.pending_raid.is_empty():
 		return {}
 	keep = keep and career.night_goes_on()
 	if career.night.kind == "road_week":  # passes on Road Week end no day
@@ -312,7 +312,8 @@ func record_race(run: DragRun, info: Dictionary) -> Array[String]:
 	career.records.add_race({"round": career.round_no, "day": career.day, "venue": venue, "kind": info.kind, "rival": info.get("rival", ""), "won": info.get("won", false),
 		"place": int(info.get("place", 0)), "of": int(info.get("of", 1)), "et": et, "rt": slip.reaction_time_s() if slip != null and slip.has_left() and timed else -1.0,
 		"mph": slip.mph() if finished and timed else -1.0, "finish": float(info.get("finish", run.finish_m)), "car": build.model.id, "pay": 0})
-	career.night["raced"] = true
+	if not career.night.is_empty():  # a test drive or a lesson has no night to mark
+		career.night["raced"] = true
 	var ups := run.car.shift_log.filter(func(s): return s.quality != "down")
 	var rival := AiProfile.get_profile(info.get("rival", "")) if info.get("rival", "") != "" else null
 	var done := Challenges.race(career, {"hired": info.get("hired", false), "won": info.get("won", false), "street": v != null and not v.legal, "rival_skill": rival.skill if rival != null else 0,
