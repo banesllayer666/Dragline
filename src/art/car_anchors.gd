@@ -27,6 +27,13 @@ const WHEELS := {
 	"vortek_reaper": [Vector3(28.2, 17.9, 8), Vector3(83.5, 19.4, 6.5)], "corvara_tempesta": [Vector3(21.4, 24, 9.8), Vector3(86.2, 24, 9.8)],
 	"nocturne": [Vector3(30.5, 35, 9.2), Vector3(96, 34.6, 9.6)],
 	"vortek_interceptor": [Vector3(26, 41, 8.8), Vector3(91, 41, 8.8)], "ashdown_requiem": [Vector3(28, 39.3, 8.2), Vector3(99.3, 39.3, 8.2)],
+	"brennwald_droschke": [Vector3(25.5, 35, 9), Vector3(92.5, 34.5, 9.5)], "vortek_bellaire": [Vector3(30, 38.5, 10.5), Vector3(104.5, 38.5, 10.5)],
+	"brennwald_duene": [Vector3(19.5, 26.5, 8.5), Vector3(68.5, 26.5, 8.5)], "kanzai_bongo": [Vector3(16.5, 44.5, 7.5), Vector3(64.5, 44.5, 7.5)],
+	"nordvik_kloss": [Vector3(27.5, 38, 8), Vector3(92, 38, 8)], "vortek_caravan": [Vector3(20.5, 38.5, 8.5), Vector3(86.5, 38.5, 8.5)],
+	"vortek_vandal": [Vector3(24.5, 31, 9), Vector3(87.5, 31, 9)], "brennwald_baron": [Vector3(23.5, 35, 12), Vector3(95.5, 35, 12)],
+	"vortek_behemoth": [Vector3(24, 44, 14), Vector3(90, 44, 14)], "kanzai_kamakiri": [Vector3(25, 32.5, 7.5), Vector3(76, 30, 11)],
+	"vortek_longnose": [Vector3(27.5, 43.5, 11.5), Vector3(103, 45, 10)], "delorme_tonnerre": [Vector3(18.5, 38.5, 9.5), Vector3(68.5, 38.5, 9.5)],
+	"nordvik_storm": [Vector3(22, 29, 9), Vector3(88.5, 29, 9)],
 }
 
 

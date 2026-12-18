@@ -24,7 +24,7 @@ func test_every_car_has_its_own():
 func test_the_interior_fits_the_car():
 	for m in CarCatalog.all():
 		var c := CockpitData.of(m.id)
-		var right := m.id.begins_with("kanzai_") or m.id in ["ashdown_falconer", "ashdown_drover", "ashdown_wisp", "ashdown_bluebird"]
+		var right := m.id.begins_with("kanzai_") or m.id in ["ashdown_falconer", "ashdown_drover", "ashdown_wisp", "ashdown_bluebird", "ashdown_rogue"]
 		assert_eq(c.get("seat", "left") == "right", right, "%s: Japanese and British cars have the wheel on the right" % m.id)
 		match m.category:
 			"Track":
