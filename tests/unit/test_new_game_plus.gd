@@ -103,8 +103,8 @@ func test_agreed_changes():
 	c.tools.append("bay_3")
 	c.tools.append("bay_4")
 	var rookie := AiProfile.get_profile("rookie")
-	assert_string_contains(c.stake_refusal({"type": "pink"}, "mill_road", rookie, Session.build, 0.6), "quicker")
-	assert_eq(c.stake_refusal({"type": "pink"}, "mill_road", rookie, Session.build, 0.95), "")
+	assert_string_contains(c.stake_refusal({"type": "pink"}, "mill_road", rookie, Session.build, 0.4), "quicker")
+	assert_eq(c.stake_refusal({"type": "pink"}, "mill_road", rookie, Session.build, 0.6), "")
 
 
 func test_a_whole_career_from_day_one_to_number_one():

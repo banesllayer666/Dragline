@@ -148,7 +148,7 @@ func choose(id: String) -> void:
 
 
 func _more_money(by: int) -> void:
-	var all := Array(GrudgeNight.SUMS) + [0]  # the last one is the car
+	var all := GrudgeNight.sums(Session.career) + [0]  # the last one is the car
 	var at := clampi((all.size() - 1 if pink else all.find(sum)) + by, 0, all.size() - 1)
 	pink = at == all.size() - 1
 	if not pink:

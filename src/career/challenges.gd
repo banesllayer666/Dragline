@@ -17,7 +17,7 @@ const ALL := {
 	"three_nights": {"text": "Win on three nights", "n": 3, "days": 7, "money": 500, "rep": 3},
 	"smooth": {"text": "Finish a race with nothing but perfect shifts, three or more", "n": 1, "days": 5, "money": 250, "rep": 1},
 	"wreck_to_win": {"text": "Win a race in a car from the junkyard", "n": 1, "days": 10, "money": 900, "rep": 5},
-	"busy_hands": {"text": "Earn $600 from customers", "n": 600, "days": 7, "money": 250, "rep": 2},
+	"busy_hands": {"text": "Earn {n} from customers", "n": 600, "days": 7, "money": 250, "rep": 2},
 	"street_king": {"text": "Win on the street on two nights", "n": 2, "days": 7, "money": 450, "rep": 2},
 	"strip_regular": {"text": "Win at the strip on two nights", "n": 2, "days": 7, "money": 450, "rep": 3},
 	"new_best": {"text": "Beat your own best time over any distance", "n": 1, "days": 6, "money": 300, "rep": 1},
@@ -35,12 +35,12 @@ static func morning(c: Career) -> void:
 	for ch in c.challenges.duplicate():
 		if int(ch.due) < c.day:
 			c.challenges.erase(ch)
-			c._log("Challenge missed: " + ALL[ch.id].text, 0)
+			c._log("Challenge missed: " + text_of(ch), 0)
 	var dice := c.own_dice("challenges")
 	var can: Array = ALL.keys().filter(func(id): return not c.challenges.any(func(x): return x.id == id) and not c.last_challenges.has(id))
 	while c.challenges.size() < ACTIVE and not can.is_empty():
 		var id: String = can.pop_at(dice.randi_range(0, can.size() - 1))
-		c.challenges.append({"id": id, "n": 0, "due": c.day + int(ALL[id].days)})
+		c.challenges.append({"id": id, "n": 0, "due": c.day + int(ALL[id].days), "x": region_mult(c)})
 
 
 ## A race that counted. Facts: won, street, rival_skill, reaction, red_light, finished, used_nos, perfect, shifts, km, origin,
@@ -96,26 +96,46 @@ static func _count(c: Career, gain: Callable) -> Array[String]:
 	for ch in c.challenges.duplicate():
 		ch.n = int(ch.n) + int(gain.call(ch.id))
 		var def: Dictionary = ALL[ch.id]
-		if int(ch.n) < int(def.n):
+		if int(ch.n) < goal(ch):
 			continue
 		c.challenges.erase(ch)
 		c.last_challenges.append(ch.id)
 		if c.last_challenges.size() > 5:
 			c.last_challenges.pop_front()
 		c.challenges_done += 1
-		c.earn(int(def.money), "Challenge: " + def.text)
+		c.earn(money_of(ch), "Challenge: " + text_of(ch))
 		c.reputation = mini(100, c.reputation + int(def.rep))
-		done.append(def.text)
+		done.append(text_of(ch))
 	return done
 
 
-static func reward_text(id: String) -> String:
-	return "%s and reputation +%d" % [Career.fmt_money(int(ALL[id].money)), int(ALL[id].rep)]
+## × the first region's money where the challenge was made: prizes and pay grow there, and so do dares.
+static func region_mult(c: Career) -> float:
+	return float(Career.REGION_MULT.get(WorldData.region(c.world.region).number, 1.0)) if c.world.region != "finals" else float(Career.REGION_MULT[7])
+
+
+static func money_of(ch: Dictionary) -> int:
+	return roundi(int(ALL[ch.id].money) * float(ch.get("x", 1.0)) / 50.0) * 50
+
+
+## How many it takes (the money from customers grows like the money).
+static func goal(ch: Dictionary) -> int:
+	return roundi(int(ALL[ch.id].n) * float(ch.get("x", 1.0)) / 50.0) * 50 if ch.id == "busy_hands" else int(ALL[ch.id].n)
+
+
+static func text_of(ch: Dictionary) -> String:
+	return str(ALL[ch.id].text).replace("{n}", Career.fmt_money(goal(ch)))
+
+
+## The id alone: as in the first region. Else the challenge as it stands.
+static func reward_text(id, ch := {}) -> String:
+	var c: Dictionary = ch if not ch.is_empty() else {"id": id}
+	return "%s and reputation +%d" % [Career.fmt_money(money_of(c)), int(ALL[c.id].rep)]
 
 
 static func clean(list) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for ch in list if list is Array else []:
 		if ch is Dictionary and ALL.has(ch.get("id")) and Career._num(ch.get("n")) and Career._num(ch.get("due")) and out.size() < ACTIVE:
-			out.append({"id": ch.id, "n": maxi(0, int(ch.n)), "due": int(ch.due)})
+			out.append({"id": ch.id, "n": maxi(0, int(ch.n)), "due": int(ch.due), "x": clampf(float(ch.x), 1.0, Career.MULT_MAX) if Career._num(ch.get("x")) else 1.0})
 	return out

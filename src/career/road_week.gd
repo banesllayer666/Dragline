@@ -182,7 +182,7 @@ static func bills_away(c: Career, from: int) -> int:
 	var monday := from - (from - 1) % 7
 	if monday + 6 > from + DAYS - 1:
 		return 0
-	var sum := Career.RENT + Career.UTILITIES + Career._loan_payment(c.loan + Career._interest(c.loan))
+	var sum := Career.RENT + Career.UTILITIES + Career._loan_payment(c.loan + c.loan_interest())
 	for s in c.staff:
 		sum += roundi(Career.STAFF[s].wage * maxi(0, from - maxi(monday, int(c.staff_since.get(s, 0)))) / 7.0)
 	for ct in c.contracts:

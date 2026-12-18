@@ -646,7 +646,7 @@ func test_hardcore_can_end_on_the_road():
 	c.day = 6
 	_sign()
 	c.money = 0
-	c.loan = c.loan_limit()
+	c.loan = Career.LOAN_LIMIT[c.difficulty]
 	_arrive()
 	_times([12.5])
 	RoadWeek.close_day(c, _b())

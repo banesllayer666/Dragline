@@ -18,3 +18,5 @@ func run() -> void:
 	Career.free_trips = true
 	Settings.hints = false
 	Lanes.enabled = false
+	ClassNights.enabled = false
+	Steps.enabled = false

@@ -61,9 +61,12 @@ func test_driver_and_team_results():
 	c.driver_result("rookie", false, true)
 	assert_eq(c.contracts[0].loyalty, 54)
 	c.team_result(2, true, false)
-	assert_eq(c.reputation, 20 + 6 + 10)
+	assert_eq(c.reputation, 20 + 2 + 2)
 	c.team_result(0, false, true)
-	assert_eq(c.reputation, 34)
+	assert_eq(c.reputation, 22)
+	c.team_result(3, true, false, true)
+	assert_eq(c.reputation, 22 + 3 + 4, "a whole field counts more")
+	c.reputation = 22
 	c.reputation = 99
 	c.team_result(1, true, false)
 	assert_eq(c.reputation, 100)

@@ -310,6 +310,8 @@ func settle_career_night() -> Dictionary:
 	last_night_message = "Night over (%s): %s" % [kind.replace("_", "-"), "won " + Career.fmt_money(pay) if pay > 0 else ("lost, and paid " + Career.fmt_money(career.last_loss) if career.last_loss > 0 else "no prize money")]
 	if kind == GrudgeNight.KIND:
 		last_night_message = GrudgeNight.message(place == 1, stake, rival)
+	if career.last_bank > 0:
+		last_night_message += ". The bank kept %s of it for your loan" % Career.fmt_money(career.last_bank)
 	last_night_message += climbed
 	if kind == "qualifying":
 		last_night_message = "Night over: " + career.meet_note
@@ -578,6 +580,7 @@ func start_career(difficulty: String, seed := -1, starter := "") -> void:
 	driver_id = ""
 	reset_to_stock()
 	career = Career.create(difficulty, seed if seed >= 0 else Time.get_ticks_usec())
+	career.steps = Steps.enabled
 	if starter != "":
 		build = Starters.build(starter)
 		livery = Starters.look(starter)

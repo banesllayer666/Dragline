@@ -22,6 +22,8 @@ static var language := ""
 ## Short hints the first time you come somewhere, and those already shown.
 static var hints := true
 static var hints_seen: Array[String] = []
+## A new career has everything from day 1 instead of step by step (Steps).
+static var show_all := false
 ## What can go wrong on a run (Mishap): 0 = nothing, 1 = rare, 2 = realistic. Hardcore careers are always realistic.
 static var breakdowns := 2
 
@@ -31,7 +33,7 @@ const VOLUMES: PackedStringArray = ["volume", "volume_engines", "volume_effects"
 static func save(path := PATH) -> Error:
 	return SafeFile.write(path, JSON.stringify({"keys": KeyBinds.to_dict(), "shake": shake, "calm": calm, "fullscreen": fullscreen, "driver_view": driver_view,
 		"volume": volume, "volume_engines": volume_engines, "volume_effects": volume_effects, "volume_ambience": volume_ambience, "language": language,
-		"hints": hints, "hints_seen": hints_seen, "breakdowns": breakdowns}, "  "))
+		"hints": hints, "hints_seen": hints_seen, "show_all": show_all, "breakdowns": breakdowns}, "  "))
 
 
 ## Missing or damaged = defaults.
@@ -54,6 +56,7 @@ static func load_from(path := PATH) -> void:
 			_set_volume(v, int(n))
 	language = json.data.language if json.data.get("language") in ["en", "pt_PT"] else ""
 	hints = not (json.data.get("hints") is bool) or json.data.hints
+	show_all = json.data.get("show_all") is bool and json.data.show_all
 	var b = json.data.get("breakdowns")
 	breakdowns = clampi(int(b), 0, 2) if b is float or b is int else 2
 	hints_seen.clear()

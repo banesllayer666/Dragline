@@ -60,7 +60,7 @@ func test_payouts():
 func test_entry_charged_and_refused():
 	var g := _garage()
 	g.start_bracket()
-	assert_eq(Session.career.money, 3850)
+	assert_eq(Session.career.money, 4000 - Career.ENTRY.bracket)
 	assert_eq(Session.career.night.kind, "bracket")
 	assert_eq(changed_to, [RACE] as Array[String])
 	Session.career.night = {}
@@ -85,20 +85,20 @@ func test_bracket_champion_paid_once_and_day_ends():
 	assert_true(Session.event.is_done())
 	assert_eq(Session.event.champion(), 0)
 	var g := _garage()
-	assert_eq(Session.career.money, 3850 + 1500)
+	assert_eq(Session.career.money, 4000 - Career.ENTRY.bracket + 1500)
 	assert_eq(Session.career.day, 2)
 	assert_true(Session.career.night.is_empty())
 	assert_null(Session.event)
 	assert_true(g.race_message.contains("$1,500"), g.race_message)
 	_garage()
-	assert_eq(Session.career.money, 5350, "paid once")
+	assert_eq(Session.career.money, 4000 - Career.ENTRY.bracket + 1500, "paid once")
 	assert_eq(Session.career.day, 2)
 
 
 func test_abandoned_event_pays_nothing_but_ends_the_day():
 	_garage().start_bracket()
 	_garage()
-	assert_eq(Session.career.money, 3850)
+	assert_eq(Session.career.money, 4000 - Career.ENTRY.bracket)
 	assert_eq(Session.career.day, 2)
 
 
@@ -118,4 +118,4 @@ func test_finish_night_without_one_is_noop():
 
 func test_race_lines_show_entries_in_career():
 	var g := _garage()
-	assert_true("\n".join(g.race_lines()).contains("Bracket entry $150"), "\n".join(g.race_lines()))
+	assert_true("\n".join(g.race_lines()).contains("Bracket entry $300"), "\n".join(g.race_lines()))

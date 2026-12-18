@@ -8,12 +8,12 @@ const BEST_LOW_C := 80.0
 const BEST_HIGH_C := 95.0
 const HOTTEST_C := 135.0
 ## Power a boiling engine has lost, and a stone cold one (at COLDEST_C).
-const HOT_LOSS := 0.06
+const HOT_LOSS := 0.09
 const COLD_LOSS := 0.03
 const COLDEST_C := 20.0
 ## °C a run adds to an engine as it left the factory, and for every time its power again.
 const RUN_C := 8.0
-const RUN_C_PER_POWER := 4.5
+const RUN_C_PER_POWER := 6.0
 const POWER_MOST := 3.0
 ## Share more for every °C the night is warmer than usual.
 const PER_AIR_C := 0.012

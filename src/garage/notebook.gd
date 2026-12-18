@@ -144,6 +144,26 @@ static func value_text(f: String, v: float) -> String:
 	return w[2] % (v * 100.0 if SHARES.has(f) else v) + w[1]
 
 
+## The quickest time over that distance with the parts the car has now: the passes since the last change of parts. INF when none.
+static func best_now(b: CarBuild, finish_m: float) -> float:
+	var book: Array = b.notebook
+	if book.is_empty():
+		return INF
+	var now := {}
+	for slot in b.parts:
+		now[slot] = b.parts[slot].id
+	if book[-1].get("parts", {}) != now:
+		return INF
+	var best := INF
+	for i in range(book.size() - 1, -1, -1):
+		var e: Dictionary = book[i]
+		if absf(float(e.get("finish", 0.0)) - finish_m) < 1.0 and float(e.get("et", 0.0)) > 0.0:
+			best = minf(best, float(e.et))
+		if not (e.get("swapped", []) as Array).is_empty():
+			break
+	return best
+
+
 ## What was changed for pass `i` since the one before: ["Launch at 4500 rpm (was 4800 rpm)", "Fitted: Race camshaft", ...].
 static func changes(book: Array, i: int) -> Array[String]:
 	var out: Array[String] = []

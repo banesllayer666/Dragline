@@ -22,8 +22,12 @@ var build: CarBuild
 var who: Dictionary
 var player := AiProfile.new()
 var log: Array[Dictionary] = []
+## Every night goes into the log, not only the steps up.
+var diary := false
 ## Money by where it came from and went to.
 var books := {}
+## The same for the races, entry and stake included: kind -> [nights, won, money]. A bet or a car on it counts as a kind of its own.
+var by_kind := {}
 var nos_from := 1
 var my_et := {}
 var _dice := RandomNumberGenerator.new()
@@ -69,8 +73,14 @@ func best_et(finish := Timeslip.QUARTER_M) -> float:
 	return my_et[key]
 
 
+## What the next jobs, bills and races cost or bring is written down as it goes.
+func _tally(kind: String, won: bool, amount: int) -> void:
+	var t: Array = by_kind.get(kind, [0, 0, 0])
+	by_kind[kind] = [t[0] + 1, t[1] + int(won), t[2] + amount]
+
+
 func _key() -> String:
-	return str(hash([build.parts.values().map(func(p): return p.id), build.tune.to_dict(), build.faults.size(), int(build.shell / 4.0), build.wear.values().map(func(w): return int(w / 10.0))]))
+	return str(hash([build.model.id, nos_from, build.parts.values().map(func(p): return p.id), build.tune.to_dict(), build.faults.size(), int(build.shell / 4.0), build.wear.values().map(func(w): return int(w / 10.0))]))
 
 
 func _morning() -> void:
@@ -152,6 +162,15 @@ func _shop() -> void:
 	if c.hours_left <= 0.0 or c.carry_hours > 0.0:
 		return
 	var before := c.money
+	var p := next_part()
+	var keep := 500 + c.bills_due()
+	if p != null and _can_buy(p, keep):
+		_buy_part(p, keep)
+	_book("parts and tools", before)
+
+
+## The next part worth having on this car, or null.
+func next_part() -> Part:
 	var list := Array(SHOPPING)
 	var brace := Chassis.needed(build, 1.12)
 	if brace == "" and Under.strip_refusal(build) != "":
@@ -163,28 +182,33 @@ func _shop() -> void:
 		if p == null or p.price == 0:
 			continue
 		var now: Part = build.parts.get(p.slot)
-		if now != null and (now.price >= p.price or now.id == p.id):
-			continue
-		var keep := 500 + c.bills_due()
-		var tool: int = Career.TOOLS.get(p.required_tool, 0) if p.required_tool != "" and not c.has_tool(p.required_tool) else 0
-		if tool > 0 and c.money >= p.price + tool + keep:
-			c.spend(tool, "Bought a tool")
-			c.tools.append(p.required_tool)
-		if c.money < p.price + keep:
-			return  # save up for it
-		c.spend(p.price, "Bought " + p.display_name)
-		if now != null:
-			c.earn(Career.sell_value(Career.make_item(now.id, float(build.wear.get(p.slot, 0.0)), "")), "Sold")
-		c.use_hours_spanning(c.fit_hours(p))
-		build.apart = build.apart or c.carry_hours > 0.0
-		build.install(p)
-		build.replace_part(p.slot)
-		if p.slot == "power_adder":
-			build.tune.boost_psi = float(p.effects.boost_max_psi) * 0.8
-			build.apply_clamp()
-		_tuned = ""
-		break
-	_book("parts and tools", before)
+		if now == null or (now.price < p.price and now.id != p.id):
+			return p
+	return null
+
+
+func _can_buy(p: Part, keep: int) -> bool:
+	return c.money >= p.price + keep
+
+
+## Pays for it and fits it, with its tool when there is money for that too.
+func _buy_part(p: Part, keep: int) -> void:
+	var now: Part = build.parts.get(p.slot)
+	var tool: int = Career.TOOLS.get(p.required_tool, 0) if p.required_tool != "" and not c.has_tool(p.required_tool) else 0
+	if tool > 0 and c.money >= p.price + tool + keep:
+		c.spend(tool, "Bought a tool")
+		c.tools.append(p.required_tool)
+	c.spend(p.price, "Bought " + p.display_name)
+	if now != null:
+		c.earn(Career.sell_value(Career.make_item(now.id, float(build.wear.get(p.slot, 0.0)), "")), "Sold")
+	c.use_hours_spanning(c.fit_hours(p))
+	build.apart = build.apart or c.carry_hours > 0.0
+	build.install(p)
+	build.replace_part(p.slot)
+	if p.slot == "power_adder":
+		build.tune.boost_psi = float(p.effects.boost_max_psi) * 0.8
+		build.apply_clamp()
+	_tuned = ""
 
 
 ## A tune as good as this player finds.
@@ -193,7 +217,7 @@ func _tune() -> void:
 	if key == _tuned or who.tune <= 0.0:
 		return
 	_tuned = key
-	var best := Tuner.best(build, Timeslip.QUARTER_M, null, 2)
+	var best := _best_tune()
 	nos_from = int(best.nos_from)
 	var t: Tune = best.tune
 	var part := float(who.tune)
@@ -203,6 +227,29 @@ func _tune() -> void:
 	if part >= 0.9:
 		build.tune = t.copy()
 	build.apply_clamp()
+
+
+## Tunes found before, by car and parts, when somebody keeps them (tools/campaign_play.gd: finding one takes ten seconds).
+static var tunes = null
+
+
+func _best_tune() -> Dictionary:
+	if tunes == null:
+		return Tuner.best(build, Timeslip.QUARTER_M, null, 2)
+	var key := str(hash([build.model.id, build.parts.keys(), build.parts.values().map(func(p): return p.id), build.parts.values().map(func(p): return str(p.effects))]))
+	if not tunes.has(key):
+		var b := Tuner.best(build, Timeslip.QUARTER_M, null, 2)
+		tunes[key] = {"nos_from": b.nos_from, "tune": b.tune.to_dict()}
+	return {"nos_from": int(tunes[key].nos_from), "tune": _tune_from(tunes[key].tune)}
+
+
+static func _tune_from(d: Dictionary) -> Tune:
+	var t := Tune.new()
+	for f in Tune.FIELDS:
+		var now = t.get(f)
+		var v = d.get(f, now)
+		t.set(f, PackedFloat32Array(v) if now is PackedFloat32Array else (PackedInt32Array(v) if now is PackedInt32Array else (int(v) if now is int else v)))
+	return t
 
 
 ## The race that gets them furthest tonight, if the car is whole.
@@ -313,14 +360,22 @@ static func rival_et(p: AiProfile, finish: float) -> float:
 	return _rivals[key]
 
 
-func _race(kind: String, v: Venue, id: String) -> void:
+func _race(kind: String, v: Venue, id: String, stake := {}) -> void:
 	var before := c.money
-	if c.start_night(kind, v.id, id) != "":
+	if c.start_night(kind, v.id, id, stake) != "":
 		if not c.pending_raid.is_empty():
 			_end()
 			_book("police", before)
 		return
-	_book("entries", before)
+	_run_night(kind, v, id, stake, before)
+
+
+## The races of a night that has started. `before`: the money before anything was paid in.
+func _run_night(kind: String, v: Venue, id: String, stake: Dictionary, before: int) -> void:
+	var bet := int(stake.get("amount", 0))
+	_book("entries", before - bet)
+	if bet > 0:
+		books["bets"] = int(books.get("bets", 0)) - bet
 	var runs := 1
 	var won := true
 	var place := 1
@@ -336,14 +391,20 @@ func _race(kind: String, v: Venue, id: String) -> void:
 		runs = mine + theirs
 		won = mine == 2
 		place = 1 if won else 2
-	elif kind == "bracket":
+	elif kind == "wide":
+		field = 8
+		place = _wide_place(v, _dice)
+		won = place == 1
+	elif kind in ["bracket", "main_event", "dial_in"]:
 		field = 8
 		runs = 0
 		var rivals: Array = _drivers(v.region).duplicate()
 		for r in 3:
 			runs += 1
 			var p: AiProfile = rivals[_dice.randi_range(0, rivals.size() - 1)] if r < 2 else rivals[-1]
-			if not _wins(p.id, v.finish_m):
+			var cls := str(c.night.get("cls", ""))
+			var beat: bool = _dial_wins(p) if kind == "dial_in" else (_class_wins(cls, v, rivals.find(p), rivals.size()) if cls != "" else _wins(p.id, v.finish_m))
+			if not beat:
 				won = false
 				place = [5, 3, 2][r]
 				break
@@ -354,16 +415,79 @@ func _race(kind: String, v: Venue, id: String) -> void:
 	var pass_log: Dictionary = Tuner.pass_of(spec, v.finish_m, nos_from, 0.0, true)
 	for r in runs:
 		FaultModel.after_run(build, pass_log.log, _dice)
-	before = c.money
+	_note_race(kind, v, id, won, place, field)
+	var paid := c.money - before
+	var mid := c.money
 	var bills := c.bills_due() if c.day % 7 == 0 else 0
 	var rank := c.world.left_in(v.region).size() if v.region != "finals" else 0
+	var back := roundi(bet * (1.0 + float(stake.get("odds", 0.0)))) if won else 0
 	c.finish_night(place, field, runs if won else 0, false, "", c.deals.map(func(d): return d.name))
-	_book("prizes on the ladder" if v.legal else "prizes on the street", before - bills)
+	_book("prizes on the ladder" if v.legal else "prizes on the street", mid - bills + back)
+	books["bets"] = int(books.get("bets", 0)) + back
 	books["bills and interest"] = int(books.get("bills and interest", 0)) - bills
+	_tally("%s%s" % [kind + (" first win" if kind in ["heads_up", "friendly"] and won and v.region != "finals" and c.world.left_in(v.region).size() < rank else ""),
+		" for a car" if stake.get("type") == "pink" else (" with a bet" if bet > 0 and kind != "grudge" else "")], won, paid + c.money - mid + bills)
+	if diary:
+		note("%s %s at %s%s: place %d, %+d" % [kind, id, v.id, " for " + str(stake.get("amount", "the car")) if not stake.is_empty() else "", place, c.money - before + bills])
+	if stake.get("type") == "pink":
+		_settle_pink(won, AiProfile.get_profile(id))
 	if c.world.won:
 		note("WINS THE FINALS")
 	elif v.region != "finals" and c.world.left_in(v.region).size() < rank:
 		note("%d left in %s" % [c.world.left_in(v.region).size(), v.region])
+
+
+## Tells the challenges and the statistics about it, as a driven race would.
+func _note_race(kind: String, v: Venue, id: String, won: bool, place: int, field: int) -> void:
+	c.records.add_race({"day": c.day, "venue": v.id, "kind": kind, "rival": id, "won": won, "place": place, "of": field, "et": best_et(v.finish_m), "rt": 0.4 + who.react, "mph": 100.0,
+		"finish": v.finish_m, "car": build.model.id, "pay": 0})
+	var before := c.money
+	var p := AiProfile.get_profile(id)
+	Challenges.race(c, {"won": won, "event_won": won, "kind": kind, "street": not v.legal, "rival_skill": p.skill if p != null else 0, "finished": true, "red_light": false, "reaction": 0.4 + who.react,
+		"used_nos": build.parts.has("nos"), "shifts": 3, "perfect": float(who.shift) < 60.0, "km": build.km, "origin": build.origin, "category": build.model.category})
+	_book("challenges", before)
+
+
+func _settle_pink(won: bool, p: AiProfile) -> void:
+	if won:
+		c.take_rival_car(p)
+		return
+	var next := c.lose_car(p, build.model.display_name)
+	if not next.is_empty():
+		Session._drive(next)
+		build = Session.build
+		_tuned = ""
+
+
+## Where they come in of eight cars that all leave at once.
+func _wide_place(v: Venue, dice: RandomNumberGenerator) -> int:
+	var mine := best_et(v.finish_m) + float(who.shift) * 0.0001 + dice.randfn(who.react, sqrt(pow(who.spread, 2.0) + 0.0008))
+	var place := 1
+	for p in _drivers(v.region).slice(-7):
+		place += int(rival_et(p, v.finish_m) + dice.randfn(p.reaction_mean_s, sqrt(pow(p.reaction_spread_s, 2.0) + 0.0008)) < mine)
+	return place
+
+
+## A class night: the rival drives a car that runs the time of their place in the class.
+func class_chance(cls: String, v: Venue, i: int, n: int) -> float:
+	var p: AiProfile = _drivers(v.region)[i]
+	var gap: float = ClassNights.time_of(cls, v.region, i, n) + p.reaction_mean_s - best_et(v.finish_m) - who.react - float(who.shift) * 0.0001
+	return clampf(0.5 + 0.5 * tanh(gap / sqrt(pow(p.reaction_spread_s, 2.0) + pow(who.spread, 2.0) + 0.0016) / 1.25), 0.01, 0.99)
+
+
+func _class_wins(cls: String, v: Venue, i: int, n: int) -> bool:
+	runs_raced += 1
+	return _dice.randf() < class_chance(cls, v, i, n)
+
+
+## A handicap race: both cars are as quick as they say, so the hands decide.
+func _dial_chance(p: AiProfile) -> float:
+	return clampf(0.5 + 0.5 * tanh((p.reaction_mean_s - who.react) / sqrt(pow(p.reaction_spread_s, 2.0) + pow(who.spread, 2.0) + 0.0016) / 1.25), 0.05, 0.95)
+
+
+func _dial_wins(p: AiProfile) -> bool:
+	runs_raced += 1
+	return _dice.randf() < _dial_chance(p)
 
 
 ## The longest time without moving up, in days.

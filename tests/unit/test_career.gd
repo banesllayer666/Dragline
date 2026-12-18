@@ -20,8 +20,13 @@ func test_create_defaults():
 	assert_false(c.over)
 	assert_eq(c.days_to_bills(), 6)
 	assert_eq(c.bills_due(), 410)
+	assert_eq(c.loan_limit(), 1500, "the bank lends little to somebody nobody knows")
+	assert_eq(_c("hardcore").loan_limit(), 1500)
+	c.reputation = 100
 	assert_eq(c.loan_limit(), 8000)
-	assert_eq(_c("hardcore").loan_limit(), 4000)
+	var h := _c("hardcore")
+	h.reputation = 100
+	assert_eq(h.loan_limit(), 4000)
 
 
 func test_spend_earn_and_ledger():
@@ -61,12 +66,13 @@ func test_bills_on_day_seven():
 
 func test_loan_interest_and_payment():
 	var c := _c()
+	c.reputation = 30
 	assert_eq(c.borrow(2000), "")
 	assert_eq(c.money, 6000)
-	assert_eq(c.bills_due(), 410 + 204)  # interest 40 → 2040, payment 10 % = 204
+	assert_eq(c.bills_due(), 410 + 210)  # interest 100 → 2100, payment 10 % = 210
 	_end_days(c, 7)
-	assert_eq(c.loan, 2040 - 204)
-	assert_eq(c.money, 6000 - 410 - 204)
+	assert_eq(c.loan, 2100 - 210)
+	assert_eq(c.money, 6000 - 410 - 210)
 
 
 func test_small_loan_payment_minimum_and_rest():
@@ -82,6 +88,8 @@ func test_borrow_rules():
 	var c := _c()
 	assert_ne(c.borrow(300), "", "steps of 500")
 	assert_ne(c.borrow(0), "")
+	assert_ne(c.borrow(2000), "", "nobody knows you yet")
+	c.reputation = 100
 	assert_eq(c.borrow(8000), "")
 	assert_ne(c.borrow(500), "", "limit")
 	assert_eq(c.loan, 8000)
@@ -115,7 +123,7 @@ func test_hardcore_over_when_cannot_cover():
 		_end_days(c, 7)
 		weeks += 1
 	assert_true(c.over)
-	assert_lte(c.loan, c.loan_limit())
+	assert_lte(c.loan, Career.LOAN_LIMIT.hardcore)
 	assert_gt(weeks, 1, "the loan room covers the first weeks")
 
 

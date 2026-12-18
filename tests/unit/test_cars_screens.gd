@@ -83,7 +83,7 @@ func test_bet_goes_with_the_race():
 	assert_eq(garage.start_heads_up(rival.id), "")
 	var st: Dictionary = Session.career.night.stake
 	assert_eq(int(st.amount), 250)
-	assert_between(float(st.odds), 0.5, 2.0)
+	assert_between(float(st.odds), Career.ODDS_MIN, Career.ODDS_MAX)
 	assert_eq(Session.career.money, 60000 - 300)
 
 
